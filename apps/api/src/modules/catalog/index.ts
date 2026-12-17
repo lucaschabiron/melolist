@@ -72,7 +72,10 @@ function pollUrl(jobId: string): string {
     return `/catalog/jobs/${jobId}`;
 }
 
-type ReleaseRow = typeof release.$inferSelect;
+type ReleaseRow = Pick<
+    typeof release.$inferSelect,
+    "id" | "status" | "releaseDate" | "title" | "musicbrainzId"
+>;
 
 function isOlderThan(date: Date | null, ttlMs: number) {
     if (!date) return true;
@@ -89,40 +92,31 @@ function sortReleaseCandidates(a: ReleaseRow, b: ReleaseRow) {
     const dateDelta = aDate.localeCompare(bDate);
     if (dateDelta !== 0) return dateDelta;
 
-    return a.title.localeCompare(b.title);
+    return (
+        a.title.localeCompare(b.title) ||
+        a.musicbrainzId.localeCompare(b.musicbrainzId)
+    );
 }
 
-async function selectedReleaseTracklist(candidates: ReleaseRow[]) {
-    if (candidates.length === 0) return null;
-
-    let fallback: {
-        release: ReleaseRow;
-        media: Array<
-            typeof releaseMedium.$inferSelect & {
-                tracks: (typeof releaseTrack.$inferSelect)[];
-            }
-        >;
-    } | null = null;
-
-    for (const candidate of candidates) {
-        const tracklist = await releaseTracklist(candidate);
-        const hasTracks = tracklist.media.some(
-            (medium) => medium.tracks.length > 0,
-        );
-        if (hasTracks) return tracklist;
-        fallback ??= tracklist;
-    }
-
-    return fallback;
-}
-
+// A release group can have hundreds of editions. Fetch summary metadata
+// together and load the tracks only for the chosen edition.
 async function releaseEditions(releaseGroupId: string) {
-    const releases = await db
-        .select()
+    const rows = await db
+        .select({
+            id: release.id,
+            musicbrainzId: release.musicbrainzId,
+            title: release.title,
+            status: release.status,
+            country: release.country,
+            releaseDate: release.releaseDate,
+            formats: sql<
+                string[]
+            >`array(select distinct format from release_medium where release_id="release"."id" and format is not null order by format)`,
+            trackCount: sql<number>`(select count(*)::int from release_medium m join release_track t on t.medium_id=m.id where m.release_id="release"."id")`,
+        })
         .from(release)
         .where(eq(release.releaseGroupId, releaseGroupId));
-
-    return releases.sort(sortReleaseCandidates);
+    return rows.sort(sortReleaseCandidates);
 }
 
 async function releaseTracklist(selected: ReleaseRow) {
@@ -164,12 +158,6 @@ async function releaseTracklist(selected: ReleaseRow) {
             tracks: tracksByMedium.get(medium.id) ?? [],
         })),
     };
-}
-
-function tracklistHasTracks(
-    tracklist: Awaited<ReturnType<typeof selectedReleaseTracklist>>,
-) {
-    return tracklist?.media.some((medium) => medium.tracks.length > 0) ?? false;
 }
 
 function serializeReleaseGroup(row: {
@@ -399,7 +387,7 @@ export const catalogController = new Elysia({
 
     .get(
         "/release-groups/:mbid",
-        async ({ params: { mbid }, status }) => {
+        async ({ params: { mbid }, query, status }) => {
             if (!UUID_RE.test(mbid))
                 return status(400, { error: "invalid mbid" });
 
@@ -413,37 +401,44 @@ export const catalogController = new Elysia({
                     .where(eq(artist.id, rg.artistId))
                     .limit(1);
 
-                if (
-                    rg.releasesStatus !== "ready" &&
-                    rg.releasesStatus !== "seeding"
-                ) {
-                    if (rg.releasesStatus === "failed")
-                        await enqueueRefreshReleases(mbid);
-                    else await enqueueFetchReleases(mbid);
-                }
-
-                const editions =
-                    rg.releasesStatus === "ready"
-                        ? await releaseEditions(rg.id)
-                        : [];
+                const editions = await releaseEditions(rg.id);
+                const choice = query.edition
+                    ? editions.find((e) => e.musicbrainzId === query.edition)
+                    : (editions.find((e) => e.trackCount > 0) ?? editions[0]);
+                if (query.edition && !choice)
+                    return status(404, {
+                        error: "Edition not found on this album",
+                    });
+                const tracklist = choice
+                    ? await releaseTracklist(choice)
+                    : null;
                 let tracksStatus = rg.releasesStatus ?? "pending";
-                let tracklist =
-                    rg.releasesStatus === "ready"
-                        ? await selectedReleaseTracklist(editions)
-                        : null;
-
+                const staleEmpty =
+                    tracksStatus === "ready" &&
+                    !editions.some((e) => e.trackCount) &&
+                    isOlderThan(rg.releasesFetchedAt, 7 * 24 * 60 * 60 * 1000);
                 if (
-                    rg.releasesStatus === "ready" &&
-                    editions.length > 0 &&
-                    isOlderThan(
-                        rg.releasesFetchedAt,
-                        7 * 24 * 60 * 60 * 1000,
-                    ) &&
-                    !tracklistHasTracks(tracklist)
+                    tracksStatus === "pending" ||
+                    tracksStatus === "failed" ||
+                    staleEmpty
                 ) {
-                    await enqueueRefreshReleases(mbid);
-                    tracksStatus = "seeding";
-                    tracklist = null;
+                    try {
+                        const job =
+                            tracksStatus === "pending"
+                                ? await enqueueFetchReleases(mbid)
+                                : await enqueueRefreshReleases(mbid);
+                        if (tracksStatus !== "pending") {
+                            const state = await job.getState();
+                            if (
+                                state === "waiting" ||
+                                state === "active" ||
+                                state === "delayed"
+                            )
+                                tracksStatus = "seeding";
+                        }
+                    } catch {
+                        tracksStatus = "failed";
+                    }
                 }
 
                 return {
@@ -465,6 +460,9 @@ export const catalogController = new Elysia({
         {
             auth: true,
             params: t.Object({ mbid: t.String() }),
+            query: t.Object({
+                edition: t.Optional(t.String({ format: "uuid" })),
+            }),
         },
     )
 

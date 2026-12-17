@@ -27,8 +27,14 @@ verification.
 
 Opening an album creates stable application IDs as needed. The worker
 requests editions and tracklists through the shared MusicBrainz rate limiter
-and saves them in the existing release, medium and track tables. The API
-prefers official editions with tracks. Opening an artist can enqueue profile
+and saves each page in a separate transaction. Completed pages remain
+available during retries. Empty or incomplete tracklists leave previously
+cached tracks intact. The API prefers the earliest official edition with
+tracks. Pass `?edition=<release MBID>` to `/catalog/release-groups/:mbid`
+to load another edition of the same album. Ratings and reviews belong to
+the release group. Track ratings belong to recordings.
+
+Opening an artist can enqueue profile
 image enrichment. It does not import every edition. Covers initially use the
 Cover Art Archive.
 

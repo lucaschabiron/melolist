@@ -7,7 +7,7 @@ import {
     releaseGroup,
     releaseTrack,
 } from "@melolist/db";
-import { browseReleasesByReleaseGroup } from "@melolist/musicbrainz";
+import { releasePages } from "@melolist/musicbrainz";
 import type { Job } from "bullmq";
 import type { MusicbrainzJobData } from "@melolist/queue";
 import { mapReleaseStatus, parseDate } from "../mappers";
@@ -42,82 +42,81 @@ export async function processFetchReleases(
             .set({ releasesStatus: "seeding" })
             .where(eq(releaseGroup.id, rgRow.id));
 
-        const releases = await browseReleasesByReleaseGroup(releaseGroupMbid);
-        // An empty or partial browse response must not erase a saved edition.
-        // Removal and merge reconciliation need an authoritative data source.
+        let count = 0;
+        for await (const releases of releasePages(releaseGroupMbid)) {
+            await db.transaction(async (tx) => {
+                for (const r of releases) {
+                    const values = {
+                        musicbrainzId: r.id,
+                        releaseGroupId: rgRow.id,
+                        title: r.title,
+                        status: mapReleaseStatus(r.status),
+                        releaseDate: parseDate(r.date),
+                        country: r.country ?? null,
+                        lastFetchedAt: new Date(),
+                    };
 
-        await db.transaction(async (tx) => {
-            for (const r of releases) {
-                const values = {
-                    musicbrainzId: r.id,
-                    releaseGroupId: rgRow.id,
-                    title: r.title,
-                    status: mapReleaseStatus(r.status),
-                    releaseDate: parseDate(r.date),
-                    country: r.country ?? null,
-                    lastFetchedAt: new Date(),
-                };
-
-                const [releaseRow] = await tx
-                    .insert(release)
-                    .values(values)
-                    .onConflictDoUpdate({
-                        target: release.musicbrainzId,
-                        set: values,
-                    })
-                    .returning({ id: release.id });
-
-                if (
-                    !r.media?.length ||
-                    r.media.some(
-                        (m) =>
-                            (m["track-count"] ?? 0) > (m.tracks?.length ?? 0),
-                    )
-                )
-                    continue;
-                await tx
-                    .delete(releaseMedium)
-                    .where(eq(releaseMedium.releaseId, releaseRow!.id));
-
-                for (const medium of r.media ?? []) {
-                    const [mediumRow] = await tx
-                        .insert(releaseMedium)
-                        .values({
-                            releaseId: releaseRow!.id,
-                            position: medium.position,
-                            format: medium.format ?? null,
-                            title: medium.title ?? null,
-                            trackCount: medium["track-count"] ?? null,
+                    const [releaseRow] = await tx
+                        .insert(release)
+                        .values(values)
+                        .onConflictDoUpdate({
+                            target: release.musicbrainzId,
+                            set: values,
                         })
-                        .returning({ id: releaseMedium.id });
+                        .returning({ id: release.id });
 
-                    if (medium.tracks?.length) {
-                        await tx.insert(releaseTrack).values(
-                            medium.tracks.map((track) => ({
-                                mediumId: mediumRow!.id,
-                                musicbrainzId: mbidOrNull(track.id),
-                                recordingMbid: mbidOrNull(track.recording?.id),
-                                position: track.position,
-                                number: track.number ?? null,
-                                title: track.title,
-                                lengthMs:
-                                    track.length ??
-                                    track.recording?.length ??
-                                    null,
-                            })),
-                        );
+                    if (
+                        !r.media?.some((m) => m.tracks?.length) ||
+                        r.media.some(
+                            (m) =>
+                                (m["track-count"] ?? 0) >
+                                (m.tracks?.length ?? 0),
+                        )
+                    )
+                        continue;
+                    await tx
+                        .delete(releaseMedium)
+                        .where(eq(releaseMedium.releaseId, releaseRow!.id));
+
+                    for (const medium of r.media ?? []) {
+                        const [mediumRow] = await tx
+                            .insert(releaseMedium)
+                            .values({
+                                releaseId: releaseRow!.id,
+                                position: medium.position,
+                                format: medium.format ?? null,
+                                title: medium.title ?? null,
+                                trackCount: medium["track-count"] ?? null,
+                            })
+                            .returning({ id: releaseMedium.id });
+
+                        if (medium.tracks?.length) {
+                            await tx.insert(releaseTrack).values(
+                                medium.tracks.map((track) => ({
+                                    mediumId: mediumRow!.id,
+                                    musicbrainzId: mbidOrNull(track.id),
+                                    recordingMbid: mbidOrNull(
+                                        track.recording?.id,
+                                    ),
+                                    position: track.position,
+                                    number: track.number ?? null,
+                                    title: track.title,
+                                    lengthMs:
+                                        track.length ??
+                                        track.recording?.length ??
+                                        null,
+                                })),
+                            );
+                        }
                     }
                 }
-            }
-
-            await tx
-                .update(releaseGroup)
-                .set({
-                    releasesStatus: "ready",
-                    releasesFetchedAt: new Date(),
-                })
-                .where(eq(releaseGroup.id, rgRow.id));
-        });
+            });
+            count += releases.length;
+        }
+        await db
+            .update(releaseGroup)
+            .set({ releasesStatus: "ready", releasesFetchedAt: new Date() })
+            .where(eq(releaseGroup.id, rgRow.id));
 
         await db.insert(musicbrainzFetchLog).values({
             entityType: "release_group",
@@ -126,7 +125,7 @@ export async function processFetchReleases(
             status: "success",
         });
 
-        return { count: releases.length };
+        return { count };
     } catch (err) {
         const message = err instanceof Error ? err.message : String(err);
 

@@ -1,43 +1,31 @@
 import { cookies } from "next/headers";
+import { notFound } from "next/navigation";
 import { apiBaseUrl } from "../../../../lib/config";
-import AlbumView, { type ReleaseGroupResponse } from "./album-view";
-
-type ReleaseGroupDetailPageProps = {
-    params: Promise<{
-        mbid: string;
-    }>;
-};
-
-async function fetchReleaseGroup(
-    mbid: string,
-): Promise<ReleaseGroupResponse | null> {
-    const cookieStore = await cookies();
-    const cookieHeader = cookieStore.toString();
-
-    const response = await fetch(
-        new URL(`catalog/release-groups/${mbid}`, apiBaseUrl),
-        {
-            headers: cookieHeader ? { cookie: cookieHeader } : undefined,
-            cache: "no-store",
-        },
-    );
-
-    if (response.status === 202) return null;
-    if (!response.ok) return null;
-
-    const payload = (await response.json()) as
-        | ReleaseGroupResponse
-        | { jobId: string; pollUrl: string };
-
-    if ("jobId" in payload) return null;
-    return payload;
-}
+import AlbumView from "./album-view";
+import type { AlbumData } from "./album-data";
 
 export default async function ReleaseGroupDetailPage({
     params,
-}: ReleaseGroupDetailPageProps) {
+}: {
+    params: Promise<{ mbid: string }>;
+}) {
     const { mbid } = await params;
-    const data = await fetchReleaseGroup(mbid);
-
-    return <AlbumView mbid={mbid} initialData={data} pending={!data} />;
+    if (!/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(mbid))
+        notFound();
+    const cookie = (await cookies()).toString();
+    let data: AlbumData | null = null;
+    try {
+        const r = await fetch(
+            new URL(`catalog/release-groups/${mbid}`, apiBaseUrl),
+            {
+                headers: { cookie },
+                cache: "no-store",
+                signal: AbortSignal.timeout(7000),
+            },
+        );
+        if (r.status === 200) data = await r.json();
+    } catch {
+        /* The client retries when the initial request times out. */
+    }
+    return <AlbumView key={mbid} mbid={mbid} initial={data} />;
 }

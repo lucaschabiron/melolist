@@ -94,24 +94,28 @@ export function searchReleaseGroups(
     );
 }
 
-export async function browseReleasesByReleaseGroup(
+// MusicBrainz can cap a page by track count even with limit=100. Save
+// complete pages as they arrive so later failures cannot hide playable editions.
+export async function* releasePages(
     releaseGroupMbid: string,
-): Promise<MbRelease[]> {
-    const all: MbRelease[] = [];
-    const limit = 100;
+    read = (path: string) => mbFetch<MbBrowseReleases>(path),
+): AsyncGenerator<MbRelease[]> {
     let offset = 0;
-
     while (true) {
-        const page = await mbFetch<MbBrowseReleases>(
-            `/release?release-group=${releaseGroupMbid}&limit=${limit}&offset=${offset}&inc=media+recordings`,
+        const page = await read(
+            `/release?release-group=${releaseGroupMbid}&limit=100&offset=${offset}&inc=media+recordings`,
         );
-        all.push(...page.releases);
+        if (page["release-offset"] !== offset)
+            throw new Error("Unexpected MusicBrainz release offset");
+        if (!page.releases.length) {
+            if (offset < page["release-count"])
+                throw new Error("Incomplete MusicBrainz release page");
+            return;
+        }
+        yield page.releases;
         offset += page.releases.length;
-        if (offset >= page["release-count"]) break;
-        if (page.releases.length === 0) break;
+        if (offset >= page["release-count"]) return;
     }
-
-    return all;
 }
 
 export function coverArtUrl(releaseGroupMbid: string): string {

@@ -1,153 +1,509 @@
 "use client";
 
-import { type CSSProperties, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { Icon } from "../../_components/primitives";
+import {
+    coverOptions,
+    parseRating,
+    type Album,
+    type Review,
+    type ReviewDraft,
+} from "./album-data";
+import css from "./album.module.css";
 
-export function InRainbowsCover({
-    size,
-    radius = 12,
-    className,
+export function Glyph({
+    name,
+    size = 17,
+    filled = false,
 }: {
+    name:
+        | "star"
+        | "share"
+        | "expand"
+        | "clock"
+        | "headphones"
+        | "check"
+        | "album";
     size?: number;
-    radius?: number;
-    className?: string;
+    filled?: boolean;
 }) {
-    const [hover, setHover] = useState(false);
-    const sizeStyle: CSSProperties =
-        size != null ? { width: size, height: size } : {};
     return (
-        <div
-            onMouseEnter={() => setHover(true)}
-            onMouseLeave={() => setHover(false)}
-            className={`relative overflow-hidden shrink-0 ${className ?? ""}`}
-            style={{
-                ...sizeStyle,
-                borderRadius: radius,
-                background: "#241106",
+        <svg
+            aria-hidden="true"
+            width={size}
+            height={size}
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.7"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+        >
+            {name === "star" && (
+                <path
+                    fill={filled ? "currentColor" : "none"}
+                    d="m12 2.8 2.8 6 6.6.7-4.9 4.7 1.3 6.6-5.8-3.3-5.8 3.3 1.3-6.6-4.9-4.7 6.6-.7Z"
+                />
+            )}
+            {name === "share" && (
+                <path d="M12 15V3m-5 5 5-5 5 5M5 11H3v9h18v-9h-2" />
+            )}
+            {name === "expand" && (
+                <path d="M4 9V4h5M15 4h5v5M4 15v5h5m6 0h5v-5" />
+            )}
+            {name === "clock" && (
+                <>
+                    <circle cx={12} cy={12} r={9} />
+                    <path d="M12 7v5l3 2" />
+                </>
+            )}
+            {name === "headphones" && (
+                <path d="M3 15v-3a9 9 0 0 1 18 0v3M3 15q0-2 2-2h2v7H5q-2 0-2-2zm18 0q0-2-2-2h-2v7h2q2 0 2-2z" />
+            )}
+            {name === "check" && <path d="m5 12 4 4 10-10" />}
+            {name === "album" && (
+                <>
+                    <rect x="3" y="3" width="18" height="18" rx="3" />
+                    <circle cx="12" cy="12" r="5.5" />
+                    <circle cx="12" cy="12" r="1" />
+                </>
+            )}
+        </svg>
+    );
+}
+
+export function Modal({
+    label,
+    children,
+    close,
+    busy = false,
+    wide = false,
+}: {
+    label: string;
+    children: ReactNode;
+    close: () => void;
+    busy?: boolean;
+    wide?: boolean;
+}) {
+    const ref = useRef<HTMLDialogElement>(null);
+    useEffect(() => {
+        const el = ref.current!;
+        const prev = document.body.style.overflow;
+        document.body.style.overflow = "hidden";
+        el.showModal();
+        return () => {
+            el.close();
+            document.body.style.overflow = prev;
+        };
+    }, []);
+    return (
+        <dialog
+            ref={ref}
+            aria-label={label}
+            className={wide ? css.zoom : css.dialog}
+            onCancel={(e) => {
+                e.preventDefault();
+                if (!busy) close();
+            }}
+            onClick={(e) => {
+                if (e.target === e.currentTarget && !busy) close();
             }}
         >
-            <svg
-                viewBox="0 0 320 320"
-                width="100%"
-                height="100%"
-                style={{ display: "block" }}
+            <div>
+                <button
+                    type="button"
+                    className={css.close}
+                    disabled={busy}
+                    onClick={close}
+                    aria-label="Close"
+                >
+                    <Icon name="x" />
+                </button>
+                {children}
+            </div>
+        </dialog>
+    );
+}
+
+export function Artwork({ album }: { album: Album }) {
+    const [expanded, setExpanded] = useState(false);
+    const [failed, setFailed] = useState<string[]>([]);
+    const { preview, backup, full } = coverOptions(album);
+    const url = [preview, backup].find((u) => !failed.includes(u));
+    function fail(src: string) {
+        setFailed((prev) => (prev.includes(src) ? prev : [...prev, src]));
+    }
+    return (
+        <>
+            {url && (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img className={css.glow} alt="" src={url} />
+            )}
+            <button
+                className={css.art}
+                type="button"
+                disabled={!url}
+                onClick={() => setExpanded(true)}
+                aria-label="Enlarge album cover"
             >
-                <defs>
-                    <radialGradient id="rg1" cx="40%" cy="45%" r="75%">
-                        <stop offset="0%" stopColor="#6e2e0a" />
-                        <stop offset="45%" stopColor="#3a1607" />
-                        <stop offset="100%" stopColor="#140704" />
-                    </radialGradient>
-                </defs>
-                <rect width="320" height="320" fill="url(#rg1)" />
-                <g opacity="0.85">
-                    <circle cx="48" cy="58" r="2.2" fill="#ff9b3c" />
-                    <circle cx="86" cy="34" r="1.2" fill="#f4d75b" />
-                    <circle cx="210" cy="42" r="1.6" fill="#c7389a" />
-                    <circle cx="268" cy="88" r="2.4" fill="#2dc9c0" />
-                    <circle cx="292" cy="182" r="1.2" fill="#f4d75b" />
-                    <circle cx="32" cy="228" r="1.8" fill="#ff9b3c" />
-                    <circle cx="58" cy="296" r="2.8" fill="#c7389a" />
-                    <circle cx="256" cy="276" r="1.6" fill="#2dc9c0" />
-                    <circle cx="172" cy="18" r="1" fill="#ff9b3c" />
-                    <circle cx="140" cy="304" r="1.4" fill="#2dc9c0" />
-                    <path
-                        d="M 40 80 q 6 22 -2 44"
-                        stroke="#ff9b3c"
-                        strokeWidth="1.2"
-                        fill="none"
-                        opacity="0.6"
-                    />
-                    <path
-                        d="M 284 60 q -8 28 4 54"
-                        stroke="#c7389a"
-                        strokeWidth="1.2"
-                        fill="none"
-                        opacity="0.5"
-                    />
-                    <path
-                        d="M 18 160 q 14 16 6 36"
-                        stroke="#2dc9c0"
-                        strokeWidth="1.2"
-                        fill="none"
-                        opacity="0.5"
-                    />
-                </g>
-                <text
-                    x="160"
-                    y="132"
-                    fontSize="46"
-                    fill="#ff9b3c"
-                    textAnchor="middle"
-                    style={{
-                        fontFamily: "Source Serif 4, Georgia, serif",
-                        fontStyle: "italic",
-                    }}
+                <span className={css.record} />
+                {url && (
+                    <>
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img
+                            alt={album.title + " cover"}
+                            src={url}
+                            fetchPriority="high"
+                            onError={() => fail(url)}
+                            ref={(img) => {
+                                if (img?.complete && !img.naturalWidth)
+                                    fail(url);
+                            }}
+                        />
+                        <span className={css.expand}>
+                            <Glyph name="expand" />
+                        </span>
+                    </>
+                )}
+            </button>
+            {expanded && url && (
+                <Modal
+                    wide
+                    close={() => setExpanded(false)}
+                    label={album.title + " cover"}
                 >
-                    in
-                </text>
-                <g
-                    fontSize="38"
-                    fontFamily="Geist, sans-serif"
-                    fontWeight="500"
-                    textAnchor="middle"
-                    letterSpacing="0.02em"
-                >
-                    <text x="48" y="184" fill="#ff9b3c">
-                        R
-                    </text>
-                    <text x="80" y="184" fill="#f4d75b">
-                        A
-                    </text>
-                    <text x="112" y="184" fill="#7bc66a">
-                        I
-                    </text>
-                    <text x="128" y="184" fill="#2dc9c0">
-                        N
-                    </text>
-                    <text x="160" y="184" fill="#5aa9ff">
-                        B
-                    </text>
-                    <text x="192" y="184" fill="#9b7cff">
-                        O
-                    </text>
-                    <text x="224" y="184" fill="#c7389a">
-                        W
-                    </text>
-                    <text x="258" y="184" fill="#ff5a7a">
-                        S
-                    </text>
-                </g>
-                <text
-                    x="160"
-                    y="214"
-                    fontSize="10"
-                    fill="#cfa07a"
-                    textAnchor="middle"
-                    letterSpacing="0.4em"
-                    style={{
-                        fontFamily: "Geist, sans-serif",
-                        fontWeight: 500,
-                    }}
-                >
-                    RADIOHEAD
-                </text>
-                <path
-                    d="M 0 240 C 80 232, 180 260, 320 244"
-                    stroke="#3a1607"
-                    strokeWidth="14"
-                    fill="none"
-                    opacity="0.5"
-                />
-            </svg>
-            <div
-                className="absolute inset-0 pointer-events-none"
-                style={{
-                    borderRadius: radius,
-                    boxShadow: "inset 0 0 0 1px rgba(247,247,247,0.3)",
-                    opacity: hover ? 1 : 0,
-                    transition: "opacity 120ms ease-out",
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                        alt={album.title + " cover"}
+                        src={failed.includes(full) ? url : full}
+                        onError={() => fail(full)}
+                        style={{ backgroundImage: `url("${url}")` }}
+                    />
+                </Modal>
+            )}
+        </>
+    );
+}
+
+export function Share() {
+    const [state, setState] = useState<"copied" | "manual" | null>(null);
+    useEffect(() => {
+        if (state !== "copied") return;
+        const timer = window.setTimeout(() => setState(null), 2100);
+        return () => window.clearTimeout(timer);
+    }, [state]);
+    return (
+        <>
+            <button
+                type="button"
+                className={css.share}
+                aria-label="Copy album link"
+                title="Copy album link"
+                onClick={async () => {
+                    try {
+                        await navigator.clipboard.writeText(
+                            window.location.href,
+                        );
+                        setState("copied");
+                    } catch {
+                        setState("manual");
+                    }
                 }}
-            />
+            >
+                {state === "copied" ? (
+                    <Glyph name="check" />
+                ) : (
+                    <Glyph name="share" />
+                )}
+            </button>
+            {state === "copied" && (
+                <span role="status" className={css.copied}>
+                    Link copied
+                </span>
+            )}
+            {state === "manual" && (
+                <Modal close={() => setState(null)} label="Copy link">
+                    <h2>Copy link</h2>
+                    <input
+                        aria-label="Album link"
+                        value={window.location.href}
+                        readOnly
+                        onFocus={(e) => e.target.select()}
+                    />
+                </Modal>
+            )}
+        </>
+    );
+}
+
+export function RatingBar({
+    value,
+    onChange,
+    disabled = false,
+}: {
+    value: number | null;
+    onChange: (rating: number) => void;
+    disabled?: boolean;
+}) {
+    const [hover, setHover] = useState<number | null>(null);
+    return (
+        <div
+            className={css.bars}
+            role="group"
+            aria-label="Rating out of ten"
+            onMouseLeave={() => setHover(null)}
+        >
+            {Array.from({ length: 10 }, (_, i) => (
+                <button
+                    type="button"
+                    key={i}
+                    aria-label={`Rate ${i + 1} out of 10`}
+                    title={String(i + 1)}
+                    disabled={disabled}
+                    onMouseEnter={() => setHover(i + 1)}
+                    onFocus={() => setHover(i + 1)}
+                    onBlur={() => setHover(null)}
+                    onClick={() => {
+                        onChange(i + 1);
+                        setHover(null);
+                    }}
+                >
+                    <span
+                        style={{
+                            width: `${Math.min(1, Math.max(0, (hover ?? value ?? 0) - i)) * 100}%`,
+                        }}
+                    />
+                </button>
+            ))}
         </div>
+    );
+}
+
+export function RatingEditor({
+    title,
+    initial,
+    save,
+    close,
+}: {
+    title: string;
+    initial: number | null;
+    save: (rating: number | null) => Promise<void>;
+    close: () => void;
+}) {
+    const [draft, setDraft] = useState(initial?.toFixed(1) ?? "");
+    const [busy, setBusy] = useState(false);
+    const [error, setError] = useState(false);
+    const rating = parseRating(draft);
+    async function commit(value: number | null) {
+        if (busy) return;
+        setBusy(true);
+        try {
+            await save(value);
+            close();
+        } catch {
+            setError(true);
+            setBusy(false);
+        }
+    }
+    return (
+        <Modal label="Your rating" close={close} busy={busy}>
+            <form
+                onSubmit={(e) => {
+                    e.preventDefault();
+                    if (rating !== null) void commit(rating);
+                }}
+            >
+                <h2>Rate {title}</h2>
+                <Score draft={draft} setDraft={setDraft} />
+                {error && (
+                    <p role="alert">Couldn’t save your rating. Try again.</p>
+                )}
+                <div className={css.formButtons}>
+                    {initial !== null && (
+                        <button
+                            type="button"
+                            className={css.quiet}
+                            disabled={busy}
+                            onClick={() => void commit(null)}
+                        >
+                            Clear rating
+                        </button>
+                    )}
+                    <button
+                        className={css.primary}
+                        disabled={busy || rating === null}
+                    >
+                        {busy ? "Saving…" : "Save rating"}
+                    </button>
+                </div>
+            </form>
+        </Modal>
+    );
+}
+
+function Score({
+    draft,
+    setDraft,
+}: {
+    draft: string;
+    setDraft: (s: string) => void;
+}) {
+    const rating = parseRating(draft);
+    return (
+        <div className={css.scoreEditor}>
+            <label>
+                Rating{" "}
+                <span>
+                    <input
+                        aria-label="Rating"
+                        inputMode="decimal"
+                        value={draft}
+                        placeholder="–"
+                        onChange={(e) => setDraft(e.target.value)}
+                    />{" "}
+                    / 10
+                </span>
+            </label>
+            <RatingBar
+                value={rating}
+                onChange={(n) => setDraft(n.toFixed(1))}
+            />
+            {draft && rating === null && (
+                <p role="alert">
+                    Use a number from 0 to 10 with up to one decimal place.
+                </p>
+            )}
+        </div>
+    );
+}
+
+export function ReviewEditor({
+    album,
+    review,
+    initial,
+    save,
+    close,
+}: {
+    album: Album;
+    review: Review | null;
+    initial: number | null;
+    save: (draft: ReviewDraft) => Promise<void>;
+    close: () => void;
+}) {
+    const [draft, setDraft] = useState(
+        (review?.rating ?? initial)?.toFixed(1) ?? "",
+    );
+    const [body, setBody] = useState(review?.body ?? "");
+    const [tags, setTags] = useState(review?.tags.join(", ") ?? "");
+    const [date, setDate] = useState("");
+    const [busy, setBusy] = useState(false);
+    const [error, setError] = useState(false);
+    const rating = parseRating(draft);
+    const labels = Array.from(
+        new Set(
+            tags
+                .split(",")
+                .map((t) => t.trim())
+                .filter(Boolean),
+        ),
+    );
+    const label = review ? "Edit review" : "Write a review";
+    return (
+        <Modal label={label} close={close} busy={busy}>
+            <form
+                onSubmit={async (e) => {
+                    e.preventDefault();
+                    if (
+                        busy ||
+                        rating === null ||
+                        !body.trim() ||
+                        labels.length > 12
+                    )
+                        return;
+                    setBusy(true);
+                    try {
+                        await save({
+                            body: body.trim(),
+                            rating,
+                            tags: labels,
+                            ...(date ? { listenedAt: date } : {}),
+                        });
+                        close();
+                    } catch {
+                        setError(true);
+                        setBusy(false);
+                    }
+                }}
+            >
+                <h2>{label}</h2>
+                <p>
+                    {album.title} · {album.primaryArtistCredit}
+                </p>
+                <Score draft={draft} setDraft={setDraft} />
+                <label>
+                    Review
+                    <textarea
+                        value={body}
+                        rows={5}
+                        required
+                        placeholder="What stayed with you?"
+                        onChange={(e) => setBody(e.target.value)}
+                    />
+                </label>
+                <label>
+                    Tags
+                    <input
+                        placeholder="Separate with commas"
+                        value={tags}
+                        onChange={(e) => setTags(e.target.value)}
+                    />
+                </label>
+                {labels.length > 12 && <p role="alert">Use up to 12 tags.</p>}
+                {!review && (
+                    <label>
+                        Listened on (optional)
+                        <input
+                            type="date"
+                            value={date}
+                            onChange={(e) => setDate(e.target.value)}
+                        />
+                    </label>
+                )}
+                <p>
+                    Your review follows your profile privacy settings. Saving it
+                    also updates your album rating.
+                </p>
+                {error && (
+                    <p role="alert">
+                        Couldn’t save the review. Your draft is still here.
+                    </p>
+                )}
+                <div className={css.formButtons}>
+                    <button
+                        className={css.quiet}
+                        disabled={busy}
+                        type="button"
+                        onClick={close}
+                    >
+                        Cancel
+                    </button>
+                    <button
+                        className={css.primary}
+                        disabled={
+                            busy ||
+                            rating === null ||
+                            !body.trim() ||
+                            labels.length > 12
+                        }
+                    >
+                        {busy
+                            ? "Saving…"
+                            : review
+                              ? "Save changes"
+                              : "Save review"}
+                    </button>
+                </div>
+            </form>
+        </Modal>
     );
 }
