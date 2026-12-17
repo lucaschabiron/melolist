@@ -356,7 +356,7 @@ function Profile({ me }: { me: MeResponse }) {
     }
     return (
         <section>
-            <fieldset disabled={busy}>
+            <fieldset disabled={busy} className={css.profile}>
                 <div className={css.portrait}>
                     <Avatar
                         name={me.handle}
@@ -404,11 +404,11 @@ function Profile({ me }: { me: MeResponse }) {
                         />
                     </div>
                 </div>
-                <div className={css.section} id="pins">
+                <div className={css.section + " " + css.pins} id="pins">
                     <h2>Pinned albums</h2>
                     <p>
-                        Choose up to four albums to introduce yourself. Select a
-                        cover to move or replace it.
+                        Choose up to four albums. Select a cover to move or
+                        replace it.
                     </p>
                     <div className={css.covers}>
                         {Array.from({ length: 4 }, (_, i) => {
@@ -910,11 +910,6 @@ function Account({ me }: { me: MeResponse }) {
 }
 
 const tabs = ["Profile", "Privacy", "Account"];
-const paths = [
-    "M16 8a4 4 0 1 1-8 0 4 4 0 0 1 8 0ZM4 21v-1a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v1",
-    "M12 22S4 18 4 11V5l8-3 8 3v6c0 7-8 11-8 11Zm-3-10 2 2 4-5",
-    "M3 5h18v14H3zM6 9h5m-5 5h12m-3-5h3",
-];
 export default function SettingsView({ me }: { me: MeResponse }) {
     const search = useSearchParams();
     const tab = Math.max(
@@ -923,15 +918,21 @@ export default function SettingsView({ me }: { me: MeResponse }) {
     );
     return (
         <main className={css.page}>
-            <div className={css.title}>
-                <h1>Settings</h1>
-                {me.handle && (
-                    <Link className={css.pill} href={"/profile/" + me.handle}>
-                        View profile <Icon name="external" size={15} />
-                    </Link>
-                )}
-            </div>
-            <div className={css.layout}>
+            <header className="index-band">
+                <div className={css.title}>
+                    <h1 className="index-title">
+                        Your <em>settings</em>
+                    </h1>
+                    {me.handle && (
+                        <Link
+                            className={css.pill}
+                            href={"/profile/" + me.handle}
+                        >
+                            View profile <Icon name="external" size={15} />
+                        </Link>
+                    )}
+                </div>
+
                 <nav className={css.nav} aria-label="Settings">
                     {tabs.map((name, i) => (
                         <button
@@ -946,32 +947,19 @@ export default function SettingsView({ me }: { me: MeResponse }) {
                                     );
                             }}
                         >
-                            <svg
-                                viewBox="0 0 24 24"
-                                fill="none"
-                                stroke="currentColor"
-                                strokeWidth="1.7"
-                                strokeLinecap="round"
-                                strokeLinejoin="round"
-                                width={18}
-                                height={18}
-                                aria-hidden="true"
-                            >
-                                <path d={paths[i]} />
-                            </svg>
                             {name}
                         </button>
                     ))}
                 </nav>
-                <div className={css.content}>
-                    <div hidden={tab !== 0}>
-                        <Profile me={me} />
-                    </div>
-                    <div hidden={tab !== 1}>
-                        <Privacy me={me} />
-                    </div>
-                    {tab === 2 && <Account me={me} />}
+            </header>
+            <div className={css.content}>
+                <div hidden={tab !== 0}>
+                    <Profile me={me} />
                 </div>
+                <div hidden={tab !== 1}>
+                    <Privacy me={me} />
+                </div>
+                {tab === 2 && <Account me={me} />}
             </div>
         </main>
     );

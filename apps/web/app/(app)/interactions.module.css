@@ -1,7 +1,7 @@
 .social {
     margin-top: 13px;
     font-size: 13px;
-    color: var(--muted);
+    color: var(--color-muted);
 }
 .actions,
 .actions button,
@@ -19,17 +19,17 @@
     gap: 7px;
     min-height: 36px;
     padding: 3px 4px;
-    color: #bebec6;
+    color: var(--color-muted);
 }
 .actions button:hover,
 .actions button[aria-expanded="true"],
 .author:hover,
 .older:hover,
 .thread button:hover:not(:disabled) {
-    color: var(--gold);
+    color: var(--color-action);
 }
 .actions .heart[aria-pressed="true"] {
-    color: #ff918b;
+    color: var(--color-love);
 }
 .heart svg {
     transition: transform 0.15s ease-out;
@@ -41,8 +41,8 @@
     margin-top: 10px;
     padding: 17px 20px;
     border-radius: 13px;
-    background: #ffffff06;
-    border: 1px solid var(--rule);
+    background: var(--color-surface);
+    border: 1px solid var(--color-line);
 }
 .thread ol {
     list-style: none;
@@ -60,14 +60,14 @@
     padding-top: 0;
 }
 .thread li + li {
-    border-top: 1px solid var(--rule);
+    border-top: 1px solid var(--color-line);
 }
 .author {
     gap: 10px;
     justify-self: start;
     min-width: 0;
     max-width: 100%;
-    color: #fff;
+    color: var(--color-ink);
 }
 .author strong {
     overflow: hidden;
@@ -83,7 +83,7 @@
     margin-left: 40px;
 }
 .thread li p {
-    color: #e0e0e4;
+    color: var(--color-ink);
     font-size: 14px;
     line-height: 1.55;
     white-space: pre-wrap;
@@ -105,19 +105,19 @@
     flex-wrap: wrap;
 }
 .confirm button:first-child {
-    color: #ff918b;
+    color: var(--color-danger);
 }
 .confirm button {
     font-weight: 600;
 }
 .thread form {
-    background: #121215;
-    border: 1px solid #ffffff24;
+    background: var(--color-surface);
+    border: 1px solid var(--color-edge);
     border-radius: 10px;
     padding: 12px;
 }
 .thread form:focus-within {
-    border-color: #f4c47d99;
+    border-color: var(--color-action);
 }
 .thread textarea {
     display: block;
@@ -126,13 +126,13 @@
     min-height: 46px;
     max-height: 240px;
     background: transparent;
-    color: #f8f8fa;
+    color: var(--color-ink);
     font-size: 15px;
     line-height: 1.42;
     outline: none;
 }
 .thread textarea::placeholder {
-    color: #a7a7ae;
+    color: var(--color-muted);
 }
 .tools {
     gap: 12px;
@@ -147,22 +147,22 @@
 .tools button {
     font-size: 13px;
     font-weight: 650;
-    background: var(--gold);
-    color: #171410;
-    border-radius: 22px;
+    background: var(--color-action);
+    color: var(--color-on-action);
+    border-radius: var(--radius-control);
     padding: 8px 18px;
 }
 .thread .tools button:hover:not(:disabled) {
-    background: #ffd495;
-    color: #171410;
+    background: var(--color-action-hover);
+    color: var(--color-on-action);
 }
 .error {
-    color: #ffaca0;
+    color: var(--color-danger);
     margin-bottom: 8px;
 }
 .error button,
 .older {
-    color: #dedee5;
+    color: var(--color-ink);
     text-decoration: underline;
     text-underline-offset: 3px;
 }

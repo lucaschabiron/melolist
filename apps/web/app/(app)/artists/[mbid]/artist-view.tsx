@@ -308,7 +308,11 @@ function FavoriteArtist({ id }: { id: string }) {
                     aria-label="Favorite artist"
                     aria-pressed={data.favorite}
                 >
-                    <StatusGlyph kind="loved" size={18} />
+                    <StatusGlyph
+                        kind="loved"
+                        filled={data.favorite}
+                        size={18}
+                    />
                 </button>
             )}
             {data && data.average !== null && (
@@ -363,7 +367,10 @@ function Hero({ artist, releases }: { artist: Artist; releases: Release[] }) {
         }
     }
     return (
-        <section className={styles.hero} aria-label="Artist profile">
+        <section
+            className={styles.hero + " index-band"}
+            aria-label="Artist profile"
+        >
             {image ? (
                 <button
                     type="button"
@@ -371,7 +378,6 @@ function Hero({ artist, releases }: { artist: Artist; releases: Release[] }) {
                     onClick={() => full.current?.showModal()}
                     aria-label={`View full photo of ${artist.name}`}
                 >
-                    <Picture src={image} className={styles.glow} />
                     <Picture
                         src={image}
                         alt={artist.name}

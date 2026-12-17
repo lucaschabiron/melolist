@@ -665,9 +665,11 @@ export default function Library({ items: all }: { items: Item[] }) {
     }
     return (
         <main className={css.page}>
-            <header className={css.hero}>
+            <header className={css.hero + " index-band"}>
                 <div>
-                    <h1>Your library</h1>
+                    <h1 className="index-title">
+                        Your <em>library</em>
+                    </h1>
                     {heard.length > 0 && (
                         <div className={css.summary}>
                             <span>
@@ -698,9 +700,6 @@ export default function Library({ items: all }: { items: Item[] }) {
                 </div>
                 {stack.length > 0 && (
                     <div className={css.stack} aria-hidden="true">
-                        <div className={css.glow}>
-                            <Cover item={stack[stack.length - 1]!} />
-                        </div>
                         <div className={css.vinyl} />
                         {stack.map((item) => (
                             <div key={item.id} className={css.record}>

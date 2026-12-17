@@ -1,8 +1,5 @@
 .page {
-    --muted: #ababaf;
-    --rule: #ffffff1a;
-    --gold: #f3c27b;
-    max-width: 1280px;
+    max-width: 1184px;
     margin: auto;
     padding: 0 32px 100px;
     font-size: 15px;
@@ -61,14 +58,8 @@
     padding: 48px 0 42px;
     min-height: 260px;
 }
-.hero h1 {
-    font-size: clamp(50px, 5.2vw, 70px);
-    letter-spacing: -0.052em;
-    line-height: 1.04;
-    font-weight: 650;
-}
 .summary {
-    color: #c6c6ca;
+    color: var(--color-muted);
     gap: 12px;
     margin: 17px 0 25px;
     flex-wrap: wrap;
@@ -81,26 +72,26 @@
     content: "";
     width: 3px;
     height: 3px;
-    background: #888;
+    background: var(--color-muted);
     border-radius: 50%;
     margin-right: 6px;
 }
 .summary svg,
 .score svg {
-    color: var(--gold);
+    color: var(--color-action);
 }
 .primary {
     gap: 7px;
-    background: #f6f6f6;
-    color: #111;
+    background: var(--color-action);
+    color: var(--color-on-action);
     font-size: 14px;
-    font-weight: 600;
-    height: 40px;
+    font-weight: 650;
+    height: 44px;
     padding: 0 18px;
-    border-radius: 99px;
+    border-radius: var(--radius-control);
 }
 .primary:hover {
-    background: #ddd;
+    background: var(--color-action-hover);
 }
 .stack {
     position: absolute;
@@ -113,20 +104,13 @@
     pointer-events: none;
 }
 .record,
-.vinyl,
-.glow {
+.vinyl {
     position: absolute;
     inset: 0;
 }
-.glow {
-    filter: blur(68px);
-    opacity: 0.28;
-    transform: translateX(-38%) scale(1.7, 1.08);
-    z-index: -1;
-}
 .record {
-    box-shadow: 0 7px 24px #000b;
-    border-radius: 8px;
+    box-shadow: 0 7px 24px #30221a26;
+    border-radius: var(--radius-cover);
     transform: translateX(-5%) rotate(7deg);
 }
 .record:nth-last-child(2) {
@@ -171,7 +155,7 @@
 }
 .heading {
     justify-content: space-between;
-    border-bottom: 1px solid var(--rule);
+    border-bottom: 1px solid var(--color-line);
     min-height: 62px;
     gap: 14px;
 }
@@ -182,7 +166,7 @@
     height: 62px;
     gap: 8px;
     position: relative;
-    color: var(--muted);
+    color: var(--color-muted);
     font-weight: 550;
     font-size: 16px;
     letter-spacing: -0.015em;
@@ -192,7 +176,7 @@
 .identity a:hover,
 .more:hover,
 .results button:hover {
-    color: white;
+    color: var(--color-ink);
 }
 .heading button[aria-pressed="true"]:after {
     content: "";
@@ -201,7 +185,7 @@
     bottom: -1px;
     left: 0;
     right: 0;
-    background: #f7f7f7;
+    background: var(--color-action);
 }
 .search,
 .sort,
@@ -211,30 +195,30 @@
 .load {
     height: 38px;
     gap: 8px;
-    border: 1px solid #ffffff2b;
+    border: 1px solid var(--color-edge);
     border-radius: 8px;
     font-size: 13px;
-    background: #ffffff03;
+    background: var(--color-surface);
     padding: 0 12px;
-    color: #e3e3e5;
+    color: var(--color-ink);
 }
 .search {
     width: 254px;
-    color: var(--muted);
-    background: #ffffff06;
+    color: var(--color-muted);
+    background: var(--color-surface);
 }
 .search input {
     min-width: 0;
     width: 100%;
     outline: none;
-    color: white;
+    color: var(--color-ink);
 }
 .search:focus-within,
 .sort:focus-within {
-    border-color: #ffffff92;
+    border-color: var(--color-edge);
 }
 .search input::placeholder {
-    color: #9e9ea4;
+    color: var(--color-muted);
 }
 .controls {
     justify-content: space-between;
@@ -257,12 +241,12 @@
     flex: none;
     padding: 0 11px;
     height: 34px;
-    border-radius: 99px;
-    color: #c1c1c5;
+    border-radius: var(--radius-control);
+    color: var(--color-muted);
     font-size: 13px;
     gap: 7px;
-    background: #ffffff07;
-    border: 1px solid var(--rule);
+    background: var(--color-surface);
+    border: 1px solid var(--color-line);
 }
 .statuses span {
     font-size: 12px;
@@ -274,11 +258,11 @@
 .outline[aria-expanded="true"],
 .manage button:hover,
 .more:hover {
-    background: #ffffff12;
+    background: var(--color-tint);
 }
 .statuses button[aria-pressed="true"] {
-    background: #f2f2f2;
-    color: #111;
+    background: var(--color-action);
+    color: var(--color-on-action);
     font-weight: 600;
 }
 .sort {
@@ -298,8 +282,8 @@
     pointer-events: none;
 }
 .page option {
-    background: #19191b;
-    color: white;
+    background: var(--color-surface);
+    color: var(--color-ink);
 }
 .switcher {
     padding: 3px;
@@ -312,11 +296,11 @@
     width: 32px;
     height: 30px;
     border-radius: 5px;
-    color: #a6a6ab;
+    color: var(--color-muted);
 }
 .switcher button[aria-pressed="true"] {
-    background: #ffffff18;
-    color: #fff;
+    background: var(--color-tint);
+    color: var(--color-ink);
 }
 .filters {
     gap: 10px;
@@ -325,23 +309,23 @@
     font-size: 13px;
 }
 .filters select {
-    background: #19191b;
+    background: var(--color-surface);
 }
 .filters label {
     gap: 7px;
     cursor: pointer;
     padding: 7px;
-    accent-color: var(--gold);
+    accent-color: var(--color-action);
 }
 .results {
     margin: -6px 0 22px;
     gap: 17px;
     font-size: 13px;
-    color: var(--muted);
+    color: var(--color-muted);
 }
 .results button {
     gap: 5px;
-    color: #ddd;
+    color: var(--color-ink);
 }
 .grid {
     display: grid;
@@ -355,14 +339,14 @@
     aspect-ratio: 1;
     overflow: hidden;
     border-radius: 8px;
-    background: #19191b;
+    background: var(--color-surface);
     box-shadow: 0 5px 16px #0004;
 }
 .sleeve:after {
     content: "";
     position: absolute;
     inset: 0;
-    border: 1px solid #ffffff14;
+    border: 1px solid var(--color-line);
     border-radius: inherit;
 }
 .sleeve .art {
@@ -426,7 +410,7 @@
 }
 .identity > :last-child {
     font-size: 13px;
-    color: var(--muted);
+    color: var(--color-muted);
 }
 .identity a:hover {
     text-decoration: underline;
@@ -439,7 +423,7 @@
 .history article > span,
 .history time {
     font-size: 13px;
-    color: var(--muted);
+    color: var(--color-muted);
     gap: 6px;
     white-space: nowrap;
 }
@@ -449,26 +433,26 @@
 .state[data-status="loved"] > svg,
 .manage button[aria-pressed="true"],
 .state[data-status="listening"] > svg {
-    color: var(--gold);
+    color: var(--color-action);
 }
 .score {
     gap: 4px;
     font-weight: 550;
-    color: #ebebec;
+    color: var(--color-ink);
     justify-self: end;
 }
 .list .item,
 .labels {
     grid-template-columns: 52px minmax(0, 1fr) 68px 130px 70px 145px 32px;
     gap: 18px;
-    border-bottom: 1px solid var(--rule);
+    border-bottom: 1px solid var(--color-line);
     padding: 11px 0;
 }
 .list .date {
     text-align: right;
 }
 .labels {
-    color: var(--muted);
+    color: var(--color-muted);
     font-size: 11px;
     letter-spacing: 0.065em;
     text-transform: uppercase;
@@ -495,14 +479,14 @@
     grid-template-columns: 56px minmax(0, 1fr) 175px 85px;
     gap: 15px;
     padding: 14px 0;
-    border-bottom: 1px solid var(--rule);
+    border-bottom: 1px solid var(--color-line);
 }
 .history time {
     text-align: right;
 }
 .history > p {
     margin-top: 32px;
-    color: var(--muted);
+    color: var(--color-muted);
 }
 .empty {
     display: grid;
@@ -510,11 +494,11 @@
     justify-items: center;
     text-align: center;
     padding: 80px 10px;
-    color: var(--muted);
+    color: var(--color-muted);
 }
 .empty h2 {
     font-size: 24px;
-    color: #fff;
+    color: var(--color-ink);
     font-weight: 600;
     letter-spacing: -0.035em;
     margin: 4px 0 0;
@@ -544,7 +528,7 @@
 }
 .manage h3 {
     font-size: 12px;
-    color: var(--muted);
+    color: var(--color-muted);
     margin: 8px 0;
     text-transform: uppercase;
     letter-spacing: 0.075em;
@@ -558,7 +542,7 @@
 }
 .manage hr {
     border: 0;
-    border-bottom: 1px solid var(--rule);
+    border-bottom: 1px solid var(--color-line);
     margin: 10px 0;
 }
 .manage button > :nth-child(2) {
@@ -569,11 +553,11 @@
     bottom: 32px;
     left: 50%;
     transform: translateX(-50%);
-    background: #f2f2f2;
-    border-radius: 30px;
-    color: #111;
+    background: var(--color-action);
+    border-radius: var(--radius-control);
+    color: var(--color-on-action);
     font-weight: 550;
-    box-shadow: 0 4px 20px #0006;
+    box-shadow: 0 4px 20px #30221a26;
     gap: 7px;
     padding: 10px 18px;
     font-size: 14px;
@@ -645,7 +629,7 @@
         border: 0;
     }
     .heading nav {
-        border-bottom: 1px solid var(--rule);
+        border-bottom: 1px solid var(--color-line);
         width: 100%;
     }
     .heading button {
@@ -839,11 +823,11 @@
 }
 .heroActions button + button {
     font-size: 14px;
-    color: var(--muted);
+    color: var(--color-muted);
 }
 .heroActions button:hover,
 .heroActions button[aria-pressed="true"] {
-    color: white;
+    color: var(--color-ink);
 }
 .heading nav {
     flex-wrap: wrap;
@@ -874,9 +858,9 @@
     margin-top: 18px;
 }
 .editDate input {
-    color-scheme: dark;
+    color-scheme: light;
     padding: 10px;
-    border: 1px solid #fff3;
+    border: 1px solid var(--color-edge);
     border-radius: 8px;
     width: 100%;
 }
@@ -884,7 +868,7 @@
 .artists p,
 .insights p {
     font-size: 14px;
-    color: var(--muted);
+    color: var(--color-muted);
     line-height: 1.55;
 }
 .editDate div,
@@ -899,20 +883,20 @@
     gap: 10px;
 }
 .formats button {
-    border: 1px solid var(--rule);
+    border: 1px solid var(--color-line);
     padding: 9px 15px;
     border-radius: 9px;
-    color: #ccc;
+    color: var(--color-muted);
     font-size: 14px;
 }
 .formats strong {
     margin-left: 7px;
-    color: white;
+    color: var(--color-ink);
 }
 .formats button[aria-pressed="true"],
 .formats button:hover {
-    background: #ffffff16;
-    border-color: #ffffff55;
+    background: var(--color-tint);
+    border-color: var(--color-edge);
 }
 .archTitle,
 .artists h2,
@@ -928,7 +912,7 @@
 }
 .artists small {
     display: block;
-    color: var(--muted);
+    color: var(--color-muted);
     margin-top: 5px;
 }
 .artists img {
@@ -946,9 +930,9 @@
 }
 .insights section {
     padding: 24px;
-    border: 1px solid var(--rule);
+    border: 1px solid var(--color-line);
     border-radius: 16px;
-    background: #ffffff03;
+    background: var(--color-surface);
 }
 .insights h2 {
     margin-top: 0;
@@ -958,7 +942,7 @@
     margin-top: 14px;
 }
 .insights b {
-    color: #eee;
+    color: var(--color-ink);
     margin-left: auto;
 }
 .insights .sleeve {
@@ -975,11 +959,11 @@
     flex: 1;
     text-align: center;
     font-size: 13px;
-    color: var(--muted);
+    color: var(--color-muted);
 }
 .histogram span {
     display: block;
-    background: var(--gold);
+    background: var(--color-action);
     border-radius: 4px 4px 0 0;
     margin: 6px 0;
 }

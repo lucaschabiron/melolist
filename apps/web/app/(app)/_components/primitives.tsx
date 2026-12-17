@@ -150,8 +150,10 @@ export function Icon({
 export function StatusGlyph({
     kind,
     size = 14,
+    filled = true,
 }: {
     kind: StatusId;
+    filled?: boolean;
     size?: number;
 }) {
     const p = {
@@ -194,7 +196,7 @@ export function StatusGlyph({
                     <circle cx="12" cy="12" r="9" fill="currentColor" />
                     <path
                         d="M8 12.5 L11 15 L16 9.5"
-                        stroke="#0D0D0D"
+                        stroke="var(--color-on-action)"
                         strokeWidth="1.8"
                         strokeLinecap="round"
                         strokeLinejoin="round"
@@ -207,7 +209,9 @@ export function StatusGlyph({
                 <svg {...p}>
                     <path
                         d="M12 20.5s-7.5-4.6-7.5-10.3a4.2 4.2 0 0 1 7.5-2.6 4.2 4.2 0 0 1 7.5 2.6c0 5.7-7.5 10.3-7.5 10.3z"
-                        fill="currentColor"
+                        stroke="currentColor"
+                        strokeWidth="1.7"
+                        fill={filled ? "currentColor" : "none"}
                     />
                 </svg>
             );
@@ -247,7 +251,7 @@ export function RatingHistogram({
             {buckets.map((b, i) => (
                 <div
                     key={i}
-                    className="bg-paper opacity-85 rounded-[0.5px] flex-1 min-w-0.5"
+                    className="bg-ink opacity-85 rounded-[0.5px] flex-1 min-w-0.5"
                     style={{
                         height: `${Math.max(4, (b / max) * 100)}%`,
                     }}
@@ -277,24 +281,11 @@ export function coverPalette(seed: string): [string, string, string] {
     return COVER_PALETTES[Math.abs(hash) % COVER_PALETTES.length]!;
 }
 
-const AVATAR_PALETTES: Array<[string, string]> = [
-    ["#2a140a", "#6b3a1e"],
-    ["#0a1a2a", "#1e4a6b"],
-    ["#2a0a2a", "#5b1e5b"],
-    ["#14281a", "#2e5b3a"],
-    ["#1a1408", "#3a2e14"],
-    ["#14141a", "#2e2e4a"],
-    ["#0a1a0a", "#1e3a1e"],
-    ["#241106", "#5b3a1e"],
+const avatarColors = [
+    "var(--color-action)",
+    "var(--color-ink)",
+    "var(--color-love)",
 ];
-
-function avatarPalette(seed: string): [string, string] {
-    let hash = 0;
-    for (let i = 0; i < seed.length; i++) {
-        hash = (hash * 31 + seed.charCodeAt(i)) | 0;
-    }
-    return AVATAR_PALETTES[Math.abs(hash) % AVATAR_PALETTES.length]!;
-}
 
 function initialsFor(name: string | null | undefined) {
     if (!name) return "·";
@@ -316,7 +307,9 @@ export function Avatar({
     size?: number;
     className?: string;
 }) {
-    const [a, b] = avatarPalette(seed);
+    const colorIndex =
+        Array.from(seed).reduce((sum, char) => sum + char.charCodeAt(0), 0) %
+        avatarColors.length;
     if (imageUrl) {
         return (
             // eslint-disable-next-line @next/next/no-img-element
@@ -332,11 +325,11 @@ export function Avatar({
     }
     return (
         <div
-            className={`rounded-full flex items-center justify-center shrink-0 text-paper font-medium ${className}`}
+            className={`rounded-full flex items-center justify-center shrink-0 text-on-action font-medium ${className}`}
             style={{
                 width: size,
                 height: size,
-                background: `linear-gradient(135deg, ${a}, ${b})`,
+                background: avatarColors[colorIndex],
                 fontSize: Math.round(size * 0.4),
                 letterSpacing: "0.02em",
             }}

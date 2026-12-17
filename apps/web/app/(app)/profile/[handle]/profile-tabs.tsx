@@ -98,7 +98,7 @@ export function AlbumListTab({
                         {standalone ? "Library" : "Albums"}
                     </Heading>
                     <span
-                        className="text-caption text-steel"
+                        className="text-caption text-muted"
                         style={{ fontVariantNumeric: "tabular-nums" }}
                     >
                         {visible.length} of {items.length}
@@ -111,7 +111,7 @@ export function AlbumListTab({
                             setStatusFilter(e.target.value as StatusId | "all")
                         }
                         aria-label="Album status"
-                        className="min-w-0 rounded-sm border-[0.5px] border-(--hairline) bg-surface px-3 py-2 text-caption text-paper outline-none"
+                        className="min-w-0 rounded-sm border-[0.5px] border-(--hairline) bg-surface px-3 py-2 text-caption text-ink outline-none"
                     >
                         {STATUS_FILTERS.map((f) => (
                             <option key={f.id} value={f.id}>
@@ -125,7 +125,7 @@ export function AlbumListTab({
                             setSort(e.target.value as AlbumSortKey)
                         }
                         aria-label="Album sort"
-                        className="min-w-0 rounded-sm border-[0.5px] border-(--hairline) bg-surface px-3 py-2 text-caption text-paper outline-none"
+                        className="min-w-0 rounded-sm border-[0.5px] border-(--hairline) bg-surface px-3 py-2 text-caption text-ink outline-none"
                     >
                         <option value="recent">Most recent</option>
                         <option value="rating">Highest rated</option>
@@ -142,9 +142,11 @@ export function AlbumListTab({
                                 onClick={() => setStatusFilter(f.id)}
                                 className="shrink-0 bg-transparent border-0 cursor-pointer text-caption font-medium pb-0.5 transition-colors duration-120"
                                 style={{
-                                    color: active ? "#F7F7F7" : "#6B6B6B",
+                                    color: active
+                                        ? "var(--color-action)"
+                                        : "var(--color-muted)",
                                     borderBottom: active
-                                        ? "1px solid #F7F7F7"
+                                        ? "1px solid var(--color-action)"
                                         : "1px solid transparent",
                                 }}
                             >
@@ -158,7 +160,7 @@ export function AlbumListTab({
                         onChange={(e) =>
                             setSort(e.target.value as AlbumSortKey)
                         }
-                        className="bg-transparent text-caption text-paper outline-none cursor-pointer"
+                        className="bg-transparent text-caption text-ink outline-none cursor-pointer"
                     >
                         <option value="recent">Most recent</option>
                         <option value="rating">Highest rated</option>
@@ -173,7 +175,7 @@ export function AlbumListTab({
                 style={{ fontVariantNumeric: "tabular-nums" }}
             >
                 <div
-                    className="hidden md:grid md:grid-cols-[44px_minmax(0,1fr)_64px_80px_28px_100px] items-center gap-4 px-5 py-2.5 text-micro font-medium uppercase text-steel border-b-[0.5px] border-(--hairline)"
+                    className="hidden md:grid md:grid-cols-[44px_minmax(0,1fr)_64px_80px_28px_100px] items-center gap-4 px-5 py-2.5 text-micro font-medium uppercase text-muted border-b-[0.5px] border-(--hairline)"
                     style={{ letterSpacing: "0.08em" }}
                 >
                     <div></div>
@@ -186,56 +188,56 @@ export function AlbumListTab({
                 {visible.map((album) => (
                     <div
                         key={album.id}
-                        className="grid grid-cols-[44px_minmax(0,1fr)_48px] md:grid-cols-[44px_minmax(0,1fr)_64px_80px_28px_100px] items-center gap-3 md:gap-4 px-3 md:px-5 py-3 border-b-[0.5px] border-(--hairline) last:border-b-0 hover:bg-paper/3 transition-colors duration-120"
+                        className="grid grid-cols-[44px_minmax(0,1fr)_48px] md:grid-cols-[44px_minmax(0,1fr)_64px_80px_28px_100px] items-center gap-3 md:gap-4 px-3 md:px-5 py-3 border-b-[0.5px] border-(--hairline) last:border-b-0 hover:bg-ink/3 transition-colors duration-120"
                     >
                         <LibraryCover item={album} />
                         <div className="min-w-0">
                             {album.releaseGroup.mbid ? (
                                 <Link
                                     href={`/release-groups/${album.releaseGroup.mbid}`}
-                                    className="block truncate text-body font-medium text-paper no-underline hover:underline"
+                                    className="block truncate text-body font-medium text-ink no-underline hover:underline"
                                 >
                                     {album.releaseGroup.title}
                                 </Link>
                             ) : (
-                                <div className="truncate text-body font-medium text-paper">
+                                <div className="truncate text-body font-medium text-ink">
                                     {album.releaseGroup.title}
                                 </div>
                             )}
                             {album.releaseGroup.artistMbid ? (
                                 <Link
                                     href={`/artists/${album.releaseGroup.artistMbid}`}
-                                    className="block truncate text-caption text-steel no-underline hover:text-paper hover:underline"
+                                    className="block truncate text-caption text-muted no-underline hover:text-ink hover:underline"
                                 >
                                     {album.releaseGroup.primaryArtistCredit}
                                 </Link>
                             ) : (
-                                <div className="truncate text-caption text-steel">
+                                <div className="truncate text-caption text-muted">
                                     {album.releaseGroup.primaryArtistCredit}
                                 </div>
                             )}
                         </div>
-                        <div className="hidden md:block text-right text-caption text-steel">
+                        <div className="hidden md:block text-right text-caption text-muted">
                             {album.releaseGroup.year ?? "--"}
                         </div>
-                        <div className="text-right text-caption text-paper">
+                        <div className="text-right text-caption text-ink">
                             {album.rating !== null
                                 ? album.rating.toFixed(1)
                                 : "--"}
                         </div>
-                        <div className="hidden md:flex justify-center text-paper">
+                        <div className="hidden md:flex justify-center text-ink">
                             <StatusGlyph
                                 kind={album.favorite ? "loved" : "listened"}
                                 size={13}
                             />
                         </div>
-                        <div className="hidden md:block text-right text-caption text-steel truncate">
+                        <div className="hidden md:block text-right text-caption text-muted truncate">
                             {new Date(album.updatedAt).toLocaleDateString()}
                         </div>
                     </div>
                 ))}
                 {visible.length === 0 && (
-                    <div className="px-4 py-8 text-center text-caption text-steel">
+                    <div className="px-4 py-8 text-center text-caption text-muted">
                         {"No albums" +
                             (items.length ? " with this status." : " yet.")}
                     </div>
@@ -276,7 +278,7 @@ export function TrackListTab({ items }: { items: ProfileTrackItem[] }) {
                         Top tracks
                     </h2>
                     <span
-                        className="text-caption text-steel"
+                        className="text-caption text-muted"
                         style={{ fontVariantNumeric: "tabular-nums" }}
                     >
                         Showing {visible.length} of {items.length}
@@ -291,9 +293,11 @@ export function TrackListTab({ items }: { items: ProfileTrackItem[] }) {
                                 onClick={() => setView(v.id)}
                                 className="shrink-0 bg-transparent border-0 cursor-pointer text-caption font-medium pb-0.5 transition-colors duration-120"
                                 style={{
-                                    color: active ? "#F7F7F7" : "#6B6B6B",
+                                    color: active
+                                        ? "var(--color-action)"
+                                        : "var(--color-muted)",
                                     borderBottom: active
-                                        ? "1px solid #F7F7F7"
+                                        ? "1px solid var(--color-action)"
                                         : "1px solid transparent",
                                 }}
                             >
@@ -309,7 +313,7 @@ export function TrackListTab({ items }: { items: ProfileTrackItem[] }) {
                 style={{ fontVariantNumeric: "tabular-nums" }}
             >
                 <div
-                    className="hidden md:grid md:grid-cols-[32px_minmax(0,2fr)_minmax(0,1.5fr)_64px_56px_56px] items-center gap-4 px-5 py-2.5 text-micro font-medium uppercase text-steel border-b-[0.5px] border-(--hairline)"
+                    className="hidden md:grid md:grid-cols-[32px_minmax(0,2fr)_minmax(0,1.5fr)_64px_56px_56px] items-center gap-4 px-5 py-2.5 text-micro font-medium uppercase text-muted border-b-[0.5px] border-(--hairline)"
                     style={{ letterSpacing: "0.08em" }}
                 >
                     <div className="text-right">#</div>
@@ -322,38 +326,38 @@ export function TrackListTab({ items }: { items: ProfileTrackItem[] }) {
                 {visible.map((track, index) => (
                     <div
                         key={track.id}
-                        className="grid grid-cols-[32px_minmax(0,1fr)_48px] md:grid-cols-[32px_minmax(0,2fr)_minmax(0,1.5fr)_64px_56px_56px] items-center gap-3 md:gap-4 px-3 md:px-5 py-3 border-b-[0.5px] border-(--hairline) last:border-b-0 hover:bg-paper/3 transition-colors duration-120"
+                        className="grid grid-cols-[32px_minmax(0,1fr)_48px] md:grid-cols-[32px_minmax(0,2fr)_minmax(0,1.5fr)_64px_56px_56px] items-center gap-3 md:gap-4 px-3 md:px-5 py-3 border-b-[0.5px] border-(--hairline) last:border-b-0 hover:bg-ink/3 transition-colors duration-120"
                     >
-                        <div className="text-right text-caption text-steel">
+                        <div className="text-right text-caption text-muted">
                             {index + 1}
                         </div>
                         <div className="min-w-0">
                             <Link
                                 href={`/tracks/${track.recordingMbid}`}
-                                className="block truncate text-body font-medium text-paper no-underline hover:underline"
+                                className="block truncate text-body font-medium text-ink no-underline hover:underline"
                             >
                                 {track.title}
                             </Link>
-                            <div className="truncate text-caption text-steel">
+                            <div className="truncate text-caption text-muted">
                                 {track.releaseGroup.primaryArtistCredit}
                             </div>
                         </div>
-                        <div className="hidden md:block min-w-0 truncate text-caption text-steel">
+                        <div className="hidden md:block min-w-0 truncate text-caption text-muted">
                             {track.releaseGroup.title}
                         </div>
-                        <div className="hidden md:block text-right text-caption text-steel">
+                        <div className="hidden md:block text-right text-caption text-muted">
                             {track.releaseGroup.year ?? "--"}
                         </div>
-                        <div className="hidden md:block text-right text-caption text-steel">
+                        <div className="hidden md:block text-right text-caption text-muted">
                             {formatDuration(track.lengthMs)}
                         </div>
-                        <div className="text-right text-caption text-paper">
+                        <div className="text-right text-caption text-ink">
                             {track.rating.toFixed(1)}
                         </div>
                     </div>
                 ))}
                 {visible.length === 0 && (
-                    <div className="px-4 py-8 text-center text-caption text-steel">
+                    <div className="px-4 py-8 text-center text-caption text-muted">
                         No rated tracks yet.
                     </div>
                 )}
@@ -372,7 +376,7 @@ function StatCard({
     return (
         <section className="rounded-md border-[0.5px] border-(--hairline) bg-surface p-5 md:p-6">
             <h3
-                className="text-micro font-medium uppercase text-steel mb-4"
+                className="text-micro font-medium uppercase text-muted mb-4"
                 style={{ letterSpacing: "0.08em" }}
             >
                 {title}
@@ -390,15 +394,15 @@ function HorizontalBars({ items }: { items: ProfileSummary["topArtists"] }) {
                 const pct = (count / max) * 100;
                 return (
                     <div key={i} className="flex items-center gap-3">
-                        <div className="w-28 md:w-32 truncate text-caption text-paper">
+                        <div className="w-28 md:w-32 truncate text-caption text-ink">
                             {label}
                         </div>
                         <div
                             className="flex-1 h-2 rounded-full overflow-hidden"
-                            style={{ background: "rgba(247,247,247,0.06)" }}
+                            style={{ background: "var(--color-tint)" }}
                         >
                             <div
-                                className="h-full bg-paper"
+                                className="h-full bg-ink"
                                 style={{
                                     width: `${pct}%`,
                                     opacity: 0.5 + (pct / 100) * 0.5,
@@ -406,7 +410,7 @@ function HorizontalBars({ items }: { items: ProfileSummary["topArtists"] }) {
                             />
                         </div>
                         <div
-                            className="w-14 text-right text-caption text-steel"
+                            className="w-14 text-right text-caption text-muted"
                             style={{ fontVariantNumeric: "tabular-nums" }}
                         >
                             {count}
@@ -420,7 +424,7 @@ function HorizontalBars({ items }: { items: ProfileSummary["topArtists"] }) {
 
 function RatingHistogramFull({ ratings }: { ratings: number[] }) {
     const max = Math.max(...ratings);
-    if (!max) return <p className="text-caption text-steel">No ratings yet.</p>;
+    if (!max) return <p className="text-caption text-muted">No ratings yet.</p>;
     return (
         <div>
             <div className="flex items-end gap-1 h-32">
@@ -430,7 +434,7 @@ function RatingHistogramFull({ ratings }: { ratings: number[] }) {
                         <div
                             key={i}
                             title={`${i / 2} / 10 · ${v}`}
-                            className="flex-1 bg-paper rounded-[1px]"
+                            className="flex-1 bg-ink rounded-[1px]"
                             style={{
                                 height: `${v ? Math.max(4, pct) : 0}%`,
                                 opacity: 0.45 + (pct / 100) * 0.55,
@@ -440,7 +444,7 @@ function RatingHistogramFull({ ratings }: { ratings: number[] }) {
                 })}
             </div>
             <div
-                className="mt-2 flex justify-between text-micro text-steel"
+                className="mt-2 flex justify-between text-micro text-muted"
                 style={{ fontVariantNumeric: "tabular-nums" }}
             >
                 <span>0</span>
@@ -485,7 +489,7 @@ function StatusBreakdownDonut({ counts }: { counts: Record<string, number> }) {
                     cx="74"
                     cy="74"
                     r={radius}
-                    stroke="rgba(247,247,247,0.05)"
+                    stroke="var(--color-line)"
                     strokeWidth="14"
                     fill="none"
                 />
@@ -500,7 +504,7 @@ function StatusBreakdownDonut({ counts }: { counts: Record<string, number> }) {
                             cx="74"
                             cy="74"
                             r={radius}
-                            stroke="#F7F7F7"
+                            stroke="var(--color-action)"
                             strokeOpacity={opacityFor(seg.id)}
                             strokeWidth="14"
                             fill="none"
@@ -514,7 +518,7 @@ function StatusBreakdownDonut({ counts }: { counts: Record<string, number> }) {
                     x="74"
                     y="78"
                     textAnchor="middle"
-                    fill="#F7F7F7"
+                    fill="var(--color-action)"
                     fontSize="22"
                     fontWeight="500"
                     style={{ fontVariantNumeric: "tabular-nums" }}
@@ -529,14 +533,14 @@ function StatusBreakdownDonut({ counts }: { counts: Record<string, number> }) {
                         className="flex items-center gap-2.5 text-caption"
                     >
                         <span
-                            className="text-paper"
+                            className="text-ink"
                             style={{ opacity: opacityFor(seg.id) }}
                         >
                             <StatusGlyph kind={seg.id} size={12} />
                         </span>
-                        <span className="text-steel">{seg.label}</span>
+                        <span className="text-muted">{seg.label}</span>
                         <span
-                            className="text-paper ml-auto"
+                            className="text-ink ml-auto"
                             style={{ fontVariantNumeric: "tabular-nums" }}
                         >
                             {seg.count}
@@ -551,7 +555,7 @@ function StatusBreakdownDonut({ counts }: { counts: Record<string, number> }) {
 export function StatsTab({ summary }: { summary: ProfileSummary | null }) {
     if (!summary || !summary.libraryItems) {
         return (
-            <p className="mt-10 text-caption text-steel">
+            <p className="mt-10 text-caption text-muted">
                 {summary
                     ? "Stats will appear once there are albums in this library."
                     : "Stats are unavailable right now."}
@@ -697,7 +701,11 @@ export function ReviewsTab({
 
     const [deleting, setDeleting] = useState<ProfileReviewItem | null>(null);
     return (
-        <div className="mt-10 flex flex-col gap-8">
+        <div
+            className={
+                standalone ? "flex flex-col gap-2" : "mt-10 flex flex-col gap-8"
+            }
+        >
             {deleting && (
                 <RemovalDialog
                     kind="reviews"
@@ -713,19 +721,29 @@ export function ReviewsTab({
                     }}
                 />
             )}
-            <header className="flex flex-col gap-4 md:flex-row md:items-baseline md:justify-between md:gap-6">
+            <header
+                className={
+                    standalone
+                        ? "index-band page-heading flex flex-col gap-5"
+                        : "flex flex-col gap-4 md:flex-row md:items-baseline md:justify-between md:gap-6"
+                }
+            >
                 <div className="flex items-baseline gap-4">
                     <Heading
                         className={
-                            standalone
-                                ? "text-4xl font-medium tracking-tight"
-                                : "text-h3 font-medium"
+                            standalone ? "index-title" : "text-h3 font-medium"
                         }
                     >
-                        Reviews
+                        {standalone ? (
+                            <>
+                                Your <em>reviews</em>
+                            </>
+                        ) : (
+                            "Reviews"
+                        )}
                     </Heading>
                     <span
-                        className="text-caption text-steel"
+                        className="text-caption text-muted"
                         style={{ fontVariantNumeric: "tabular-nums" }}
                     >
                         {sorted.length}
@@ -740,9 +758,11 @@ export function ReviewsTab({
                                 onClick={() => setSort(s.id)}
                                 className="shrink-0 bg-transparent border-0 cursor-pointer text-caption font-medium pb-0.5 transition-colors duration-120"
                                 style={{
-                                    color: active ? "#F7F7F7" : "#6B6B6B",
+                                    color: active
+                                        ? "var(--color-action)"
+                                        : "var(--color-muted)",
                                     borderBottom: active
-                                        ? "1px solid #F7F7F7"
+                                        ? "1px solid var(--color-action)"
                                         : "1px solid transparent",
                                 }}
                             >
@@ -755,7 +775,7 @@ export function ReviewsTab({
 
             <div className="flex flex-col gap-6">
                 {error && (
-                    <p role="alert" className="text-caption text-paper">
+                    <p role="alert" className="text-caption text-ink">
                         {error}
                     </p>
                 )}
@@ -779,17 +799,17 @@ export function ReviewsTab({
                                         {review.releaseGroup.mbid ? (
                                             <Link
                                                 href={`/release-groups/${review.releaseGroup.mbid}`}
-                                                className="block truncate text-body font-medium text-paper no-underline hover:underline"
+                                                className="block truncate text-body font-medium text-ink no-underline hover:underline"
                                             >
                                                 {review.releaseGroup.title}
                                             </Link>
                                         ) : (
-                                            <div className="truncate text-body font-medium text-paper">
+                                            <div className="truncate text-body font-medium text-ink">
                                                 {review.releaseGroup.title}
                                             </div>
                                         )}
                                         <div
-                                            className="truncate text-caption text-steel"
+                                            className="truncate text-caption text-muted"
                                             style={{
                                                 fontVariantNumeric:
                                                     "tabular-nums",
@@ -798,7 +818,7 @@ export function ReviewsTab({
                                             {review.releaseGroup.artistMbid ? (
                                                 <Link
                                                     href={`/artists/${review.releaseGroup.artistMbid}`}
-                                                    className="text-steel no-underline hover:text-paper hover:underline"
+                                                    className="text-muted no-underline hover:text-ink hover:underline"
                                                 >
                                                     {
                                                         review.releaseGroup
@@ -815,7 +835,7 @@ export function ReviewsTab({
                                         </div>
                                     </div>
                                     <div
-                                        className="shrink-0 text-caption text-steel"
+                                        className="shrink-0 text-caption text-muted"
                                         style={{
                                             fontVariantNumeric: "tabular-nums",
                                         }}
@@ -827,7 +847,7 @@ export function ReviewsTab({
                                 </div>
                                 <div className="mt-3 flex items-center gap-3">
                                     <span
-                                        className="text-caption font-medium text-paper"
+                                        className="text-caption font-medium text-ink"
                                         style={{
                                             fontVariantNumeric: "tabular-nums",
                                         }}
@@ -840,7 +860,7 @@ export function ReviewsTab({
                                                 onClick={() =>
                                                     startEdit(review)
                                                 }
-                                                className="bg-transparent border-0 p-0 text-steel cursor-pointer hover:text-paper"
+                                                className="bg-transparent border-0 p-0 text-muted cursor-pointer hover:text-ink"
                                             >
                                                 Edit
                                             </button>
@@ -849,7 +869,7 @@ export function ReviewsTab({
                                                     !savingId &&
                                                     setDeleting(review)
                                                 }
-                                                className="bg-transparent border-0 p-0 text-steel cursor-pointer hover:text-paper"
+                                                className="bg-transparent border-0 p-0 text-muted cursor-pointer hover:text-ink"
                                             >
                                                 Delete
                                             </button>
@@ -869,9 +889,9 @@ export function ReviewsTab({
                                         }
                                         type="text"
                                         inputMode="decimal"
-                                        className="w-24 rounded-sm border-[0.5px] border-(--hairline) bg-ink px-3 py-2 text-caption text-paper outline-none"
+                                        className="w-24 rounded-sm border border-edge bg-canvas px-3 py-2 text-caption text-ink"
                                     />
-                                    <span className="text-caption text-steel">
+                                    <span className="text-caption text-muted">
                                         /10
                                     </span>
                                 </div>
@@ -882,7 +902,7 @@ export function ReviewsTab({
                                     onChange={(event) =>
                                         setDraftBody(event.target.value)
                                     }
-                                    className="w-full rounded-sm border-0 bg-ink p-3 font-serif text-[16px] text-paper outline-none"
+                                    className="w-full rounded-sm border border-edge bg-canvas p-3 text-[16px] text-ink"
                                     style={{ lineHeight: 1.6 }}
                                 />
                                 <input
@@ -892,14 +912,14 @@ export function ReviewsTab({
                                         setDraftTags(event.target.value)
                                     }
                                     placeholder="Tags"
-                                    className="w-full rounded-sm border-0 bg-ink px-3 py-2 text-caption text-paper outline-none"
+                                    className="w-full rounded-sm border border-edge bg-canvas px-3 py-2 text-caption text-ink"
                                 />
                                 <div className="flex justify-end gap-2">
                                     <button
                                         onClick={() => setEditingId(null)}
-                                        className="px-4 py-2 rounded-sm bg-transparent text-caption text-paper cursor-pointer"
+                                        className="px-4 py-2 rounded-sm bg-transparent text-caption text-ink cursor-pointer"
                                         style={{
-                                            border: "0.5px solid rgba(107,107,107,0.5)",
+                                            border: "0.5px solid var(--color-edge)",
                                         }}
                                     >
                                         Cancel
@@ -907,7 +927,7 @@ export function ReviewsTab({
                                     <button
                                         onClick={() => saveEdit(review)}
                                         disabled={savingId === review.id}
-                                        className="px-4 py-2 rounded-sm bg-paper border-0 text-caption font-medium text-ink cursor-pointer disabled:opacity-50"
+                                        className="px-4 py-2 rounded-sm bg-action border-0 text-caption font-medium text-on-action cursor-pointer disabled:opacity-50"
                                     >
                                         {savingId === review.id
                                             ? "Saving..."
@@ -919,7 +939,7 @@ export function ReviewsTab({
                             <>
                                 {review.body.trim() && (
                                     <p
-                                        className="mt-4 font-serif text-[16px] text-paper whitespace-pre-line break-words"
+                                        className="mt-4 text-[16px] text-ink whitespace-pre-line break-words"
                                         style={{ lineHeight: 1.6 }}
                                     >
                                         {review.body}
@@ -930,9 +950,10 @@ export function ReviewsTab({
                                         {review.tags.map((tag) => (
                                             <span
                                                 key={tag}
-                                                className="inline-block max-w-full break-words px-2.5 py-1 text-[12px] rounded-sm text-paper"
+                                                className="inline-block max-w-full break-words px-2.5 py-1 text-[12px] rounded-sm text-ink"
                                                 style={{
-                                                    background: "#262626",
+                                                    background:
+                                                        "var(--color-tint)",
                                                 }}
                                             >
                                                 {tag}
@@ -945,7 +966,7 @@ export function ReviewsTab({
                     </article>
                 ))}
                 {sorted.length === 0 && (
-                    <div className="rounded-md border-[0.5px] border-(--hairline) bg-surface px-4 py-8 text-caption text-steel text-center">
+                    <div className="rounded-md border-[0.5px] border-(--hairline) bg-surface px-4 py-8 text-caption text-muted text-center">
                         No reviews yet.
                     </div>
                 )}

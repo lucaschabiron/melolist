@@ -179,7 +179,13 @@ function ReviewText({ review }: { review: Review }) {
     );
 }
 
-function Reviews({ id }: { id: string }) {
+function Reviews({
+    id,
+    onScores,
+}: {
+    id: string;
+    onScores: (scores: Community["scores"]) => void;
+}) {
     const [sort, setSort] = useState("newest");
     const [offset, setOffset] = useState(0);
     const [data, setData] = useState<Community | null>(null);
@@ -190,13 +196,16 @@ function Reviews({ id }: { id: string }) {
         setError(false);
         void getCommunity(id, sort, offset, ctl.signal)
             .then((result) => {
-                if (!ctl.signal.aborted) setData(result);
+                if (!ctl.signal.aborted) {
+                    setData(result);
+                    onScores(result.scores);
+                }
             })
             .catch(() => {
                 if (!ctl.signal.aborted) setError(true);
             });
         return () => ctl.abort();
-    }, [id, sort, offset, retry]);
+    }, [id, sort, offset, retry, onScores]);
     return (
         <section className={css.reviews}>
             <div className={css.sectionHead}>
@@ -369,6 +378,7 @@ export default function AlbumView({
     >(null);
     const [action, setAction] = useState<Action>("menu");
     const [preset, setPreset] = useState<number | null>(null);
+    const [scores, setScores] = useState<Community["scores"] | null>(null);
     const [selected, setSelected] = useState<Review | null>(null);
     const [message, setMessage] = useState("");
     function manage(next: Action) {
@@ -407,26 +417,13 @@ export default function AlbumView({
     const review = state?.mainReview ?? null;
     const score = item?.rating ?? null;
     const credit = album.primaryArtistCredit || artist?.name;
-    const artistLabel = (
-        <>
-            {artist?.imageUrl && (
-                <Avatar
-                    imageUrl={artist.imageUrl}
-                    name={artist.name}
-                    seed={artist.name}
-                    size={30}
-                />
-            )}
-            {credit}
-        </>
-    );
     function commit(fields: LibraryUpdate) {
         setMessage("");
         void save(fields).catch(() => {});
     }
     return (
         <main className={css.page}>
-            <header className={css.hero}>
+            <header className={css.hero + " index-band"}>
                 <Artwork album={album} />
                 <div className={css.identity}>
                     <div className={css.meta}>
@@ -451,11 +448,10 @@ export default function AlbumView({
                             className={css.artist}
                             href={`/artists/${artist.musicbrainzId}`}
                         >
-                            {artistLabel}
-                            <Icon name="chev-right" size={16} />
+                            {credit}
                         </Link>
                     ) : (
-                        <div className={css.artist}>{artistLabel}</div>
+                        <div className={css.artist}>{credit}</div>
                     )}
                     <div className={css.actions}>
                         <button
@@ -493,7 +489,55 @@ export default function AlbumView({
                             <Icon name="edit" size={15} />
                             {review ? "New review" : "Write review"}
                         </button>
-                        <Share />
+                        <button
+                            type="button"
+                            className={css.shortcut}
+                            aria-label="Favorite"
+                            title="Favorite"
+                            disabled={disabled || !!item?.archived}
+                            aria-pressed={!!item?.favorite}
+                            onClick={() =>
+                                commit({ favorite: !item?.favorite })
+                            }
+                        >
+                            <StatusGlyph
+                                kind="loved"
+                                filled={!!item?.favorite}
+                                size={19}
+                            />
+                        </button>
+                        <button
+                            type="button"
+                            className={css.shortcut}
+                            aria-label="Log a listen"
+                            title="Log a listen"
+                            disabled={disabled || !!item?.archived}
+                            onClick={() => manage("listen")}
+                        >
+                            <Glyph name="headphones" size={21} />
+                        </button>
+                    </div>
+                    <div className={css.ratings}>
+                        <button
+                            disabled={disabled || !!item?.archived}
+                            onClick={() => {
+                                setPreset(null);
+                                setModal("score");
+                            }}
+                        >
+                            Your rating{" "}
+                            <strong>{score?.toFixed(1) ?? "—"}</strong>
+                        </button>
+                        {scores && scores.count > 0 && (
+                            <span>
+                                Community{" "}
+                                <strong>{scores.average?.toFixed(1)}</strong>
+                                <small>
+                                    {scores.count}{" "}
+                                    {scores.count === 1 ? "rating" : "ratings"}
+                                </small>
+                            </span>
+                        )}
                     </div>
                 </div>
             </header>
@@ -556,16 +600,6 @@ export default function AlbumView({
                         <div className={css.quick}>
                             <button
                                 disabled={disabled || !!item?.archived}
-                                aria-pressed={!!item?.favorite}
-                                onClick={() =>
-                                    commit({ favorite: !item?.favorite })
-                                }
-                            >
-                                <StatusGlyph kind="loved" size={17} />
-                                Favorite
-                            </button>
-                            <button
-                                disabled={disabled || !!item?.archived}
                                 aria-pressed={!!item?.wanted}
                                 onClick={() =>
                                     commit({ wanted: !item?.wanted })
@@ -589,15 +623,8 @@ export default function AlbumView({
                                 <Icon name="plus" size={16} />
                                 Add to list
                             </button>
+                            <Share />
                         </div>
-                        <button
-                            className={css.logButton}
-                            disabled={disabled || !!item?.archived}
-                            onClick={() => manage("listen")}
-                        >
-                            <Glyph name="headphones" />
-                            Log a listen
-                        </button>
                         {item?.listenedAt && (
                             <p className={css.listened}>
                                 <Link href="/library?view=diary">
@@ -655,7 +682,7 @@ export default function AlbumView({
                     </a>
                 </aside>
             </div>
-            <Reviews id={mbid} />
+            <Reviews id={mbid} onScores={setScores} />
             {artist?.musicbrainzId && <More artist={artist} id={mbid} />}
             {modal === "library" && (
                 <AlbumActions

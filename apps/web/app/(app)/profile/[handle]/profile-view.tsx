@@ -137,19 +137,8 @@ const TABS = [
 type TabId = (typeof TABS)[number]["id"];
 
 function IdentityBar({ profile }: { profile: ProfileData }) {
-    const artwork = profile.pinnedReleaseGroups[0];
     return (
-        <section className={css.identity}>
-            {artwork?.coverArtUrl && (
-                <div aria-hidden className={css.haze}>
-                    <CoverArt
-                        src={artwork.coverArtUrl}
-                        title={artwork.title}
-                        seed={artwork.mbid}
-                        className="w-full h-full"
-                    />
-                </div>
-            )}
+        <section className={css.identity + " index-band"}>
             <div className={css.photo}>
                 <Avatar
                     imageUrl={profile.imageUrl}
@@ -217,17 +206,17 @@ function ActivityItem({
                 radius={5}
             />
             <div className="min-w-0 flex-1">
-                <div className="text-[14px] text-[#aaaab3]">
+                <div className="text-[14px] text-muted">
                     <span>{ACTIVITY_VERB[entry.kind]}</span>{" "}
                     {albumHref ? (
                         <Link
                             href={albumHref}
-                            className="text-paper font-medium no-underline hover:underline"
+                            className="text-ink font-medium no-underline hover:underline"
                         >
                             {entry.target}
                         </Link>
                     ) : (
-                        <span className="text-paper font-medium">
+                        <span className="text-ink font-medium">
                             {entry.target}
                         </span>
                     )}{" "}
@@ -235,7 +224,7 @@ function ActivityItem({
                     {artistHref ? (
                         <Link
                             href={artistHref}
-                            className="text-[#aaaab3] no-underline hover:text-paper hover:underline"
+                            className="text-muted no-underline hover:text-ink hover:underline"
                         >
                             {entry.artist}
                         </Link>
@@ -246,7 +235,7 @@ function ActivityItem({
                         <>
                             {" · "}
                             <span
-                                className="text-paper"
+                                className="text-ink"
                                 style={{
                                     fontVariantNumeric: "tabular-nums",
                                 }}
@@ -258,7 +247,7 @@ function ActivityItem({
                 </div>
                 {entry.snippet && (
                     <p
-                        className="mt-2 font-serif text-[15px] text-paper max-w-170"
+                        className="mt-2 text-[15px] text-ink max-w-170"
                         style={{ lineHeight: 1.5 }}
                     >
                         {entry.snippet}
@@ -266,7 +255,7 @@ function ActivityItem({
                 )}
             </div>
             <div
-                className="shrink-0 text-micro text-[#aaaab3] pt-1"
+                className="shrink-0 text-micro text-muted pt-1"
                 style={{ fontVariantNumeric: "tabular-nums" }}
             >
                 {entry.date}
@@ -276,7 +265,7 @@ function ActivityItem({
                     onClick={onDelete}
                     aria-label={"Manage activity for " + entry.target}
                     title="Manage activity"
-                    className="shrink-0 mt-0.5 bg-transparent border-0 text-[#aaaab3] cursor-pointer p-1 transition-colors duration-120 hover:text-paper"
+                    className="shrink-0 mt-0.5 bg-transparent border-0 text-muted cursor-pointer p-1 transition-colors duration-120 hover:text-ink"
                 >
                     <span aria-hidden="true" className="block min-w-7 min-h-7">
                         •••
@@ -336,7 +325,7 @@ function LatestActivity({
                     ))}
                 </div>
             ) : (
-                <div className="rounded-md border-[0.5px] border-(--hairline) bg-surface px-4 py-8 text-caption text-[#aaaab3] text-center">
+                <div className="rounded-md border-[0.5px] border-(--hairline) bg-surface px-4 py-8 text-caption text-muted text-center">
                     No activity yet.
                 </div>
             )}
@@ -356,7 +345,7 @@ function PrivateProfile({ profile }: { profile: ProfileData }) {
                         size={112}
                     />
                     <h1
-                        className="mt-6 text-[32px] sm:text-h1 font-medium text-paper"
+                        className="mt-6 text-[32px] sm:text-h1 font-medium text-ink"
                         style={{
                             letterSpacing: "-0.02em",
                             lineHeight: 1.05,
@@ -364,9 +353,7 @@ function PrivateProfile({ profile }: { profile: ProfileData }) {
                     >
                         {profile.handle}
                     </h1>
-                    <p className="mt-3 text-body text-[#aaaab3]">
-                        Private profile
-                    </p>
+                    <p className="mt-3 text-body text-muted">Private profile</p>
                     <p role="status">
                         {profile.requested
                             ? "Request sent. You’ll see their music once they accept."

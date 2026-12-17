@@ -103,7 +103,7 @@ function ProfileMenu({
                 aria-label="Open profile menu"
                 aria-expanded={open}
                 onClick={() => setOpen((v) => !v)}
-                className="flex h-9 w-9 items-center justify-center rounded-full border-[0.5px] border-(--hairline) bg-transparent transition-colors duration-120 hover:border-paper/30"
+                className="flex h-9 w-9 items-center justify-center rounded-full border-[0.5px] border-(--hairline) bg-transparent transition-colors duration-120 hover:border-ink/30"
             >
                 <Avatar
                     imageUrl={user.image ?? null}
@@ -116,7 +116,7 @@ function ProfileMenu({
             {requests > 0 && (
                 <span
                     aria-label="Pending follow requests"
-                    className="absolute top-0 right-0 pointer-events-none rounded-full border-2 border-ink bg-[#f4c47d] size-3"
+                    className="absolute top-0 right-0 pointer-events-none rounded-full border-2 border-canvas bg-action size-3"
                 />
             )}
             {inbox && user.username && (
@@ -132,7 +132,7 @@ function ProfileMenu({
                     className="absolute right-0 z-50 mt-2 min-w-50 rounded-md border-[0.5px] border-(--hairline) bg-surface p-1.5 shadow-[0_16px_42px_rgba(0,0,0,0.3)]"
                 >
                     <div className="px-3 py-2 border-b-[0.5px] border-(--hairline) mb-1">
-                        <div className="truncate text-caption font-medium text-paper">
+                        <div className="truncate text-caption font-medium text-ink">
                             {publicHandle}
                         </div>
                     </div>
@@ -140,7 +140,7 @@ function ProfileMenu({
                         <button
                             type="button"
                             role="menuitem"
-                            className="w-full flex items-center justify-between gap-2 rounded-sm px-3 py-2 text-caption text-[#f4c47d] hover:bg-paper/5 cursor-pointer"
+                            className="w-full flex items-center justify-between gap-2 rounded-sm px-3 py-2 text-caption text-action hover:bg-ink/5 cursor-pointer"
                             onClick={() => {
                                 setOpen(false);
                                 setInbox(true);
@@ -168,7 +168,7 @@ function ProfileMenu({
                             setOpen(false);
                             void onSignOut();
                         }}
-                        className="mt-0.5 flex w-full items-center gap-2.5 rounded-sm px-3 py-2 text-caption font-medium text-steel transition-colors duration-120 hover:bg-paper/4 hover:text-paper"
+                        className="mt-0.5 flex w-full items-center gap-2.5 rounded-sm px-3 py-2 text-caption font-medium text-muted transition-colors duration-120 hover:bg-ink/4 hover:text-ink"
                     >
                         <Icon name="logout" size={14} stroke={1.5} />
                         <span>Log out</span>
@@ -195,7 +195,7 @@ function MenuItem({
             href={href}
             role="menuitem"
             onClick={onSelect}
-            className="flex items-center gap-2.5 rounded-sm px-3 py-2 text-caption font-medium text-steel no-underline transition-colors duration-120 hover:bg-paper/4 hover:text-paper"
+            className="flex items-center gap-2.5 rounded-sm px-3 py-2 text-caption font-medium text-muted no-underline transition-colors duration-120 hover:bg-ink/4 hover:text-ink"
         >
             <Icon name={icon} size={14} stroke={1.5} />
             <span>{label}</span>
@@ -223,10 +223,11 @@ export function Header() {
                 <Link
                     key={`${variant}-${link.href}`}
                     href={link.href}
-                    className={`shrink-0 text-caption transition-colors duration-120 ${
+                    aria-current={active ? "page" : undefined}
+                    className={`shrink-0 text-[15px] py-2 border-b-2 transition-colors duration-120 ${
                         active
-                            ? "text-paper font-medium"
-                            : "text-steel hover:text-paper"
+                            ? "text-ink font-semibold border-action"
+                            : "text-muted font-medium hover:text-ink border-transparent"
                     }`}
                 >
                     {link.label}
@@ -236,10 +237,10 @@ export function Header() {
 
     return (
         <header className="border-b-[0.5px] border-(--hairline)">
-            <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3 md:py-4">
-                <div className="flex items-center gap-4 md:gap-8">
+            <div className="max-w-[1184px] mx-auto px-4 sm:px-6 lg:px-8 pt-3 md:py-4">
+                <div className="flex items-center gap-4 md:gap-12">
                     <Link href="/" aria-label="Home" className="shrink-0">
-                        <BrandLogo width={120} />
+                        <BrandLogo width={130} className="w-28 md:w-[130px]" />
                     </Link>
                     <nav className="hidden md:flex md:gap-6 md:flex-1">
                         {renderLinks("desktop")}
@@ -256,14 +257,14 @@ export function Header() {
                         ) : (
                             <button
                                 onClick={() => router.replace("/login")}
-                                className="shrink-0 text-caption text-steel hover:text-paper transition-colors duration-120"
+                                className="shrink-0 text-caption text-muted hover:text-ink transition-colors duration-120"
                             >
                                 Sign in
                             </button>
                         )}
                     </div>
                 </div>
-                <nav className="md:hidden flex items-center gap-4 mt-3 -mx-4 px-4 overflow-x-auto h-scroll">
+                <nav className="md:hidden flex items-center gap-6 mt-1 -mx-4 px-4 overflow-x-auto h-scroll">
                     {renderLinks("mobile")}
                 </nav>
             </div>

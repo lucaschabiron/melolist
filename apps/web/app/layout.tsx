@@ -7,6 +7,13 @@ const geistSans = localFont({
     variable: "--font-geist-sans",
 });
 
+const instrument = localFont({
+    src: "./fonts/InstrumentSerif-Italic.ttf",
+    style: "italic",
+    weight: "400",
+    variable: "--display-serif",
+});
+
 export const metadata: Metadata = {
     metadataBase: new URL("https://melolist.com"),
     // Distinct URLs keep Chrome from reusing a cached bitmap after a theme change.
@@ -38,7 +45,9 @@ export default function RootLayout({
 }>) {
     return (
         <html lang="en">
-            <body className={geistSans.variable}>{children}</body>
+            <body className={`${geistSans.variable} ${instrument.variable}`}>
+                {children}
+            </body>
         </html>
     );
 }

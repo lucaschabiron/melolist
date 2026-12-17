@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import { useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import css from "./welcome.module.css";
 
 // Small, local Cover Art Archive previews. The public page never reads a member's activity.
@@ -11,77 +11,66 @@ const records = [
         title: "In Rainbows",
         artist: "Radiohead",
         year: 2007,
-        light: "#ef692f",
     },
     {
         slug: "blonde",
         title: "Blonde",
         artist: "Frank Ocean",
         year: 2016,
-        light: "#94ad83",
     },
     {
         slug: "currents",
         title: "Currents",
         artist: "Tame Impala",
         year: 2015,
-        light: "#a277d3",
     },
     {
         slug: "the-new-abnormal",
         title: "The New Abnormal",
         artist: "The Strokes",
         year: 2020,
-        light: "#37a8c9",
     },
     {
         slug: "in-utero",
         title: "In Utero",
         artist: "Nirvana",
         year: 1993,
-        light: "#dbad65",
     },
     {
         slug: "discovery",
         title: "Discovery",
         artist: "Daft Punk",
         year: 2001,
-        light: "#748aca",
     },
     {
         slug: "the-slow-rush",
         title: "The Slow Rush",
         artist: "Tame Impala",
         year: 2020,
-        light: "#f55e31",
     },
     {
         slug: "abbey-road",
         title: "Abbey Road",
         artist: "The Beatles",
         year: 1969,
-        light: "#61bdbc",
     },
     {
         slug: "brat",
         title: "BRAT",
         artist: "Charli xcx",
         year: 2024,
-        light: "#9fbc49",
     },
     {
         slug: "wish-you-were-here",
         title: "Wish You Were Here",
         artist: "Pink Floyd",
         year: 1975,
-        light: "#a191bb",
     },
     {
         slug: "velvet-underground",
         title: "The Velvet Underground & Nico",
         artist: "The Velvet Underground",
         year: 1967,
-        light: "#ffda62",
     },
 ];
 type Album = (typeof records)[number];
@@ -257,11 +246,7 @@ export function RecordShelf({ children }: { children: ReactNode }) {
     }
     return (
         <>
-            <section
-                className={css.showcase}
-                aria-label="Discover MeloList"
-                style={{ "--light": album.light } as CSSProperties}
-            >
+            <section className={css.showcase} aria-label="Discover MeloList">
                 <div className={css.hero}>
                     {children}
                     <div className={css.player}>

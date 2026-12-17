@@ -345,7 +345,10 @@ export function AlbumActions({
                                     )
                                 }
                             >
-                                <StatusGlyph kind="loved" />
+                                <StatusGlyph
+                                    kind="loved"
+                                    filled={!!item?.favorite}
+                                />
                                 Favorite
                                 {item?.favorite && <Icon name="check" />}
                             </button>

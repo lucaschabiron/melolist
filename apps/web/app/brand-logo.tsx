@@ -1,5 +1,5 @@
 import Image from "next/image";
-import accord from "../public/logo-lockup.svg";
+import accord from "../public/logo-wordmark.svg";
 
 // Import the asset so Next gives each revision its own cache key.
 export function BrandLogo({

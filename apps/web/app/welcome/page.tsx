@@ -1,16 +1,9 @@
 import type { Metadata } from "next";
-import localFont from "next/font/local";
+
 import { BrandLogo } from "../brand-logo";
 import Link from "next/link";
 import { RecordShelf } from "./record-shelf";
 import css from "./welcome.module.css";
-
-const serif = localFont({
-    src: "../fonts/InstrumentSerif-Italic.ttf",
-    style: "italic",
-    weight: "400",
-    variable: "--display-serif",
-});
 
 // Anonymous requests to / are rewritten here. Do not cache that URL over a signed-in feed.
 export const dynamic = "force-dynamic";
@@ -45,7 +38,7 @@ function Join() {
 
 export default function Welcome() {
     return (
-        <div className={css.page + " " + serif.variable} id="top">
+        <div className={css.page} id="top">
             <header className={css.top}>
                 <BrandLogo width={143} />
                 <nav aria-label="Main">

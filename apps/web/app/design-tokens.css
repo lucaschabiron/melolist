@@ -1,0 +1,41 @@
+/* Liner Notes · Index / Safran. Color roles shared by utilities and CSS modules. */
+@theme static {
+    --color-canvas: #fffbeb;
+    --color-surface: #fffdf6;
+    --color-saffron: #ffe198;
+    --color-ink: #30221a;
+    --color-muted: #65533d;
+    --color-action: #8a3816;
+    --color-action-hover: #68280f;
+    --color-on-action: #fff9e2;
+    --color-love: #b22043;
+    --color-danger: #97172f;
+    --color-line: #d9c8a9;
+    --color-edge: #907451;
+    --color-tint: #fff0c8;
+    --color-track: #d9b872;
+
+    --radius-cover: 2px;
+    --radius-control: 6px;
+    --text-display: 56px;
+    --text-h1: 40px;
+    --text-h2: 28px;
+    --text-h3: 20px;
+    --text-body: 15px;
+    --text-caption: 13px;
+    --text-micro: 11px;
+
+    --spacing-1: 4px;
+    --spacing-2: 8px;
+    --spacing-3: 12px;
+    --spacing-4: 16px;
+    --spacing-6: 24px;
+    --spacing-8: 32px;
+    --spacing-12: 48px;
+
+    --radius-sm: 4px;
+    --radius-md: 8px;
+    --radius-lg: 12px;
+
+    --ease-out: cubic-bezier(0.2, 0.6, 0.2, 1);
+}

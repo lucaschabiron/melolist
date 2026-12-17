@@ -82,14 +82,14 @@ export default async function TrackPage({ params }: TrackPageProps) {
     return (
         <main className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 pb-24">
             <section className="pt-12 md:pt-18">
-                <div className="text-caption text-steel">Track</div>
+                <div className="text-caption text-muted">Track</div>
                 <h1
-                    className="mt-2 text-[32px] sm:text-h1 font-medium text-paper"
+                    className="mt-2 text-[32px] sm:text-h1 font-medium text-ink"
                     style={{ letterSpacing: "-0.02em", lineHeight: 1.05 }}
                 >
                     {data.recording.title}
                 </h1>
-                <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-caption text-steel">
+                <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-caption text-muted">
                     <span>{data.recording.primaryArtistCredit}</span>
                     <span aria-hidden="true">·</span>
                     <span>{formatDuration(data.recording.lengthMs)}</span>
@@ -105,7 +105,7 @@ export default async function TrackPage({ params }: TrackPageProps) {
                         Appears on
                     </h2>
                     <span
-                        className="text-caption text-steel"
+                        className="text-caption text-muted"
                         style={{ fontVariantNumeric: "tabular-nums" }}
                     >
                         {data.appearances.length}
@@ -142,23 +142,23 @@ export default async function TrackPage({ params }: TrackPageProps) {
                                 {appearance.releaseGroup.mbid ? (
                                     <Link
                                         href={`/release-groups/${appearance.releaseGroup.mbid}`}
-                                        className="block truncate text-body font-medium text-paper no-underline hover:underline"
+                                        className="block truncate text-body font-medium text-ink no-underline hover:underline"
                                     >
                                         {appearance.releaseGroup.title}
                                     </Link>
                                 ) : (
-                                    <div className="truncate text-body font-medium text-paper">
+                                    <div className="truncate text-body font-medium text-ink">
                                         {appearance.releaseGroup.title}
                                     </div>
                                 )}
-                                <div className="truncate text-caption text-steel">
+                                <div className="truncate text-caption text-muted">
                                     {
                                         appearance.releaseGroup
                                             .primaryArtistCredit
                                     }
                                 </div>
                             </div>
-                            <div className="hidden md:block min-w-0 text-caption text-steel">
+                            <div className="hidden md:block min-w-0 text-caption text-muted">
                                 <div className="truncate">
                                     {appearance.release.title}
                                 </div>
@@ -169,7 +169,7 @@ export default async function TrackPage({ params }: TrackPageProps) {
                                 </div>
                             </div>
                             <div
-                                className="text-right text-caption text-steel"
+                                className="text-right text-caption text-muted"
                                 style={{ fontVariantNumeric: "tabular-nums" }}
                             >
                                 {yearOf(appearance.release.releaseDate)}

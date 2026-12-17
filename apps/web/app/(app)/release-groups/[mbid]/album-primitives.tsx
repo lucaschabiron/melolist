@@ -135,10 +135,6 @@ export function Artwork({ album }: { album: Album }) {
     }
     return (
         <>
-            {url && (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img className={css.glow} alt="" src={url} />
-            )}
             <button
                 className={css.art}
                 type="button"
@@ -214,7 +210,8 @@ export function Share() {
                     <Glyph name="check" />
                 ) : (
                     <Glyph name="share" />
-                )}
+                )}{" "}
+                Copy link
             </button>
             {state === "copied" && (
                 <span role="status" className={css.copied}>
@@ -310,7 +307,7 @@ function DiaryChoice({
                         width: 18,
                         height: 18,
                         margin: 0,
-                        accentColor: "#f3c27b",
+                        accentColor: "var(--color-action)",
                     }}
                 />
                 Also log a listen in my diary
@@ -524,7 +521,7 @@ export function ReviewEditor({
                 {labels.length > 12 && <p role="alert">Use up to 12 tags.</p>}
                 {!review && <DiaryChoice date={date} change={setDate} />}
                 <p>
-                    Your review follows your profile privacy settings. Saving it
+                    Your review follows your profile privacy settings. Saving it{" "}
                     {review && "isMain" in review && !review.isMain
                         ? "keeps your current album rating."
                         : "also updates your album rating."}

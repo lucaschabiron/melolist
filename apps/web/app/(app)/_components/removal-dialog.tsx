@@ -138,7 +138,7 @@ export function RemovalDialog({
                             <button
                                 disabled={busy}
                                 className={css.quiet}
-                                style={{ color: "#ffa6a1" }}
+                                style={{ color: "var(--color-danger)" }}
                                 onClick={() => setDeleting(true)}
                             >
                                 Delete…

@@ -2,9 +2,6 @@
     max-width: 1200px;
     margin: auto;
     padding: 0 32px;
-    --gold: #f4c47d;
-    --rule: #ffffff1a;
-    --muted: #a9a9b2;
 }
 .page button,
 .action {
@@ -19,26 +16,10 @@
     padding: 52px 0 42px;
     isolation: isolate;
 }
-.haze {
-    position: absolute;
-    inset: 0 -32px -45px;
-    z-index: -1;
-    overflow: hidden;
-    pointer-events: none;
-    mask-image: radial-gradient(ellipse 48% 80% at 48% 26%, black, transparent);
-}
-.haze > * {
-    object-fit: cover;
-    filter: blur(76px) saturate(1.7);
-    opacity: 0.28;
-    transform: scale(1.15);
-}
 .photo {
     border-radius: 50%;
-    box-shadow:
-        0 0 0 4px #101014,
-        0 0 0 5px #fff3,
-        0 6px 45px #0005;
+
+    outline: 3px solid var(--color-canvas);
 }
 .details {
     overflow-wrap: anywhere;
@@ -62,11 +43,11 @@
     gap: 7px 15px;
     flex-wrap: wrap;
     font-size: 13px;
-    color: #c4c4ca;
+    color: var(--color-muted);
 }
 .meta b {
     font-weight: 550;
-    color: var(--gold);
+    color: var(--color-action);
 }
 .details h1 {
     font-size: clamp(38px, 4.7vw, 62px);
@@ -76,7 +57,7 @@
     margin: 7px 0;
 }
 .details p {
-    color: #e1e1e4;
+    color: var(--color-ink);
     font-size: 16px;
     white-space: pre-line;
     line-height: 1.5;
@@ -95,16 +76,16 @@
     padding: 0 20px;
     justify-content: center;
     min-width: 122px;
-    border-radius: 22px;
+    border-radius: var(--radius-control);
     font-size: 14px;
     font-weight: 600;
-    background: #ffffff0b;
-    border: 1px solid #ffffff36;
-    color: #fff;
+    background: var(--color-tint);
+    border: 1px solid var(--color-edge);
+    color: var(--color-ink);
 }
 .action[data-primary="true"] {
-    background: var(--gold);
-    color: #171410;
+    background: var(--color-action);
+    color: var(--color-on-action);
     border-color: transparent;
 }
 .action:disabled {
@@ -113,7 +94,7 @@
 }
 .action:hover {
     filter: brightness(1.1);
-    border-color: #fffa;
+    border-color: var(--color-edge);
 }
 .remove {
     display: none;
@@ -131,34 +112,34 @@
 }
 .counts button {
     font-size: 14px;
-    color: #bcbcc4;
+    color: var(--color-muted);
     padding: 5px 0;
 }
 .counts b {
     font-weight: 650;
-    color: white;
+    color: var(--color-ink);
     margin-right: 2px;
 }
 .counts button:hover,
 .heading a:hover,
 .heading button:hover,
 .members button:hover {
-    color: var(--gold);
+    color: var(--color-action);
 }
 .links p[role="alert"] {
-    color: #ffb4a1;
+    color: var(--color-action);
     font-size: 13px;
 }
 .tabs {
     gap: 30px;
-    border-bottom: 1px solid var(--rule);
+    border-bottom: 1px solid var(--color-line);
     overflow: auto;
     scrollbar-width: none;
     scroll-margin-top: 78px;
 }
 .tabs button {
     position: relative;
-    color: var(--muted);
+    color: var(--color-muted);
     font-size: 15px;
     font-weight: 550;
     white-space: nowrap;
@@ -166,7 +147,7 @@
 }
 .tabs button:hover,
 .tabs button[aria-pressed="true"] {
-    color: white;
+    color: var(--color-ink);
 }
 .tabs button[aria-pressed="true"]:after {
     content: "";
@@ -175,7 +156,7 @@
     left: 0;
     right: 0;
     height: 2px;
-    background: var(--gold);
+    background: var(--color-action);
 }
 .heading {
     justify-content: space-between;
@@ -193,7 +174,7 @@
 .heading span {
     font-size: 13px;
     gap: 5px;
-    color: var(--muted);
+    color: var(--color-muted);
 }
 .favorites {
     margin-top: 32px;
@@ -234,7 +215,7 @@
 }
 .copy small,
 .numbers small {
-    color: var(--muted);
+    color: var(--color-muted);
     font-size: 13px;
     margin-top: 2px;
 }
@@ -248,13 +229,13 @@
 .invitation {
     gap: 12px;
     font-size: 15px;
-    color: #ccc;
+    color: var(--color-muted);
     padding: 24px;
-    border: 1px dashed #ffffff36;
+    border: 1px dashed var(--color-edge);
     border-radius: 10px;
 }
 .invitation:hover {
-    background: #ffffff08;
+    background: var(--color-surface);
 }
 .columns {
     display: grid;
@@ -271,7 +252,7 @@
 }
 .review {
     padding: 18px 0;
-    border-top: 1px solid var(--rule);
+    border-top: 1px solid var(--color-line);
 }
 .review button,
 .members a {
@@ -281,17 +262,18 @@
 }
 .review button:hover strong,
 .compare a:hover strong {
-    color: var(--gold);
+    color: var(--color-action);
 }
 .review b,
 .compare b:last-child {
-    color: var(--gold);
+    color: var(--color-action);
 }
 .review p {
-    font-family: var(--font-serif);
-    font-size: 18px;
-    line-height: 1.5;
-    color: #e1dfdc;
+    font:
+        italic 400 24px/1.26 var(--display-serif),
+        Georgia,
+        serif;
+    color: var(--color-ink);
     display: -webkit-box;
     -webkit-line-clamp: 3;
     -webkit-box-orient: vertical;
@@ -302,7 +284,7 @@
 .numbers {
     display: flex;
     gap: 10px;
-    border-top: 1px solid var(--rule);
+    border-top: 1px solid var(--color-line);
     padding-top: 16px;
 }
 .numbers div {
@@ -324,7 +306,7 @@
 }
 .compare a {
     padding: 10px 0;
-    border-top: 1px solid var(--rule);
+    border-top: 1px solid var(--color-line);
 }
 .compare b {
     font-size: 15px;
@@ -336,7 +318,7 @@
 }
 .labels {
     font-size: 12px;
-    color: var(--muted);
+    color: var(--color-muted);
     padding-bottom: 8px;
 }
 .labels span {
@@ -348,7 +330,7 @@
     grid-column: span 2;
 }
 .activity {
-    border-top: 1px solid var(--rule);
+    border-top: 1px solid var(--color-line);
 }
 .activity article {
     align-items: center;
@@ -356,10 +338,10 @@
 }
 .modal {
     margin: auto;
-    color: white;
+    color: var(--color-ink);
     width: min(440px, 92vw);
-    background: #19191c;
-    border: 1px solid #ffffff24;
+    background: var(--color-surface);
+    border: 1px solid var(--color-edge);
     border-radius: 18px;
     max-height: 80dvh;
     overscroll-behavior: contain;
@@ -371,8 +353,8 @@
 .modal header {
     position: sticky;
     top: 0;
-    background: #19191c;
-    border-bottom: 1px solid var(--rule);
+    background: var(--color-surface);
+    border-bottom: 1px solid var(--color-line);
     padding: 16px 21px;
     justify-content: space-between;
     z-index: 1;
@@ -388,12 +370,12 @@
     border-radius: 9px;
 }
 .members a:hover {
-    background: #ffffff0b;
+    background: var(--color-tint);
 }
 .members p {
     padding: 28px 8px;
     text-align: center;
-    color: #bbb;
+    color: var(--color-muted);
     font-size: 14px;
 }
 .members .action {
@@ -430,9 +412,6 @@
         grid-template-columns: auto minmax(0, 1fr);
         padding: 30px 0 20px;
         gap: 20px 16px;
-    }
-    .haze {
-        inset: 0 -17px -32px;
     }
     .photo > * {
         width: 70px !important;
@@ -558,7 +537,7 @@
     overflow-wrap: anywhere;
 }
 .locked [role="status"] {
-    color: #ceced4;
+    color: var(--color-muted);
     max-width: 34ch;
     font-size: 15px;
     margin: 22px auto;
@@ -579,27 +558,24 @@
 .share {
     height: 40px;
     padding: 0 12px;
-    border: 1px solid #ffffff36;
-    border-radius: 22px;
+    border: 1px solid var(--color-edge);
+    border-radius: var(--radius-control);
     font-size: 13px;
 }
 .requests {
     font-size: 14px;
-    color: var(--gold);
+    color: var(--color-action);
     font-weight: 550;
     padding: 4px 0;
 }
 .requests b {
-    background: #f4c47d;
-    color: #181411;
+    background: var(--color-action);
+    color: var(--color-on-action);
     padding: 1px 7px;
-    border-radius: 20px;
+    border-radius: var(--radius-control);
     font-size: 12px;
 }
 .modal {
-    --rule: #ffffff1a;
-    --muted: #a9a9b2;
-    --gold: #f4c47d;
 }
 .modal button {
     cursor: pointer;
@@ -616,13 +592,13 @@
     font-size: 13px;
     font-weight: 550;
     padding: 8px 12px;
-    background: #ffffff10;
-    border-radius: 20px;
-    color: #ddd;
+    background: var(--color-tint);
+    border-radius: var(--radius-control);
+    color: var(--color-ink);
 }
 .manage button:not(:only-child):first-child {
-    color: #191610;
-    background: var(--gold);
+    color: var(--color-on-action);
+    background: var(--color-action);
 }
 .manage button:disabled {
     opacity: 0.55;
@@ -630,11 +606,11 @@
 .manage button:hover,
 .share:hover {
     filter: brightness(1.15);
-    border-color: #fffa;
+    border-color: var(--color-edge);
 }
 .notice {
     font-size: 13px;
-    color: var(--gold);
+    color: var(--color-action);
     padding: 10px;
     overflow-wrap: anywhere;
 }
@@ -642,7 +618,7 @@
     .member:has(.manage) {
         display: block;
         padding: 7px 0 12px;
-        border-bottom: 1px solid var(--rule);
+        border-bottom: 1px solid var(--color-line);
     }
     .manage {
         padding: 0 10px 0 62px;

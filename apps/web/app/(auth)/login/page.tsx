@@ -111,7 +111,7 @@ export default function LoginPage() {
     };
 
     return (
-        <div className="min-h-screen flex items-center justify-center bg-ink p-6">
+        <div className="min-h-screen flex items-center justify-center bg-canvas p-6">
             <div className="w-full max-w-[400px]">
                 <div className="mb-12 flex justify-center">
                     <Link
@@ -124,10 +124,10 @@ export default function LoginPage() {
                 </div>
 
                 <form onSubmit={handleSubmit} noValidate>
-                    <h1 className="text-h3 font-medium text-paper mb-2 tracking-[-0.01em]">
+                    <h1 className="text-h3 font-medium text-ink mb-2 tracking-[-0.01em]">
                         Sign in
                     </h1>
-                    <p className="text-caption text-steel mb-8 leading-[1.4]">
+                    <p className="text-caption text-muted mb-8 leading-[1.4]">
                         Your music, catalogued.
                     </p>
 
@@ -165,14 +165,14 @@ export default function LoginPage() {
                     <div className="flex justify-end -mt-2 mb-6">
                         <Link
                             href="/forgot-password"
-                            className="text-caption text-[#cfced4] hover:text-white"
+                            className="text-caption text-muted hover:text-ink"
                         >
                             Forgot password?
                         </Link>
                     </div>
 
                     {errors.form && (
-                        <div className="text-micro text-paper/60 mb-3">
+                        <div className="text-micro text-muted mb-3">
                             {errors.form}
                         </div>
                     )}
@@ -182,14 +182,14 @@ export default function LoginPage() {
                                 type="button"
                                 onClick={handleResendVerification}
                                 disabled={resending}
-                                className="text-micro text-paper hover:opacity-70 transition-opacity duration-[120ms] disabled:opacity-40"
+                                className="text-micro text-ink hover:opacity-70 transition-opacity duration-[120ms] disabled:opacity-40"
                             >
                                 {resending
                                     ? "Sending again…"
                                     : "Resend verification email"}
                             </button>
                             {resendMessage && (
-                                <div className="text-micro text-paper/60 mt-2">
+                                <div className="text-micro text-muted mt-2">
                                     {resendMessage}
                                 </div>
                             )}
@@ -199,22 +199,22 @@ export default function LoginPage() {
                     <button
                         type="submit"
                         disabled={loading}
-                        className="w-full bg-paper text-ink rounded-sm text-body font-medium py-3 transition-opacity duration-[120ms] hover:opacity-[0.92] active:opacity-[0.85] disabled:opacity-40 disabled:cursor-default tracking-[-0.01em]"
+                        className="w-full bg-action text-on-action rounded-control text-body font-medium py-3 transition-opacity duration-[120ms] hover:opacity-[0.92] active:opacity-[0.85] disabled:opacity-40 disabled:cursor-default tracking-[-0.01em]"
                     >
                         {loading ? "Signing in…" : "Sign in"}
                     </button>
 
                     <div className="flex items-center gap-3 my-6">
                         <hr className="flex-1 h-px border-0 bg-[var(--hairline)]" />
-                        <span className="text-caption text-steel">or</span>
+                        <span className="text-caption text-muted">or</span>
                         <hr className="flex-1 h-px border-0 bg-[var(--hairline)]" />
                     </div>
 
-                    <div className="text-center text-caption text-steel">
+                    <div className="text-center text-caption text-muted">
                         No account?{" "}
                         <Link
                             href="/signup"
-                            className="text-paper hover:opacity-70 transition-opacity duration-[120ms]"
+                            className="text-ink hover:opacity-70 transition-opacity duration-[120ms]"
                         >
                             Create one
                         </Link>
@@ -248,7 +248,7 @@ function Field({
         <div className="flex flex-col gap-1 mb-4">
             <label
                 htmlFor={id}
-                className="text-caption text-steel font-medium tracking-[0.01em]"
+                className="text-caption text-muted font-medium tracking-[0.01em]"
             >
                 {label}
             </label>
@@ -259,14 +259,12 @@ function Field({
                 placeholder={placeholder}
                 value={value}
                 onChange={(e) => onChange(e.target.value)}
-                className={`w-full bg-surface rounded-sm text-paper text-body px-3 py-[11px] outline-none transition-colors duration-[120ms] border-[0.5px] ${
-                    error
-                        ? "border-paper/50"
-                        : "border-[var(--hairline)] focus:border-paper/35"
-                } placeholder:text-steel/60`}
+                className={`w-full bg-surface rounded-sm text-ink text-body px-3 py-[11px] transition-colors duration-[120ms] border-[0.5px] ${
+                    error ? "border-danger" : "border-edge focus:border-action"
+                } placeholder:text-muted`}
             />
             {error && (
-                <div className="text-micro text-paper/60 mt-[2px]">{error}</div>
+                <div className="text-caption text-danger mt-[2px]">{error}</div>
             )}
         </div>
     );

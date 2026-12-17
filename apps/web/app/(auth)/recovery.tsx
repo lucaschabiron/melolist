@@ -5,7 +5,7 @@ import { useState } from "react";
 import { authClient } from "../lib/auth-client";
 
 const input =
-    "w-full mt-2 p-3 rounded-xl border border-white/20 bg-white/5 focus:outline-2 focus:outline-[#edc080]";
+    "w-full mt-2 p-3 rounded-control border border-edge bg-surface focus:outline-2 focus:outline-action";
 export default function Recovery({ reset = false }: { reset?: boolean }) {
     const [busy, setBusy] = useState(false),
         [done, setDone] = useState(false),
@@ -75,7 +75,7 @@ export default function Recovery({ reset = false }: { reset?: boolean }) {
                 </h1>
                 <p
                     role="status"
-                    className="text-[#bebec5] mt-3 mb-7 leading-relaxed"
+                    className="text-muted mt-3 mb-7 leading-relaxed"
                 >
                     {invalid
                         ? "This link has expired or has already been used. Request a new link to continue."
@@ -129,13 +129,13 @@ export default function Recovery({ reset = false }: { reset?: boolean }) {
                             </label>
                         )}
                         {error && (
-                            <p role="alert" className="text-[#ffaba4]">
+                            <p role="alert" className="text-danger">
                                 {error}
                             </p>
                         )}
                         <button
                             disabled={busy}
-                            className="cursor-pointer rounded-full bg-white text-black py-3 font-semibold disabled:opacity-60"
+                            className="cursor-pointer rounded-control bg-action text-on-action py-3 font-semibold disabled:opacity-60"
                         >
                             {busy
                                 ? "Please wait…"
@@ -147,7 +147,7 @@ export default function Recovery({ reset = false }: { reset?: boolean }) {
                 )}
                 {invalid && (
                     <Link
-                        className="block text-[#edc080] underline mb-4"
+                        className="block text-action underline mb-4"
                         href="/forgot-password"
                     >
                         Request a new link
@@ -155,7 +155,7 @@ export default function Recovery({ reset = false }: { reset?: boolean }) {
                 )}
                 {done && !reset && (
                     <button
-                        className="cursor-pointer text-[#edc080]"
+                        className="cursor-pointer text-action"
                         onClick={() => setDone(false)}
                     >
                         Try another email

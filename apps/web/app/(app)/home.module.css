@@ -1,11 +1,8 @@
 .page {
-    max-width: 1216px;
+    position: relative;
+    max-width: 1184px;
     margin: auto;
-    padding: 44px 32px 100px;
-    --gold: #f4c47d;
-    --muted: #a8a8b0;
-    --rule: #ffffff19;
-    --panel: #19191c;
+    padding: 0 32px 100px;
 }
 .page button {
     cursor: pointer;
@@ -69,7 +66,7 @@
 .heading a,
 .heading button:not(.shelfTabs button) {
     font-size: 13px;
-    color: var(--muted);
+    color: var(--color-muted);
     gap: 5px;
 }
 .heading a:hover,
@@ -77,37 +74,39 @@
 .page a:hover strong,
 .info a:hover,
 .week:hover {
-    color: var(--gold);
+    color: var(--color-action);
 }
-.feed .heading h2 {
-    font-size: clamp(36px, 4.2vw, 52px);
-    letter-spacing: -0.051em;
+.feed .refresh {
+    position: absolute;
+    right: 32px;
+    top: calc(34px + min(3.5vw, 48px));
+    transform: translateY(-50%);
 }
 .refresh {
     padding: 10px 0;
 }
 .filters {
     gap: 26px;
-    margin-top: 18px;
-    border-bottom: 1px solid var(--rule);
+    margin-top: 0;
+    border-bottom: 1px solid var(--color-line);
 }
 .filters button {
     font-size: 15px;
     font-weight: 550;
-    color: var(--muted);
+    color: var(--color-muted);
     padding: 16px 0;
     position: relative;
 }
 .filters button:hover,
 .filters button[aria-pressed="true"] {
-    color: white;
+    color: var(--color-ink);
 }
 .filters button:not(.reviews)[aria-pressed="true"]:after {
     content: "";
     position: absolute;
     inset: auto 0 0;
     height: 2px;
-    background: var(--gold);
+    background: var(--color-action);
 }
 .filters .reviews {
     margin-left: auto;
@@ -115,29 +114,29 @@
     align-items: center;
     gap: 7px;
     padding: 7px 13px;
-    border: 1px solid #ffffff25;
-    border-radius: 20px;
+    border: 1px solid var(--color-edge);
+    border-radius: var(--radius-control);
     font-size: 13px;
 }
 .filters .reviews[aria-pressed="true"] {
-    background: #f4c47d16;
-    border-color: #f4c47d65;
-    color: var(--gold);
+    background: var(--color-tint);
+    border-color: var(--color-action);
+    color: var(--color-action);
 }
 .story {
     padding: 24px 0 15px;
-    border-bottom: 1px solid var(--rule);
+    border-bottom: 1px solid var(--color-line);
 }
 .byline {
     gap: 7px;
-    color: var(--muted);
+    color: var(--color-muted);
     font-size: 14px;
     margin-bottom: 16px;
 }
 .byline a {
     gap: 11px;
     min-width: 0;
-    color: #f5f5f6;
+    color: var(--color-ink);
 }
 .byline strong {
     font-weight: 580;
@@ -170,7 +169,7 @@
     align-self: start;
     transition: transform 0.18s ease-out;
     border-radius: 7px;
-    box-shadow: 0 10px 28px #0005;
+    box-shadow: 0 10px 28px #30221a26;
 }
 .thumbnail:hover {
     transform: translateY(-3px);
@@ -188,7 +187,7 @@
     line-height: 1.16;
 }
 .credit {
-    color: #babac0;
+    color: var(--color-muted);
     font-size: 15px;
     margin-top: 6px;
     line-height: 1.4;
@@ -197,12 +196,12 @@
     font-size: 22px;
     font-weight: 620;
     letter-spacing: -0.02em;
-    color: var(--gold);
+    color: var(--color-action);
     line-height: 1.2;
 }
 .rating small {
     font-size: 13px;
-    color: #96969e;
+    color: var(--color-muted);
     font-weight: 450;
     letter-spacing: 0;
 }
@@ -213,29 +212,29 @@
     overflow-wrap: anywhere;
 }
 .quote p {
-    font-family: var(--font-serif);
+    font-family: var(--font-geist-sans), sans-serif;
     font-size: 18px;
     line-height: 1.48;
     white-space: pre-line;
-    color: #e1dfdc;
+    color: var(--color-ink);
 }
 .quote button,
 .warning button {
     margin-top: 8px;
     font-size: 13px;
-    color: var(--gold);
+    color: var(--color-action);
 }
 .empty,
 .loading {
     padding: 44px 22px;
     text-align: center;
-    color: var(--muted);
+    color: var(--color-muted);
     font-size: 15px;
     line-height: 1.55;
-    border-bottom: 1px solid var(--rule);
+    border-bottom: 1px solid var(--color-line);
 }
 .empty h3 {
-    color: white;
+    color: var(--color-ink);
     font-size: 22px;
     margin-bottom: 6px;
     font-weight: 600;
@@ -251,17 +250,17 @@
 .person button {
     padding: 9px 16px;
     font-size: 14px;
-    border: 1px solid #ffffff2b;
-    border-radius: 24px;
-    color: white;
+    border: 1px solid var(--color-edge);
+    border-radius: var(--radius-control);
+    color: var(--color-ink);
     font-weight: 550;
-    background: #fff1;
+    background: var(--color-tint);
 }
 .empty button,
 .find {
     margin: 20px auto 0;
-    background: var(--gold);
-    color: #171410;
+    background: var(--color-action);
+    color: var(--color-on-action);
 }
 .more {
     margin: 26px auto;
@@ -270,7 +269,7 @@
 }
 .more:hover,
 .person button:hover {
-    background: #ffffff24;
+    background: var(--color-tint);
 }
 .side {
     display: flex;
@@ -280,22 +279,22 @@
 }
 .side section + section {
     padding-top: 27px;
-    border-top: 1px solid var(--rule);
+    border-top: 1px solid var(--color-line);
 }
 .shelfTabs {
     gap: 20px;
 }
 .shelfTabs button {
-    color: #8e8e96;
+    color: var(--color-muted);
 }
 .shelfTabs button[aria-pressed="true"] {
-    color: #fff;
+    color: var(--color-ink);
 }
 .controls {
     gap: 7px;
 }
 .controls button {
-    border: 1px solid #ffffff26;
+    border: 1px solid var(--color-edge);
     border-radius: 50%;
     width: 30px;
     height: 30px;
@@ -304,7 +303,7 @@
 .hint,
 .warning {
     font-size: 13px;
-    color: var(--muted);
+    color: var(--color-muted);
     margin: 10px 0 0;
     line-height: 1.5;
     overflow-wrap: anywhere;
@@ -323,9 +322,9 @@
 }
 .art {
     aspect-ratio: 1;
-    border-radius: 9px;
+    border-radius: var(--radius-cover);
     overflow: hidden;
-    background: var(--panel);
+    background: var(--color-surface);
 }
 .art > * {
     transition: transform 0.22s;
@@ -335,12 +334,12 @@
 }
 .save {
     position: absolute;
-    background: #0d0d0dda;
+    background: var(--color-canvas);
     backdrop-filter: blur(8px);
     top: 8px;
     right: 8px;
-    border: 1px solid #ffffff30;
-    color: white;
+    border: 1px solid var(--color-edge);
+    color: var(--color-ink);
     border-radius: 50%;
     display: grid;
     place-items: center;
@@ -348,8 +347,8 @@
     height: 32px;
 }
 .save:hover:not(:disabled) {
-    background: var(--gold);
-    color: #171410;
+    background: var(--color-action);
+    color: var(--color-on-action);
 }
 .caption {
     margin-top: 10px;
@@ -357,7 +356,7 @@
 }
 .caption b,
 .personal b {
-    color: var(--gold);
+    color: var(--color-action);
     font-size: 16px;
     font-weight: 600;
 }
@@ -381,7 +380,7 @@
 .copy small,
 .stats small,
 .week {
-    color: var(--muted);
+    color: var(--color-muted);
     font-size: 13px;
     margin-top: 2px;
 }
@@ -442,10 +441,10 @@
     bottom: 32px;
     transform: translateX(-50%);
     z-index: 10;
-    box-shadow: 0 9px 40px #000b;
-    border: 1px solid #ffffff25;
+    box-shadow: 0 9px 40px #30221a26;
+    border: 1px solid var(--color-edge);
     border-radius: 12px;
-    background: #242427;
+    background: var(--color-tint);
     padding: 12px 16px;
     font-size: 14px;
     width: max-content;
@@ -454,7 +453,7 @@
 }
 @media (max-width: 980px) {
     .page {
-        padding: 28px 22px 76px;
+        padding: 0 22px 76px;
     }
     .columns {
         grid-template-columns: minmax(0, 1fr) 292px;
@@ -491,7 +490,7 @@
 }
 @media (max-width: 760px) {
     .page {
-        padding: 22px 17px 72px;
+        padding: 0 17px 72px;
     }
     .columns {
         display: block;
@@ -501,19 +500,31 @@
     .feed .heading h2 {
         display: none;
     }
+    .title {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        padding: 0;
+        clip-path: inset(50%);
+    }
     .mobile {
+        padding: 20px 0;
         display: flex;
         gap: 22px;
         align-items: center;
     }
     .mobile button {
-        color: #93939b;
+        color: var(--color-muted);
         font-weight: 610;
-        font-size: clamp(24px, 6vw, 30px);
+        font-size: clamp(24px, 7vw, 32px);
         letter-spacing: -0.04em;
     }
     .mobile button[aria-pressed="true"] {
-        color: #fff;
+        color: var(--color-action);
+        text-decoration: underline;
+        text-underline-offset: 7px;
+        text-decoration-thickness: 2px;
     }
     .feed {
         position: relative;
@@ -521,7 +532,7 @@
     .feed .refresh {
         position: absolute;
         right: 0;
-        top: -35px;
+        top: calc(-20px - clamp(18px, 5.25vw, 24px));
         font-size: 0 !important;
         padding: 7px;
         gap: 0 !important;
@@ -539,7 +550,7 @@
     }
     .side {
         margin-top: 22px;
-        border-top: 1px solid var(--rule);
+        border-top: 1px solid var(--color-line);
         padding-top: 22px;
     }
     .story {

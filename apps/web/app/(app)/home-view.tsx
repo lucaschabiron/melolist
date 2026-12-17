@@ -367,7 +367,7 @@ function Activity({ initial }: { initial: HomeFeed }) {
     return (
         <section aria-label="Activity feed" className={css.feed}>
             <div className={css.heading}>
-                <h2>Activity</h2>
+                <h2 className="sr-only">Activity</h2>
                 <button
                     className={css.refresh}
                     aria-label="Refresh activity"
@@ -660,8 +660,13 @@ export function HomeView({
     const [, startTransition] = useTransition();
     return (
         <main className={css.page}>
-            <h1 className="sr-only">MeloList home</h1>
-            <nav aria-label="Home sections" className={css.mobile}>
+            <h1 className={css.title + " index-title index-band page-heading"}>
+                Recent <em>activity</em>
+            </h1>
+            <nav
+                aria-label="Home sections"
+                className={css.mobile + " index-band"}
+            >
                 <button
                     aria-pressed={!explore}
                     onClick={() => setExplore(false)}

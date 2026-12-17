@@ -65,7 +65,7 @@ export default function SignupPage() {
     };
 
     return (
-        <div className="min-h-screen flex items-center justify-center bg-ink p-6">
+        <div className="min-h-screen flex items-center justify-center bg-canvas p-6">
             <div className="w-full max-w-[400px]">
                 <div className="mb-12 flex justify-center">
                     <Link
@@ -85,7 +85,7 @@ export default function SignupPage() {
                                 height="18"
                                 viewBox="0 0 24 24"
                                 fill="none"
-                                stroke="#f7f7f7"
+                                stroke="currentColor"
                                 strokeWidth="2"
                                 strokeLinecap="round"
                                 strokeLinejoin="round"
@@ -100,27 +100,27 @@ export default function SignupPage() {
                                 <path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7" />
                             </svg>
                         </div>
-                        <h2 className="text-h3 font-medium text-paper mb-2">
+                        <h2 className="text-h3 font-medium text-ink mb-2">
                             Check your email or sign in
                         </h2>
-                        <p className="text-caption text-steel leading-[1.5] mb-6">
+                        <p className="text-caption text-muted leading-[1.5] mb-6">
                             If this address can be used to create an account, a
                             verification link will arrive shortly. If you
                             already have an account, sign in instead.
                         </p>
                         <Link
                             href="/login"
-                            className="text-caption text-steel hover:text-paper transition-colors duration-120 block mt-6"
+                            className="text-caption text-muted hover:text-ink transition-colors duration-120 block mt-6"
                         >
                             Back to sign in
                         </Link>
                     </div>
                 ) : (
                     <form onSubmit={handleSubmit} noValidate>
-                        <h1 className="text-h3 font-medium text-paper mb-2 tracking-[-0.01em]">
+                        <h1 className="text-h3 font-medium text-ink mb-2 tracking-[-0.01em]">
                             Create account
                         </h1>
-                        <p className="text-caption text-steel mb-8 leading-[1.4]">
+                        <p className="text-caption text-muted mb-8 leading-[1.4]">
                             Start cataloguing your music.
                         </p>
 
@@ -176,7 +176,7 @@ export default function SignupPage() {
                         />
 
                         {errors.form && (
-                            <div className="text-micro text-paper/60 mb-3">
+                            <div className="text-micro text-muted mb-3">
                                 {errors.form}
                             </div>
                         )}
@@ -184,22 +184,22 @@ export default function SignupPage() {
                         <button
                             type="submit"
                             disabled={loading}
-                            className="w-full bg-paper text-ink rounded-sm text-body font-medium py-3 mt-2 transition-opacity duration-[120ms] hover:opacity-[0.92] active:opacity-[0.85] disabled:opacity-40 disabled:cursor-default tracking-[-0.01em]"
+                            className="w-full bg-action text-on-action rounded-control text-body font-medium py-3 mt-2 transition-opacity duration-[120ms] hover:opacity-[0.92] active:opacity-[0.85] disabled:opacity-40 disabled:cursor-default tracking-[-0.01em]"
                         >
                             {loading ? "Creating account…" : "Create account"}
                         </button>
 
                         <div className="flex items-center gap-3 my-6">
                             <hr className="flex-1 h-px border-0 bg-[var(--hairline)]" />
-                            <span className="text-caption text-steel">or</span>
+                            <span className="text-caption text-muted">or</span>
                             <hr className="flex-1 h-px border-0 bg-[var(--hairline)]" />
                         </div>
 
-                        <div className="text-center text-caption text-steel">
+                        <div className="text-center text-caption text-muted">
                             Already have an account?{" "}
                             <Link
                                 href="/login"
-                                className="text-paper hover:opacity-70 transition-opacity duration-[120ms]"
+                                className="text-ink hover:opacity-70 transition-opacity duration-[120ms]"
                             >
                                 Sign in
                             </Link>
@@ -234,7 +234,7 @@ function Field({
         <div className="flex flex-col gap-1 mb-4">
             <label
                 htmlFor={id}
-                className="text-caption text-steel font-medium tracking-[0.01em]"
+                className="text-caption text-muted font-medium tracking-[0.01em]"
             >
                 {label}
             </label>
@@ -245,14 +245,12 @@ function Field({
                 placeholder={placeholder}
                 value={value}
                 onChange={(e) => onChange(e.target.value)}
-                className={`w-full bg-surface rounded-sm text-paper text-body px-3 py-[11px] outline-none transition-colors duration-[120ms] border-[0.5px] ${
-                    error
-                        ? "border-paper/50"
-                        : "border-[var(--hairline)] focus:border-paper/35"
-                } placeholder:text-steel/60`}
+                className={`w-full bg-surface rounded-sm text-ink text-body px-3 py-[11px] transition-colors duration-[120ms] border-[0.5px] ${
+                    error ? "border-danger" : "border-edge focus:border-action"
+                } placeholder:text-muted`}
             />
             {error && (
-                <div className="text-micro text-paper/60 mt-[2px]">{error}</div>
+                <div className="text-caption text-danger mt-[2px]">{error}</div>
             )}
         </div>
     );
