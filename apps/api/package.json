@@ -24,6 +24,7 @@
         "better-auth": "^1.6.5",
         "drizzle-kit": "^0.31.10",
         "elysia": "latest",
+        "ipaddr.js": "2.3.0",
         "zod": "^4"
     },
     "devDependencies": {

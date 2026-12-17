@@ -5,7 +5,7 @@ const nextConfig = {
     async headers() {
         return [
             {
-                source: "/connect/chatgpt",
+                source: "/connect/:path*",
                 headers: [
                     {
                         key: "Content-Security-Policy",

@@ -2,7 +2,6 @@ import { test, expect, spyOn } from "bun:test";
 import { db, sql } from "@melolist/db";
 import {
     consent,
-    codexId,
     digest,
     exchange,
     issuer,
@@ -11,14 +10,13 @@ import {
     revoke,
     scope,
 } from "./oauth";
+import { publicAddress, validCallback } from "./clients";
 import { handleMcp } from "./mcp";
 import { randomBytes } from "node:crypto";
 
 const callback = "https://chatgpt.com/connector_platform_oauth_redirect";
-const client = register({
-    redirect_uris: [callback],
-    token_endpoint_auth_method: "none",
-})!.client_id;
+const client = "chatgpt-" + digest(callback);
+const codexId = "https://chatgpt.com/oauth/codex/client.json";
 const verifier = randomBytes(32).toString("base64url");
 const request = {
     response_type: "code",
@@ -52,14 +50,14 @@ const rpc = (access: string) =>
             }),
         }),
     );
-test("only exact ChatGPT callbacks, PKCE S256 and the import resource can reach consent", async () => {
+test("legacy IDs require exact callbacks, PKCE S256 and the import resource can reach consent", async () => {
     for (const url of [
-        "https://example.test/",
-        "https://chatgpt.com/connector/oauth/../home",
-        callback + "?next=test",
+        "http://example.test/",
+        "https://user:pass@example.org/oauth",
+        callback + "?code=test",
         callback + "#x",
     ]) {
-        expect(register({ redirect_uris: [url] })).toBeNull();
+        expect(await register({ redirect_uris: [url] })).toBeNull();
     }
     for (const change of [
         { resource: issuer + "/users" },
@@ -79,6 +77,10 @@ test("only exact ChatGPT callbacks, PKCE S256 and the import resource can reach 
     }
     const query = new URLSearchParams(request).toString();
     expect(await consent("test", query + "&state=extra", "preview")).toBeNull();
+    const minimal = new URLSearchParams(query);
+    for (const k of ["state", "resource", "scope"]) minimal.delete(k);
+    const noState = await consent("test", minimal.toString(), "deny");
+    expect(new URL(noState!.redirect!).searchParams.has("state")).toBeFalse();
     const denied = await consent("test", query, "deny");
     const redirect = new URL(denied!.redirect!);
     expect(redirect.searchParams.get("iss")).toBe(issuer);
@@ -96,6 +98,7 @@ const nativeQuery = (redirect_uri: string, client_id = codexId) =>
     new URLSearchParams({ ...request, client_id, redirect_uri }).toString();
 const nativeMetadata = () =>
     Response.json({
+        client_name: "Codex",
         client_id: codexId,
         application_type: "native",
         redirect_uris: [
@@ -108,6 +111,9 @@ const fakeFetch = Object.assign(async () => nativeMetadata(), {
     preconnect: fetch.preconnect,
 });
 test("Codex CIMD allows only native loopback callbacks and preserves the exact port", async () => {
+    const dns = spyOn(Bun.dns, "lookup").mockResolvedValue([
+        { address: "1.1.1.1", family: 4, ttl: 60 },
+    ]);
     const fetchClient = spyOn(globalThis, "fetch").mockImplementation(
         fakeFetch,
     );
@@ -120,18 +126,26 @@ test("Codex CIMD allows only native loopback callbacks and preserves the exact p
             expect(await consent("test", raw, "preview")).toEqual({
                 ready: true,
                 client: "Codex",
+                publisher: "chatgpt.com",
+                destination: new URL(uri).host,
+                local: true,
             });
             const denied = await consent("test", raw, "deny");
             expect(denied?.redirect?.startsWith(uri + "?")).toBe(true);
             expect(
                 await consent("test", nativeQuery(uri, client), "preview"),
             ).toBeNull();
-            expect(register({ redirect_uris: [uri] })).toBeNull();
+            expect(validCallback(uri)).toBeTrue();
         }
         expect(fetchClient).toHaveBeenCalledTimes(4);
-        expect(fetchClient.mock.calls.every(([url]) => url === codexId)).toBe(
-            true,
-        );
+        expect(
+            fetchClient.mock.calls.every(
+                ([url, opts]) =>
+                    new URL(String(url)).hostname === "1.1.1.1" &&
+                    new Headers(opts?.headers).get("host") === "chatgpt.com" &&
+                    opts?.redirect === "error",
+            ),
+        ).toBe(true);
         for (const uri of [
             callback,
             "http://127.0.0.2:5555/callback",
@@ -147,9 +161,9 @@ test("Codex CIMD allows only native loopback callbacks and preserves the exact p
                 await consent("test", nativeQuery(uri), "preview"),
             ).toBeNull();
         }
-        expect(fetchClient).toHaveBeenCalledTimes(4);
     } finally {
         fetchClient.mockRestore();
+        dns.mockRestore();
     }
 });
 
@@ -235,6 +249,9 @@ test.skipIf(!isolated)(
     async () => {
         const uid = crypto.randomUUID(),
             redirect_uri = "http://127.0.0.1:55104/callback";
+        const dns = spyOn(Bun.dns, "lookup").mockResolvedValue([
+            { address: "1.1.1.1", family: 4, ttl: 60 },
+        ]);
         const fetchClient = spyOn(globalThis, "fetch").mockImplementation(
             fakeFetch,
         );
@@ -268,7 +285,168 @@ test.skipIf(!isolated)(
             expect((await exchange(form(data))).status).toBe(200);
         } finally {
             fetchClient.mockRestore();
+            dns.mockRestore();
             await db.execute(sql`DELETE FROM "user" WHERE id=${uid}`);
+        }
+    },
+);
+
+test("CIMD verifies a public document, the client ID and the exact callback, regardless of provider", async () => {
+    const source = "https://music.example.org/mcp/client.json";
+    const remote = "https://tools.example.org/return?version=1";
+    const dns = spyOn(Bun.dns, "lookup").mockResolvedValue([
+        { address: "1.1.1.1", family: 4, ttl: 60 },
+    ]);
+    const network = spyOn(globalThis, "fetch").mockImplementation(
+        Object.assign(
+            async () =>
+                Response.json({
+                    client_id: source,
+                    client_name: "Record player",
+                    redirect_uris: [remote],
+                    token_endpoint_auth_method: "none",
+                }),
+            { preconnect: fetch.preconnect },
+        ),
+    );
+    try {
+        expect(
+            await consent("test", nativeQuery(remote, source), "preview"),
+        ).toMatchObject({
+            client: "Record player",
+            destination: "tools.example.org",
+            publisher: "music.example.org",
+            local: false,
+        });
+        for (const [client, uri] of [
+            [source, remote + "x"],
+            [source + "/other", remote],
+            [source, callback],
+            ["https://127.0.0.1/doc", remote],
+            ["https://internal.example.org:8888/doc", remote],
+        ] as const)
+            expect(
+                await consent("test", nativeQuery(uri, client), "preview"),
+            ).toBeNull();
+        network.mockClear();
+        dns.mockResolvedValue([
+            { address: "1.1.1.1", family: 4, ttl: 60 },
+            { address: "127.0.0.1", family: 4, ttl: 0 },
+        ]);
+        expect(
+            await consent("test", nativeQuery(remote, source), "preview"),
+        ).toBeNull();
+        expect(network).not.toHaveBeenCalled();
+    } finally {
+        dns.mockRestore();
+        network.mockRestore();
+    }
+    for (const ip of [
+        "10.0.0.1",
+        "127.0.0.1",
+        "192.168.0.1",
+        "100.64.0.2",
+        "169.254.169.254",
+        "::1",
+        "fc00::1",
+        "::ffff:127.0.0.1",
+        "fe80::1",
+    ])
+        expect(publicAddress(ip)).toBeFalse();
+    for (const uri of [
+        "javascript:alert(1)",
+        "https://*.example.org",
+        "http://127.1/cb",
+        "http://[::1]:0/cb",
+        "http://localhost.evil.org:3000/cb",
+        "https://user@a.example.org/",
+        "https://a.example.org/#x",
+    ])
+        expect(validCallback(uri)).toBeFalse();
+});
+test.skipIf(!isolated)(
+    "DCR binds hosted and local callbacks and enforces each registered client authentication method",
+    async () => {
+        const user = crypto.randomUUID(),
+            clients: string[] = [];
+        const hosted = "https://claude.ai/api/mcp/auth_callback";
+        try {
+            await db.execute(
+                sql`INSERT INTO "user"(id,name,email,email_verified,created_at,updated_at) VALUES(${user},'Test',${user + "@example.test"},true,now(),now())`,
+            );
+            for (const method of [
+                "none",
+                "client_secret_basic",
+                "client_secret_post",
+            ]) {
+                const entry = (await register({
+                    client_name: "My app",
+                    redirect_uris: [hosted, "http://[::1]/oauth"],
+                    token_endpoint_auth_method: method,
+                }))!;
+                const id = entry.client_id;
+                clients.push(id);
+                expect(
+                    await consent(user, nativeQuery(callback, id), "preview"),
+                ).toBeNull();
+                expect(
+                    await consent(
+                        user,
+                        nativeQuery("http://[::1]:7777/oauth", id),
+                        "preview",
+                    ),
+                ).toMatchObject({ client: "My app", local: true });
+                const auth = await consent(
+                    user,
+                    nativeQuery(hosted, id),
+                    "allow",
+                );
+                const code = new URL(auth!.redirect!).searchParams.get("code")!;
+                const fields = {
+                    grant_type: "authorization_code",
+                    code,
+                    redirect_uri: hosted,
+                    code_verifier: verifier,
+                    client_id: id,
+                };
+                expect(
+                    (
+                        await exchange(
+                            form({ ...fields, client_secret: "wrong" }),
+                        )
+                    ).status,
+                ).toBe(400);
+                if (method !== "none")
+                    expect((await exchange(form(fields))).status).toBe(400);
+                const send = (params: Record<string, string>) => {
+                    const req = form({ ...params, client_id: id });
+                    if (method === "client_secret_basic")
+                        req.headers.set(
+                            "authorization",
+                            "Basic " + btoa(id + ":" + entry.client_secret),
+                        );
+                    if (method === "client_secret_post")
+                        return form({
+                            ...params,
+                            client_id: id,
+                            client_secret: entry.client_secret!,
+                        });
+                    return req;
+                };
+                const response = await exchange(send(fields));
+                expect(response.status).toBe(200);
+                const credentials = (await response.json()) as Credentials;
+                expect((await rpc(credentials.access_token)).status).toBe(200);
+                expect(
+                    (await revoke(send({ token: credentials.refresh_token })))
+                        .status,
+                ).toBe(200);
+                expect((await rpc(credentials.access_token)).status).toBe(401);
+            }
+        } finally {
+            await db.execute(sql`DELETE FROM "user" WHERE id=${user}`);
+            for (const id of clients)
+                await db.execute(sql`DELETE FROM import_client WHERE id=${id}`);
         }
     },
 );

@@ -22,118 +22,20 @@ type Draft = {
     expiresAt: string;
     imported: number | null;
 };
-type Assistant = "ChatGPT" | "Codex";
-type Inbox = {
-    connected: boolean;
-    codexConnected: boolean;
-    resource: string;
-    drafts: Draft[];
-};
-function Copy({ label, value }: { label: string; value: string }) {
-    const [state, set] = useState("Copy");
-    return (
-        <div className={css.copy}>
-            <label>
-                {label}
-                <input
-                    readOnly
-                    value={value}
-                    onFocus={(e) => e.target.select()}
-                />
-            </label>
-            <button
-                className={ui.pill}
-                onClick={async () => {
-                    try {
-                        await navigator.clipboard.writeText(value);
-                        set("Copied");
-                    } catch {
-                        set("Select text");
-                    }
-                }}
-            >
-                {state}
-            </button>
-        </div>
-    );
-}
-
-function Connect({
-    inbox,
-    disconnect,
-}: {
-    inbox: Inbox;
-    disconnect: (client: Assistant) => void;
-}) {
-    const [busy, setBusy] = useState(false);
-    const [error, setError] = useState(false);
-    async function revoke(client: Assistant) {
-        setBusy(true);
-        setError(false);
-        try {
-            await request(path + "/connection?client=" + client, "DELETE");
-            disconnect(client);
-        } catch {
-            setError(true);
-        } finally {
-            setBusy(false);
-        }
-    }
-    const active: Assistant[] = [];
-    if (inbox.connected) active.push("ChatGPT");
-    if (inbox.codexConnected) active.push("Codex");
+type Inbox = { drafts: Draft[] };
+function Instructions() {
     return (
         <section className={ui.section}>
             <h2>
-                Connected <em className="editorial">apps</em>
+                Import from <em className="editorial">an app</em>
             </h2>
-            {active.length > 0 && (
-                <>
-                    <p>
-                        These apps can prepare album imports and check their
-                        status. Disconnecting an app ends its access on all
-                        devices. Existing drafts stay available.
-                    </p>
-                    <div className={ui.row}>
-                        {active.map((client) => (
-                            <button
-                                key={client}
-                                className={ui.red}
-                                disabled={busy}
-                                onClick={() => revoke(client)}
-                            >
-                                Disconnect {client}
-                            </button>
-                        ))}
-                    </div>
-                    {error && (
-                        <p role="alert">
-                            Couldn’t disconnect. Refresh and try again.
-                        </p>
-                    )}
-                </>
-            )}
-            {active.length < 2 && (
-                <>
-                    {!inbox.connected && (
-                        <p>
-                            In ChatGPT on the web, open Plugins and choose{" "}
-                            <strong>Add custom MCP server</strong>.
-                        </p>
-                    )}
-                    {!inbox.codexConnected && (
-                        <p>
-                            In Codex, add a Streamable HTTP server in MCP
-                            settings. Use OAuth and choose CIMD if prompted.
-                        </p>
-                    )}
-                    <Copy label="Server URL" value={inbox.resource} />
-                    <p>
-                        Sign in to MeloList and approve access to import drafts.
-                        Only you can save albums to your library.
-                    </p>
-                </>
-            )}
+            <p>
+                Connect an MCP app to send album lists and ratings here for
+                review.
+            </p>
+            <Link href="/settings?tab=apps" className={ui.text}>
+                Manage connected apps →
+            </Link>
             <details>
                 <summary>How to import an album list</summary>
                 <ol>
@@ -632,8 +534,8 @@ export function Imports({ draftId }: { draftId: string | null }) {
                 </div>
                 {inbox && !inbox.drafts.length && (
                     <p className={css.empty}>
-                        No drafts yet. Send your first list from Codex or
-                        ChatGPT.
+                        No drafts yet. Send your first list from a connected
+                        app.
                     </p>
                 )}
                 {inbox?.drafts.map((item) => (
@@ -690,19 +592,7 @@ export function Imports({ draftId }: { draftId: string | null }) {
                     </div>
                 ))}
             </section>
-            {inbox && (
-                <Connect
-                    inbox={inbox}
-                    disconnect={(client) =>
-                        setInbox({
-                            ...inbox,
-                            [client === "Codex"
-                                ? "codexConnected"
-                                : "connected"]: false,
-                        })
-                    }
-                />
-            )}
+            <Instructions />
         </div>
     );
 }

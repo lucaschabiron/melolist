@@ -32,7 +32,7 @@ export default function LoginPage() {
             ? null
             : new URLSearchParams(window.location.search).get("connect");
     const destination = connect
-        ? "/connect/chatgpt?" + new URLSearchParams(connect).toString()
+        ? "/connect/mcp?" + new URLSearchParams(connect).toString()
         : profile && /^[a-z0-9_.]{2,30}$/i.test(profile)
           ? "/profile/" + profile
           : "/";

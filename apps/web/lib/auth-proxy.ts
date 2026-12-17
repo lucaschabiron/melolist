@@ -88,7 +88,7 @@ export async function proxy(request: NextRequest) {
     )?.[1];
     if (handle) login.searchParams.set("profile", handle);
     if (
-        pathname === "/connect/chatgpt" &&
+        (pathname === "/connect/chatgpt" || pathname === "/connect/mcp") &&
         request.nextUrl.search.length <= 8192
     ) {
         login.searchParams.set("connect", request.nextUrl.search.slice(1));

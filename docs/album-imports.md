@@ -1,19 +1,13 @@
 # Importing albums with MCP
 
-## Connect ChatGPT
+## Connect an MCP app
 
-1. On the ChatGPT website, open Plugins, choose **+ → Add custom MCP server** and name it MeloList. Your workspace must allow custom MCP servers.
-2. Enter `https://melolist.com/mcp`, select **OAuth**, and use Client ID Metadata Documents (CIMD) if prompted. Dynamic client registration is also supported for ChatGPT. Leave manual client credentials blank.
-3. Create the plugin, sign in to MeloList, verify your account on the consent screen and choose **Allow access**.
-4. To end access for this account, select **Disconnect ChatGPT** in [Settings → Imports](https://melolist.com/settings?tab=imports). This disconnects every ChatGPT connection for the account and keeps the drafts.
+1. Add a remote MCP server in your app. In Claude, open **Settings → Connectors → Add custom connector**. In ChatGPT, choose **Add custom MCP server**. Your workspace must allow custom connectors.
+2. Enter `https://melolist.com/mcp` and choose OAuth over Streamable HTTP. Leave manual client credentials blank. Choose client metadata (CIMD) or automatic registration (DCR) if prompted.
+3. Sign in to MeloList. Check your account and the return address before choosing **Allow access**. Apps supply their own names. For a local callback, approve only a request you just started on this computer. Never share sign-in or callback links.
+4. In [Settings → Apps](https://melolist.com/settings?tab=apps), each authorization has its own **Disconnect** button. Disconnecting ends access and refresh immediately. Other connections and existing drafts remain available. Review drafts in [Settings → Imports](https://melolist.com/settings?tab=imports).
 
-## Connect Codex
-
-In Codex, add a Streamable HTTP MCP server with URL `https://melolist.com/mcp`. Select OAuth with CIMD. For the CLI, run `codex mcp add melolist --url https://melolist.com/mcp` once. If the server is already registered, start a new sign-in with `codex mcp login melolist --oauth-client-registration cimd`.
-
-Only approve a connection you started in Codex on the same computer. A local callback returns control to Codex. If the window has closed or the request has expired, restart sign-in from Codex. Never share the sign-in or callback URL.
-
-**Disconnect Codex** in [Settings → Imports](https://melolist.com/settings?tab=imports) closes Codex connections without affecting ChatGPT or drafts.
+For the Codex CLI, run `codex mcp add melolist --url https://melolist.com/mcp`. If already registered, start a new sign-in with `codex mcp login melolist --oauth-client-registration cimd`.
 
 ## Prepare a draft
 
@@ -48,6 +42,10 @@ The response includes an ID and a review URL. Call `album_import_status` with `{
 
 ## OAuth lifecycle
 
-MeloList publishes resource metadata at `/.well-known/oauth-protected-resource/mcp` and issuer metadata at `/.well-known/oauth-authorization-server`. The configured APP_URL must be the public web origin. The public resource is exactly that origin plus `/mcp`. ChatGPT uses the HTTPS callbacks documented by [OpenAI](https://developers.openai.com/apps-sdk/build/auth/). The [Codex native client](https://chatgpt.com/oauth/codex/client.json) can return to the registered HTTP loopback hosts at `/callback` with a dynamic port per RFC 8252. The exact URI, including the port, must match at code exchange. Authorization requires explicit browser consent, a state value, PKCE S256 and resource binding. Each redirect carries the issuer identifier.
+MeloList publishes resource metadata at `/.well-known/oauth-protected-resource/mcp` and issuer metadata at `/.well-known/oauth-authorization-server`. The configured APP_URL must be the public web origin. The public resource is exactly that origin plus `/mcp`.
+
+Clients can publish a public HTTPS metadata document with a matching client ID, registered callback URIs and support for public client authentication. The server pins public DNS results and rejects redirects. Dynamic registration also supports confidential clients with `client_secret_basic` or `client_secret_post`. Inactive registrations without grants are cleaned up after 90 days.
+
+Authorization requires explicit browser consent and PKCE S256. Only the `albums:import` scope and the MeloList MCP resource are available. An omitted resource defaults to this single audience. The server checks exact HTTPS callback URIs or HTTP loopback callbacks on localhost, 127.0.0.1 and [::1]. Only the loopback port may vary at authorization. The entire URI must match at code exchange. The redirect carries the issuer and any state the client supplied.
 
 Authorization codes expire in five minutes. Access expires in one hour. Refresh rotates credentials and extends the grant by 30 days. Reusing an exchanged code with the same verifier or replaying a spent refresh credential revokes that grant. Account deletion and disconnect remove the grants and their rotation history.

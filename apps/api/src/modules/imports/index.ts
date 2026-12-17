@@ -1,6 +1,5 @@
 import {
     challenge,
-    codexId,
     metadata,
     protectedResource,
     issuer,
@@ -10,6 +9,7 @@ import {
     exchange,
     revoke,
 } from "./oauth";
+import { identity } from "./clients";
 import { Elysia, t } from "elysia";
 import { albumImport, importGrant, db, eq, sql, and, desc } from "@melolist/db";
 import { authPlugin } from "../../lib/auth-plugin";
@@ -17,6 +17,9 @@ import { resolveAlbum } from "../catalog/hybrid";
 import { handleMcp, purgeExpired } from "./mcp";
 import { applyImport, matches, owned, preview } from "./store";
 
+// Limit unauthenticated registration writes per process.
+let windowStart = Date.now(),
+    registrations = 0;
 const uuid = t.String({ format: "uuid" });
 const params = t.Object({ id: uuid });
 const pendingCleanup = () =>
@@ -46,8 +49,14 @@ export const importController = new Elysia({ name: "imports" })
     .get("/.well-known/oauth-protected-resource/mcp", () => protectedResource)
     .get("/.well-known/oauth-protected-resource", () => protectedResource)
     .get("/.well-known/oauth-authorization-server", () => metadata)
-    .post("/oauth/register", ({ body, status }) => {
-        const details = register(body);
+    .post("/oauth/register", async ({ body, status }) => {
+        if (Date.now() - windowStart > 60000) {
+            windowStart = Date.now();
+            registrations = 0;
+        }
+        if (++registrations > 120)
+            return status(429, { error: "temporarily_unavailable" });
+        const details = await register(body);
         return details
             ? status(201, details)
             : status(400, { error: "invalid_client_metadata" });
@@ -97,18 +106,6 @@ export const importController = new Elysia({ name: "imports" })
             .get(
                 "/",
                 async ({ user }) => {
-                    const connections = await db
-                        .selectDistinct({
-                            native: sql<boolean>`${importGrant.client}=${codexId}`,
-                        })
-                        .from(importGrant)
-                        .where(
-                            and(
-                                eq(importGrant.userId, user.id),
-                                eq(importGrant.resource, resource),
-                                sql`access IS NOT NULL AND expires_at>now()`,
-                            ),
-                        );
                     const drafts = await db
                         .select({
                             id: albumImport.id,
@@ -130,37 +127,61 @@ export const importController = new Elysia({ name: "imports" })
                         )
                         .limit(40);
                     return {
-                        connected: connections.some((c) => !c.native),
-                        codexConnected: connections.some((c) => c.native),
                         resource,
                         drafts,
                     };
                 },
                 { auth: true },
             )
-            .delete(
-                "/connection",
-                async ({ user, query }) => {
-                    await db
-                        .delete(importGrant)
+            .get(
+                "/connections",
+                async ({ user }) => {
+                    const grants = await db
+                        .select({
+                            id: importGrant.id,
+                            client: importGrant.client,
+                            callback: importGrant.callback,
+                            name: importGrant.clientName,
+                            connectedAt: importGrant.connectedAt,
+                            expiresAt: importGrant.expiresAt,
+                        })
+                        .from(importGrant)
                         .where(
                             and(
                                 eq(importGrant.userId, user.id),
-                                query.client === "Codex"
-                                    ? eq(importGrant.client, codexId)
-                                    : sql`${importGrant.client} <> ${codexId}`,
+                                eq(importGrant.resource, resource),
+                                sql`access IS NOT NULL AND expires_at>now()`,
                             ),
-                        );
-                    return { revoked: true };
-                },
-                {
-                    auth: true,
-                    query: t.Object({
-                        client: t.Optional(
-                            t.Union([t.Literal("Codex"), t.Literal("ChatGPT")]),
+                        )
+                        .orderBy(desc(importGrant.connectedAt));
+                    return {
+                        resource,
+                        connections: grants.map(
+                            ({ client, callback, name, ...grant }) => ({
+                                ...grant,
+                                ...identity(client, callback, name),
+                            }),
                         ),
-                    }),
+                    };
                 },
+                { auth: true },
+            )
+            .delete(
+                "/connections/:id",
+                async ({ user, params, status }) => {
+                    const removed = await db
+                        .delete(importGrant)
+                        .where(
+                            and(
+                                eq(importGrant.id, params.id),
+                                eq(importGrant.userId, user.id),
+                                eq(importGrant.resource, resource),
+                            ),
+                        )
+                        .returning({ id: importGrant.id });
+                    return removed.length ? { revoked: true } : status(404);
+                },
+                { auth: true, params },
             )
             .get(
                 "/:id",

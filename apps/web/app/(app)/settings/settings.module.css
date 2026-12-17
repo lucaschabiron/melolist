@@ -441,3 +441,12 @@
         gap: 13px;
     }
 }
+@media (max-width: 380px) {
+    .nav {
+        gap: 6px;
+        justify-content: space-between;
+    }
+    .nav button {
+        font-size: 13px;
+    }
+}

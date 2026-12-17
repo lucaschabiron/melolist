@@ -3,6 +3,7 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
 import {
     albumImport,
+    importClient,
     importGrant,
     db,
     sql,
@@ -83,6 +84,11 @@ export function convert(data: z.infer<typeof input>): ImportedAlbum[] {
 }
 export async function purgeExpired() {
     await db.delete(importGrant).where(sql`expires_at <= now()`);
+    await db
+        .delete(importClient)
+        .where(
+            sql`${importClient.createdAt}<now()-interval '90 days' AND NOT EXISTS (SELECT 1 FROM ${importGrant} WHERE ${importGrant.client}=${importClient.id})`,
+        );
     await db.delete(albumImport).where(sql`${albumImport.expiresAt} <= now()`);
 }
 const result = (data: Record<string, unknown>) => ({
@@ -211,11 +217,7 @@ function serverFor(userId: string, hash: string) {
 // Stateless Streamable HTTP. Never accept browser sessions as MCP credentials.
 export async function handleMcp(request: Request) {
     const origin = request.headers.get("origin");
-    if (
-        origin &&
-        origin !== issuer &&
-        origin !== new URL(request.url).origin
-    )
+    if (origin && origin !== issuer && origin !== new URL(request.url).origin)
         return new Response(null, { status: 403 });
     const token = /^Bearer ([\w-]{43})$/i.exec(
         request.headers.get("authorization") ?? "",
