@@ -43,6 +43,7 @@ import {
     listConnections,
     sharedRatings,
 } from "./social";
+import { feed, parseCursor, discover } from "./home";
 import { libraryStats } from "./stats";
 
 const MAX_PINNED_ALBUMS = 4;
@@ -282,6 +283,57 @@ export const userController = new Elysia({
     .onBeforeHandle(({ set }) => {
         set.headers["cache-control"] = "private, no-store";
     })
+    .get(
+        "/me/feed",
+        ({ user, query, status }) => {
+            const cursor = query.before ? parseCursor(query.before) : undefined;
+            if (
+                cursor === null ||
+                (cursor && (!query.scope || query.scope === "auto"))
+            )
+                return status(400, { error: "Invalid feed cursor" });
+            return feed(
+                user.id,
+                query.scope ?? "auto",
+                query.reviews === "1",
+                cursor,
+            );
+        },
+        {
+            auth: true,
+            query: t.Object({
+                scope: t.Optional(
+                    t.Union([
+                        t.Literal("auto"),
+                        t.Literal("community"),
+                        t.Literal("following"),
+                    ]),
+                ),
+                reviews: t.Optional(t.Literal("1")),
+                before: t.Optional(t.String({ maxLength: 80 })),
+            }),
+        },
+    )
+    .get("/me/discover", ({ user }) => discover(user.id), { auth: true })
+    .put(
+        "/me/backlog/:mbid",
+        async ({ user, params, status }) => {
+            const album = await releaseGroupByMbid(params.mbid);
+            if (!album) return status(404, { error: "Release not found" });
+            // An older suggestion must never overwrite a rating or a newer status.
+            const saved = await db
+                .insert(userLibraryItem)
+                .values({
+                    userId: user.id,
+                    releaseGroupId: album.id,
+                    status: "backlog",
+                })
+                .onConflictDoNothing()
+                .returning({ id: userLibraryItem.id });
+            return { added: saved.length > 0 };
+        },
+        { auth: true },
+    )
     .get(
         "/me/follow-requests/count",
         async ({ user }) => ({ count: await requestCount(user.id) }),

@@ -56,6 +56,7 @@ export async function myLibrary() {
 
     return {
         handle,
+        read,
         all,
         dashboard: async () => {
             const [{ summary }, listening, reviews] = await Promise.all([

@@ -43,3 +43,4 @@ if (process.env.CHECK_SEARCH_ON_START === "true") {
         .then(({ verifySearch }) => verifySearch())
         .catch(() => console.warn("[search] Catalog check failed"));
 }
+export type { HomeFeed, HomeDiscovery } from "./modules/user/home";

@@ -273,12 +273,14 @@ function Start({
 }
 
 function SearchDialog({
+    initialScope,
     handle,
     recent,
     open,
     clear,
     close,
 }: {
+    initialScope: Scope;
     handle?: string | null;
     recent: Result[];
     open: Select;
@@ -289,7 +291,7 @@ function SearchDialog({
     const input = useRef<HTMLInputElement>(null);
     const body = useRef<HTMLDivElement>(null);
     const [query, setQuery] = useState("");
-    const [filter, setFilter] = useState<Scope>("all");
+    const [filter, setFilter] = useState<Scope>(initialScope);
     const { term, music, user, scope } = searchTerms(query, filter);
     const catalog = useLookup<Catalog>(
         music ? "catalog/search?q=" + encodeURIComponent(music) : "",
@@ -591,6 +593,7 @@ function SearchDialog({
 
 export function SearchOverlay({ handle }: { handle?: string | null }) {
     const pathname = usePathname();
+    const [initialScope, setInitialScope] = useState<Scope>("all");
     const [isOpen, setIsOpen] = useState(false);
     const [shortcut, setShortcut] = useState("Ctrl K");
     const [recent, setRecent] = useState<Result[]>([]);
@@ -609,11 +612,20 @@ export function SearchOverlay({ handle }: { handle?: string | null }) {
                 if (
                     !e.repeat &&
                     !document.querySelector("dialog[open]:not([data-search])")
-                )
+                ) {
+                    setInitialScope("all");
                     setIsOpen((v) => !v);
+                }
             }
         };
-        const open = () => setIsOpen(true);
+        const open = (event: Event) => {
+            setInitialScope(
+                event instanceof CustomEvent && event.detail === "users"
+                    ? "users"
+                    : "all",
+            );
+            setIsOpen(true);
+        };
         window.addEventListener("keydown", keyDown);
         window.addEventListener("melolist:search", open);
         return () => {
@@ -631,7 +643,10 @@ export function SearchOverlay({ handle }: { handle?: string | null }) {
                 aria-keyshortcuts="Meta+k Control+k"
                 aria-haspopup="dialog"
                 aria-expanded={isOpen}
-                onClick={() => setIsOpen(true)}
+                onClick={() => {
+                    setInitialScope("all");
+                    setIsOpen(true);
+                }}
             >
                 <Icon name="search" size={17} />
                 <span>Search</span>
@@ -639,6 +654,7 @@ export function SearchOverlay({ handle }: { handle?: string | null }) {
             </button>
             {isOpen && (
                 <SearchDialog
+                    initialScope={initialScope}
                     handle={handle}
                     recent={recent}
                     close={close}

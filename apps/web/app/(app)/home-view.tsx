@@ -1,0 +1,722 @@
+"use client";
+
+import type { HomeFeed, HomeDiscovery } from "@melolist/api";
+import Link from "next/link";
+import { useEffect, useRef, useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
+import type { myLibrary } from "./my-library";
+import { Avatar, CoverArt, Icon } from "./_components/primitives";
+import { request } from "./release-groups/[mbid]/album-client";
+import css from "./home.module.css";
+
+type Dashboard = Awaited<
+    ReturnType<Awaited<ReturnType<typeof myLibrary>>["dashboard"]>
+>;
+type Entry = HomeFeed["items"][number];
+type Scope = HomeFeed["scope"];
+const albumLink = (id: string) => "/release-groups/" + id;
+const profileLink = (handle: string) =>
+    "/profile/" + encodeURIComponent(handle);
+function search(users = false) {
+    window.dispatchEvent(
+        new CustomEvent("melolist:search", { detail: users ? "users" : "all" }),
+    );
+}
+function art(item: { image: string | null; mbid: string }) {
+    const url =
+        item.image ??
+        "https://coverartarchive.org/release-group/" + item.mbid + "/front";
+    return url.replace(
+        /^(https:\/\/coverartarchive\.org\/release-group\/[a-f0-9-]+\/front)$/i,
+        "$1-500",
+    );
+}
+
+function Shelf({ discovery }: { discovery: HomeDiscovery }) {
+    const { picks, charts } = discovery;
+    const [showPopular, setPopular] = useState(!picks.length);
+    const popular = !!charts.length && (showPopular || !picks.length);
+    const [saved, setSaved] = useState<Record<string, string>>({});
+    const [notice, setNotice] = useState("");
+    const [page, setPage] = useState(0);
+    useEffect(() => {
+        if (!notice) return;
+        const timer = window.setTimeout(() => setNotice(""), 6000);
+        return () => window.clearTimeout(timer);
+    }, [notice]);
+    const router = useRouter();
+    const records = popular ? charts : picks;
+    const start = Math.min(
+        page * 4,
+        Math.max(0, Math.floor((records.length - 1) / 4) * 4),
+    );
+    async function save(item: HomeDiscovery["picks"][number]) {
+        setNotice("");
+        setSaved((old) => ({ ...old, [item.mbid]: "Saving" }));
+        try {
+            const r = await request<{ added: boolean }>(
+                "users/me/backlog/" + item.mbid,
+                "PUT",
+            );
+            setSaved((old) => ({ ...old, [item.mbid]: "Saved" }));
+            setNotice(
+                r.added
+                    ? item.title + " added to your backlog."
+                    : item.title + " is already in your library.",
+            );
+            router.refresh();
+        } catch {
+            setSaved((old) => ({ ...old, [item.mbid]: "" }));
+            setNotice("Couldn’t save " + item.title + ". Try again.");
+        }
+    }
+    if (!records.length) return null;
+    return (
+        <section className={css.discovery} aria-label="Album recommendations">
+            <div className={css.heading}>
+                <div className={css.shelfTabs}>
+                    {!!picks.length && (
+                        <button
+                            aria-pressed={!popular}
+                            onClick={() => {
+                                setPopular(false);
+                                setPage(0);
+                            }}
+                        >
+                            For you
+                        </button>
+                    )}
+                    {!!charts.length && (
+                        <button
+                            aria-pressed={popular}
+                            onClick={() => {
+                                setPopular(true);
+                                setPage(0);
+                            }}
+                        >
+                            Popular
+                        </button>
+                    )}
+                </div>
+                <div className={css.controls}>
+                    {records.length > 4 && (
+                        <>
+                            <button
+                                aria-label="Previous albums"
+                                onClick={() => setPage(start / 4 - 1)}
+                                disabled={!start}
+                            >
+                                <Icon name="chev-left" />
+                            </button>
+                            <button
+                                aria-label="Next albums"
+                                onClick={() => setPage(start / 4 + 1)}
+                                disabled={start + 4 >= records.length}
+                            >
+                                <Icon name="chev-right" />
+                            </button>
+                        </>
+                    )}
+                </div>
+            </div>
+            <p className={css.hint}>
+                {popular
+                    ? "Most listeners over the last 30 days · Public profiles"
+                    : picks.some((p) => p.familiar)
+                      ? "More from artists you love, plus new discoveries."
+                      : "Albums to explore from the MeloList catalog."}
+            </p>
+            <div aria-live="polite" className={css.rail}>
+                {records.slice(start, start + 4).map((item, i) => (
+                    <div key={item.mbid} className={css.tile}>
+                        <Link prefetch={false} href={albumLink(item.mbid)}>
+                            <div className={css.art}>
+                                <CoverArt
+                                    src={art(item)}
+                                    seed={item.mbid}
+                                    title={item.title}
+                                    radius={9}
+                                    className="w-full h-full"
+                                />
+                            </div>
+                            <div className={css.caption}>
+                                {popular && <b>{start + i + 1}</b>}
+                                <div className={css.copy}>
+                                    <strong title={item.title}>
+                                        {item.title}
+                                    </strong>
+                                    <small>
+                                        {item.artist}
+                                        {item.year && " · " + item.year}
+                                    </small>
+                                </div>
+                            </div>
+                        </Link>
+                        {"familiar" in item && (
+                            <button
+                                className={css.save}
+                                disabled={!!saved[item.mbid]}
+                                aria-label={
+                                    (saved[item.mbid] || "Add to backlog") +
+                                    " · " +
+                                    item.title
+                                }
+                                title="Add to backlog"
+                                onClick={() => save(item)}
+                            >
+                                <Icon
+                                    name={
+                                        saved[item.mbid] === "Saved"
+                                            ? "check"
+                                            : saved[item.mbid]
+                                              ? "rotate"
+                                              : "plus"
+                                    }
+                                    size={17}
+                                    stroke={2}
+                                />
+                            </button>
+                        )}
+                    </div>
+                ))}
+            </div>
+            {notice && (
+                <div className={css.toast} role="status">
+                    <span>{notice}</span>
+                    <button aria-label="Dismiss" onClick={() => setNotice("")}>
+                        <Icon name="x" size={15} />
+                    </button>
+                </div>
+            )}
+        </section>
+    );
+}
+
+const verbs = {
+    reviewed: "reviewed",
+    rated: "rated",
+    loved: "loved",
+    listened: "listened to",
+    revisited: "revisited",
+};
+function when(at: string, now: number | null) {
+    const date = new Date(at);
+    if (now !== null) {
+        const minutes = Math.floor((now - date.getTime()) / 60000);
+        if (minutes < 1) return "Just now";
+        if (minutes < 60) return minutes + "m ago";
+        if (minutes < 1440) return Math.floor(minutes / 60) + "h ago";
+    }
+    return date.toLocaleDateString("en-GB", {
+        day: "numeric",
+        month: "short",
+        year: "numeric",
+        timeZone: "UTC",
+    });
+}
+
+function Story({ item, now }: { item: Entry; now: number | null }) {
+    const [expanded, setExpanded] = useState(false);
+    const href = albumLink(item.mbid);
+    const author = profileLink(item.handle);
+    const long =
+        !!item.body &&
+        (item.body.length > 280 || item.body.split("\n").length > 5);
+    return (
+        <article className={css.story}>
+            <div className={css.byline}>
+                <Link href={author} prefetch={false}>
+                    <Avatar
+                        imageUrl={item.avatar}
+                        name={item.handle}
+                        seed={item.handle}
+                        size={32}
+                    />
+                    <strong>{item.handle}</strong>
+                </Link>
+                <span>{verbs[item.kind]}</span>
+                <time
+                    dateTime={item.at}
+                    title={new Date(item.at).toUTCString()}
+                >
+                    {when(item.at, now)}
+                </time>
+            </div>
+            <div className={css.entry} data-review={!!item.body}>
+                <Link href={href} prefetch={false} className={css.thumbnail}>
+                    <CoverArt
+                        src={art(item)}
+                        seed={item.mbid}
+                        title={item.title}
+                        radius={7}
+                        className="w-full h-full"
+                    />
+                </Link>
+                <div className={css.info}>
+                    <h3>
+                        <Link href={href} prefetch={false}>
+                            {item.title}
+                        </Link>
+                    </h3>
+                    <div className={css.credit}>
+                        {item.artistId ? (
+                            <Link
+                                href={"/artists/" + item.artistId}
+                                prefetch={false}
+                            >
+                                {item.artist}
+                            </Link>
+                        ) : (
+                            item.artist
+                        )}
+                        {item.year && " · " + item.year}
+                    </div>
+                </div>
+                {item.rating !== null && (
+                    <div className={css.rating}>
+                        {item.rating.toFixed(1)}
+                        <small> / 10</small>
+                    </div>
+                )}
+                {item.body && (
+                    <div className={css.quote}>
+                        <p>
+                            {long && !expanded
+                                ? item.body
+                                      .split("\n")
+                                      .slice(0, 5)
+                                      .join("\n")
+                                      .slice(0, 280)
+                                      .trimEnd() + "…"
+                                : item.body}
+                        </p>
+                        {long && (
+                            <button
+                                aria-expanded={expanded}
+                                onClick={() => setExpanded(!expanded)}
+                            >
+                                {expanded ? "Show less" : "Read more"}
+                            </button>
+                        )}
+                    </div>
+                )}
+            </div>
+        </article>
+    );
+}
+
+function Activity({ initial }: { initial: HomeFeed }) {
+    const [data, setData] = useState(initial);
+    const [now, setNow] = useState<number | null>(null);
+    useEffect(() => {
+        const tick = () => setNow(Date.now());
+        tick();
+        const timer = window.setInterval(tick, 60000);
+        return () => window.clearInterval(timer);
+    }, []);
+    const [scope, setScope] = useState<Scope>(initial.scope);
+    const [reviews, setReviews] = useState(false);
+    const [busy, setBusy] = useState<"page" | "more" | null>(null);
+    const [error, setError] = useState<"page" | "more" | null>(null);
+    const controller = useRef<AbortController | null>(null);
+    useEffect(() => () => controller.current?.abort(), []);
+    async function load(next: Scope, onlyReviews: boolean, more = false) {
+        controller.current?.abort();
+        const c = new AbortController();
+        controller.current = c;
+        const kind = more ? "more" : "page";
+        setBusy(kind);
+        setError(null);
+        setScope(next);
+        setReviews(onlyReviews);
+        const query = new URLSearchParams({ scope: next });
+        if (onlyReviews) query.set("reviews", "1");
+        if (more && data.next) query.set("before", data.next);
+        try {
+            const r = await request<HomeFeed>(
+                "users/me/feed?" + query,
+                "GET",
+                undefined,
+                c.signal,
+            );
+            if (!c.signal.aborted)
+                setData(
+                    more
+                        ? {
+                              ...r,
+                              items: [
+                                  ...data.items,
+                                  ...r.items.filter(
+                                      (item) =>
+                                          !data.items.some(
+                                              (old) => old.id === item.id,
+                                          ),
+                                  ),
+                              ],
+                          }
+                        : r,
+                );
+        } catch {
+            if (!c.signal.aborted) setError(kind);
+        } finally {
+            if (!c.signal.aborted) setBusy(null);
+        }
+    }
+    return (
+        <section aria-label="Activity feed" className={css.feed}>
+            <div className={css.heading}>
+                <h2>Activity</h2>
+                <button
+                    className={css.refresh}
+                    aria-label="Refresh activity"
+                    disabled={!!busy}
+                    onClick={() => load(scope, reviews)}
+                >
+                    <Icon name="rotate" size={16} />
+                    Refresh
+                </button>
+            </div>
+            <div className={css.filters}>
+                <button
+                    aria-pressed={scope === "following"}
+                    onClick={() => load("following", reviews)}
+                >
+                    Following
+                </button>
+                <button
+                    aria-pressed={scope === "community"}
+                    onClick={() => load("community", reviews)}
+                >
+                    Community
+                </button>
+                <button
+                    className={css.reviews}
+                    aria-pressed={reviews}
+                    onClick={() => load(scope, !reviews)}
+                >
+                    <Icon name={reviews ? "check" : "edit"} size={14} />
+                    Reviews only
+                </button>
+            </div>
+            <div aria-busy={!!busy}>
+                {busy === "page" ? (
+                    <div className={css.loading} role="status">
+                        Loading activity…
+                    </div>
+                ) : (
+                    error !== "page" &&
+                    (data.items.length ? (
+                        data.items.map((item) => (
+                            <Story key={item.id} item={item} now={now} />
+                        ))
+                    ) : (
+                        <div className={css.empty}>
+                            <h3>
+                                {reviews
+                                    ? "No reviews here yet"
+                                    : scope === "following"
+                                      ? "Your following feed is quiet"
+                                      : "No activity from other listeners yet"}
+                            </h3>
+                            <p>
+                                {reviews
+                                    ? "Switch back to see ratings and listens."
+                                    : scope === "following"
+                                      ? "Follow listeners to see what they’re playing, rating and reviewing."
+                                      : "Find an album to rate or review, or look up a friend."}
+                            </p>
+                            <button
+                                onClick={() =>
+                                    reviews
+                                        ? load(scope, false)
+                                        : search(scope === "following")
+                                }
+                            >
+                                {reviews
+                                    ? "Show all activity"
+                                    : scope === "following"
+                                      ? "Find people"
+                                      : "Find music"}
+                            </button>
+                        </div>
+                    ))
+                )}
+                {error ? (
+                    <div className={css.empty} role="alert">
+                        Couldn’t load activity.{" "}
+                        <button
+                            onClick={() =>
+                                load(scope, reviews, error === "more")
+                            }
+                        >
+                            Try again
+                        </button>
+                    </div>
+                ) : (
+                    data.next &&
+                    busy !== "page" && (
+                        <button
+                            className={css.more}
+                            onClick={() => load(scope, reviews, true)}
+                            disabled={!!busy}
+                        >
+                            {busy ? "Loading…" : "Show more"}
+                        </button>
+                    )
+                )}
+            </div>
+        </section>
+    );
+}
+function Listeners({
+    people,
+    onFollow,
+}: {
+    people: HomeDiscovery["people"];
+    onFollow: () => void;
+}) {
+    const [saving, setSaving] = useState<string | null>(null);
+    const [message, setMessage] = useState("");
+    const [done, setDone] = useState<string[]>([]);
+    async function follow(handle: string) {
+        setSaving(handle);
+        setMessage("");
+        try {
+            const result = await request<{ pending: boolean }>(
+                "users/" + encodeURIComponent(handle) + "/follow",
+                "PUT",
+            );
+            setMessage(
+                result.pending
+                    ? "Request sent to @" + handle
+                    : "Following @" + handle,
+            );
+            setDone((old) => [...old, handle]);
+            if (!result.pending) onFollow();
+        } catch {
+            setMessage("Couldn’t follow @" + handle + ". Try again.");
+        } finally {
+            setSaving(null);
+        }
+    }
+    return (
+        <section className={css.people}>
+            <div className={css.heading}>
+                <h2>People to follow</h2>
+                <button onClick={() => search(true)}>
+                    Find users <Icon name="search" size={14} />
+                </button>
+            </div>
+            {!people.length && (
+                <p className={css.hint}>
+                    Search by @username to find friends on MeloList.
+                </p>
+            )}
+            {people.map((p) => (
+                <div key={p.handle} className={css.person}>
+                    <Link href={profileLink(p.handle)} prefetch={false}>
+                        <Avatar
+                            name={p.handle}
+                            imageUrl={p.avatar}
+                            size={42}
+                            seed={p.handle}
+                        />
+                        <span className={css.copy}>
+                            <strong>{p.handle}</strong>
+                            <small>
+                                {p.shared
+                                    ? p.shared +
+                                      (p.shared === 1
+                                          ? " release rated by both"
+                                          : " releases rated by both")
+                                    : "View profile"}
+                            </small>
+                        </span>
+                    </Link>
+                    {done.includes(p.handle) ? (
+                        <Icon name="check" size={17} />
+                    ) : (
+                        <button
+                            aria-label={"Follow @" + p.handle}
+                            disabled={!!saving}
+                            onClick={() => follow(p.handle)}
+                        >
+                            {saving === p.handle ? "Saving…" : "Follow"}
+                        </button>
+                    )}
+                </div>
+            ))}
+            {message && (
+                <p role="status" className={css.hint}>
+                    {message}
+                </p>
+            )}
+        </section>
+    );
+}
+
+function Library({ handle, data }: { handle: string; data: Dashboard }) {
+    const { summary: s, listening } = data;
+    return (
+        <section className={css.library}>
+            <div className={css.heading}>
+                <h2>Your library</h2>
+                <Link href="/library">
+                    Open <Icon name="chev-right" size={14} />
+                </Link>
+            </div>
+            {s.libraryItems ? (
+                <>
+                    <Link
+                        href={profileLink(handle) + "?tab=stats"}
+                        className={css.stats}
+                        aria-label="View your library stats"
+                    >
+                        {[
+                            [s.libraryItems, "Releases"],
+                            [s.tracksRated, "Tracks rated"],
+                            [s.owned, "Owned"],
+                        ].map(([value, label]) => (
+                            <div key={label}>
+                                <strong>{value}</strong>
+                                <small>{label}</small>
+                            </div>
+                        ))}
+                    </Link>
+                    <Link href={profileLink(handle)} className={css.week}>
+                        Last 7 days · {s.recentAdditions}{" "}
+                        {s.recentAdditions === 1 ? "addition" : "additions"} ·{" "}
+                        {s.recentReviews}{" "}
+                        {s.recentReviews === 1 ? "review" : "reviews"}
+                    </Link>
+                </>
+            ) : (
+                <>
+                    <p className={css.hint}>
+                        Save an album for later or rate a favorite to get
+                        recommendations.
+                    </p>
+                    <button className={css.find} onClick={() => search()}>
+                        <Icon name="search" size={16} /> Find music
+                    </button>
+                </>
+            )}
+            {!!listening.length && (
+                <div className={css.listening}>
+                    <h3>Currently listening</h3>
+                    <div>
+                        {listening.map(({ releaseGroup: g, id }) => (
+                            <Link
+                                key={id}
+                                href={g.mbid ? albumLink(g.mbid) : "/library"}
+                                title={g.title + " · " + g.primaryArtistCredit}
+                                prefetch={false}
+                            >
+                                <CoverArt
+                                    src={g.coverArtUrl}
+                                    title={g.title}
+                                    seed={g.mbid ?? id}
+                                    className="w-full h-full"
+                                    radius={5}
+                                />
+                            </Link>
+                        ))}
+                    </div>
+                </div>
+            )}
+        </section>
+    );
+}
+
+export function HomeView({
+    handle,
+    dashboard,
+    discovery,
+    initialFeed,
+}: {
+    handle: string;
+    dashboard: Dashboard;
+    discovery: HomeDiscovery | null;
+    initialFeed: HomeFeed;
+}) {
+    const router = useRouter();
+    const [revision, setRevision] = useState(0);
+    const [explore, setExplore] = useState(false);
+    const [, startTransition] = useTransition();
+    return (
+        <main className={css.page}>
+            <h1 className="sr-only">MeloList home</h1>
+            <nav aria-label="Home sections" className={css.mobile}>
+                <button
+                    aria-pressed={!explore}
+                    onClick={() => setExplore(false)}
+                >
+                    Activity
+                </button>
+                <button aria-pressed={explore} onClick={() => setExplore(true)}>
+                    Discover
+                </button>
+            </nav>
+            <div className={css.columns} data-explore={explore}>
+                <Activity key={revision} initial={initialFeed} />
+                <aside className={css.side}>
+                    {discovery ? (
+                        <Shelf discovery={discovery} />
+                    ) : (
+                        <div className={css.warning} role="alert">
+                            Couldn’t load recommendations.{" "}
+                            <button onClick={() => router.refresh()}>
+                                Try again
+                            </button>
+                        </div>
+                    )}
+                    {discovery && (
+                        <Listeners
+                            people={discovery.people}
+                            onFollow={() =>
+                                startTransition(() => {
+                                    router.refresh();
+                                    setRevision((n) => n + 1);
+                                })
+                            }
+                        />
+                    )}
+                    <Library handle={handle} data={dashboard} />
+                    {!!dashboard.reviews.length && (
+                        <section>
+                            <div className={css.heading}>
+                                <h2>Your reviews</h2>
+                                <Link href="/reviews">
+                                    View all{" "}
+                                    <Icon name="chev-right" size={14} />
+                                </Link>
+                            </div>
+                            {dashboard.reviews.map((r) => (
+                                <Link
+                                    key={r.id}
+                                    href={"/reviews#review-" + r.id}
+                                    className={css.personal}
+                                >
+                                    <CoverArt
+                                        src={r.releaseGroup.coverArtUrl}
+                                        seed={r.id}
+                                        title={r.releaseGroup.title}
+                                        size={44}
+                                        radius={5}
+                                    />
+                                    <span className={css.copy}>
+                                        <strong>{r.releaseGroup.title}</strong>
+                                        <small>
+                                            {r.releaseGroup.primaryArtistCredit}
+                                        </small>
+                                    </span>
+                                    <b>{r.rating.toFixed(1)}</b>
+                                </Link>
+                            ))}
+                        </section>
+                    )}
+                </aside>
+            </div>
+        </main>
+    );
+}
