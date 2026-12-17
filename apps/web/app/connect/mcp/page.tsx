@@ -98,7 +98,8 @@ export default function Consent() {
                                     you share with it.
                                 </li>
                                 <li>
-                                    Check the status and counts of an import.
+                                    Find albums, suggest matches in its own
+                                    drafts and check import status.
                                 </li>
                             </ul>
                         </section>

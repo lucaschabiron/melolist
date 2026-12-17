@@ -123,8 +123,9 @@ export function Apps() {
                     Connected <em className="editorial">apps</em>
                 </h2>
                 <p>
-                    These apps can prepare album imports and check their status.
-                    Only you can save albums to your library.
+                    These apps can prepare drafts, suggest album matches and
+                    check import status. Only you can save albums to your
+                    library.
                 </p>
                 {notice && (
                     <p role="status" className={css.notice}>

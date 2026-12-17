@@ -24,18 +24,26 @@ type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
 // Match the whole credit and title. Bound ambiguous results, including common
 // titles in the hybrid snapshot, and never choose by popularity.
-async function candidates(rows: ImportedAlbum[]) {
+export async function candidates(
+    rows: ImportedAlbum[],
+    choices: Record<string, string | null> = {},
+) {
     const snapshot = await hasCatalog();
     const { rows: hits } = await db.execute<{
         idx: number;
         ref: string;
         cached: boolean;
+        title: string;
+        artist: string;
+        year: number | null;
+        kind: string;
     }>(sql`
  WITH inputs AS MATERIALIZED (
  SELECT (ordinality-1)::int idx, lower(immutable_unaccent(r->>'artist')) artist,
  immutable_unaccent(lower(r->>'title')) title,(r->>'year')::int yr
  FROM jsonb_array_elements(${JSON.stringify(rows)}::jsonb) WITH ORDINALITY AS item(r,ordinality))
- SELECT i.idx,g.id ref,true cached FROM inputs i JOIN release_group g
+ SELECT i.idx,g.id ref,true cached,g.title,g.primary_artist_credit artist,
+ extract(year from g.first_release_date)::int AS year,g.release_type::text kind FROM inputs i JOIN release_group g
  ON g.removed_at IS NULL AND g.merged_into_id IS NULL
  AND lower(immutable_unaccent(g.title))=lower(i.title)
  AND lower(immutable_unaccent(g.primary_artist_credit))=i.artist
@@ -44,16 +52,33 @@ async function candidates(rows: ImportedAlbum[]) {
      snapshot
          ? sql`UNION ALL
  SELECT i.idx,hits.* FROM inputs i CROSS JOIN LATERAL (
- SELECT s.mbid,false FROM mb_catalog.album s JOIN mb_catalog.artist a ON s.artist_mbid=a.mbid
+ SELECT s.mbid,false,s.title,coalesce(s.credit,a.name),extract(year from s.issued)::int,s.kind::text FROM mb_catalog.album s JOIN mb_catalog.artist a ON s.artist_mbid=a.mbid
  WHERE left(immutable_unaccent(lower(s.title)),128) COLLATE "C"=left(i.title,128) COLLATE "C"
  AND immutable_unaccent(lower(s.title))=i.title
  AND lower(immutable_unaccent(coalesce(s.credit,a.name)))=i.artist
  AND (i.yr IS NULL OR s.issued IS NULL OR extract(year from s.issued)=i.yr)
- AND NOT EXISTS(SELECT FROM release_group g WHERE g.musicbrainz_id=s.mbid) LIMIT 2) hits`
+ AND NOT EXISTS(SELECT FROM release_group g WHERE g.musicbrainz_id=s.mbid) ORDER BY s.editions DESC,s.mbid LIMIT 5) hits`
          : sql``
  }
 `);
-    const groups = rows.map((_, idx) => hits.filter((h) => h.idx === idx));
+    const selected = Object.values(choices).filter((id): id is string => !!id);
+    const overrides = selected.length
+        ? (
+              await db.execute<(typeof hits)[number]>(sql`
+ SELECT g.id ref,true cached,g.title,g.primary_artist_credit artist,
+ extract(year from g.first_release_date)::int AS year,g.release_type::text kind
+ FROM release_group g WHERE g.id IN (${sql.join(
+     selected.map((id) => sql`${id}::uuid`),
+     sql`,`,
+ )})
+ AND g.removed_at IS NULL AND g.merged_into_id IS NULL`)
+          ).rows
+        : [];
+    const groups = rows.map((_, idx) =>
+        idx in choices
+            ? overrides.filter((h) => h.ref === choices[idx])
+            : hits.filter((h) => h.idx === idx),
+    );
     const missing = [
         ...new Set(
             groups.flatMap((g) =>
@@ -94,7 +119,7 @@ export async function preview(
         .from(albumImport)
         .where(owned(userId, id));
     if (!draft || draft.imported !== null) return null;
-    const groups = await candidates(draft.rows);
+    const groups = await candidates(draft.rows, draft.choices);
     const available = await matches(
         userId,
         groups.flatMap((g) => (g.length === 1 ? [g[0]!.ref] : [])),
@@ -108,7 +133,18 @@ export async function preview(
                       (m) => (hit!.cached ? m.id : m.external) === hit!.ref,
                   )
                 : null;
-        return { album, ambiguous: group.length > 1, match: match ?? null };
+        return {
+            album,
+            ambiguous: group.length > 1,
+            match: match ?? null,
+            revision: draft.revision,
+            choice:
+                draft.choices[i] === null
+                    ? "skipped"
+                    : draft.choices[i]
+                      ? "suggested"
+                      : undefined,
+        };
     });
 }
 
@@ -116,6 +152,7 @@ export async function applyImport(
     userId: string,
     id: string,
     picks: Selection[],
+    revision = 0,
 ) {
     const ids = picks.map((p) => p.id);
     if (
@@ -130,7 +167,8 @@ export async function applyImport(
             .from(albumImport)
             .where(owned(userId, id))
             .for("update");
-        if (!draft || draft.imported !== null) return null;
+        if (!draft || draft.imported !== null || draft.revision !== revision)
+            return null;
         // Same locks as saveEntry, in stable order across concurrent imports.
         await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtextextended(${userId} || ':' || x,0))
  FROM (SELECT value AS x FROM jsonb_array_elements_text(${JSON.stringify(ids)}::jsonb) ORDER BY value) ordered`);
@@ -159,7 +197,7 @@ export async function applyImport(
  wanted=excluded.wanted,status=excluded.status,updated_at=now()`);
         await tx
             .update(albumImport)
-            .set({ rows: [], imported: picks.length })
+            .set({ rows: [], choices: {}, imported: picks.length })
             .where(eq(albumImport.id, id));
         return { imported: picks.length };
     });

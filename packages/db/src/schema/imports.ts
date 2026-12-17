@@ -73,6 +73,14 @@ export const albumImport = pgTable(
     {
         id: uuid("id").defaultRandom().primaryKey(),
         userId: owner(),
+        grantId: uuid("grant_id").references(() => importGrant.id, {
+            onDelete: "set null",
+        }),
+        revision: integer("revision").default(0).notNull(),
+        choices: jsonb("choices")
+            .$type<Record<string, string | null>>()
+            .default({})
+            .notNull(),
         source: text("source").notNull(),
         rows: jsonb("rows").$type<ImportedAlbum[]>().notNull(),
         count: integer("count").notNull(),

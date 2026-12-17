@@ -13,6 +13,8 @@ export type PreviewRow = {
     album: ImportedAlbum;
     match: Match | null;
     ambiguous: boolean;
+    revision: number;
+    choice?: "skipped" | "suggested";
 };
 export function decision(album: ImportedAlbum, match: Match) {
     if (match.archived) return "Archived";

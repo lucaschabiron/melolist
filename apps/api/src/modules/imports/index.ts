@@ -205,7 +205,12 @@ export const importController = new Elysia({ name: "imports" })
             .post(
                 "/:id/apply",
                 async ({ user, params, body, status }) =>
-                    (await applyImport(user.id, params.id, body.picks)) ??
+                    (await applyImport(
+                        user.id,
+                        params.id,
+                        body.picks,
+                        body.revision,
+                    )) ??
                     status(409, {
                         error: "The library or draft changed. Review it again.",
                     }),
@@ -213,6 +218,7 @@ export const importController = new Elysia({ name: "imports" })
                     auth: true,
                     params,
                     body: t.Object({
+                        revision: t.Optional(t.Integer({ minimum: 0 })),
                         picks: t.Array(
                             t.Object({
                                 index: t.Integer({ minimum: 0, maximum: 199 }),

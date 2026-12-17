@@ -33,7 +33,10 @@ const form = (data: Record<string, string>) =>
         method: "POST",
         body: new URLSearchParams({ client_id: client, resource, ...data }),
     });
-const rpc = (access: string) =>
+const rpc = (
+    access: string,
+    call?: { name: string; arguments: Record<string, unknown> },
+) =>
     handleMcp(
         new Request(resource, {
             method: "POST",
@@ -45,8 +48,8 @@ const rpc = (access: string) =>
             body: JSON.stringify({
                 jsonrpc: "2.0",
                 id: 1,
-                method: "tools/list",
-                params: {},
+                method: call ? "tools/call" : "tools/list",
+                params: call ?? {},
             }),
         }),
     );
@@ -219,6 +222,7 @@ test.skipIf(!isolated)(
             };
             expect(listing.result.tools.map((t) => t.name)).toEqual([
                 "prepare_album_import",
+                "reconcile_album_import",
                 "album_import_status",
             ]);
             expect((await exchange(form(code))).status).toBe(400);
@@ -447,6 +451,143 @@ test.skipIf(!isolated)(
             await db.execute(sql`DELETE FROM "user" WHERE id=${user}`);
             for (const id of clients)
                 await db.execute(sql`DELETE FROM import_client WHERE id=${id}`);
+        }
+    },
+);
+
+test.skipIf(!isolated)(
+    "reconciliation is private to the grant, revisioned and cannot apply a draft",
+    async () => {
+        const { applyImport, preview } = await import("./store");
+        const id = crypto.randomUUID(),
+            other = crypto.randomUUID(),
+            artist = "Duo " + id;
+        const token = async () => {
+            const reply = await consent(
+                id,
+                new URLSearchParams(request).toString(),
+                "allow",
+            );
+            const code = new URL(reply!.redirect!).searchParams.get("code")!;
+            const res = await exchange(
+                form({
+                    code,
+                    code_verifier: verifier,
+                    redirect_uri: callback,
+                    grant_type: "authorization_code",
+                }),
+            );
+            return ((await res.json()) as Credentials).access_token;
+        };
+        try {
+            await db.execute(sql`INSERT INTO "user"(id,name,email,email_verified,created_at,updated_at)
+            VALUES(${id},'Test',${id + "@example.test"},true,now(),now())`);
+            await db.execute(
+                sql`INSERT INTO artist(id,name) VALUES(${id},${artist})`,
+            );
+            await db.execute(sql`INSERT INTO release_group(id,artist_id,title,primary_artist_credit)
+            VALUES (${id},${id},'Echo',${artist}),(${other},${id},'Echo',${artist})`);
+            const first = await token(),
+                second = await token();
+            const call = async (
+                access: string,
+                name: string,
+                args: Record<string, unknown>,
+            ) => {
+                const res = await rpc(access, { name, arguments: args });
+                return (
+                    (await res.json()) as {
+                        result: {
+                            isError?: boolean;
+                            structuredContent?: {
+                                id: string;
+                                matched: number;
+                                skipped: number;
+                                needsReview: number;
+                                revision: number;
+                                rows: {
+                                    reason: string;
+                                    candidates: unknown[];
+                                }[];
+                            };
+                        };
+                    }
+                ).result;
+            };
+            const prepared = await call(first, "prepare_album_import", {
+                source: "QA",
+                scale: 5,
+                albums: [
+                    { artist, title: "Echo", rating: 4 },
+                    { artist, title: "Unknown" },
+                ],
+            });
+            const data = prepared.structuredContent!;
+            expect(data.needsReview).toBe(2);
+            expect(data.rows.map((x) => x.reason)).toEqual([
+                "ambiguous",
+                "unmatched",
+            ]);
+            expect(data.rows[0]!.candidates.length).toBe(2);
+            expect(JSON.stringify(prepared)).not.toContain("rating");
+            const update = (fields: Record<string, unknown>, access = first) =>
+                call(access, "reconcile_album_import", {
+                    id: data.id,
+                    ...fields,
+                });
+            expect((await update({}, second)).isError).toBeTrue();
+            const match = { row: 1, albumId: id };
+            expect(
+                (
+                    await update({
+                        revision: 0,
+                        changes: [
+                            match,
+                            { row: 2, albumId: crypto.randomUUID() },
+                        ],
+                    })
+                ).isError,
+            ).toBeTrue();
+            expect(
+                (
+                    await update({
+                        revision: 0,
+                        changes: [match, { row: 2, albumId: id }],
+                    })
+                ).structuredContent!.rows[0]!.reason,
+            ).toBe("duplicate");
+            const fix = [{ row: 2, albumId: "skip" }];
+            expect(
+                (await update({ revision: 0, changes: fix })).isError,
+            ).toBeTrue();
+            expect(
+                (await update({ revision: 1, changes: fix })).structuredContent,
+            ).toMatchObject({
+                matched: 1,
+                skipped: 1,
+                needsReview: 0,
+                revision: 2,
+            });
+            const rows = await preview(id, data.id);
+            expect(rows?.[0]?.match?.id).toBe(id);
+            expect(rows?.[0]?.album.rating).toBe(80);
+            expect(rows?.[1]?.choice).toBe("skipped");
+            const picks = [{ index: 0, id, previous: null, replace: false }];
+            expect(await applyImport(id, data.id, picks, 1)).toBeNull();
+            expect(
+                (
+                    await db.execute(
+                        sql`SELECT 1 FROM user_library_item WHERE user_id=${id}`,
+                    )
+                ).rows,
+            ).toEqual([]);
+            expect(await applyImport(id, data.id, picks, 2)).toEqual({
+                imported: 1,
+            });
+            expect((await update({})).isError).toBeTrue();
+        } finally {
+            await db.execute(sql`DELETE FROM "user" WHERE id=${id}`);
+            await db.execute(sql`DELETE FROM artist WHERE id=${id}`);
         }
     },
 );

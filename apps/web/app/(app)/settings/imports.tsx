@@ -44,8 +44,8 @@ function Instructions() {
                         artists and optional ratings. Include the rating scale.
                     </li>
                     <li>
-                        Ask it to prepare a MeloList import. Follow the link it
-                        returns or refresh your drafts here.
+                        Ask it to match the albums in MeloList. Resolve
+                        uncertain matches together, then open the review link.
                     </li>
                     <li>
                         Review the matches, then import the albums you select.
@@ -53,8 +53,9 @@ function Instructions() {
                 </ol>
                 <p>Example prompt</p>
                 <blockquote>
-                    Import this CSV into MeloList. My ratings are out of five.
-                    Put unrated albums in Want to listen.
+                    Match this CSV in MeloList and ask me about uncertain
+                    albums. My ratings are out of five. Put unrated albums in
+                    Want to listen.
                 </blockquote>
             </details>
         </section>
@@ -251,7 +252,7 @@ function Review({
             const result = await request<{ imported: number }>(
                 path + "/" + draft.id + "/apply",
                 "POST",
-                { picks },
+                { picks, revision: rows[0]?.revision },
             );
             finish(result.imported);
         } catch {
@@ -332,81 +333,94 @@ function Review({
                         </button>
                     )}
                     <ol className={css.rows}>
-                        {rows.map(({ album: a, match: m, ambiguous }, i) => {
-                            if (issuesOnly && issues.size && !issues.has(i))
-                                return null;
-                            const action = m
-                                ? decision(a, m)
-                                : ambiguous
-                                  ? "Multiple matches"
-                                  : "No match";
-                            const duplicate = m && duplicates(rows, m.id);
-                            const disabled =
-                                !m || m.archived || action === "Already saved";
-                            return (
-                                <li key={i}>
-                                    <label>
-                                        <input
-                                            type="checkbox"
-                                            checked={selected.includes(i)}
-                                            disabled={disabled || busy}
-                                            onChange={(e) => {
-                                                const rest = selected.filter(
-                                                    (j) =>
-                                                        rows[j]!.match?.id !==
-                                                        m?.id,
-                                                );
-                                                setSelected(
-                                                    e.target.checked
-                                                        ? [...rest, i]
-                                                        : rest,
-                                                );
-                                            }}
-                                        />
-                                        <span>
-                                            <strong>{a.title}</strong>
-                                            <small>
-                                                {[
-                                                    a.artist,
-                                                    a.year,
-                                                    a.rating !== null
-                                                        ? score(a.rating)
-                                                        : a.heard
-                                                          ? "Listened"
-                                                          : "Want to listen",
-                                                ]
-                                                    .filter(Boolean)
-                                                    .join(" · ")}
-                                            </small>
-                                            {m && (
+                        {rows.map(
+                            ({ album: a, match: m, ambiguous, choice }, i) => {
+                                if (issuesOnly && issues.size && !issues.has(i))
+                                    return null;
+                                const action = m
+                                    ? decision(a, m)
+                                    : choice === "skipped"
+                                      ? "Skipped by app"
+                                      : ambiguous
+                                        ? "Multiple matches"
+                                        : "No match";
+                                const duplicate = m && duplicates(rows, m.id);
+                                const disabled =
+                                    !m ||
+                                    m.archived ||
+                                    action === "Already saved";
+                                return (
+                                    <li key={i}>
+                                        <label>
+                                            <input
+                                                type="checkbox"
+                                                checked={selected.includes(i)}
+                                                disabled={disabled || busy}
+                                                onChange={(e) => {
+                                                    const rest =
+                                                        selected.filter(
+                                                            (j) =>
+                                                                rows[j]!.match
+                                                                    ?.id !==
+                                                                m?.id,
+                                                        );
+                                                    setSelected(
+                                                        e.target.checked
+                                                            ? [...rest, i]
+                                                            : rest,
+                                                    );
+                                                }}
+                                            />
+                                            <span>
+                                                <strong>{a.title}</strong>
                                                 <small>
-                                                    → {m.title} · {m.artist}
-                                                    {m.year
-                                                        ? " · " + m.year
-                                                        : ""}
+                                                    {[
+                                                        a.artist,
+                                                        a.year,
+                                                        a.rating !== null
+                                                            ? score(a.rating)
+                                                            : a.heard
+                                                              ? "Listened"
+                                                              : "Want to listen",
+                                                    ]
+                                                        .filter(Boolean)
+                                                        .join(" · ")}
                                                 </small>
-                                            )}
-                                        </span>
-                                        <span className={css.state}>
-                                            {duplicate ? "Duplicate · " : ""}
-                                            {action === "Replace rating"
-                                                ? "Replace " +
-                                                  score(m!.rating!) +
-                                                  " → " +
-                                                  score(a.rating!)
-                                                : action}
-                                        </span>
-                                    </label>
-                                    <button
-                                        className={ui.text}
-                                        disabled={busy}
-                                        onClick={() => setSearch(i)}
-                                    >
-                                        {m ? "Change" : "Find album"}
-                                    </button>
-                                </li>
-                            );
-                        })}
+                                                {m && (
+                                                    <small>
+                                                        {choice === "suggested"
+                                                            ? "App suggestion → "
+                                                            : "→ "}
+                                                        {m.title} · {m.artist}
+                                                        {m.year
+                                                            ? " · " + m.year
+                                                            : ""}
+                                                    </small>
+                                                )}
+                                            </span>
+                                            <span className={css.state}>
+                                                {duplicate
+                                                    ? "Duplicate · "
+                                                    : ""}
+                                                {action === "Replace rating"
+                                                    ? "Replace " +
+                                                      score(m!.rating!) +
+                                                      " → " +
+                                                      score(a.rating!)
+                                                    : action}
+                                            </span>
+                                        </label>
+                                        <button
+                                            className={ui.text}
+                                            disabled={busy}
+                                            onClick={() => setSearch(i)}
+                                        >
+                                            {m ? "Change" : "Find album"}
+                                        </button>
+                                    </li>
+                                );
+                            },
+                        )}
                     </ol>
                     {search !== null && (
                         <Search
@@ -414,7 +428,9 @@ function Review({
                             close={() => setSearch(null)}
                             choose={(match) => {
                                 const updated = rows.map((r, i) =>
-                                    i === search ? { ...r, match } : r,
+                                    i === search
+                                        ? { ...r, match, choice: undefined }
+                                        : r,
                                 );
                                 setRows(updated);
                                 const others = selected.filter(
