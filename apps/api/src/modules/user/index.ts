@@ -910,6 +910,114 @@ export const userController = new Elysia({
     )
 
     .get(
+        "/me/collection",
+        async ({ user }) => {
+            // Combine explicit listening dates (including dated reviews)
+            // with the latest listen logged by this account.
+            const listens = db
+                .select({
+                    group: userActivity.releaseGroupId,
+                    latest: sql<Date>`max(${userActivity.createdAt})`.as(
+                        "last_listen",
+                    ),
+                })
+                .from(userActivity)
+                .where(
+                    and(
+                        eq(userActivity.userId, user.id),
+                        inArray(userActivity.type, ["listened", "revisited"]),
+                    ),
+                )
+                .groupBy(userActivity.releaseGroupId)
+                .as("listens");
+            const items = await db
+                .select({
+                    id: userLibraryItem.id,
+                    mbid: releaseGroup.musicbrainzId,
+                    title: releaseGroup.title,
+                    artist: releaseGroup.primaryArtistCredit,
+                    artistMbid: artist.musicbrainzId,
+                    cover: releaseGroup.coverArtUrl,
+                    type: releaseGroup.releaseType,
+                    released: releaseGroup.firstReleaseDate,
+                    status: userLibraryItem.status,
+                    rating: userLibraryItem.rating,
+                    owned: userLibraryItem.owned,
+                    added: userLibraryItem.createdAt,
+                    updated: userLibraryItem.updatedAt,
+                    listened:
+                        sql`greatest(${userLibraryItem.listenedAt}, ${listens.latest})`.mapWith(
+                            userActivity.createdAt,
+                        ),
+                })
+                .from(userLibraryItem)
+                .innerJoin(
+                    releaseGroup,
+                    eq(releaseGroup.id, userLibraryItem.releaseGroupId),
+                )
+                .innerJoin(artist, eq(artist.id, releaseGroup.artistId))
+                .leftJoin(listens, eq(listens.group, releaseGroup.id))
+                .where(eq(userLibraryItem.userId, user.id))
+                .orderBy(
+                    desc(userLibraryItem.updatedAt),
+                    desc(userLibraryItem.id),
+                );
+            return {
+                items: items.map((r) => ({
+                    ...r,
+                    rating: ratingFromDb(r.rating),
+                })),
+            };
+        },
+        { auth: true },
+    )
+    .get(
+        "/me/collection/history",
+        async ({ user, query }) => {
+            const { limit, offset } = parseLimitOffset(query);
+            // Use the event log, so repeated listens survive changes to the
+            // current status, rating or most recent listening date.
+            const events = await db
+                .select({
+                    id: userActivity.id,
+                    kind: userActivity.type,
+                    at: userActivity.createdAt,
+                    mbid: releaseGroup.musicbrainzId,
+                    title: releaseGroup.title,
+                    artist: releaseGroup.primaryArtistCredit,
+                    artistMbid: artist.musicbrainzId,
+                    cover: releaseGroup.coverArtUrl,
+                })
+                .from(userActivity)
+                .innerJoin(
+                    releaseGroup,
+                    eq(releaseGroup.id, userActivity.releaseGroupId),
+                )
+                .innerJoin(artist, eq(artist.id, releaseGroup.artistId))
+                .where(
+                    and(
+                        eq(userActivity.userId, user.id),
+                        inArray(userActivity.type, ["listened", "revisited"]),
+                    ),
+                )
+                .orderBy(desc(userActivity.createdAt), desc(userActivity.id))
+                .limit(limit + 1)
+                .offset(offset);
+            return {
+                items: events.slice(0, limit),
+                hasMore: events.length > limit,
+            };
+        },
+        {
+            auth: true,
+            query: t.Object({
+                limit: t.Optional(t.String()),
+                offset: t.Optional(t.String()),
+            }),
+        },
+    )
+
+    .get(
         "/me/library/release-groups/:mbid",
         async ({ params: { mbid }, user, status }) => {
             const rg = await releaseGroupByMbid(mbid);

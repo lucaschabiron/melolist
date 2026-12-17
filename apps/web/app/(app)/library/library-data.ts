@@ -1,0 +1,158 @@
+import type { StatusId } from "../release-groups/[mbid]/album-data";
+
+export type RecordInfo = {
+    title: string;
+    artist: string;
+    artistMbid: string | null;
+    mbid: string | null;
+    cover: string | null;
+};
+export type Item = RecordInfo & {
+    id: string;
+    type: string;
+    released: string | null;
+    status: StatusId;
+    rating: number | null;
+    owned: boolean;
+    added: string;
+    updated: string;
+    listened: string | null;
+};
+export type Listen = RecordInfo & {
+    id: string;
+    kind: "revisited" | "listened";
+    at: string;
+};
+export type Filters = {
+    status: StatusId | "all";
+    query: string;
+    owned: boolean;
+    rating: string;
+    type: string;
+    decade: string;
+};
+export const initial: Filters = {
+    status: "all",
+    query: "",
+    owned: false,
+    rating: "",
+    type: "",
+    decade: "",
+};
+export const sorts = {
+    updated: "Recently updated",
+    added: "Recently added",
+    listened: "Last listened",
+    highest: "Highest rated",
+    lowest: "Lowest rated",
+    newest: "Newest releases",
+    oldest: "Oldest releases",
+    artist: "Artist A–Z",
+    title: "Title A–Z",
+};
+export type Sort = keyof typeof sorts;
+export function decade(item: Item) {
+    return item.released ? item.released.slice(0, 3) + "0s" : "";
+}
+export function formatType(value: string) {
+    return value === "ep"
+        ? "EP"
+        : value.charAt(0).toUpperCase() + value.slice(1);
+}
+export function art(item: RecordInfo) {
+    return (
+        item.cover?.replace(
+            /^(https:\/\/coverartarchive\.org\/release-group\/[a-f0-9-]+\/front)$/i,
+            "$1-500",
+        ) ??
+        (item.mbid
+            ? `https://coverartarchive.org/release-group/${item.mbid}/front-500`
+            : null)
+    );
+}
+function fold(s: string) {
+    return s
+        .normalize("NFD")
+        .replace(/\p{M}/gu, "")
+        .toLowerCase()
+        .replace(/[\p{P}\s]+/gu, "");
+}
+function byDate(a: string | null, b: string | null, asc = false) {
+    if (!a || !b) return Number(!a) - Number(!b);
+    return asc ? a.localeCompare(b) : b.localeCompare(a);
+}
+function compare(a: Item, b: Item, sort: Sort) {
+    switch (sort) {
+        case "added":
+        case "updated":
+        case "listened":
+            return byDate(a[sort], b[sort]);
+        case "newest":
+        case "oldest":
+            return byDate(a.released, b.released, sort === "oldest");
+        case "highest":
+            return (b.rating ?? -1) - (a.rating ?? -1);
+        case "lowest":
+            return (a.rating ?? 11) - (b.rating ?? 11);
+        case "artist":
+            return (
+                a.artist.localeCompare(b.artist) ||
+                byDate(a.released, b.released, true)
+            );
+        case "title":
+            return a.title.localeCompare(b.title);
+    }
+}
+export function collection(items: Item[], filters: Filters, sort: Sort) {
+    const words = filters.query.trim().split(/\s+/).map(fold).filter(Boolean);
+    return items
+        .filter((i) => {
+            if (filters.status !== "all" && filters.status !== i.status)
+                return false;
+            if (filters.owned && !i.owned) return false;
+            if (filters.type && filters.type !== i.type) return false;
+            if (filters.decade && filters.decade !== decade(i)) return false;
+            if (filters.rating === "unrated" && i.rating !== null) return false;
+            if (filters.rating === "rated" && i.rating === null) return false;
+            if (filters.rating === "high" && (i.rating ?? -1) < 8) return false;
+            if (!words.length) return true;
+            const text =
+                fold(i.artist) +
+                " " +
+                fold(i.title) +
+                " " +
+                (i.released?.slice(0, 4) ?? "");
+            return words.every((w) => text.includes(w));
+        })
+        .sort(
+            (a, b) =>
+                compare(a, b, sort) ||
+                a.title.localeCompare(b.title) ||
+                a.id.localeCompare(b.id),
+        );
+}
+export function stats(items: Item[]) {
+    const artists = new Set<string>();
+    const types = new Set<string>(),
+        decades = new Set<string>();
+    const counts: Record<string, number> = { all: items.length };
+    let rated = 0,
+        sum = 0;
+    for (const i of items) {
+        artists.add(i.artistMbid || fold(i.artist));
+        types.add(i.type);
+        if (i.released) decades.add(decade(i));
+        counts[i.status] = (counts[i.status] ?? 0) + 1;
+        if (i.rating !== null) {
+            sum += i.rating;
+            rated++;
+        }
+    }
+    return {
+        artists: artists.size,
+        counts,
+        types: [...types].sort(),
+        decades: [...decades].sort().reverse(),
+        average: rated ? (sum / rated).toFixed(1) : null,
+    };
+}

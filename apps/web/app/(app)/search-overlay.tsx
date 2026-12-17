@@ -163,8 +163,13 @@ export function SearchOverlay() {
                 setIsOpen((open) => !open);
             } else if (event.key === "Escape") setIsOpen(false);
         };
+        const open = () => setIsOpen(true);
+        window.addEventListener("melolist:search", open);
         window.addEventListener("keydown", onKeyDown);
-        return () => window.removeEventListener("keydown", onKeyDown);
+        return () => {
+            window.removeEventListener("melolist:search", open);
+            window.removeEventListener("keydown", onKeyDown);
+        };
     }, []);
 
     useEffect(() => {

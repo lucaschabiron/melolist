@@ -1,0 +1,120 @@
+import { expect, test } from "bun:test";
+import { collection, initial, stats, art, type Item } from "./library-data";
+
+const debut: Item = {
+    id: "a",
+    title: "Debut",
+    artist: "Björk",
+    artistMbid: "artist",
+    mbid: "abc",
+    cover: null,
+    type: "album",
+    released: "1993-07-05",
+    rating: 9.4,
+    status: "loved",
+    owned: true,
+    added: "2025-03-01",
+    updated: "2025-04-04",
+    listened: "2025-04-03",
+};
+const post: Item = {
+    ...debut,
+    id: "b",
+    title: "Post",
+    released: "1995-06-13",
+    rating: 0,
+    added: "2025-04-01",
+    updated: "2025-04-02",
+    listened: null,
+    owned: false,
+};
+const unknown: Item = {
+    ...post,
+    id: "c",
+    title: "A / B",
+    released: null,
+    artist: "Other",
+    artistMbid: null,
+    rating: null,
+    status: "backlog",
+    type: "ep",
+};
+const items = [unknown, post, debut];
+
+test("combine accent-insensitive library search, status, decade, rating and ownership", () => {
+    expect(
+        collection(
+            items,
+            {
+                ...initial,
+                query: "bjork 1993 deb",
+                type: "album",
+                owned: true,
+                status: "loved",
+                rating: "high",
+                decade: "1990s",
+            },
+            "updated",
+        ),
+    ).toEqual([debut]);
+    expect(
+        collection(
+            items,
+            { ...initial, rating: "unrated", query: "a/b" },
+            "updated",
+        ),
+    ).toEqual([unknown]);
+    expect(
+        collection(
+            items,
+            { ...initial, status: "backlog", owned: true },
+            "added",
+        ),
+    ).toHaveLength(0);
+    expect(
+        collection(items, { ...initial, decade: "2000s" }, "oldest"),
+    ).toHaveLength(0);
+});
+test("sorting keeps missing dates and ratings last and preserves zero ratings", () => {
+    expect(collection(items, initial, "lowest")).toEqual([
+        post,
+        debut,
+        unknown,
+    ]);
+    expect(collection(items, initial, "newest")).toEqual([
+        post,
+        debut,
+        unknown,
+    ]);
+    expect(collection(items, initial, "oldest")).toEqual([
+        debut,
+        post,
+        unknown,
+    ]);
+    expect(collection(items, initial, "highest")).toEqual([
+        debut,
+        post,
+        unknown,
+    ]);
+    expect(collection(items, initial, "listened")[0]).toBe(debut);
+    expect(collection(items, initial, "updated")[0]).toBe(debut);
+    expect(collection(items, initial, "added").at(-1)).toBe(debut);
+    expect(items[0]).toBe(unknown);
+});
+test("count artists once and exclude unrated releases from the mean", () => {
+    expect(stats(items)).toMatchObject({
+        artists: 2,
+        average: "4.7",
+        counts: { all: 3, loved: 2, backlog: 1 },
+    });
+    expect(stats([]).average).toBeNull();
+    expect(
+        art({
+            ...debut,
+            cover: "https://coverartarchive.org/release-group/abc/front",
+        }),
+    ).toEndWith("/front-500");
+    expect(
+        art({ ...post, cover: "https://images.example.com/covers/b.webp" }),
+    ).toEndWith("/b.webp");
+});
