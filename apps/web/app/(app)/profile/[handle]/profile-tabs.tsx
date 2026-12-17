@@ -1,5 +1,6 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { apiBaseUrl } from "../../../../lib/config";
@@ -638,6 +639,7 @@ export function ReviewsTab({
     initialItems: ProfileReviewItem[];
     canManage: boolean;
 }) {
+    const router = useRouter();
     const Heading = standalone ? "h1" : "h2";
     const [sort, setSort] = useState<ReviewSortKey>("recent");
     const [items, setItems] = useState(initialItems);
@@ -701,6 +703,7 @@ export function ReviewsTab({
                     ),
                 );
                 setEditingId(null);
+                router.refresh();
             })
             .catch(() =>
                 setError("Couldn’t save your review. Please try again."),
@@ -713,11 +716,12 @@ export function ReviewsTab({
         setError(null);
         setSavingId(review.id);
         void deleteReview(review.id)
-            .then(() =>
+            .then(() => {
                 setItems((current) =>
                     current.filter((item) => item.id !== review.id),
-                ),
-            )
+                );
+                router.refresh();
+            })
             .catch(() =>
                 setError("Couldn’t delete your review. Please try again."),
             )

@@ -15,6 +15,7 @@ import {
     releaseTrack,
     sql,
     userActivity,
+    userFollow,
     userLibraryItem,
     userProfileTable,
     userReview,
@@ -31,6 +32,14 @@ import {
     putObject,
 } from "@melolist/storage";
 import { authPlugin } from "../../lib/auth-plugin";
+import {
+    discoverable,
+    follow,
+    unfollow,
+    socialSummary,
+    listConnections,
+    sharedRatings,
+} from "./social";
 import { libraryStats } from "./stats";
 
 const MAX_PINNED_ALBUMS = 4;
@@ -304,8 +313,7 @@ export const userController = new Elysia({
             }>(sql`
                 SELECT u.username AS handle, u.image AS "imageUrl", left(p.bio, 120) AS bio
                 FROM "user" u LEFT JOIN user_profile p ON p."userId" = u.id
-                WHERE u.email_verified AND u.username IS NOT NULL
-                  AND p."isPrivate" IS NOT TRUE
+                WHERE ${discoverable}
                   AND ${
                       term.length < 3
                           ? sql`starts_with(u.username, ${term})`
@@ -322,33 +330,85 @@ export const userController = new Elysia({
         },
     )
 
+    .put(
+        "/:handle/follow",
+        async ({ params: { handle }, user, status }) => {
+            const id = await follow(handle.toLowerCase(), user.id);
+            if (!id) return status(404, { error: "Profile unavailable" });
+            return socialSummary(id, user.id);
+        },
+        { auth: true },
+    )
+    .delete(
+        "/:handle/follow",
+        async ({ params: { handle }, user }) => {
+            await unfollow(handle.toLowerCase(), user.id);
+            return { ok: true };
+        },
+        { auth: true },
+    )
+    .get(
+        "/:handle/connections/:type",
+        async ({ params: { handle, type }, query, user, status, set }) => {
+            set.headers["cache-control"] = "private, no-store";
+            const target = await visibleUserByHandle(handle, user.id);
+            if (!target || target.privateProfile || !target.user.emailVerified)
+                return status(404, { error: "Profile unavailable" });
+            const { limit, offset } = parseLimitOffset(query);
+            return listConnections(target.user.id, type, limit, offset);
+        },
+        {
+            auth: true,
+            params: t.Object({
+                handle: t.String(),
+                type: t.Union([t.Literal("followers"), t.Literal("following")]),
+            }),
+            query: t.Object({
+                limit: t.Optional(t.String()),
+                offset: t.Optional(t.String()),
+            }),
+        },
+    )
     .get(
         "/:handle",
-        async ({ params: { handle }, user: currentUser, status }) => {
-            const handleLower = handle.toLowerCase();
-            const [targetUser] = await db
-                .select()
-                .from(userTable)
-                .where(eq(userTable.username, handleLower))
-                .limit(1);
-
-            if (!targetUser) return status(404, { error: "user not found" });
-
-            const [profile] = await db
-                .select()
-                .from(userProfileTable)
-                .where(eq(userProfileTable.userId, targetUser.id))
-                .limit(1);
-
-            const isOwnProfile = currentUser.id === targetUser.id;
+        async ({ params: { handle }, user: currentUser, status, set }) => {
+            set.headers["cache-control"] = "private, no-store";
+            const target = await visibleUserByHandle(handle, currentUser.id);
+            if (!target || (!target.user.emailVerified && !target.isOwnProfile))
+                return status(404, { error: "user not found" });
+            const {
+                user: targetUser,
+                profile,
+                isOwnProfile,
+                privateProfile: hidePrivateFields,
+            } = target;
             const isPrivate = profile?.isPrivate ?? false;
-            const hidePrivateFields = isPrivate && !isOwnProfile;
-            const pinnedReleaseGroups = hidePrivateFields
-                ? []
-                : await hydratePins(profile?.pinnedReleaseGroupIds ?? []);
-
+            const [pinnedReleaseGroups, social, shared, existing] =
+                await Promise.all([
+                    hidePrivateFields
+                        ? []
+                        : hydratePins(profile?.pinnedReleaseGroupIds ?? []),
+                    hidePrivateFields
+                        ? null
+                        : socialSummary(targetUser.id, currentUser.id),
+                    hidePrivateFields || isOwnProfile
+                        ? null
+                        : sharedRatings(targetUser.id, currentUser.id),
+                    hidePrivateFields
+                        ? db
+                              .select({ id: userFollow.followingId })
+                              .from(userFollow)
+                              .where(
+                                  and(
+                                      eq(userFollow.followerId, currentUser.id),
+                                      eq(userFollow.followingId, targetUser.id),
+                                  ),
+                              )
+                              .limit(1)
+                        : [],
+                ]);
             return {
-                handle: targetUser.username ?? handleLower,
+                handle: targetUser.username ?? handle.toLowerCase(),
                 displayName: targetUser.username ?? targetUser.name,
                 imageUrl: targetUser.image ?? null,
                 bio: hidePrivateFields ? null : (profile?.bio ?? null),
@@ -360,6 +420,9 @@ export const userController = new Elysia({
                 isOwnProfile,
                 privateProfile: hidePrivateFields,
                 pinnedReleaseGroups,
+                social,
+                shared,
+                canUnfollow: existing.length > 0,
             };
         },
         {

@@ -11,6 +11,7 @@ export type ActivityKind =
 export type ActivityEntry = {
     kind: ActivityKind;
     target: string;
+    image: string | null;
     artist: string;
     albumMbid?: string | null;
     artistMbid?: string | null;

@@ -1,7 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { Fragment, useState } from "react";
+import { ProfileLinks } from "./connections";
+import { Common, Favorites, RecentReviews, Summary } from "./overview";
+import css from "./profile.module.css";
+import { useState } from "react";
 import { apiBaseUrl } from "../../../../lib/config";
 import { Avatar, CoverArt, Icon } from "../../_components/primitives";
 import { type ActivityEntry, type ActivityKind } from "./profile-data";
@@ -31,6 +34,24 @@ export type ProfileData = {
     isOwnProfile: boolean;
     privateProfile?: boolean;
     pinnedReleaseGroups: PinnedReleaseGroup[];
+    canUnfollow: boolean;
+    social: {
+        followers: number;
+        following: number;
+        isFollowing: boolean;
+        followsYou: boolean;
+    } | null;
+    shared: {
+        total: number;
+        items: {
+            mbid: string;
+            title: string;
+            artist: string;
+            image: string | null;
+            mine: number;
+            theirs: number;
+        }[];
+    } | null;
 };
 
 type StatBar = { label: string; count: number };
@@ -104,343 +125,57 @@ export type ProfileTrackItem = {
 
 const TABS = [
     { id: "overview", label: "Overview" },
-    { id: "albums", label: "Album List" },
-    { id: "tracks", label: "Track List" },
+    { id: "albums", label: "Albums" },
+    { id: "tracks", label: "Tracks" },
     { id: "stats", label: "Stats" },
     { id: "reviews", label: "Reviews" },
 ] as const;
 type TabId = (typeof TABS)[number]["id"];
 
-function yearOf(dateString: string | null): number | null {
-    if (!dateString) return null;
-    const y = Number(dateString.slice(0, 4));
-    return Number.isFinite(y) ? y : null;
-}
-
-function formatJoinedAt(iso: string): string {
-    const d = new Date(iso);
-    return d.toLocaleDateString(undefined, {
-        month: "long",
-        year: "numeric",
-    });
-}
-
-function IdentityBar({
-    profile,
-    following,
-    onToggleFollow,
-}: {
-    profile: ProfileData;
-    following: boolean;
-    onToggleFollow: () => void;
-}) {
-    const metaParts: string[] = [];
-    if (profile.location) metaParts.push(profile.location);
-    metaParts.push(`Joined ${formatJoinedAt(profile.joinedAt)}`);
-
+function IdentityBar({ profile }: { profile: ProfileData }) {
+    const artwork = profile.pinnedReleaseGroups[0];
     return (
-        <section className="relative flex items-start gap-4 pt-10 md:pt-14 md:items-end md:gap-8">
-            <div className="flex flex-col sm:flex-row sm:items-end sm:gap-6 flex-1 min-w-0">
-                <div
-                    className="self-start shrink-0"
-                    style={{
-                        filter: "drop-shadow(0 12px 24px rgba(0,0,0,0.5))",
-                    }}
-                >
-                    <div
-                        className="rounded-full"
-                        style={{
-                            boxShadow:
-                                "0 0 0 4px #0D0D0D, 0 0 0 4.5px rgba(247,247,247,0.15)",
-                        }}
-                    >
-                        <Avatar
-                            imageUrl={profile.imageUrl}
-                            name={profile.handle}
-                            seed={profile.handle}
-                            size={112}
-                        />
-                    </div>
+        <section className={css.identity}>
+            {artwork?.coverArtUrl && (
+                <div aria-hidden className={css.haze}>
+                    <CoverArt
+                        src={artwork.coverArtUrl}
+                        title={artwork.title}
+                        seed={artwork.mbid}
+                        className="w-full h-full"
+                    />
                 </div>
-                <div className="min-w-0 flex-1 pt-3 sm:pt-0 sm:pb-1">
-                    <h1
-                        className="text-[32px] sm:text-h1 font-medium text-paper truncate"
-                        style={{
-                            letterSpacing: "-0.02em",
-                            lineHeight: 1.05,
-                        }}
-                    >
-                        {profile.handle}
-                    </h1>
-                    {metaParts.length > 0 && (
-                        <div
-                            className="mt-1.5 text-caption text-steel truncate"
-                            style={{ fontVariantNumeric: "tabular-nums" }}
-                        >
-                            {metaParts.map((part, i) => (
-                                <Fragment key={i}>
-                                    {i > 0 && <span> · </span>}
-                                    <span className="whitespace-nowrap">
-                                        {part}
-                                    </span>
-                                </Fragment>
-                            ))}
-                        </div>
-                    )}
-                    {profile.bio && (
-                        <p
-                            className="mt-4 font-serif text-[16px] text-paper max-w-170 whitespace-pre-line"
-                            style={{ lineHeight: 1.6 }}
-                        >
-                            {profile.bio}
-                        </p>
-                    )}
-                </div>
+            )}
+            <div className={css.photo}>
+                <Avatar
+                    imageUrl={profile.imageUrl}
+                    name={profile.handle}
+                    seed={profile.handle}
+                    size={120}
+                />
             </div>
-
-            <div className="shrink-0 flex items-center gap-2.5 md:pb-1">
-                {profile.isOwnProfile ? (
-                    <Link
-                        href="/settings"
-                        className="inline-flex items-center gap-2 px-2.5 sm:px-3.5 py-2.25 rounded-sm bg-transparent text-paper text-caption font-medium no-underline transition-[border-color] duration-120"
-                        style={{
-                            border: "0.5px solid rgba(107,107,107,0.5)",
-                        }}
-                    >
-                        <Icon name="edit" size={14} stroke={1.5} />
-                        <span>Edit profile</span>
-                    </Link>
-                ) : (
-                    <button
-                        onClick={onToggleFollow}
-                        className="inline-flex items-center gap-2 px-3.5 py-2.25 rounded-sm bg-transparent text-paper text-caption font-medium cursor-pointer transition-[border-color] duration-120"
-                        style={{
-                            border: `0.5px solid ${
-                                following ? "#F7F7F7" : "rgba(107,107,107,0.5)"
-                            }`,
-                        }}
-                    >
-                        <Icon
-                            name={following ? "check" : "plus"}
-                            size={14}
-                            stroke={1.5}
-                        />
-                        <span>{following ? "Following" : "Follow"}</span>
-                    </button>
-                )}
-            </div>
-        </section>
-    );
-}
-
-function TabNav({
-    tab,
-    onChange,
-}: {
-    tab: TabId;
-    onChange: (id: TabId) => void;
-}) {
-    return (
-        <div className="mt-10 md:mt-14 grid grid-cols-5 items-end gap-0 md:flex md:items-center md:gap-8 border-b-[0.5px] border-(--hairline)">
-            {TABS.map((t) => {
-                const active = t.id === tab;
-                return (
-                    <button
-                        key={t.id}
-                        onClick={() => onChange(t.id)}
-                        className="min-w-0 bg-transparent border-0 cursor-pointer text-caption font-medium py-3 transition-colors duration-120"
-                        style={{
-                            color: active ? "#F7F7F7" : "#6B6B6B",
-                            borderBottom: active
-                                ? "1px solid #F7F7F7"
-                                : "1px solid transparent",
-                            marginBottom: "-1px",
-                        }}
-                    >
-                        <span className="hidden sm:inline">{t.label}</span>
-                        <span className="sm:hidden">
-                            {t.id === "albums"
-                                ? "Albums"
-                                : t.id === "tracks"
-                                  ? "Tracks"
-                                  : t.label}
-                        </span>
-                    </button>
-                );
-            })}
-        </div>
-    );
-}
-
-function StatsOverview({ summary }: { summary: ProfileSummary | null }) {
-    const items = [
-        {
-            label: "Albums rated",
-            value: summary?.albumsRated.toLocaleString() ?? "0",
-        },
-        {
-            label: "Reviews",
-            value: summary?.reviews.toLocaleString() ?? "0",
-        },
-        {
-            label: "Distinct artists",
-            value: summary?.distinctArtists.toLocaleString() ?? "0",
-        },
-        {
-            label: "Library",
-            value: summary?.libraryItems.toLocaleString() ?? "0",
-        },
-        {
-            label: "Avg rating",
-            value: summary?.averageRating?.toFixed(1) ?? "--",
-        },
-        {
-            label: "Owned",
-            value: summary?.owned.toLocaleString() ?? "0",
-        },
-    ];
-    return (
-        <section>
-            <h2
-                className="text-h3 font-medium mb-5"
-                style={{ letterSpacing: "-0.005em" }}
-            >
-                At a glance
-            </h2>
-            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 rounded-md border-[0.5px] border-(--hairline) bg-surface overflow-hidden">
-                {items.map((item, i) => (
-                    <div
-                        key={item.label}
-                        className="p-4 md:p-5"
-                        style={{
-                            borderRight:
-                                i % 6 !== 5
-                                    ? "0.5px solid rgba(107,107,107,0.15)"
-                                    : "none",
-                            borderBottom:
-                                i < items.length - 3
-                                    ? "0.5px solid rgba(107,107,107,0.15)"
-                                    : "none",
-                        }}
-                    >
-                        <div
-                            className="text-micro font-medium text-steel uppercase"
-                            style={{ letterSpacing: "0.08em" }}
-                        >
-                            {item.label}
-                        </div>
-                        <div
-                            className="mt-2 text-h3 md:text-h2 font-medium text-paper"
-                            style={{
-                                fontVariantNumeric: "tabular-nums",
-                                letterSpacing: "-0.01em",
-                            }}
-                        >
-                            {item.value}
-                        </div>
-                    </div>
-                ))}
-            </div>
-        </section>
-    );
-}
-
-function PinnedAlbums({
-    pins,
-    isOwnProfile,
-}: {
-    pins: PinnedReleaseGroup[];
-    isOwnProfile: boolean;
-}) {
-    if (pins.length === 0) {
-        return (
-            <section>
-                <div className="flex items-baseline justify-between mb-5">
-                    <h2
-                        className="text-h3 font-medium"
-                        style={{ letterSpacing: "-0.005em" }}
-                    >
-                        Pinned albums
-                    </h2>
-                    {isOwnProfile && (
-                        <Link
-                            href="/settings"
-                            className="text-caption text-steel no-underline"
-                        >
-                            Pin some →
-                        </Link>
-                    )}
-                </div>
-                <div className="rounded-md border-[0.5px] border-(--hairline) bg-surface px-4 py-8 text-caption text-steel text-center">
-                    {isOwnProfile
-                        ? "Pin up to four albums from Settings → Profile."
-                        : "No pinned albums yet."}
-                </div>
-            </section>
-        );
-    }
-    return (
-        <section>
-            <div className="flex items-baseline justify-between mb-5">
-                <h2
-                    className="text-h3 font-medium"
-                    style={{ letterSpacing: "-0.005em" }}
-                >
-                    Pinned albums
-                </h2>
-                {isOwnProfile && (
-                    <Link
-                        href="/settings"
-                        className="text-caption text-steel no-underline inline-flex items-center gap-1.5"
-                    >
-                        <Icon name="pin" size={13} stroke={1.5} />
-                        Manage pins
-                    </Link>
-                )}
-            </div>
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 md:gap-6">
-                {pins.slice(0, 4).map((pin) => (
-                    <Link
-                        key={pin.mbid}
-                        href={`/release-groups/${pin.mbid}`}
-                        className="no-underline text-paper"
-                    >
-                        <div className="aspect-square w-full">
-                            <CoverTileFull item={pin} />
-                        </div>
-                        <div
-                            className="mt-3 text-body font-medium text-paper truncate"
-                            style={{ letterSpacing: "-0.005em" }}
-                        >
-                            {pin.title}
-                        </div>
-                        <div className="mt-0.5 text-caption text-steel truncate">
-                            {pin.primaryArtistCredit}
-                        </div>
-                        {yearOf(pin.firstReleaseDate) !== null && (
-                            <div
-                                className="mt-0.5 text-micro text-steel"
-                                style={{ fontVariantNumeric: "tabular-nums" }}
-                            >
-                                {yearOf(pin.firstReleaseDate)}
-                            </div>
+            <div className={css.details}>
+                <div className={css.meta}>
+                    {profile.isPrivate && <b>Private</b>}
+                    {profile.social?.followsYou && <b>Follows you</b>}
+                    {profile.location && <span>{profile.location}</span>}
+                    <span>
+                        Joined{" "}
+                        {new Date(profile.joinedAt).toLocaleDateString(
+                            "en-US",
+                            {
+                                month: "short",
+                                year: "numeric",
+                                timeZone: "UTC",
+                            },
                         )}
-                    </Link>
-                ))}
+                    </span>
+                </div>
+                <h1>{profile.handle}</h1>
+                {profile.bio && <p>{profile.bio}</p>}
             </div>
+            <ProfileLinks profile={profile} />
         </section>
-    );
-}
-
-function CoverTileFull({ item }: { item: PinnedReleaseGroup }) {
-    return (
-        <CoverArt
-            src={item.coverArtUrl}
-            title={item.title}
-            seed={item.mbid}
-            radius={8}
-            className="w-full h-full"
-        />
     );
 }
 
@@ -481,26 +216,16 @@ function ActivityItem({
         : null;
     const artistHref = entry.artistMbid ? `/artists/${entry.artistMbid}` : null;
     return (
-        <article className="flex items-start gap-4 py-4 border-b-[0.5px] border-(--hairline) last:border-b-0">
-            <div className="shrink-0 w-12 h-12 rounded-sm bg-surface flex items-center justify-center">
-                <Icon
-                    name={
-                        entry.kind === "loved"
-                            ? "check"
-                            : entry.kind === "owned"
-                              ? "disc"
-                              : entry.kind === "reviewed"
-                                ? "edit"
-                                : entry.kind === "revisited"
-                                  ? "rotate"
-                                  : "check"
-                    }
-                    size={16}
-                    stroke={1.5}
-                />
-            </div>
+        <article className="flex items-start gap-3 py-4 border-b-[0.5px] border-(--hairline) last:border-b-0">
+            <CoverArt
+                src={entry.image}
+                title={entry.target}
+                seed={entry.albumMbid ?? entry.target}
+                size={46}
+                radius={5}
+            />
             <div className="min-w-0 flex-1">
-                <div className="text-caption text-steel">
+                <div className="text-[14px] text-[#aaaab3]">
                     <span>{ACTIVITY_VERB[entry.kind]}</span>{" "}
                     {albumHref ? (
                         <Link
@@ -518,7 +243,7 @@ function ActivityItem({
                     {artistHref ? (
                         <Link
                             href={artistHref}
-                            className="text-steel no-underline hover:text-paper hover:underline"
+                            className="text-[#aaaab3] no-underline hover:text-paper hover:underline"
                         >
                             {entry.artist}
                         </Link>
@@ -549,7 +274,7 @@ function ActivityItem({
                 )}
             </div>
             <div
-                className="shrink-0 text-micro text-steel pt-1"
+                className="shrink-0 text-micro text-[#aaaab3] pt-1"
                 style={{ fontVariantNumeric: "tabular-nums" }}
             >
                 {entry.date}
@@ -558,7 +283,7 @@ function ActivityItem({
                 <button
                     onClick={onDelete}
                     aria-label="Remove activity"
-                    className="shrink-0 mt-0.5 bg-transparent border-0 text-steel cursor-pointer p-1 transition-colors duration-120 hover:text-paper"
+                    className="shrink-0 mt-0.5 bg-transparent border-0 text-[#aaaab3] cursor-pointer p-1 transition-colors duration-120 hover:text-paper"
                 >
                     <Icon name="x" size={14} stroke={1.5} />
                 </button>
@@ -575,7 +300,13 @@ function toActivityEntry(item: ProfileActivityItem): ActivityEntry {
         albumMbid: item.releaseGroup.mbid,
         artistMbid: item.releaseGroup.artistMbid,
         rating: item.rating ?? undefined,
-        date: new Date(item.createdAt).toLocaleDateString(),
+        image: item.releaseGroup.coverArtUrl,
+        date: new Date(item.createdAt).toLocaleDateString("en-GB", {
+            month: "short",
+            day: "numeric",
+            year: "2-digit",
+            timeZone: "UTC",
+        }),
     };
 }
 
@@ -592,15 +323,14 @@ function LatestActivity({
         <section>
             <div className="flex items-baseline justify-between mb-5">
                 <h2
-                    className="text-h3 font-medium"
+                    className="text-h3 font-semibold"
                     style={{ letterSpacing: "-0.005em" }}
                 >
                     Latest activity
                 </h2>
-                <span className="text-caption text-steel">Recent</span>
             </div>
             {activity.length > 0 ? (
-                <div className="rounded-md bg-surface px-4 md:px-6">
+                <div className={css.activity}>
                     {activity.map((item) => (
                         <ActivityItem
                             key={item.id}
@@ -611,38 +341,11 @@ function LatestActivity({
                     ))}
                 </div>
             ) : (
-                <div className="rounded-md border-[0.5px] border-(--hairline) bg-surface px-4 py-8 text-caption text-steel text-center">
+                <div className="rounded-md border-[0.5px] border-(--hairline) bg-surface px-4 py-8 text-caption text-[#aaaab3] text-center">
                     No activity yet.
                 </div>
             )}
         </section>
-    );
-}
-
-function OverviewTab({
-    profile,
-    summary,
-    activity,
-    onDeleteActivity,
-}: {
-    profile: ProfileData;
-    summary: ProfileSummary | null;
-    activity: ProfileActivityItem[];
-    onDeleteActivity: (id: string) => void;
-}) {
-    return (
-        <div className="mt-10 flex flex-col gap-14 md:gap-20">
-            <PinnedAlbums
-                pins={profile.pinnedReleaseGroups}
-                isOwnProfile={profile.isOwnProfile}
-            />
-            <StatsOverview summary={summary} />
-            <LatestActivity
-                activity={activity}
-                canDelete={profile.isOwnProfile}
-                onDelete={onDeleteActivity}
-            />
-        </div>
     );
 }
 
@@ -665,7 +368,8 @@ function PrivateProfile({ profile }: { profile: ProfileData }) {
                 >
                     {profile.handle}
                 </h1>
-                <p className="mt-3 text-body text-steel">Private profile</p>
+                <p className="mt-3 text-body text-[#aaaab3]">Private profile</p>
+                {profile.canUnfollow && <ProfileLinks profile={profile} />}
             </section>
         </main>
     );
@@ -689,13 +393,23 @@ export default function ProfileView({
     reviews: ProfileReviewItem[];
 }) {
     const [tab, setTab] = useState<TabId>(showStats ? "stats" : "overview");
-    const [following, setFollowing] = useState(false);
+    const [error, setError] = useState(false);
+    function switchTab(next: TabId) {
+        setTab(next);
+        document
+            .getElementById("profile-tabs")
+            ?.scrollIntoView({ block: "start" });
+    }
     const [activityItems, setActivityItems] = useState(activity);
 
     function removeActivity(id: string) {
         const previous = activityItems;
+        setError(false);
         setActivityItems((items) => items.filter((item) => item.id !== id));
-        void deleteActivity(id).catch(() => setActivityItems(previous));
+        void deleteActivity(id).catch(() => {
+            setError(true);
+            setActivityItems(previous);
+        });
     }
 
     if (profile.privateProfile) {
@@ -703,21 +417,52 @@ export default function ProfileView({
     }
 
     return (
-        <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pb-0">
-            <IdentityBar
-                profile={profile}
-                following={following}
-                onToggleFollow={() => setFollowing((v) => !v)}
-            />
-            <TabNav tab={tab} onChange={setTab} />
-
+        <main className={css.page}>
+            <IdentityBar profile={profile} />
+            <nav
+                aria-label="Profile sections"
+                className={css.tabs}
+                id="profile-tabs"
+            >
+                {TABS.map((t) => (
+                    <button
+                        key={t.id}
+                        aria-pressed={tab === t.id}
+                        onClick={() => setTab(t.id)}
+                    >
+                        {t.label}
+                    </button>
+                ))}
+            </nav>
             {tab === "overview" && (
-                <OverviewTab
-                    profile={profile}
-                    summary={summary}
-                    activity={activityItems}
-                    onDeleteActivity={removeActivity}
-                />
+                <>
+                    <Favorites profile={profile} />
+                    <div className={css.columns}>
+                        <div className={css.stream}>
+                            <RecentReviews
+                                reviews={reviews}
+                                open={() => switchTab("reviews")}
+                            />
+                            <LatestActivity
+                                activity={activityItems}
+                                canDelete={profile.isOwnProfile}
+                                onDelete={removeActivity}
+                            />
+                            {error && (
+                                <p role="alert">
+                                    Couldn’t remove activity. Try again.
+                                </p>
+                            )}
+                        </div>
+                        <aside className={css.side}>
+                            <Common profile={profile} />
+                            <Summary
+                                data={summary}
+                                open={() => switchTab("stats")}
+                            />
+                        </aside>
+                    </div>
+                </>
             )}
             {tab === "albums" && <AlbumListTab items={library} />}
             {tab === "tracks" && <TrackListTab items={tracks} />}

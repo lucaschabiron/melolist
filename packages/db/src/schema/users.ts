@@ -1,6 +1,8 @@
-import { relations } from "drizzle-orm";
+import { relations, sql } from "drizzle-orm";
 import {
     boolean,
+    check,
+    primaryKey,
     index,
     integer,
     pgEnum,
@@ -22,6 +24,29 @@ export const userProfileTable = pgTable("user_profile", {
     isPrivate: boolean().notNull().default(false),
     pinnedReleaseGroupIds: uuid().array().notNull().default([]),
 });
+
+export const userFollow = pgTable(
+    "user_follow",
+    {
+        followerId: text("follower_id")
+            .notNull()
+            .references(() => user.id, { onDelete: "cascade" }),
+        followingId: text("following_id")
+            .notNull()
+            .references(() => user.id, { onDelete: "cascade" }),
+        createdAt: timestamp("created_at", { withTimezone: true })
+            .defaultNow()
+            .notNull(),
+    },
+    (table) => [
+        primaryKey({ columns: [table.followerId, table.followingId] }),
+        index("user_follow_following_idx").on(table.followingId),
+        check(
+            "user_follow_no_self",
+            sql`${table.followerId} <> ${table.followingId}`,
+        ),
+    ],
+);
 
 export const userLibraryStatusEnum = pgEnum("user_library_status", [
     "backlog",
