@@ -9,6 +9,12 @@ let cachedClient: Bun.S3Client | null = null;
 
 function getClient(): Bun.S3Client {
     if (cachedClient) return cachedClient;
+    const bucket = requireEnv("R2_BUCKET", process.env.R2_BUCKET);
+    const endpoint = process.env.R2_ENDPOINT
+        ? new URL(process.env.R2_ENDPOINT)
+        : null;
+    // Bun expects the bucket in the hostname for virtual-hosted S3 requests.
+    if (endpoint) endpoint.hostname = bucket + "." + endpoint.hostname;
     cachedClient = new Bun.S3Client({
         accessKeyId: requireEnv(
             "R2_ACCESS_KEY_ID",
@@ -18,8 +24,11 @@ function getClient(): Bun.S3Client {
             "R2_SECRET_ACCESS_KEY",
             process.env.R2_SECRET_ACCESS_KEY,
         ),
-        bucket: requireEnv("R2_BUCKET", process.env.R2_BUCKET),
-        endpoint: `https://${requireEnv("R2_ACCOUNT_ID", process.env.R2_ACCOUNT_ID)}.r2.cloudflarestorage.com`,
+        bucket,
+        virtualHostedStyle: !!endpoint,
+        endpoint:
+            endpoint?.origin ??
+            `https://${requireEnv("R2_ACCOUNT_ID", process.env.R2_ACCOUNT_ID)}.r2.cloudflarestorage.com`,
         region: "auto",
     });
     return cachedClient;
@@ -104,4 +113,22 @@ export async function processAvatar(
 export function avatarKey(userId: string): string {
     const random = crypto.randomUUID().slice(0, 12);
     return `avatars/${userId}/${Date.now()}-${random}.webp`;
+}
+
+export async function readAvatar(userId: string, file: string) {
+    if (
+        !process.env.R2_ENDPOINT ||
+        !/^[a-zA-Z0-9_-]+$/.test(userId) ||
+        !/^\d+-[a-f0-9]{8}-[a-f0-9]{3}\.webp$/.test(file)
+    )
+        return null;
+    const object = getClient().file(`avatars/${userId}/${file}`);
+    if (!(await object.exists())) return null;
+    return new Response(await object.arrayBuffer(), {
+        headers: {
+            "Content-Type": "image/webp",
+            "Cache-Control": "public, max-age=3600",
+            "X-Content-Type-Options": "nosniff",
+        },
+    });
 }

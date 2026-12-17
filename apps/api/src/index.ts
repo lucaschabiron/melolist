@@ -1,4 +1,6 @@
 import { Elysia } from "elysia";
+import { db, sql } from "@melolist/db";
+import { readAvatar } from "@melolist/storage";
 import { cors } from "@elysiajs/cors";
 import { authController } from "./modules/auth";
 import { catalogController } from "./modules/catalog";
@@ -12,6 +14,19 @@ const app = new Elysia()
             credentials: true,
             allowedHeaders: ["Content-Type", "Authorization"],
         }),
+    )
+    .get("/health", async ({ status }) => {
+        try {
+            await db.execute(sql`SELECT 1 FROM user_library_item LIMIT 1`);
+            return { ready: true };
+        } catch {
+            return status(503, { ready: false });
+        }
+    })
+    .get(
+        "/avatars/:userId/:file",
+        async ({ params, status }) =>
+            (await readAvatar(params.userId, params.file)) ?? status(404),
     )
     .use(authController)
     .use(catalogController)
