@@ -5,7 +5,12 @@
 The API searches a compact snapshot in `mb_catalog.artist` and
 `mb_catalog.album`. An album row represents a MusicBrainz release group of
 any type. Discographies use the first credited artist, with the full credit
-saved for display. Canonical albums are albums without secondary types.
+saved for display. The main albums view uses dated albums without secondary types, omitting
+known repackagings and non-studio material. It keeps undated albums for
+artists with no dated albums. Explicit release group selections in
+`apps/api/src/modules/catalog/discography.ts` handle exceptions such as
+The Beatles’ original film albums. The full catalog stays accessible under
+All releases. The `canonical=true` query uses the same main album selection.
 Dates with missing month or day default to January or the first day.
 
 Search combines accent-insensitive artist and title prefixes with artist

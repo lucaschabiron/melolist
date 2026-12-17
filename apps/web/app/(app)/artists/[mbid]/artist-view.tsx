@@ -10,6 +10,7 @@ import {
     type Release,
     categories,
     categoryOf,
+    isMainAlbum,
     cover,
     normalize,
     sortDiscography,
@@ -273,10 +274,10 @@ function Hero({ artist, releases }: { artist: Artist; releases: Release[] }) {
     const meta = [countryName(artist.country), years].filter(Boolean);
     const suggestions = useMemo(
         () =>
-            sortDiscography(
-                releases.filter((r) => categoryOf(r) === "album"),
-                "editions",
-            ).slice(0, 3),
+            sortDiscography(releases.filter(isMainAlbum), "editions").slice(
+                0,
+                3,
+            ),
         [releases],
     );
     useEffect(() => {
@@ -427,9 +428,7 @@ function Hero({ artist, releases }: { artist: Artist; releases: Release[] }) {
 const batch = 24;
 function Discography({ items }: { items: Release[] }) {
     const [choice, choose] = useState("");
-    const [order, setOrder] = useState(
-        items.some((r) => (r.editions ?? 0) > 1) ? "editions" : "newest",
-    );
+    const [order, setOrder] = useState("oldest");
     const [grid, setGrid] = useState(true);
     const [query, setQuery] = useState("");
     const [count, setCount] = useState(batch);
@@ -439,20 +438,27 @@ function Discography({ items }: { items: Release[] }) {
         r.myRating == null ? [] : [r.myRating],
     );
     const counts = useMemo(() => {
-        const totals: Record<string, number> = { all: items.length };
+        const totals: Record<string, number> = {
+            all: items.length,
+            album: items.filter(isMainAlbum).length,
+        };
         for (const item of items) {
             const key = categoryOf(item);
-            totals[key] = (totals[key] ?? 0) + 1;
+            if (key !== "album") totals[key] = (totals[key] ?? 0) + 1;
         }
         return totals;
     }, [items]);
-    const tab = choice || (counts.album ? "album" : "all");
+    const defaultTab = counts.album ? "album" : "all";
+    const tab = choice || defaultTab;
     const filtered = useMemo(() => {
         const text = normalize(query);
         return sortDiscography(
             items.filter(
                 (r) =>
-                    (tab === "all" || tab === categoryOf(r)) &&
+                    (tab === "all" ||
+                        (tab === "album"
+                            ? isMainAlbum(r)
+                            : tab === categoryOf(r))) &&
                     (!library || r.libraryStatus) &&
                     (!text || normalize(r.title).includes(text)),
             ),
@@ -464,7 +470,7 @@ function Discography({ items }: { items: Release[] }) {
         setCount(batch);
     }
     function clear() {
-        select("all");
+        select("");
         setLibrary(false);
         setQuery("");
     }
@@ -478,7 +484,7 @@ function Discography({ items }: { items: Release[] }) {
                         className={styles.library}
                         onClick={() => {
                             setLibrary(!library);
-                            select("all");
+                            select(library ? "" : "all");
                         }}
                     >
                         <Icon name="check" size={14} />
@@ -505,7 +511,11 @@ function Discography({ items }: { items: Release[] }) {
                                 value={query}
                                 onChange={(e) => {
                                     setQuery(e.target.value);
-                                    select("all");
+                                    select(
+                                        e.target.value.trim() || library
+                                            ? "all"
+                                            : "",
+                                    );
                                 }}
                                 placeholder="Find a release"
                             />

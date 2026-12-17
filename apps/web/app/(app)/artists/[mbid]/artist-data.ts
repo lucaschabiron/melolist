@@ -25,6 +25,7 @@ export type Release = {
     firstReleaseDate: string | null;
     coverArtUrl: string | null;
     editions?: number;
+    isMainAlbum?: boolean;
     credit?: string | null;
     libraryStatus?: string | null;
     myRating?: number | null;
@@ -32,7 +33,7 @@ export type Release = {
 
 export type Catalog = { artist?: Artist; releaseGroups?: Release[] };
 export const categories = {
-    album: "Albums",
+    album: "Main albums",
     ep: "EPs",
     single: "Singles",
     live: "Live",
@@ -46,6 +47,9 @@ export function categoryOf(r: Release): keyof typeof categories {
     return Object.hasOwn(categories, r.releaseType)
         ? (r.releaseType as keyof typeof categories)
         : "other";
+}
+export function isMainAlbum(r: Release) {
+    return r.isMainAlbum ?? categoryOf(r) === "album";
 }
 export function normalize(value: string) {
     return value

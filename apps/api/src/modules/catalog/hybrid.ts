@@ -1,3 +1,4 @@
+import { curatedAlbums, discography, type DiscographyRow } from "./discography";
 import { rankedSearch } from "./ranked-search";
 import { db, sql, eq, releaseGroup } from "@melolist/db";
 import {
@@ -118,24 +119,31 @@ export async function snapshotDiscography(
     query: { canonical?: string; type?: string },
     userId: string,
 ) {
-    const filter =
-        query.canonical === "true"
-            ? sql`AND kind='album' AND coalesce(cardinality(secondary),0)=0`
-            : query.type
-              ? sql`AND kind=${query.type}`
-              : sql``;
-    const { rows } = await db.execute<{
-        musicbrainzId: string;
-        coverArtUrl: string | null;
-    }>(sql`
+    const canonical = query.canonical === "true";
+    const curated = curatedAlbums(mbid);
+    const filter = canonical
+        ? curated
+            ? sql`AND g.mbid IN (${sql.join(
+                  [...curated].map((id) => sql`${id}::uuid`),
+                  sql`, `,
+              )})`
+            : sql`AND kind='album' AND coalesce(cardinality(secondary),0)=0`
+        : query.type
+          ? sql`AND kind=${query.type}`
+          : sql``;
+    const { rows } = await db.execute<
+        DiscographyRow & {
+            musicbrainzId: string;
+            coverArtUrl: string | null;
+        }
+    >(sql`
         SELECT g.mbid AS "musicbrainzId", g.title, kind AS "releaseType", cached.cover_art_url AS "coverArtUrl",
             secondary AS "secondaryTypes", issued::text AS "firstReleaseDate", g.editions, g.credit,
             item.status AS "libraryStatus",item.rating / 10.0::float AS "myRating"
         FROM mb_catalog.album g LEFT JOIN release_group cached ON cached.musicbrainz_id=g.mbid
         LEFT JOIN user_library_item item ON item.release_group_id=cached.id AND item.user_id=${userId}
-        WHERE artist_mbid=${mbid} ${filter}
-        ORDER BY issued DESC NULLS LAST, g.title, g.mbid`);
-    return rows.map((r) => ({
+        WHERE artist_mbid=${mbid} ${filter}`);
+    return discography(mbid, rows, canonical).map((r) => ({
         ...r,
         coverArtUrl: r.coverArtUrl ?? coverArtUrl(r.musicbrainzId),
     }));
