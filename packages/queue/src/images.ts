@@ -29,6 +29,6 @@ export function enqueueImage(
     return queue.add(
         kind,
         { kind, mbid: id },
-        { jobId: `${kind}_${id}${variant}` },
+        { jobId: `v2_${kind}_${id}${variant}` },
     );
 }

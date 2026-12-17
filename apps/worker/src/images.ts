@@ -139,23 +139,63 @@ export async function thumbnail(source: string, kind: ImageJob["kind"]) {
 }
 
 type Store = NonNullable<ReturnType<typeof imageStore>>;
+const immutable = "public, max-age=31536000, immutable";
+
+async function put(store: Store, path: string, bytes: Buffer) {
+    // Bun.S3File.write does not expose Cache-Control. Sign only this object
+    // and never forward a signed PUT to a redirect or include it in logs.
+    const signed = store.client
+        .file(path)
+        .presign({ method: "PUT", expiresIn: 120 });
+    const response = await fetch(signed, {
+        method: "PUT",
+        redirect: "error",
+        signal: AbortSignal.timeout(20000),
+        headers: { "Content-Type": "image/webp", "Cache-Control": immutable },
+        body: new Uint8Array(bytes),
+    });
+    if (!response.ok)
+        throw new Error("R2 upload failed (" + response.status + ")");
+}
+
+function oldObject(store: Store, job: ImageJob, src: string) {
+    const prefix = store.base + "/" + job.kind + "/" + job.mbid.toLowerCase();
+    if (
+        !src.startsWith(prefix) ||
+        !/^(-[a-f0-9]{16})?\.webp$/.test(src.slice(prefix.length))
+    )
+        return null;
+    return src.slice(store.base.length + 1);
+}
+
 export async function cacheImage(store: Store, job: ImageJob, source: string) {
     if (!mbidPattern.test(job.mbid)) throw new Error("Invalid image ID");
-    // A changed source must bypass existing objects and CDN responses.
-    const variant =
-        job.kind === "artists"
-            ? "-" +
-              createHash("sha256").update(source).digest("hex").slice(0, 16)
-            : "";
-    const path = `${job.kind}/${job.mbid.toLowerCase()}${variant}.webp`;
-    const file = store.client.file(path);
-    if (!(await file.exists())) {
-        const image = await thumbnail(source, job.kind);
+    const legacy = oldObject(store, job, source);
+    const version = createHash("sha256")
+        .update("v2:" + source)
+        .digest("hex")
+        .slice(0, 16);
+    const prefix =
+        job.kind + "/" + job.mbid.toLowerCase() + "-" + version + "-";
+    const path = prefix + "full.webp";
+    // Publish the full object last. Its presence means both derivatives exist.
+    if (!(await store.client.file(path).exists())) {
+        const image = legacy
+            ? Buffer.from(await store.client.file(legacy).arrayBuffer())
+            : await thumbnail(source, job.kind);
         if (!image) return null;
-        if (!(await file.write(image, { type: "image/webp" })))
-            throw new Error("Empty R2 write");
+        await Promise.all(
+            [160, 320].map(async (width) => {
+                const bytes = await sharp(image, { limitInputPixels: 24000000 })
+                    .resize({ width, withoutEnlargement: true })
+                    .webp({ quality: 79 })
+                    .toBuffer();
+                return put(store, prefix + width + ".webp", bytes);
+            }),
+        );
+        await put(store, path, image);
     }
-    const url = `${store.base}/${path}`;
+    const url = store.base + "/" + path;
     const check = await fetch(url, {
         method: "HEAD",
         redirect: "error",
@@ -165,7 +205,7 @@ export async function cacheImage(store: Store, job: ImageJob, source: string) {
         !check.ok ||
         !check.headers.get("content-type")?.startsWith("image/webp")
     )
-        throw new Error(`Public image check failed (${check.status})`);
+        throw new Error("Public image check failed (" + check.status + ")");
     return url;
 }
 
@@ -176,8 +216,15 @@ export async function processImage(store: Store, job: ImageJob) {
             .select({ src: releaseGroup.coverArtUrl })
             .from(releaseGroup)
             .where(eq(releaseGroup.musicbrainzId, mbid));
-        if (!row?.src || row.src !== coverArtUrl(mbid)) return;
-        const url = await cacheImage(store, job, row.src + "-500");
+        if (!row?.src) return;
+        const source =
+            row.src === coverArtUrl(mbid)
+                ? row.src + "-500"
+                : oldObject(store, job, row.src)
+                  ? row.src
+                  : null;
+        if (!source) return;
+        const url = await cacheImage(store, job, source);
         if (url)
             await db
                 .update(releaseGroup)
@@ -193,7 +240,12 @@ export async function processImage(store: Store, job: ImageJob) {
             .select({ src: artist.imageUrl })
             .from(artist)
             .where(eq(artist.musicbrainzId, mbid));
-        if (!row?.src || !allowedSource(new URL(row.src), "artists")) return;
+        if (
+            !row?.src ||
+            (!oldObject(store, job, row.src) &&
+                !allowedSource(new URL(row.src), "artists"))
+        )
+            return;
         const url = await cacheImage(store, job, row.src);
         if (url)
             await db

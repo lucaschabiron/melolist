@@ -1,3 +1,4 @@
+import { startImageBackfill } from "./image-backfill";
 import { imageStore, processImage, verifyImages } from "./images";
 import { Worker } from "bullmq";
 import {
@@ -85,14 +86,23 @@ const images = store
           (job) => processImage(store, job.data),
           {
               connection: getQueueRedis(),
-              concurrency: 2,
+              concurrency: 4,
               limiter: { max: 2, duration: 1000 },
           },
       )
     : null;
+const stopBackfill = store ? startImageBackfill(store.base) : null;
 images?.on("ready", () => console.info("[images] R2 worker ready"));
 images?.on("failed", (job, err) =>
-    console.warn("[images] job failed", job?.id, err.name),
+    console.warn(
+        "[images] job failed",
+        job?.id,
+        /^(R2 upload failed|Public image check failed|Image source returned|Unexpected image host)/.test(
+            err.message,
+        )
+            ? err.message
+            : err.name,
+    ),
 );
 if (process.env.CHECK_R2_ON_START === "true") {
     if (!store) console.error("[images] missing configuration");
@@ -108,6 +118,7 @@ if (process.env.CHECK_R2_ON_START === "true") {
 
 async function shutdown(signal: string) {
     console.log(`[worker] ${signal} received, closing...`);
+    stopBackfill?.();
     await Promise.all([worker.close(), images?.close()]);
     process.exit(0);
 }

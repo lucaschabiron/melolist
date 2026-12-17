@@ -77,43 +77,52 @@ test("cache once and return the R2 URL only after a public check", async () => {
     })
         .png()
         .toBuffer();
-    let writes = 0,
-        available = false;
+    const writes = new Map<string, number>();
+    let available = false;
     const store = {
         base: "https://images.example.com",
         client: {
-            file: () => ({
-                exists: async () => writes > 0,
-                write: async (bytes: Buffer) => {
-                    const meta = await sharp(bytes).metadata();
-                    expect([meta.format, meta.width, meta.height]).toEqual([
-                        "webp",
-                        800,
-                        400,
-                    ]);
-                    writes++;
-                    return bytes.length;
-                },
+            file: (key: string) => ({
+                exists: async () => writes.has(key),
+                presign: () => "https://bucket.invalid/" + key,
             }),
         },
     } as unknown as Parameters<typeof cacheImage>[0];
-    globalThis.fetch = (async (url: string) =>
-        String(url) === src
+    globalThis.fetch = (async (url: string, options?: RequestInit) => {
+        if (options?.method === "PUT") {
+            expect(new Headers(options.headers).get("cache-control")).toBe(
+                "public, max-age=31536000, immutable",
+            );
+            const key = new URL(url).pathname.slice(1);
+            const meta = await sharp(options.body as Uint8Array).metadata();
+            expect(meta.format).toBe("webp");
+            expect(writes.has(key)).toBe(false);
+            writes.set(key, meta.width!);
+            return new Response(null);
+        }
+        return String(url) === src
             ? new Response(new Uint8Array(image), {
                   headers: { "Content-Type": "image/png" },
               })
             : new Response(null, {
                   status: available ? 200 : 404,
                   headers: { "Content-Type": "image/webp" },
-              })) as unknown as typeof fetch;
+              });
+    }) as unknown as typeof fetch;
     await expect(cacheImage(store, job, src)).rejects.toThrow(
         "Public image check failed",
     );
     available = true;
-    expect(await cacheImage(store, job, src)).toBe(
-        `${store.base}/covers/${job.mbid}.webp`,
-    );
-    expect(writes).toBe(1);
+    const url = await cacheImage(store, job, src);
+    expect(url?.endsWith("-full.webp")).toBe(true);
+
+    expect([...writes.values()].sort((a, b) => a - b)).toEqual([160, 320, 800]);
+    expect(writes.get(url!.slice(store.base.length + 1))).toBe(800);
+    expect(
+        writes.get(
+            url!.slice(store.base.length + 1).replace("-full.", "-160."),
+        ),
+    ).toBe(160);
 });
 
 test("normalize R2 dashboard fields and refuse other signing endpoints", () => {

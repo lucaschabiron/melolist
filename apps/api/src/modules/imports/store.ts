@@ -1,3 +1,4 @@
+import { enqueueImage } from "@melolist/queue";
 import {
     db,
     eq,
@@ -161,7 +162,7 @@ export async function applyImport(
         new Set(picks.map((p) => p.index)).size !== ids.length
     )
         return null;
-    return db.transaction(async (tx) => {
+    const imported = await db.transaction(async (tx) => {
         const [draft] = await tx
             .select()
             .from(albumImport)
@@ -199,6 +200,16 @@ export async function applyImport(
             .update(albumImport)
             .set({ rows: [], choices: {}, imported: picks.length })
             .where(eq(albumImport.id, id));
-        return { imported: picks.length };
+        return current
+            .map((m) => m.external)
+            .filter((id): id is string => !!id);
     });
+    if (!imported) return null;
+    // Only queue after commit. The worker sweep recovers unavailable Redis.
+    if (process.env.CATALOG_IMAGE_CACHE === "true" && process.env.REDIS_URL) {
+        void Promise.all(
+            imported.map((id) => enqueueImage("covers", id)),
+        ).catch(() => console.warn("[images] import cache deferred"));
+    }
+    return { imported: picks.length };
 }
