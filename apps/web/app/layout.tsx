@@ -8,6 +8,7 @@ const geistSans = localFont({
 });
 
 export const metadata: Metadata = {
+    metadataBase: new URL("https://melolist.com"),
     title: "MeloList",
     description: "Your music, catalogued.",
 };

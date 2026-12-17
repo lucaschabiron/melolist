@@ -1,6 +1,6 @@
 "use client";
 
-import Image from "next/image";
+import { BrandLogo } from "../../brand-logo";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
@@ -119,13 +119,7 @@ export default function LoginPage() {
                         aria-label="MeloList home"
                         className="inline-block"
                     >
-                        <Image
-                            src="/logo-lockup.svg"
-                            alt="MeloList"
-                            width={140}
-                            height={28}
-                            priority
-                        />
+                        <BrandLogo />
                     </Link>
                 </div>
 

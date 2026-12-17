@@ -1,6 +1,6 @@
 "use client";
 
-import Image from "next/image";
+import { BrandLogo } from "../../brand-logo";
 import Link from "next/link";
 import { useState } from "react";
 import { signUp } from "../../lib/auth-client";
@@ -73,13 +73,7 @@ export default function SignupPage() {
                         aria-label="MeloList home"
                         className="inline-block"
                     >
-                        <Image
-                            src="/logo-lockup.svg"
-                            alt="MeloList"
-                            width={140}
-                            height={28}
-                            priority
-                        />
+                        <BrandLogo />
                     </Link>
                 </div>
 

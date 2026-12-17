@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import localFont from "next/font/local";
-import Image from "next/image";
+import { BrandLogo } from "../brand-logo";
 import Link from "next/link";
 import { RecordShelf } from "./record-shelf";
 import css from "./welcome.module.css";
@@ -22,17 +22,6 @@ export const metadata: Metadata = {
     alternates: { canonical: "https://melolist.com/" },
 };
 
-function Logo() {
-    return (
-        <Image
-            src="/logo-lockup.svg"
-            width={143}
-            height={29}
-            alt="MeloList"
-            priority
-        />
-    );
-}
 function Join() {
     return (
         <Link href="/signup" className={css.cta}>
@@ -58,7 +47,7 @@ export default function Welcome() {
     return (
         <div className={css.page + " " + serif.variable} id="top">
             <header className={css.top}>
-                <Logo />
+                <BrandLogo width={143} />
                 <nav aria-label="Main">
                     <a href="#how-it-works">How it works</a>
                     <Link href="/login">Sign in</Link>
@@ -91,7 +80,7 @@ export default function Welcome() {
             </main>
             <footer className={css.footer}>
                 <a href="#top" aria-label="Back to top">
-                    <Logo />
+                    <BrandLogo width={143} />
                 </a>
                 <nav aria-label="Footer">
                     <Link href="/login">Sign in</Link>

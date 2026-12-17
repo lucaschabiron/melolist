@@ -1,3 +1,4 @@
+import { accountEmail } from "./account-email";
 import { betterAuth } from "better-auth";
 import {
     createAuthMiddleware,
@@ -197,11 +198,7 @@ export const auth = betterAuth({
             void sendEmail(
                 user.email,
                 "Reset your MeloList password",
-                `<div style="font:16px/1.5 system-ui,sans-serif;max-width:480px;margin:auto;padding:28px">
-                 <h2>MeloList</h2><p>Choose a new password for your account. This link is valid for 30 minutes and can only be used once.</p>
-                 <a style="display:inline-block;background:#131313;color:white;border-radius:24px;padding:12px 22px" href="${link.href}">Reset password</a>
-                 <p>After you reset your password, you’ll be signed out on all devices.</p>
-                 <p>If you didn’t request a reset, you can ignore this email.</p></div>`,
+                accountEmail("reset", link.href),
             ).catch(() =>
                 console.error(
                     "[mail] Password reset email could not be delivered",
@@ -216,20 +213,7 @@ export const auth = betterAuth({
             await sendEmail(
                 user.email,
                 "Verify your MeloList account",
-                `<div style="background:#0d0d0d;padding:48px 24px;font-family:-apple-system,system-ui,sans-serif;">
-  <div style="max-width:480px;margin:0 auto;">
-    <h1 style="color:#f7f7f7;font-size:20px;font-weight:500;margin:0 0 16px;">Verify your email</h1>
-    <p style="color:#6b6b6b;font-size:15px;line-height:1.6;margin:0 0 24px;">
-      Click the button below to verify your email address and start using MeloList.
-    </p>
-    <a href="${url}" style="display:inline-block;background:#f7f7f7;color:#0d0d0d;font-size:15px;font-weight:500;padding:12px 24px;border-radius:4px;text-decoration:none;">
-      Verify email
-    </a>
-    <p style="color:#6b6b6b;font-size:13px;line-height:1.5;margin:32px 0 0;">
-      If you didn't create a MeloList account, ignore this email.
-    </p>
-  </div>
-</div>`,
+                accountEmail("verify", url),
             );
         },
     },

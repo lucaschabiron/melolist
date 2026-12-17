@@ -1,9 +1,11 @@
+import { BrandLogo } from "../brand-logo";
 import Link from "next/link";
 
 export default function AuthUnavailablePage() {
     return (
         <main className="min-h-screen bg-ink text-paper flex items-center justify-center p-6">
             <div className="w-full max-w-[420px] rounded-md border-[0.5px] border-[var(--hairline)] bg-surface p-6">
+                <BrandLogo className="mb-7" />
                 <h1 className="text-h3 font-medium tracking-[-0.01em]">
                     Authentication is temporarily unavailable
                 </h1>

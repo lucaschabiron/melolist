@@ -1,4 +1,9 @@
-# MeloList
+<h1>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="apps/web/public/logo-lockup.svg">
+    <img alt="MeloList" width="196" src="apps/web/public/logo-wordmark.svg">
+  </picture>
+</h1>
 
 A catalog for the music you've lived with.
 

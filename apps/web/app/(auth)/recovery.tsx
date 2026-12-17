@@ -1,5 +1,5 @@
 "use client";
-import Image from "next/image";
+import { BrandLogo } from "../brand-logo";
 import Link from "next/link";
 import { useState } from "react";
 import { authClient } from "../lib/auth-client";
@@ -60,14 +60,7 @@ export default function Recovery({ reset = false }: { reset?: boolean }) {
                     aria-label="MeloList home"
                     className="inline-block"
                 >
-                    <Image
-                        src="/logo-lockup.svg"
-                        alt="MeloList"
-                        width={142}
-                        height={30}
-                        className="mb-12"
-                        priority
-                    />
+                    <BrandLogo className="mb-12" />
                 </Link>
                 <h1 className="text-[30px] font-semibold tracking-tight leading-tight">
                     {invalid

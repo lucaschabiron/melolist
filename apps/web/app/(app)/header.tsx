@@ -1,6 +1,6 @@
 "use client";
 
-import Image from "next/image";
+import { BrandLogo } from "../brand-logo";
 import dynamic from "next/dynamic";
 import { apiBaseUrl } from "../../lib/config";
 import Link from "next/link";
@@ -239,13 +239,7 @@ export function Header() {
             <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3 md:py-4">
                 <div className="flex items-center gap-4 md:gap-8">
                     <Link href="/" aria-label="Home" className="shrink-0">
-                        <Image
-                            src="/logo-lockup.svg"
-                            alt="MeloList"
-                            width={110}
-                            height={22}
-                            priority
-                        />
+                        <BrandLogo width={120} />
                     </Link>
                     <nav className="hidden md:flex md:gap-6 md:flex-1">
                         {renderLinks("desktop")}
