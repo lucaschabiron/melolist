@@ -1,12 +1,13 @@
 # Importing albums with MCP
 
-Open [Settings → Imports](https://melolist.com/settings?tab=imports) and create an import token. Save it directly in the MCP client's secret settings. The token is shown once and expires in 30 days. Revoking or replacing it disables the old token immediately. Revocation leaves existing drafts available for review.
+## Connect ChatGPT
 
-Use a Streamable HTTP client with bearer authentication. The server URL is `https://melolist.com/mcp`. A client requiring OAuth without support for custom headers cannot use this endpoint yet. With Codex, store the token in the environment variable `MELOLIST_IMPORT_TOKEN` available to the client and register the server with the following command.
+1. On the ChatGPT website, open Plugins, choose **+ → Add custom MCP server** and name it MeloList. Your workspace must allow custom MCP servers.
+2. Enter `https://melolist.com/mcp`, select **OAuth**, and use Client ID Metadata Documents (CIMD) if prompted. Dynamic client registration is also supported for ChatGPT. Leave manual client credentials blank.
+3. Create the plugin, sign in to MeloList, verify your account on the consent screen and choose **Allow access**.
+4. To end access for this account, select **Disconnect ChatGPT** in [Settings → Imports](https://melolist.com/settings?tab=imports). This disconnects every ChatGPT connection for the account and keeps the drafts.
 
-```sh
-codex mcp add melolist --url https://melolist.com/mcp --bearer-token-env-var MELOLIST_IMPORT_TOKEN
-```
+Only ChatGPT callbacks are supported. Migration 0021 retires the previous personal credentials. Existing drafts and library data are preserved.
 
 Give the assistant an export or a pasted list. For example, “Prepare a MeloList import from this CSV. The ratings are out of five. I’ve listened to the unrated albums too. Send me the review link.” The assistant reads the source and sends structured rows to MeloList. MeloList does not fetch files, follow links or sign in to other services.
 
@@ -26,7 +27,7 @@ Call `prepare_album_import` with a source label, the maximum score on a zero-bas
 }
 ```
 
-The response includes an ID and a review URL. Call `album_import_status` with `{"id":"<draft UUID>"}` to check the outcome. The token grants no library read access or permission to apply changes. Keep tokens out of prompts and import data.
+The response includes an ID and a review URL. Call `album_import_status` with `{"id":"<draft UUID>"}` to check the outcome. The only permission is `albums:import`. The plugin cannot read a library, view individual drafts or apply changes.
 
 ## Review and approval
 
@@ -36,3 +37,9 @@ The response includes an ID and a review URL. Call `album_import_status` with `{
 - Existing ratings require explicit selection to replace. Archived albums stay archived. Only one row per album can be applied. Changes use the local release group ID and preserve favorites, physical copies, dated listens and reviews.
 - Import selected applies one transaction. Skipped rows are discarded. No feed posts or diary entries are created. Listened albums and ratings follow normal profile and ranking visibility.
 - After confirmation, the server clears the submitted rows and retains the source label and counts until expiry. An expired draft cannot be used. The API purges expired records at startup and hourly.
+
+## OAuth lifecycle
+
+MeloList publishes resource metadata at `/.well-known/oauth-protected-resource/mcp` and issuer metadata at `/.well-known/oauth-authorization-server`. The configured APP_URL must be the public web origin. The public resource is exactly that origin plus `/mcp`. The API accepts only the ChatGPT HTTPS callbacks documented by [OpenAI](https://developers.openai.com/apps-sdk/build/auth/). Authorization requires explicit browser consent, a state value, PKCE S256 and resource binding. Each redirect carries the issuer identifier.
+
+Authorization codes expire in five minutes. Access expires in one hour. Refresh rotates credentials and extends the grant by 30 days. Reusing an exchanged code with the same verifier or replaying a spent refresh credential revokes that grant. Account deletion and disconnect remove the grants and their rotation history.

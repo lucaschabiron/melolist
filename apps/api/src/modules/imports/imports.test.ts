@@ -1,6 +1,6 @@
 import { test, expect } from "bun:test";
 import { albumImport, db, sql } from "@melolist/db";
-import { issueToken, handleMcp, input, convert } from "./mcp";
+import { input, convert } from "./mcp";
 import { preview, applyImport } from "./store";
 
 const base = { artist: "Artist", title: "Album" };
@@ -64,33 +64,6 @@ test.skipIf(!isolated)(
  VALUES (${id},${id},'Écho',${artist}),(${other},${id},'Next',${artist}),(${archive},${id},'Archive',${artist})`);
             await db.execute(sql`INSERT INTO user_library_item(user_id,release_group_id,heard,rating,favorite,archived)
  VALUES (${id},${id},true,91,true,false),(${id},${archive},true,null,false,true)`);
-            const { token } = await issueToken(id);
-            const rpc = () =>
-                handleMcp(
-                    new Request("http://localhost/mcp", {
-                        method: "POST",
-                        headers: {
-                            authorization: "Bearer " + token,
-                            accept: "application/json, text/event-stream",
-                            "content-type": "application/json",
-                        },
-                        body: JSON.stringify({
-                            jsonrpc: "2.0",
-                            id: 1,
-                            method: "tools/list",
-                            params: {},
-                        }),
-                    }),
-                );
-            const response = (await (await rpc()).json()) as {
-                result: { tools: { name: string }[] };
-            };
-            expect(response.result.tools.map((t) => t.name)).toEqual([
-                "prepare_album_import",
-                "album_import_status",
-            ]);
-            await issueToken(id);
-            expect((await rpc()).status).toBe(401);
             const rows = convert(
                 input.parse({
                     source: "Test",

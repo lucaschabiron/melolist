@@ -1,9 +1,9 @@
-import { createHash, randomBytes } from "node:crypto";
+import { activeAccess, digest, scope, challenge, issuer } from "./oauth";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
 import {
     albumImport,
-    importToken,
+    importGrant,
     db,
     sql,
     eq,
@@ -12,21 +12,7 @@ import {
 } from "@melolist/db";
 import { z } from "zod";
 
-const digest = (token: string) =>
-    createHash("sha256").update(token).digest("hex");
-export async function issueToken(userId: string) {
-    const token = "mli_" + randomBytes(32).toString("base64url");
-    const key = {
-        digest: digest(token),
-        expiresAt: new Date(Date.now() + 30 * 86400000),
-    };
-    await db
-        .insert(importToken)
-        .values({ userId, ...key })
-        .onConflictDoUpdate({ target: importToken.userId, set: key });
-    return { token, expiresAt: key.expiresAt };
-}
-
+const toolMeta = { securitySchemes: [{ type: "oauth2", scopes: [scope] }] };
 const label = (max: number) =>
     z
         .string()
@@ -96,6 +82,7 @@ export function convert(data: z.infer<typeof input>): ImportedAlbum[] {
     });
 }
 export async function purgeExpired() {
+    await db.delete(importGrant).where(sql`expires_at <= now()`);
     await db.delete(albumImport).where(sql`${albumImport.expiresAt} <= now()`);
 }
 const result = (data: Record<string, unknown>) => ({
@@ -118,6 +105,7 @@ function serverFor(userId: string, hash: string) {
             description:
                 "Prepare a private MeloList draft for up to 200 albums. Split larger lists into named batches. Never invent missing ratings. Ask for the scale if unclear. Give the user the reviewUrl to confirm in MeloList. This does not change the library.",
             inputSchema: input,
+            _meta: toolMeta,
             annotations: { destructiveHint: false, openWorldHint: false },
         },
         async (data) => {
@@ -131,15 +119,14 @@ function serverFor(userId: string, hash: string) {
             }
             try {
                 const id = await db.transaction(async (tx) => {
+                    // Serialize the per-account draft quota across all authorized connections.
+                    await tx.execute(
+                        sql`SELECT pg_advisory_xact_lock(hashtextextended(${userId},1))`,
+                    );
                     const [key] = await tx
                         .select()
-                        .from(importToken)
-                        .where(
-                            and(
-                                eq(importToken.digest, hash),
-                                sql`${importToken.expiresAt} > now()`,
-                            ),
-                        )
+                        .from(importGrant)
+                        .where(activeAccess(hash))
                         .for("update");
                     if (!key) return null;
                     const pending = await tx
@@ -167,12 +154,9 @@ function serverFor(userId: string, hash: string) {
                 });
                 if (!id)
                     return failure(
-                        "Check the import token or review existing drafts first. Limit of 20 pending drafts.",
+                        "Check your connection or review existing drafts first. Limit of 20 pending drafts.",
                     );
-                const url = new URL(
-                    "/settings?tab=imports",
-                    process.env.APP_URL,
-                );
+                const url = new URL("/settings?tab=imports", issuer);
                 url.searchParams.set("draft", id);
                 return result({
                     id,
@@ -193,6 +177,7 @@ function serverFor(userId: string, hash: string) {
             description:
                 "Check the status of an import by its draft ID. No library or individual ratings are returned.",
             inputSchema: { id: z.string().uuid() },
+            _meta: toolMeta,
             annotations: { readOnlyHint: true, openWorldHint: false },
         },
         async ({ id }) => {
@@ -228,24 +213,21 @@ export async function handleMcp(request: Request) {
     const origin = request.headers.get("origin");
     if (
         origin &&
-        origin !== process.env.APP_URL &&
+        origin !== issuer &&
         origin !== new URL(request.url).origin
     )
         return new Response(null, { status: 403 });
-    const token = /^Bearer (mli_[\w-]{43})$/i.exec(
+    const token = /^Bearer ([\w-]{43})$/i.exec(
         request.headers.get("authorization") ?? "",
     )?.[1];
     const hash = digest(token ?? "");
     const [key] = token
-        ? await db
-              .select()
-              .from(importToken)
-              .where(and(eq(importToken.digest, hash), sql`expires_at > now()`))
+        ? await db.select().from(importGrant).where(activeAccess(hash))
         : [];
     if (!key)
         return new Response(null, {
             status: 401,
-            headers: { "WWW-Authenticate": 'Bearer realm="MeloList imports"' },
+            headers: { "WWW-Authenticate": challenge },
         });
     const server = serverFor(key.userId, hash);
     const transport = new WebStandardStreamableHTTPServerTransport({

@@ -1,8 +1,19 @@
+import {
+    challenge,
+    metadata,
+    protectedResource,
+    issuer,
+    resource,
+    consent,
+    register,
+    exchange,
+    revoke,
+} from "./oauth";
 import { Elysia, t } from "elysia";
-import { albumImport, importToken, db, eq, sql, and, desc } from "@melolist/db";
+import { albumImport, importGrant, db, eq, sql, and, desc } from "@melolist/db";
 import { authPlugin } from "../../lib/auth-plugin";
 import { resolveAlbum } from "../catalog/hybrid";
-import { handleMcp, issueToken, purgeExpired } from "./mcp";
+import { handleMcp, purgeExpired } from "./mcp";
 import { applyImport, matches, owned, preview } from "./store";
 
 const uuid = t.String({ format: "uuid" });
@@ -21,26 +32,81 @@ export const importController = new Elysia({ name: "imports" })
         if (
             request.method !== "GET" &&
             request.headers.has("origin") &&
-            request.headers.get("origin") !== process.env.APP_URL
+            request.headers.get("origin") !== issuer
         )
             return status(403);
     })
     .post("/mcp", ({ request }) => handleMcp(request), { parse: "none" })
-    .get("/mcp", ({ status }) => status(405))
+    .get("/mcp", ({ set, status, request }) => {
+        if (request.headers.has("authorization")) return status(405);
+        set.headers["WWW-Authenticate"] = challenge;
+        return status(401);
+    })
+    .get("/.well-known/oauth-protected-resource/mcp", () => protectedResource)
+    .get("/.well-known/oauth-protected-resource", () => protectedResource)
+    .get("/.well-known/oauth-authorization-server", () => metadata)
+    .post("/oauth/register", ({ body, status }) => {
+        const details = register(body);
+        return details
+            ? status(201, details)
+            : status(400, { error: "invalid_client_metadata" });
+    })
+    .post("/oauth/token", ({ request }) => exchange(request), { parse: "none" })
+    .post("/oauth/revoke", ({ request }) => revoke(request), { parse: "none" })
+    .post(
+        "/users/me/imports/consent",
+        async ({ body, user, status, request }) => {
+            if (
+                request.headers.get("origin") !== issuer ||
+                (body.action !== "preview" && body.account !== user.id)
+            )
+                return status(403);
+            try {
+                const reply = await consent(user.id, body.query, body.action);
+                if (!reply)
+                    return status(400, {
+                        error: "Invalid authorization request",
+                    });
+                return {
+                    ...reply,
+                    account: user.id,
+                    handle: user.username ?? user.name,
+                };
+            } catch {
+                return status(503, {
+                    error: "Could not verify this connection",
+                });
+            }
+        },
+        {
+            auth: true,
+            body: t.Object({
+                query: t.String({ maxLength: 8192 }),
+                account: t.Optional(t.String()),
+                action: t.Union([
+                    t.Literal("preview"),
+                    t.Literal("allow"),
+                    t.Literal("deny"),
+                ]),
+            }),
+        },
+    )
     .group("/users/me/imports", (api) =>
         api
             .get(
                 "/",
                 async ({ user }) => {
-                    const [key] = await db
-                        .select({ expiresAt: importToken.expiresAt })
-                        .from(importToken)
+                    const [connection] = await db
+                        .select({ id: importGrant.id })
+                        .from(importGrant)
                         .where(
                             and(
-                                eq(importToken.userId, user.id),
-                                sql`expires_at>now()`,
+                                eq(importGrant.userId, user.id),
+                                eq(importGrant.resource, resource),
+                                sql`access IS NOT NULL AND expires_at>now()`,
                             ),
-                        );
+                        )
+                        .limit(1);
                     const drafts = await db
                         .select({
                             id: albumImport.id,
@@ -61,17 +127,16 @@ export const importController = new Elysia({ name: "imports" })
                             desc(albumImport.createdAt),
                         )
                         .limit(40);
-                    return { expiresAt: key?.expiresAt ?? null, drafts };
+                    return { connected: !!connection, resource, drafts };
                 },
                 { auth: true },
             )
-            .post("/token", ({ user }) => issueToken(user.id), { auth: true })
             .delete(
-                "/token",
+                "/connection",
                 async ({ user }) => {
                     await db
-                        .delete(importToken)
-                        .where(eq(importToken.userId, user.id));
+                        .delete(importGrant)
+                        .where(eq(importGrant.userId, user.id));
                     return { revoked: true };
                 },
                 { auth: true },

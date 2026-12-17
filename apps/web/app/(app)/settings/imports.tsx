@@ -1,7 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { apiBaseUrl } from "../../../lib/config";
 import { request } from "../release-groups/[mbid]/album-client";
 import { Modal } from "../release-groups/[mbid]/album-primitives";
 import {
@@ -23,7 +22,7 @@ type Draft = {
     expiresAt: string;
     imported: number | null;
 };
-type Inbox = { expiresAt: string | null; drafts: Draft[] };
+type Inbox = { connected: boolean; resource: string; drafts: Draft[] };
 function Copy({ label, value }: { label: string; value: string }) {
     const [state, set] = useState("Copy");
     return (
@@ -54,29 +53,20 @@ function Copy({ label, value }: { label: string; value: string }) {
 }
 
 function Connect({
-    expiresAt,
-    update,
+    inbox,
+    disconnect,
 }: {
-    expiresAt: string | null;
-    update: (v: string | null) => void;
+    inbox: Inbox;
+    disconnect: () => void;
 }) {
-    const [token, setToken] = useState("");
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState(false);
-    async function toggle() {
+    async function revoke() {
         setBusy(true);
         setError(false);
         try {
-            const result = await request<{
-                token?: string;
-                expiresAt?: string;
-            }>(
-                path + "/token",
-                expiresAt ? "DELETE" : "POST",
-                expiresAt ? undefined : {},
-            );
-            setToken(result.token ?? "");
-            update(result.expiresAt ?? null);
+            await request(path + "/connection", "DELETE");
+            disconnect();
         } catch {
             setError(true);
         } finally {
@@ -86,63 +76,59 @@ function Connect({
     return (
         <section className={ui.section}>
             <h2>
-                Connect an <em className="editorial">assistant</em>
+                {inbox.connected ? "Connected to " : "Connect "}{" "}
+                <em className="editorial">ChatGPT</em>
             </h2>
-            <p>
-                Use an MCP client that supports Streamable HTTP and bearer
-                tokens. It can submit albums and check import status. Only you
-                can approve changes here.
-            </p>
-            <Copy label="Server URL" value={new URL("mcp", apiBaseUrl).href} />
-            {token && (
+            {inbox.connected ? (
                 <>
-                    <Copy label="Bearer token · shown once" value={token} />
                     <p>
-                        Save this in your client’s secret settings. Never paste
-                        it into a chat.
+                        ChatGPT can prepare album imports and check their
+                        status. Disconnecting ends all ChatGPT connections for
+                        this account. Existing drafts stay available.
+                    </p>
+                    <div className={ui.row}>
+                        <button
+                            className={ui.red}
+                            disabled={busy}
+                            onClick={revoke}
+                        >
+                            Disconnect ChatGPT
+                        </button>
+                    </div>
+                    {error && (
+                        <p role="alert">
+                            Couldn’t disconnect. Refresh and try again.
+                        </p>
+                    )}
+                </>
+            ) : (
+                <>
+                    <p>
+                        In ChatGPT on the web, open Plugins, choose{" "}
+                        <strong>Add custom MCP server</strong> and enter this
+                        URL.
+                    </p>
+                    <Copy label="Server URL" value={inbox.resource} />
+                    <p>
+                        Choose OAuth and create the plugin. Sign in to MeloList
+                        and approve access to import drafts. Only you can save
+                        albums to your library.
                     </p>
                 </>
-            )}
-            <div className={ui.row}>
-                <button
-                    className={expiresAt ? ui.red : ui.primary}
-                    onClick={toggle}
-                    disabled={busy}
-                >
-                    {expiresAt ? "Revoke token" : "Create import token"}
-                </button>
-                {token && (
-                    <button className={ui.pill} onClick={() => setToken("")}>
-                        Hide token
-                    </button>
-                )}
-                <small>
-                    {expiresAt
-                        ? "Active until " + date(expiresAt)
-                        : "Valid for 30 days"}
-                </small>
-            </div>
-            {error && (
-                <p role="alert">
-                    Couldn’t update your token. Refresh and try again.
-                </p>
             )}
             <details>
                 <summary>How to import an album list</summary>
                 <ol>
                     <li>
-                        Add the server URL and token to your MCP client. For a
-                        custom header, use{" "}
-                        <code>Authorization: Bearer &lt;token&gt;</code>.
+                        Give ChatGPT your list or export with album titles,
+                        artists and optional ratings. Include the rating scale.
                     </li>
                     <li>
-                        Give your assistant a list or export with album titles,
-                        artists and optional ratings. Tell it the rating scale
-                        and whether you’ve heard the unrated albums.
+                        Ask ChatGPT to prepare a MeloList import. Follow the
+                        link it returns or refresh your drafts here.
                     </li>
                     <li>
-                        Ask it to prepare a MeloList import. Review the link it
-                        returns or refresh your drafts here.
+                        Review the matches, then import the albums you select.
                     </li>
                 </ol>
                 <p>Example prompt</p>
@@ -628,8 +614,7 @@ export function Imports({ draftId }: { draftId: string | null }) {
                 </div>
                 {inbox && !inbox.drafts.length && (
                     <p className={css.empty}>
-                        No drafts yet. Connect an assistant to send your first
-                        list.
+                        No drafts yet. Connect ChatGPT to send your first list.
                     </p>
                 )}
                 {inbox?.drafts.map((item) => (
@@ -688,8 +673,8 @@ export function Imports({ draftId }: { draftId: string | null }) {
             </section>
             {inbox && (
                 <Connect
-                    expiresAt={inbox.expiresAt}
-                    update={(expiresAt) => setInbox({ ...inbox, expiresAt })}
+                    inbox={inbox}
+                    disconnect={() => setInbox({ ...inbox, connected: false })}
                 />
             )}
         </div>

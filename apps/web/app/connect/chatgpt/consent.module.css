@@ -1,0 +1,74 @@
+.page {
+    min-height: 100svh;
+    display: grid;
+    place-items: center;
+    padding: 36px 6%;
+    line-height: 1.55;
+    color: var(--color-ink);
+}
+.content {
+    width: min(100%, 480px);
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+.content h1 {
+    font-size: clamp(34px, 8vw, 52px);
+    font-weight: 620;
+    letter-spacing: -0.055em;
+    line-height: 1.12;
+    margin-top: 30px;
+}
+.content p {
+    color: var(--color-muted);
+    font-size: 15px;
+    margin-top: 14px;
+}
+.content strong {
+    color: var(--color-ink);
+}
+.content section {
+    border-block: 1px solid var(--color-line);
+    margin: 24px 0;
+    padding: 19px 0;
+}
+.content h2 {
+    font-size: 20px;
+    font-weight: 600;
+    letter-spacing: -0.03em;
+}
+.content ul {
+    padding-left: 22px;
+    list-style: disc;
+}
+.content li {
+    margin-top: 8px;
+}
+.content li::marker {
+    color: var(--color-action);
+}
+.actions {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-top: 26px;
+}
+.actions button,
+.content a {
+    display: block;
+    color: var(--color-action);
+    cursor: pointer;
+    min-height: 46px;
+    font-weight: 600;
+}
+.content a {
+    margin-top: 24px;
+}
+.actions button:last-child {
+    color: var(--color-on-action);
+    background: var(--color-action);
+    padding: 11px 22px;
+    border-radius: var(--radius-control);
+}
+.actions button:disabled {
+    opacity: 0.55;
+}

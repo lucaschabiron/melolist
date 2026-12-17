@@ -26,10 +26,16 @@ export default function LoginPage() {
         typeof window === "undefined"
             ? null
             : new URLSearchParams(window.location.search).get("profile");
-    const destination =
-        profile && /^[a-z0-9_.]{2,30}$/i.test(profile)
-            ? "/profile/" + profile
-            : "/";
+    // Only resume the fixed local consent page. Never forward a supplied return URL.
+    const connect =
+        typeof window === "undefined"
+            ? null
+            : new URLSearchParams(window.location.search).get("connect");
+    const destination = connect
+        ? "/connect/chatgpt?" + new URLSearchParams(connect).toString()
+        : profile && /^[a-z0-9_.]{2,30}$/i.test(profile)
+          ? "/profile/" + profile
+          : "/";
     const callbackURL =
         typeof window === "undefined"
             ? undefined

@@ -87,6 +87,12 @@ export async function proxy(request: NextRequest) {
         /^\/profile\/([a-z0-9_.]{2,30})$/i,
     )?.[1];
     if (handle) login.searchParams.set("profile", handle);
+    if (
+        pathname === "/connect/chatgpt" &&
+        request.nextUrl.search.length <= 8192
+    ) {
+        login.searchParams.set("connect", request.nextUrl.search.slice(1));
+    }
     const response = session
         ? NextResponse.next()
         : pathname === "/"
