@@ -78,6 +78,13 @@
             "when": 1777331000000,
             "tag": "0010_user_track_ratings",
             "breakpoints": true
+        },
+        {
+            "idx": 11,
+            "version": "7",
+            "when": 1797501795959,
+            "tag": "0011_catalog_import",
+            "breakpoints": true
         }
     ]
 }

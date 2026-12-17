@@ -1,3 +1,4 @@
+import { catalogColumns } from "./catalog";
 import {
     integer,
     pgEnum,
@@ -18,6 +19,7 @@ export const seedStatusEnum = pgEnum("seed_status", [
 export const artist = pgTable("artist", {
     id: uuid("id").primaryKey().defaultRandom(),
     musicbrainzId: uuid("musicbrainz_id").unique(),
+    ...catalogColumns(),
     name: text("name").notNull(),
     sortName: text("sort_name"),
     disambiguation: text("disambiguation"),

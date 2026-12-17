@@ -1,3 +1,4 @@
+import { catalogColumns } from "./catalog";
 import { relations } from "drizzle-orm";
 import {
     date,
@@ -24,6 +25,7 @@ export const release = pgTable(
     {
         id: uuid("id").primaryKey().defaultRandom(),
         musicbrainzId: uuid("musicbrainz_id").notNull().unique(),
+        ...catalogColumns(),
         releaseGroupId: uuid("release_group_id")
             .notNull()
             .references(() => releaseGroup.id, { onDelete: "cascade" }),

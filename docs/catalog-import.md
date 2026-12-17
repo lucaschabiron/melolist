@@ -1,6 +1,34 @@
 # Catalog import: from on-demand fetching to a local MusicBrainz copy
 
-Status: proposal · Dec 2026
+## Local importer
+
+The initial importer supports the bundled synthetic sample and extracted subsets.
+Use a disposable local PostgreSQL database with the search extensions available.
+Set `DATABASE_URL` to a loopback PostgreSQL URL without query parameters.
+
+```sh
+bun install --frozen-lockfile
+(cd apps/api && bun run db:migrate)
+(cd apps/importer && bun run import --sample)
+(cd apps/importer && TEST_DATABASE_URL="$DATABASE_URL" bun test)
+```
+
+For a custom subset, run `bun run import --directory /path/to/mbdump export-id`
+from `apps/importer`. Supply every file named in `src/staging.ts` in MusicBrainz
+PostgreSQL COPY text format, including the derived `release_group_meta`.
+Use consistent source IDs and complete media and tracklists for each official release.
+
+Each run streams the files into temporary tables and updates the catalog in one
+transaction. The `catalog_import` log records source counts, including non-official
+rows. Repeating an export checks for changes. Missing catalog entities are left
+alone. Only changed editions have their media and tracks rebuilt. The integration
+test shadows the migrated tables with temporary copies.
+
+The remaining design below describes the proposed production pipeline. Full
+exports, redirects, removals, scheduling and switching off remote fetching are
+still pending. Keep the existing worker in place.
+
+## Production proposal · Dec 2026
 
 ## Why
 

@@ -1,0 +1,18 @@
+{
+    "name": "@melolist/importer",
+    "private": true,
+    "scripts": {
+        "import": "bun src/index.ts",
+        "check-types": "tsc --noEmit",
+        "test": "bun test"
+    },
+    "dependencies": {
+        "pg": "^8.20.0",
+        "pg-copy-streams": "^7.0.0"
+    },
+    "devDependencies": {
+        "@types/pg": "^8.20.0",
+        "@types/pg-copy-streams": "^1.2.5",
+        "bun-types": "latest"
+    }
+}

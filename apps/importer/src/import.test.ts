@@ -1,0 +1,104 @@
+import { expect, test } from "bun:test";
+import { cp, mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { Client } from "pg";
+import { importCatalog, localDatabase, sample } from "./index";
+
+test("reject non-local targets and connection overrides", () => {
+    expect(() => localDatabase("postgres://example.org/db")).toThrow();
+    expect(() =>
+        localDatabase("postgres://localhost/db?host=example.org"),
+    ).toThrow();
+});
+
+test.skipIf(!process.env.TEST_DATABASE_URL)(
+    "official editions, repeat imports, user data and rollback",
+    async () => {
+        const client = new Client({
+            connectionString: localDatabase(process.env.TEST_DATABASE_URL),
+        });
+        const dir = await mkdtemp(join(tmpdir(), "melolist-"));
+        await client.connect();
+        try {
+            // Shadow the migrated tables for this connection, including across importer commits.
+            for (const name of [
+                "catalog_import",
+                "artist",
+                "release_group",
+                "release",
+                "release_medium",
+                "release_track",
+                "user_library_item",
+                "user_track_rating",
+            ]) {
+                await client.query(
+                    `CREATE TEMP TABLE ${name} (LIKE public.${name} INCLUDING ALL)`,
+                );
+            }
+            await client.query(`
+            ALTER TABLE release_track ADD FOREIGN KEY (medium_id) REFERENCES release_medium ON DELETE CASCADE;
+            ALTER TABLE user_library_item ADD FOREIGN KEY (release_group_id) REFERENCES release_group ON DELETE CASCADE;
+        `);
+            const read = async (sql: string) => (await client.query(sql)).rows;
+            await importCatalog(client, sample, "sample");
+            expect(
+                await read(`SELECT primary_artist_credit, release_type, first_release_date::text, release_date::text, country
+            FROM release_group g JOIN release r ON r.release_group_id=g.id`),
+            ).toEqual([
+                {
+                    primary_artist_credit:
+                        "Paper Kites Demo & Glass Harbor Demo",
+                    release_type: "live",
+                    first_release_date: "2024-04-01",
+                    release_date: "2024-04-10",
+                    country: "FR",
+                },
+            ]);
+            await client.query(`
+            INSERT INTO user_library_item (user_id, release_group_id, rating) SELECT 'a', id, 85 FROM release_group;
+            INSERT INTO user_track_rating (user_id, recording_mbid, rating)
+              SELECT 'a', recording_mbid, 90 FROM release_track WHERE position=1;
+        `);
+            const snapshot = () =>
+                read(`SELECT a.id AS artist, g.id AS album, r.id AS edition, m.id AS disc, t.id, t.title
+            FROM artist a JOIN release_group g ON g.artist_id=a.id JOIN release r ON r.release_group_id=g.id
+            JOIN release_medium m ON m.release_id=r.id JOIN release_track t ON t.medium_id=m.id ORDER BY t.position`);
+            const initial = await snapshot();
+            expect(initial).toHaveLength(2);
+            await importCatalog(client, sample, "sample");
+            expect(await snapshot()).toEqual(initial);
+
+            await cp(sample, dir, { recursive: true });
+            const tracks = join(dir, "track");
+            const updated = (await Bun.file(tracks).text()).replace(
+                "Shallows",
+                "Revised",
+            );
+            await Bun.write(tracks, updated);
+            await importCatalog(client, dir, "edited");
+            const edited = await snapshot();
+            expect(edited[0].title).toBe("Revised");
+            expect(edited[0].edition).toBe(initial[0].edition);
+            expect(
+                await read(`SELECT l.rating, u.rating AS track FROM user_library_item l
+            JOIN release r ON r.release_group_id=l.release_group_id JOIN release_medium m ON m.release_id=r.id
+            JOIN release_track t ON t.medium_id=m.id JOIN user_track_rating u ON u.recording_mbid=t.recording_mbid`),
+            ).toEqual([{ rating: 85, track: 90 }]);
+
+            await Bun.write(tracks, "");
+            await expect(importCatalog(client, dir, "partial")).rejects.toThrow(
+                "Incomplete",
+            );
+            expect(await snapshot()).toEqual(edited);
+            expect(
+                await read(
+                    "SELECT status FROM catalog_import WHERE export_id='partial'",
+                ),
+            ).toEqual([{ status: "failed" }]);
+        } finally {
+            await client.end();
+            await rm(dir, { recursive: true, force: true });
+        }
+    },
+);

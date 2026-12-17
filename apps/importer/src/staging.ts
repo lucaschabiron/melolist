@@ -1,0 +1,37 @@
+// Positional COPY layout from MusicBrainz admin/sql/CreateTables.sql.
+// Keep unused columns so a mismatched export fails instead of shifting fields.
+const lookup =
+    "id int primary key, name text, parent int, child_order int, description text, gid uuid";
+export const tables = {
+    artist: `id int primary key, gid uuid not null unique, name text, sort_name text,
+        begin_date_year int, begin_date_month int, begin_date_day int, end_date_year int,
+        end_date_month int, end_date_day int, type int, area int, gender int, comment text,
+        edits_pending int, last_updated timestamptz, ended boolean, begin_area int, end_area int`,
+    artist_credit_name: `artist_credit int, position int, artist int references mb_artist,
+        name text, join_phrase text, primary key (artist_credit, position)`,
+    iso_3166_1: "area int, code text",
+    release_group_primary_type: lookup,
+    release_group_secondary_type: lookup,
+    release_group: `id int primary key, gid uuid not null unique, name text, artist_credit int,
+        type int references mb_release_group_primary_type, comment text, edits_pending int, last_updated timestamptz`,
+    release_group_secondary_type_join: `release_group int references mb_release_group,
+        secondary_type int references mb_release_group_secondary_type, created timestamptz`,
+    release_group_meta: `id int primary key references mb_release_group, release_count int,
+        first_release_date_year int, first_release_date_month int, first_release_date_day int,
+        rating int, rating_count int`,
+    release_status: lookup,
+    release: `id int primary key, gid uuid not null unique, name text, artist_credit int,
+        release_group int references mb_release_group, status int references mb_release_status,
+        packaging int, language int, script int, barcode text, comment text, edits_pending int,
+        quality int, last_updated timestamptz`,
+    release_country: `release int references mb_release, country int, date_year int, date_month int, date_day int`,
+    medium_format: `id int primary key, name text, parent int, child_order int, year int,
+        has_discids boolean, description text, gid uuid`,
+    medium: `id int primary key, release int references mb_release, position int, format int references mb_medium_format,
+        name text, edits_pending int, last_updated timestamptz, track_count int, gid uuid, unique (release, position)`,
+    recording: `id int primary key, gid uuid not null, name text, artist_credit int, length int,
+        comment text, edits_pending int, last_updated timestamptz, video boolean`,
+    track: `id int primary key, gid uuid not null, recording int not null references mb_recording,
+        medium int not null references mb_medium, position int, number text, name text, artist_credit int,
+        length int, edits_pending int, last_updated timestamptz, is_data_track boolean, unique (medium, position)`,
+};
