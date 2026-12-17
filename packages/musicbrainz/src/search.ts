@@ -8,6 +8,8 @@ import type {
 export type SearchResultSource = "local" | "musicbrainz";
 
 export type CatalogSearchArtistResult = {
+    matchedAlias?: string;
+    imageUrl?: string | null;
     id: string | null;
     mbid: string;
     name: string;
@@ -42,6 +44,7 @@ export type CatalogSearchSectionMeta = {
 };
 
 export type CatalogSearchResponse = {
+    releasesFirst?: boolean;
     query: string;
     artists: CatalogSearchArtistResult[];
     releaseGroups: CatalogSearchReleaseGroupResult[];

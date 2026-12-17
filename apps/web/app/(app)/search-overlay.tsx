@@ -11,12 +11,14 @@ import {
     useState,
 } from "react";
 import { apiBaseUrl } from "../../lib/config";
-import { CoverArt, GenericCover, coverPalette } from "./_components/primitives";
+import { CoverArt } from "./_components/primitives";
 import styles from "./search-overlay.module.css";
 
 type SearchResultSource = "local" | "musicbrainz";
 
 type SearchArtistResult = {
+    matchedAlias?: string;
+    imageUrl?: string | null;
     id: string | null;
     mbid: string;
     name: string;
@@ -53,6 +55,7 @@ type SearchReleaseGroupResult = {
 };
 
 type SearchResponse = {
+    releasesFirst?: boolean;
     query: string;
     artists: SearchArtistResult[];
     releaseGroups: SearchReleaseGroupResult[];
@@ -126,6 +129,7 @@ export function SearchOverlay() {
         results?.query.trim() === trimmedInputQuery;
     const visibleResults =
         !isWaitingForDebounce && resultsMatchCurrentQuery ? results : null;
+    const releasesFirst = visibleResults?.releasesFirst;
     const sectionCounts = {
         artists: visibleResults?.artists.length ?? 0,
         releaseGroups: visibleResults?.releaseGroups.length ?? 0,
@@ -138,17 +142,18 @@ export function SearchOverlay() {
     useEffect(() => {
         if (!isOpen) return;
 
+        const previousFocus = document.activeElement;
         const previousOverflow = document.body.style.overflow;
         document.body.style.overflow = "hidden";
 
         return () => {
             document.body.style.overflow = previousOverflow;
+            if (previousFocus instanceof HTMLElement)
+                previousFocus.focus({ preventScroll: true });
         };
     }, [isOpen]);
 
     useEffect(() => {
-        if (!isOpen) return;
-
         const onKeyDown = (event: globalThis.KeyboardEvent) => {
             if (
                 (event.metaKey || event.ctrlKey) &&
@@ -156,29 +161,8 @@ export function SearchOverlay() {
             ) {
                 event.preventDefault();
                 setIsOpen((open) => !open);
-                return;
-            }
-
-            if (event.key === "Escape") {
-                setIsOpen(false);
-            }
+            } else if (event.key === "Escape") setIsOpen(false);
         };
-
-        window.addEventListener("keydown", onKeyDown);
-        return () => window.removeEventListener("keydown", onKeyDown);
-    }, [isOpen]);
-
-    useEffect(() => {
-        const onKeyDown = (event: globalThis.KeyboardEvent) => {
-            if (
-                (event.metaKey || event.ctrlKey) &&
-                event.key.toLowerCase() === "k"
-            ) {
-                event.preventDefault();
-                setIsOpen(true);
-            }
-        };
-
         window.addEventListener("keydown", onKeyDown);
         return () => window.removeEventListener("keydown", onKeyDown);
     }, []);
@@ -198,13 +182,14 @@ export function SearchOverlay() {
 
         const timeoutId = window.setTimeout(() => {
             setDebouncedQuery(query);
-        }, 500);
+        }, 200);
 
         return () => window.clearTimeout(timeoutId);
     }, [isOpen, query]);
 
     useEffect(() => {
         if (!isOpen) return;
+        if (trimmedInputQuery !== trimmedDebouncedQuery) return;
         if (trimmedDebouncedQuery.length === 0) {
             setResults(null);
             setError(null);
@@ -227,10 +212,6 @@ export function SearchOverlay() {
         });
 
         void (async () => {
-            startTransition(() => {
-                setError(null);
-            });
-
             try {
                 const response = await fetch(
                     `${apiBaseUrl}catalog/search?q=${encodeURIComponent(trimmedDebouncedQuery)}`,
@@ -249,6 +230,7 @@ export function SearchOverlay() {
                 }
 
                 const payload = (await response.json()) as SearchResponse;
+                if (controller.signal.aborted) return;
 
                 startTransition(() => {
                     setResults(payload);
@@ -277,20 +259,211 @@ export function SearchOverlay() {
         return () => {
             controller.abort();
         };
-    }, [isOpen, trimmedDebouncedQuery]);
+    }, [isOpen, trimmedInputQuery, trimmedDebouncedQuery]);
 
     const handleOverlayKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
-        if (event.key === "Escape") {
+        if (
+            event.nativeEvent.isComposing ||
+            event.altKey ||
+            event.metaKey ||
+            event.ctrlKey
+        )
+            return;
+        if (event.key === "Tab") {
+            const controls = event.currentTarget.querySelectorAll<HTMLElement>(
+                'input,button:not([tabindex="-1"]),a[href]',
+            );
+            const first = controls[0];
+            const last = controls[controls.length - 1];
+            if (event.shiftKey && event.target === first) {
+                event.preventDefault();
+                last?.focus();
+            } else if (!event.shiftKey && event.target === last) {
+                event.preventDefault();
+                first?.focus();
+            }
+            return;
+        }
+        const links = Array.from(
+            event.currentTarget.querySelectorAll<HTMLAnchorElement>("a[href]"),
+        );
+        if (!links.length) return;
+
+        const current = links.indexOf(
+            document.activeElement as HTMLAnchorElement,
+        );
+        if (event.key === "Enter" && event.target === inputRef.current) {
             event.preventDefault();
-            setIsOpen(false);
+            links[0]?.click();
+        } else if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+            event.preventDefault();
+            const next = current + (event.key === "ArrowDown" ? 1 : -1);
+            if (current < 0 && event.key === "ArrowUp") links.at(-1)?.focus();
+            else if (next < 0 || next >= links.length)
+                inputRef.current?.focus();
+            else links[next]?.focus();
         }
     };
+
+    const artists = isOpen && (
+        <section
+            key="artists"
+            className="rounded-xl border-[0.5px] border-(--hairline) bg-surface/94 p-4 shadow-[0_14px_36px_rgba(0,0,0,0.24)]"
+        >
+            <div className="mb-4 flex items-center justify-between">
+                <h2 className="text-[17px] font-medium tracking-[-0.015em] text-paper">
+                    Artists
+                </h2>
+                <span className="text-caption text-steel">
+                    {sectionCounts.artists}
+                </span>
+            </div>
+
+            {!hasQuery ? (
+                <EmptySection>Search by artist name or alias.</EmptySection>
+            ) : error ? (
+                <EmptySection>{error}</EmptySection>
+            ) : isWaitingForDebounce || (isLoading && !visibleResults) ? (
+                <EmptySection>Searching…</EmptySection>
+            ) : visibleResults && visibleResults.artists.length === 0 ? (
+                <EmptySection>No artists found.</EmptySection>
+            ) : (
+                <div className="space-y-2">
+                    {visibleResults?.artists.map((artist) => (
+                        <Link
+                            prefetch={false}
+                            onClick={() => setIsOpen(false)}
+                            key={artist.mbid}
+                            href={`/artists/${artist.mbid}`}
+                            className="flex min-w-0 items-start gap-3 rounded-lg px-3 py-2.5 transition-colors duration-120 hover:bg-paper/4 focus-visible:bg-paper/8 focus-visible:outline focus-visible:outline-paper/30"
+                        >
+                            <span aria-hidden="true" className="shrink-0">
+                                <CoverArt
+                                    src={artist.imageUrl}
+                                    title={artist.name}
+                                    seed={artist.mbid}
+                                    size={44}
+                                    radius={22}
+                                />
+                            </span>
+                            <div className="min-w-0 flex-1">
+                                <div className="truncate text-body font-medium text-paper">
+                                    {artist.name}
+                                </div>
+                                <div className="mt-0.5 flex min-w-0 items-center gap-2 text-caption text-steel">
+                                    {artist.matchedAlias ? (
+                                        <span className="min-w-0 truncate">
+                                            Matched {artist.matchedAlias}
+                                        </span>
+                                    ) : artist.disambiguation ? (
+                                        <span className="min-w-0 truncate">
+                                            {artist.disambiguation}
+                                        </span>
+                                    ) : null}
+                                    {artist.country ? (
+                                        <span className="shrink-0">
+                                            {artist.country}
+                                        </span>
+                                    ) : null}
+                                </div>
+                            </div>
+                        </Link>
+                    ))}
+                </div>
+            )}
+        </section>
+    );
+    const releases = isOpen && (
+        <section
+            key="releases"
+            className="rounded-xl border-[0.5px] border-(--hairline) bg-surface/94 p-4 shadow-[0_14px_36px_rgba(0,0,0,0.24)]"
+        >
+            <div className="mb-4 flex items-center justify-between">
+                <h2 className="text-[17px] font-medium tracking-[-0.015em] text-paper">
+                    Releases
+                </h2>
+                <span className="text-caption text-steel">
+                    {sectionCounts.releaseGroups}
+                </span>
+            </div>
+
+            {!hasQuery ? (
+                <EmptySection>
+                    Try an album title, or combine it with the artist’s name.
+                </EmptySection>
+            ) : error ? (
+                <EmptySection>{error}</EmptySection>
+            ) : isWaitingForDebounce || (isLoading && !visibleResults) ? (
+                <EmptySection>Searching…</EmptySection>
+            ) : visibleResults && visibleResults.releaseGroups.length === 0 ? (
+                <EmptySection>No releases found.</EmptySection>
+            ) : (
+                <div className="space-y-2">
+                    {visibleResults?.releaseGroups.map((releaseGroup) => (
+                        <Link
+                            prefetch={false}
+                            onClick={() => setIsOpen(false)}
+                            key={releaseGroup.mbid}
+                            href={`/release-groups/${releaseGroup.mbid}`}
+                            className="flex min-w-0 items-start gap-3 rounded-lg px-3 py-2.5 transition-colors duration-120 hover:bg-paper/4 focus-visible:bg-paper/8 focus-visible:outline focus-visible:outline-paper/30"
+                        >
+                            <span aria-hidden="true" className="shrink-0">
+                                <CoverArt
+                                    src={releaseGroup.coverArtUrl}
+                                    title={releaseGroup.title}
+                                    seed={releaseGroup.mbid}
+                                    size={44}
+                                    radius={6}
+                                />
+                            </span>
+                            <div className="min-w-0 flex-1">
+                                <div className="truncate text-body font-medium text-paper">
+                                    {releaseGroup.title}
+                                </div>
+                                <div className="mt-0.5 truncate text-caption text-steel">
+                                    {releaseGroup.artistCredit}
+                                </div>
+                                <div className="mt-1 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-micro uppercase tracking-[0.14em] text-steel/70">
+                                    <span className="shrink-0">
+                                        {prettyReleaseType(
+                                            releaseGroup.releaseType,
+                                        )}
+                                    </span>
+                                    {releaseGroup.firstReleaseDate ? (
+                                        <span className="shrink-0">
+                                            {releaseGroup.firstReleaseDate.slice(
+                                                0,
+                                                4,
+                                            )}
+                                        </span>
+                                    ) : null}
+                                    {releaseGroup.secondaryTypes.map(
+                                        (secondaryType) => (
+                                            <span
+                                                key={secondaryType}
+                                                className="shrink-0"
+                                            >
+                                                {secondaryType}
+                                            </span>
+                                        ),
+                                    )}
+                                </div>
+                            </div>
+                        </Link>
+                    ))}
+                </div>
+            )}
+        </section>
+    );
 
     return (
         <>
             <button
                 type="button"
                 aria-label="Open search"
+                title="Search (⌘ K or Ctrl K)"
+                aria-keyshortcuts="Meta+k Control+k"
+                aria-haspopup="dialog"
                 onClick={() => setIsOpen(true)}
                 className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border-[0.5px] border-(--hairline) bg-white/3 text-steel transition-colors duration-120 hover:text-paper hover:border-paper/20"
             >
@@ -299,12 +472,16 @@ export function SearchOverlay() {
 
             {isOpen ? (
                 <div
+                    role="dialog"
+                    aria-modal="true"
+                    aria-label="Music search"
                     className="fixed inset-0 z-50 overflow-y-auto bg-ink/80 backdrop-blur-sm"
                     onKeyDown={handleOverlayKeyDown}
                 >
                     <button
                         type="button"
                         aria-label="Close search"
+                        tabIndex={-1}
                         onClick={() => setIsOpen(false)}
                         className="absolute inset-0"
                     />
@@ -318,23 +495,26 @@ export function SearchOverlay() {
                                     <SearchIcon className="size-4.5" />
                                 </div>
                                 <label htmlFor={inputId} className="sr-only">
-                                    Search artists and release groups
+                                    Search artists and releases
                                 </label>
                                 <input
                                     id={inputId}
                                     ref={inputRef}
                                     type="search"
+                                    maxLength={128}
+                                    autoComplete="off"
                                     size={1}
                                     value={query}
                                     onChange={(event) =>
                                         setQuery(event.target.value)
                                     }
-                                    placeholder="Search artists, albums..."
+                                    placeholder="Search artists and albums…"
                                     className={`${styles.input} h-9 min-w-0 flex-1 bg-transparent text-[18px] font-medium tracking-[-0.015em] text-paper outline-none placeholder:text-steel/55 md:text-[22px]`}
                                 />
                                 <button
                                     type="button"
                                     onClick={() => setIsOpen(false)}
+                                    aria-label="Dismiss search"
                                     className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-steel transition-colors duration-120 hover:bg-paper/5 hover:text-paper"
                                 >
                                     <CloseIcon />
@@ -342,181 +522,21 @@ export function SearchOverlay() {
                             </div>
 
                             <div className="mt-2 flex items-center justify-between px-1 text-micro uppercase tracking-[0.16em] text-steel/70">
-                                <span>Quick search</span>
-                                <span>Ctrl/⌘ K</span>
+                                <span aria-live="polite">
+                                    {visibleResults
+                                        ? `${sectionCounts.artists + sectionCounts.releaseGroups} results`
+                                        : "Quick search"}
+                                </span>
+                                <span className="hidden sm:inline">
+                                    ↑ ↓ Navigate · Enter Open · Esc Close
+                                </span>
                             </div>
                         </div>
 
                         <div className="mx-auto mt-5 grid w-full max-w-[1120px] grid-cols-1 gap-4 lg:grid-cols-2 lg:items-start">
-                            <section className="rounded-xl border-[0.5px] border-(--hairline) bg-surface/94 p-4 shadow-[0_14px_36px_rgba(0,0,0,0.24)]">
-                                <div className="mb-4 flex items-center justify-between">
-                                    <h2 className="text-[17px] font-medium tracking-[-0.015em] text-paper">
-                                        Artists
-                                    </h2>
-                                    <span className="text-caption text-steel">
-                                        {sectionCounts.artists}
-                                    </span>
-                                </div>
-
-                                {!hasQuery ? (
-                                    <EmptySection>
-                                        Start typing to search your catalog
-                                        first, then MusicBrainz when local
-                                        results are thin.
-                                    </EmptySection>
-                                ) : error ? (
-                                    <EmptySection>{error}</EmptySection>
-                                ) : isWaitingForDebounce ||
-                                  (isLoading && !visibleResults) ? (
-                                    <EmptySection>Searching…</EmptySection>
-                                ) : visibleResults &&
-                                  visibleResults.artists.length === 0 ? (
-                                    <EmptySection>
-                                        No artists found.
-                                    </EmptySection>
-                                ) : (
-                                    <div className="space-y-2">
-                                        {visibleResults?.artists.map(
-                                            (artist) => (
-                                                <Link
-                                                    key={artist.mbid}
-                                                    href={`/artists/${artist.mbid}`}
-                                                    className="flex min-w-0 items-start gap-3 rounded-lg px-3 py-2.5 transition-colors duration-120 hover:bg-paper/4"
-                                                >
-                                                    <GenericCover
-                                                        size={44}
-                                                        radius={6}
-                                                        palette={coverPalette(
-                                                            artist.mbid,
-                                                        )}
-                                                        label={
-                                                            artist.name
-                                                                .trim()[0]
-                                                                ?.toUpperCase() ??
-                                                            "?"
-                                                        }
-                                                    />
-                                                    <div className="min-w-0 flex-1">
-                                                        <div className="truncate text-body font-medium text-paper">
-                                                            {artist.name}
-                                                        </div>
-                                                        <div className="mt-0.5 flex min-w-0 items-center gap-2 text-caption text-steel">
-                                                            {artist.disambiguation ? (
-                                                                <span className="min-w-0 truncate">
-                                                                    {
-                                                                        artist.disambiguation
-                                                                    }
-                                                                </span>
-                                                            ) : null}
-                                                            {artist.country ? (
-                                                                <span className="shrink-0">
-                                                                    {
-                                                                        artist.country
-                                                                    }
-                                                                </span>
-                                                            ) : null}
-                                                        </div>
-                                                    </div>
-                                                </Link>
-                                            ),
-                                        )}
-                                    </div>
-                                )}
-                            </section>
-
-                            <section className="rounded-xl border-[0.5px] border-(--hairline) bg-surface/94 p-4 shadow-[0_14px_36px_rgba(0,0,0,0.24)]">
-                                <div className="mb-4 flex items-center justify-between">
-                                    <h2 className="text-[17px] font-medium tracking-[-0.015em] text-paper">
-                                        Release Groups
-                                    </h2>
-                                    <span className="text-caption text-steel">
-                                        {sectionCounts.releaseGroups}
-                                    </span>
-                                </div>
-
-                                {!hasQuery ? (
-                                    <EmptySection>
-                                        Results are grouped by release group so
-                                        albums, EPs, mixtapes, soundtracks, and
-                                        singles can coexist.
-                                    </EmptySection>
-                                ) : error ? (
-                                    <EmptySection>{error}</EmptySection>
-                                ) : isWaitingForDebounce ||
-                                  (isLoading && !visibleResults) ? (
-                                    <EmptySection>Searching…</EmptySection>
-                                ) : visibleResults &&
-                                  visibleResults.releaseGroups.length === 0 ? (
-                                    <EmptySection>
-                                        No release groups found.
-                                    </EmptySection>
-                                ) : (
-                                    <div className="space-y-2">
-                                        {visibleResults?.releaseGroups.map(
-                                            (releaseGroup) => (
-                                                <Link
-                                                    key={releaseGroup.mbid}
-                                                    href={`/release-groups/${releaseGroup.mbid}`}
-                                                    className="flex min-w-0 items-start gap-3 rounded-lg px-3 py-2.5 transition-colors duration-120 hover:bg-paper/4"
-                                                >
-                                                    <CoverArt
-                                                        src={
-                                                            releaseGroup.coverArtUrl
-                                                        }
-                                                        title={
-                                                            releaseGroup.title
-                                                        }
-                                                        seed={releaseGroup.mbid}
-                                                        size={44}
-                                                        radius={6}
-                                                    />
-                                                    <div className="min-w-0 flex-1">
-                                                        <div className="truncate text-body font-medium text-paper">
-                                                            {releaseGroup.title}
-                                                        </div>
-                                                        <div className="mt-0.5 truncate text-caption text-steel">
-                                                            {
-                                                                releaseGroup.artistCredit
-                                                            }
-                                                        </div>
-                                                        <div className="mt-1 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-micro uppercase tracking-[0.14em] text-steel/70">
-                                                            <span className="shrink-0">
-                                                                {prettyReleaseType(
-                                                                    releaseGroup.releaseType,
-                                                                )}
-                                                            </span>
-                                                            {releaseGroup.firstReleaseDate ? (
-                                                                <span className="shrink-0">
-                                                                    {releaseGroup.firstReleaseDate.slice(
-                                                                        0,
-                                                                        4,
-                                                                    )}
-                                                                </span>
-                                                            ) : null}
-                                                            {releaseGroup.secondaryTypes.map(
-                                                                (
-                                                                    secondaryType,
-                                                                ) => (
-                                                                    <span
-                                                                        key={
-                                                                            secondaryType
-                                                                        }
-                                                                        className="shrink-0"
-                                                                    >
-                                                                        {
-                                                                            secondaryType
-                                                                        }
-                                                                    </span>
-                                                                ),
-                                                            )}
-                                                        </div>
-                                                    </div>
-                                                </Link>
-                                            ),
-                                        )}
-                                    </div>
-                                )}
-                            </section>
+                            {releasesFirst
+                                ? [releases, artists]
+                                : [artists, releases]}
                         </div>
                     </div>
                 </div>

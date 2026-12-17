@@ -1,4 +1,5 @@
-import { hasCatalog, searchSnapshot } from "./hybrid";
+import { searchSnapshot } from "./hybrid";
+import { escapePattern } from "./ranking";
 import { artist, asc, db, desc, eq, releaseGroup, sql } from "@melolist/db";
 import {
     dedupeAndLimitByMbid,
@@ -26,8 +27,8 @@ function exactMatchBoost(
     return sql<number>`
         CASE
             WHEN ${expression} = ${normalizedQuery} THEN 1.0
-            WHEN ${expression} LIKE ${`${normalizedQuery}%`} THEN 0.8
-            WHEN ${expression} LIKE ${`%${normalizedQuery}%`} THEN 0.45
+            WHEN ${expression} LIKE ${`${escapePattern(normalizedQuery)}%`} THEN 0.8
+            WHEN ${expression} LIKE ${`%${escapePattern(normalizedQuery)}%`} THEN 0.45
             ELSE 0
         END
     `;
@@ -38,7 +39,7 @@ function searchMatchFilter(
     normalizedQuery: string,
 ) {
     return sql<boolean>`
-        ${expression} LIKE ${`%${normalizedQuery}%`}
+        ${expression} LIKE ${`%${escapePattern(normalizedQuery)}%`}
         OR ${expression} % ${normalizedQuery}
         OR word_similarity(${expression}, ${normalizedQuery}) >= 0.45
     `;
@@ -225,9 +226,7 @@ export async function searchCatalog(
     const trimmedQuery = query.trim();
     const normalizedQuery = normalizeSearchQuery(trimmedQuery);
 
-    const snapshot = (await hasCatalog())
-        ? await searchSnapshot(normalizedQuery)
-        : null;
+    const snapshot = await searchSnapshot(normalizedQuery);
     const hit =
         snapshot && (snapshot.artists.length || snapshot.releaseGroups.length);
     const [localArtists, localReleaseGroups] = hit
@@ -239,10 +238,14 @@ export async function searchCatalog(
 
     const [remoteArtists, remoteReleaseGroups] = await Promise.all([
         !hit && shouldUseRemoteFallback(localArtists.length)
-            ? getCachedRemoteArtists(trimmedQuery, normalizedQuery)
+            ? getCachedRemoteArtists(trimmedQuery, normalizedQuery).catch(
+                  () => [],
+              )
             : Promise.resolve([]),
         !hit && shouldUseRemoteFallback(localReleaseGroups.length)
-            ? getCachedRemoteReleaseGroups(trimmedQuery, normalizedQuery)
+            ? getCachedRemoteReleaseGroups(trimmedQuery, normalizedQuery).catch(
+                  () => [],
+              )
             : Promise.resolve([]),
     ]);
 
@@ -256,6 +259,7 @@ export async function searchCatalog(
         query: trimmedQuery,
         artists,
         releaseGroups,
+        releasesFirst: hit ? snapshot.releasesFirst : !artists.length,
         meta: {
             artists: {
                 localCount: localArtists.length,
@@ -275,9 +279,7 @@ export async function searchCatalogReleaseGroups(query: string) {
     const trimmedQuery = query.trim();
     const normalizedQuery = normalizeSearchQuery(trimmedQuery);
 
-    const snapshot = (await hasCatalog())
-        ? await searchSnapshot(normalizedQuery)
-        : null;
+    const snapshot = await searchSnapshot(normalizedQuery);
     const localReleaseGroups = snapshot?.releaseGroups.length
         ? snapshot.releaseGroups
         : await searchLocalReleaseGroups(normalizedQuery);

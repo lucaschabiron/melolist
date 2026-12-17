@@ -449,7 +449,7 @@ export const catalogController = new Elysia({
         {
             auth: true,
             query: t.Object({
-                q: t.String({ minLength: 2 }),
+                q: t.String({ minLength: 2, maxLength: 128 }),
             }),
         },
     )
@@ -464,7 +464,7 @@ export const catalogController = new Elysia({
         {
             auth: true,
             query: t.Object({
-                q: t.String({ minLength: 2 }),
+                q: t.String({ minLength: 2, maxLength: 128 }),
             }),
         },
     )

@@ -1,3 +1,4 @@
+import { rankedSearch } from "./ranked-search";
 import { db, sql, eq, releaseGroup } from "@melolist/db";
 import {
     coverArtUrl,
@@ -8,7 +9,7 @@ import {
 
 // The importer publishes the entire schema in one transaction. Keep the
 // existing cache and remote path available on installations without a dump.
-export async function hasCatalog() {
+async function hasCatalog() {
     const { rows } = await db.execute<{ ready: boolean }>(
         sql`SELECT to_regclass('mb_catalog.album') IS NOT NULL AS ready`,
     );
@@ -28,6 +29,15 @@ type Album = {
 };
 
 export async function searchSnapshot(query: string) {
+    const {
+        rows: [state],
+    } = await db.execute<{ ready: boolean; installed: boolean }>(
+        sql`SELECT to_regclass('mb_catalog.album') IS NOT NULL AS ready,
+            to_regclass('mb_catalog.alias') IS NOT NULL AS installed`,
+    );
+    if (!state?.ready) return null;
+    if (state.installed) return rankedSearch(query);
+    // Previous snapshots remain usable while aliases and indexes are loading.
     // Fold accents before escaping wildcard characters. The expression,
     // collation and order match the bounded btree scans in hybrid/indexes.sql.
     const {
@@ -88,7 +98,7 @@ export async function searchSnapshot(query: string) {
         source: "local",
         seeded: true,
     }));
-    return { artists, releaseGroups };
+    return { artists, releaseGroups, releasesFirst: !artists.length };
 }
 
 export async function snapshotArtist(mbid: string) {

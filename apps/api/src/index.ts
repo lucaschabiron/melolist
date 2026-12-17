@@ -37,3 +37,9 @@ export type App = typeof app;
 console.log(
     `🦊 Elysia is running at ${app.server?.hostname}:${app.server?.port}`,
 );
+
+if (process.env.CHECK_SEARCH_ON_START === "true") {
+    void import("./modules/catalog/verify-search")
+        .then(({ verifySearch }) => verifySearch())
+        .catch(() => console.warn("[search] Catalog check failed"));
+}

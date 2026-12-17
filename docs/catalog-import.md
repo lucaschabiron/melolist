@@ -8,10 +8,22 @@ any type. Discographies use the first credited artist, with the full credit
 saved for display. Canonical albums are albums without secondary types.
 Dates with missing month or day default to January or the first day.
 
-Search uses accent-insensitive name and title prefixes, including an alternate
-artist search with a leading “the”. The main search falls back to the existing
-cache and remote lookup on a complete miss. Profile pins can resolve a
-release group directly from its MBID.
+Search combines accent-insensitive artist and title prefixes with artist
+aliases and sort names from `mb_catalog.alias`. Exact artist and album
+combinations work in either order. Release counts help rank artists and
+edition counts help rank releases. Punctuation-insensitive prefixes use
+smaller indexes for popular results. When a query of 4–64 characters has
+no strong match, trigram indexes shortlist substring and typo candidates
+for edit-distance scoring. These indexes cover artists with at least three
+editions, aliases with ten and release groups with two. The full prefix
+indexes also cover rare entries. The API uses the original prefix search
+until the alias transaction commits.
+
+The main search falls back to the existing cache and remote lookup on a
+complete miss. Profile pins can resolve a release group directly from its
+MBID. Set `CHECK_SEARCH_ON_START=true` on the API for one deployment to log
+top matches and timings for a fixed set of public examples. Disable after
+verification.
 
 Opening an album creates stable application IDs as needed. The worker
 requests editions and tracklists through the shared MusicBrainz rate limiter
@@ -58,12 +70,16 @@ function and `catalog_import` table.
    and the final container exit. Deploying the same snapshot again only
    verifies it. Older timestamps are rejected.
 
-The container extracts eight input tables and joins them in disposable
+The container extracts nine input tables and joins them in disposable
 PostgreSQL storage. This requires temporary space for the archives, extracted
 files, database and sorts. Production receives only the compact output.
-The initial publish is atomic. The 3 GB preflight ceiling is sized for a
-5 GB database volume with room for WAL, sorts and cached details. It is an
-estimate, so check the volume metric as well as database size.
+The base catalog and alias indexes publish in separate transactions.
+On an existing snapshot without aliases, the job fetches only the core
+archive, extracts the `artist` and `artist_alias` tables and adds search data.
+It checks that the database is under 2.7 GB before adding aliases. The
+3 GB preflight ceiling for the base catalog is sized for a 5 GB volume with
+room for WAL, sorts and cached details. Check the volume metric as well as
+database size.
 
 ### Future updates
 
@@ -84,8 +100,8 @@ editions and do not automatically refresh their tracklists.
 From the repository root run `bash apps/importer/test-hybrid.sh`. The test
 builds the image and runs the synthetic sample in two databases inside a
 network-isolated container. It checks rollback on a count mismatch, first
-publish, a metadata delta and preservation of a library rating and cache
-status.
+publish, artist aliases, a metadata delta and preservation of a library
+rating and cache status.
 
 ## Local importer
 
