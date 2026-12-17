@@ -1,0 +1,61 @@
+/* Candidate palettes for the design review. No production imports. */
+
+[data-direction="face-b"] {
+    --bg: #1e1727;
+    --surface: #2c2238;
+    --line: #483951;
+    --edge: #857493;
+    --text: #fff5df;
+    --muted: #c2b5cb;
+    --action: #c5abff;
+    --on: #20142f;
+    --accent: #ffac72;
+    --love: #ff91ad;
+    --radius: 12px;
+    --cover: 6px;
+    --display: "Bricolage Grotesque", sans-serif;
+    --weight: 800;
+    --danger: #ffafa8;
+    --display-style: normal;
+    --display-case: none;
+}
+
+[data-direction="liner-notes"] {
+    --bg: #faf3e2;
+    --surface: #f3e8d1;
+    --line: #cfc4aa;
+    --edge: #897c67;
+    --text: #30221f;
+    --muted: #6d5f51;
+    --action: #a92b1d;
+    --on: #fff9ec;
+    --accent: #264db1;
+    --love: #a92b1d;
+    --radius: 3px;
+    --cover: 2px;
+    --display: "Instrument Serif", serif;
+    --weight: 400;
+    --danger: #9b202f;
+    --display-style: italic;
+    --display-case: none;
+}
+
+[data-direction="fm"] {
+    --bg: #091325;
+    --surface: #12233e;
+    --line: #293e5c;
+    --edge: #69809c;
+    --text: #f2f6ff;
+    --muted: #acbfd9;
+    --action: #d1ff57;
+    --on: #091325;
+    --accent: #6fcdff;
+    --love: #ff95c8;
+    --radius: 5px;
+    --cover: 2px;
+    --display: Anton, sans-serif;
+    --weight: 400;
+    --danger: #ffb1b1;
+    --display-style: normal;
+    --display-case: uppercase;
+}

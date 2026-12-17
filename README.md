@@ -20,3 +20,7 @@ MeloList is a music tracking and cataloging app — think Letterboxd for albums,
 - **Hosting**: Railway
 
 Status: early development. No public API yet, but the schema is shaping up. The goal is to have a working MVP by the end of April.
+
+## Interface
+
+Consult the [MeloList design system](docs/design-system.md) for shared components, visual directions and accessibility checks before changing the web UI.
