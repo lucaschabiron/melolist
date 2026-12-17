@@ -1,3 +1,4 @@
+import { hasCatalog, searchSnapshot } from "./hybrid";
 import { artist, asc, db, desc, eq, releaseGroup, sql } from "@melolist/db";
 import {
     dedupeAndLimitByMbid,
@@ -224,16 +225,23 @@ export async function searchCatalog(
     const trimmedQuery = query.trim();
     const normalizedQuery = normalizeSearchQuery(trimmedQuery);
 
-    const [localArtists, localReleaseGroups] = await Promise.all([
-        searchLocalArtists(normalizedQuery),
-        searchLocalReleaseGroups(normalizedQuery),
-    ]);
+    const snapshot = (await hasCatalog())
+        ? await searchSnapshot(normalizedQuery)
+        : null;
+    const hit =
+        snapshot && (snapshot.artists.length || snapshot.releaseGroups.length);
+    const [localArtists, localReleaseGroups] = hit
+        ? [snapshot.artists, snapshot.releaseGroups]
+        : await Promise.all([
+              searchLocalArtists(normalizedQuery),
+              searchLocalReleaseGroups(normalizedQuery),
+          ]);
 
     const [remoteArtists, remoteReleaseGroups] = await Promise.all([
-        shouldUseRemoteFallback(localArtists.length)
+        !hit && shouldUseRemoteFallback(localArtists.length)
             ? getCachedRemoteArtists(trimmedQuery, normalizedQuery)
             : Promise.resolve([]),
-        shouldUseRemoteFallback(localReleaseGroups.length)
+        !hit && shouldUseRemoteFallback(localReleaseGroups.length)
             ? getCachedRemoteReleaseGroups(trimmedQuery, normalizedQuery)
             : Promise.resolve([]),
     ]);
@@ -267,7 +275,12 @@ export async function searchCatalogReleaseGroups(query: string) {
     const trimmedQuery = query.trim();
     const normalizedQuery = normalizeSearchQuery(trimmedQuery);
 
-    const localReleaseGroups = await searchLocalReleaseGroups(normalizedQuery);
+    const snapshot = (await hasCatalog())
+        ? await searchSnapshot(normalizedQuery)
+        : null;
+    const localReleaseGroups = snapshot?.releaseGroups.length
+        ? snapshot.releaseGroups
+        : await searchLocalReleaseGroups(normalizedQuery);
 
     return {
         query: trimmedQuery,

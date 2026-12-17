@@ -1,8 +1,6 @@
 import {
-    and,
     db,
     eq,
-    notInArray,
     musicbrainzFetchLog,
     release,
     releaseMedium,
@@ -45,7 +43,8 @@ export async function processFetchReleases(
             .where(eq(releaseGroup.id, rgRow.id));
 
         const releases = await browseReleasesByReleaseGroup(releaseGroupMbid);
-        const fetchedReleaseIds = releases.map((r) => r.id);
+        // An empty or partial browse response must not erase a saved edition.
+        // Removal and merge reconciliation need an authoritative data source.
 
         await db.transaction(async (tx) => {
             for (const r of releases) {
@@ -68,6 +67,14 @@ export async function processFetchReleases(
                     })
                     .returning({ id: release.id });
 
+                if (
+                    !r.media?.length ||
+                    r.media.some(
+                        (m) =>
+                            (m["track-count"] ?? 0) > (m.tracks?.length ?? 0),
+                    )
+                )
+                    continue;
                 await tx
                     .delete(releaseMedium)
                     .where(eq(releaseMedium.releaseId, releaseRow!.id));
@@ -84,37 +91,23 @@ export async function processFetchReleases(
                         })
                         .returning({ id: releaseMedium.id });
 
-                    for (const track of medium.tracks ?? []) {
-                        await tx.insert(releaseTrack).values({
-                            mediumId: mediumRow!.id,
-                            musicbrainzId: mbidOrNull(track.id),
-                            recordingMbid: mbidOrNull(track.recording?.id),
-                            position: track.position,
-                            number: track.number ?? null,
-                            title: track.title,
-                            lengthMs:
-                                track.length ?? track.recording?.length ?? null,
-                        });
+                    if (medium.tracks?.length) {
+                        await tx.insert(releaseTrack).values(
+                            medium.tracks.map((track) => ({
+                                mediumId: mediumRow!.id,
+                                musicbrainzId: mbidOrNull(track.id),
+                                recordingMbid: mbidOrNull(track.recording?.id),
+                                position: track.position,
+                                number: track.number ?? null,
+                                title: track.title,
+                                lengthMs:
+                                    track.length ??
+                                    track.recording?.length ??
+                                    null,
+                            })),
+                        );
                     }
                 }
-            }
-
-            if (fetchedReleaseIds.length === 0) {
-                await tx
-                    .delete(release)
-                    .where(eq(release.releaseGroupId, rgRow.id));
-            } else {
-                await tx
-                    .delete(release)
-                    .where(
-                        and(
-                            eq(release.releaseGroupId, rgRow.id),
-                            notInArray(
-                                release.musicbrainzId,
-                                fetchedReleaseIds,
-                            ),
-                        ),
-                    );
             }
 
             await tx
@@ -137,7 +130,12 @@ export async function processFetchReleases(
     } catch (err) {
         const message = err instanceof Error ? err.message : String(err);
 
-        if (releaseGroupId) {
+        // While BullMQ is backing off, polling clients must not schedule a
+        // second job for the same album.
+        if (
+            releaseGroupId &&
+            job.attemptsMade + 1 >= (job.opts.attempts ?? 1)
+        ) {
             await db
                 .update(releaseGroup)
                 .set({ releasesStatus: "failed" })

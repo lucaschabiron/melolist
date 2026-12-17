@@ -1,3 +1,4 @@
+import { resolveAlbum } from "../catalog/hybrid";
 import { Elysia, t } from "elysia";
 import {
     and,
@@ -115,12 +116,7 @@ async function visibleUserByHandle(handle: string, currentUserId: string) {
 
 async function releaseGroupByMbid(mbid: string) {
     if (!UUID_RE.test(mbid)) return null;
-    const [row] = await db
-        .select()
-        .from(releaseGroup)
-        .where(eq(releaseGroup.musicbrainzId, mbid))
-        .limit(1);
-    return row ?? null;
+    return (await resolveAlbum(mbid)) ?? null;
 }
 
 function serializeTrackRating(row: {
@@ -256,7 +252,10 @@ async function pinnedReleaseGroupsExist(ids: string[]) {
         );
 
     const found = new Set(rows.flatMap((r) => [r.id, r.mbid]));
-    return ids.every((id) => found.has(id));
+    for (const id of ids) {
+        if (!found.has(id) && !(await resolveAlbum(id))) return false;
+    }
+    return true;
 }
 
 export const userController = new Elysia({

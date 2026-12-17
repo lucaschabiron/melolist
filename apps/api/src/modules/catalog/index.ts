@@ -1,3 +1,4 @@
+import { resolveAlbum, snapshotArtist, snapshotDiscography } from "./hybrid";
 import { Elysia, t } from "elysia";
 import {
     db,
@@ -51,10 +52,7 @@ function sortReleaseCandidates(a: ReleaseRow, b: ReleaseRow) {
     return a.title.localeCompare(b.title);
 }
 
-async function selectedReleaseTracklist(releaseGroupId: string) {
-    const releases = await releaseEditions(releaseGroupId);
-
-    const candidates = releases.sort(sortReleaseCandidates);
+async function selectedReleaseTracklist(candidates: ReleaseRow[]) {
     if (candidates.length === 0) return null;
 
     let fallback: {
@@ -166,6 +164,12 @@ export const catalogController = new Elysia({
             if (!UUID_RE.test(mbid))
                 return status(400, { error: "invalid mbid" });
 
+            const imported = await snapshotArtist(mbid);
+            if (imported) {
+                if (imported.profileSeedStatus !== "ready")
+                    await enqueueFetchArtist(mbid);
+                return { artist: imported };
+            }
             const [row] = await db
                 .select()
                 .from(artist)
@@ -194,6 +198,14 @@ export const catalogController = new Elysia({
             if (!UUID_RE.test(mbid))
                 return status(400, { error: "invalid mbid" });
 
+            const imported = await snapshotArtist(mbid);
+            if (imported) {
+                return {
+                    artist: imported,
+                    releaseGroups: await snapshotDiscography(mbid, query),
+                    discographyStatus: "ready",
+                };
+            }
             const [artistRow] = await db
                 .select()
                 .from(artist)
@@ -221,43 +233,6 @@ export const catalogController = new Elysia({
                 filters.push(eq(releaseGroup.releaseType, "album"));
                 filters.push(
                     sql`(${releaseGroup.secondaryTypes} IS NULL OR cardinality(${releaseGroup.secondaryTypes}) = 0)`,
-                );
-
-                const candidateReleaseGroups = await db
-                    .select({
-                        musicbrainzId: releaseGroup.musicbrainzId,
-                        releasesStatus: releaseGroup.releasesStatus,
-                    })
-                    .from(releaseGroup)
-                    .where(and(...filters));
-
-                const pendingReleaseGroups = candidateReleaseGroups.filter(
-                    (rg) => rg.releasesStatus !== "ready",
-                );
-
-                await Promise.all(
-                    pendingReleaseGroups
-                        .filter(
-                            (rg) =>
-                                rg.releasesStatus !== "seeding" &&
-                                rg.musicbrainzId !== null,
-                        )
-                        .map((rg) =>
-                            rg.releasesStatus === "pending"
-                                ? enqueueRefreshReleases(rg.musicbrainzId!)
-                                : enqueueFetchReleases(rg.musicbrainzId!),
-                        ),
-                );
-
-                if (pendingReleaseGroups.length > 0) {
-                    return status(202, {
-                        pendingReleaseGroupCount: pendingReleaseGroups.length,
-                        pollUrl: `/catalog/artists/${mbid}/release-groups?canonical=true`,
-                    });
-                }
-
-                filters.push(
-                    sql`EXISTS (SELECT 1 FROM ${release} r WHERE r.release_group_id = ${releaseGroup.id} AND r.status = 'official')`,
                 );
             } else if (query.type) {
                 filters.push(
@@ -378,11 +353,7 @@ export const catalogController = new Elysia({
             if (!UUID_RE.test(mbid))
                 return status(400, { error: "invalid mbid" });
 
-            const [rg] = await db
-                .select()
-                .from(releaseGroup)
-                .where(eq(releaseGroup.musicbrainzId, mbid))
-                .limit(1);
+            const rg = await resolveAlbum(mbid);
 
             if (rg && rg.lastFetchedAt) {
                 const [artistRow] = await db
@@ -395,7 +366,9 @@ export const catalogController = new Elysia({
                     rg.releasesStatus !== "ready" &&
                     rg.releasesStatus !== "seeding"
                 ) {
-                    await enqueueFetchReleases(mbid);
+                    if (rg.releasesStatus === "failed")
+                        await enqueueRefreshReleases(mbid);
+                    else await enqueueFetchReleases(mbid);
                 }
 
                 const editions =
@@ -405,12 +378,16 @@ export const catalogController = new Elysia({
                 let tracksStatus = rg.releasesStatus ?? "pending";
                 let tracklist =
                     rg.releasesStatus === "ready"
-                        ? await selectedReleaseTracklist(rg.id)
+                        ? await selectedReleaseTracklist(editions)
                         : null;
 
                 if (
                     rg.releasesStatus === "ready" &&
                     editions.length > 0 &&
+                    isOlderThan(
+                        rg.releasesFetchedAt,
+                        7 * 24 * 60 * 60 * 1000,
+                    ) &&
                     !tracklistHasTracks(tracklist)
                 ) {
                     await enqueueRefreshReleases(mbid);

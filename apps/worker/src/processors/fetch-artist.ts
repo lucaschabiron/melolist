@@ -2,7 +2,7 @@ import {
     artist,
     db,
     eq,
-    inArray,
+    sql,
     musicbrainzFetchLog,
     releaseGroup,
 } from "@melolist/db";
@@ -13,9 +13,8 @@ import {
     resolveArtistImageUrl,
 } from "@melolist/musicbrainz";
 import type { Job } from "bullmq";
-import { enqueueFetchReleases, type MusicbrainzJobData } from "@melolist/queue";
+import type { MusicbrainzJobData } from "@melolist/queue";
 import {
-    isCanonicalAlbumReleaseGroup,
     joinArtistCredit,
     mapReleaseType,
     parseDate,
@@ -59,43 +58,19 @@ export async function processFetchArtist(
         const artistId = row!.id;
         profileWritten = true;
 
-        const rgs = await browseReleaseGroupsByArtist(mbid);
-        const releaseGroupMbidsToSeed: string[] = [];
-        const existingReleaseGroups =
-            rgs.length > 0
-                ? await db
-                      .select({
-                          musicbrainzId: releaseGroup.musicbrainzId,
-                          releasesStatus: releaseGroup.releasesStatus,
-                          releasesFetchedAt: releaseGroup.releasesFetchedAt,
-                      })
-                      .from(releaseGroup)
-                      .where(
-                          inArray(
-                              releaseGroup.musicbrainzId,
-                              rgs.map((rg) => rg.id),
-                          ),
-                      )
-                : [];
-        const existingByMbid = new Map(
-            existingReleaseGroups.map((rg) => [rg.musicbrainzId, rg]),
+        const catalog = await db.execute(
+            sql`SELECT to_regclass('mb_catalog.artist') AS installed`,
         );
-
+        const indexed =
+            catalog.rows[0]?.installed &&
+            (
+                await db.execute(sql`
+            SELECT 1 FROM mb_catalog.artist WHERE mbid=${mbid}`)
+            ).rowCount;
+        const rgs = indexed ? [] : await browseReleaseGroupsByArtist(mbid);
         for (const rg of rgs) {
             const mappedType = mapReleaseType(rg);
             const secondaryTypes = rg["secondary-types"] ?? [];
-            const shouldSeedReleases = isCanonicalAlbumReleaseGroup(
-                mappedType,
-                secondaryTypes,
-            );
-            const existing = existingByMbid.get(rg.id);
-            const releasesStatus = shouldSeedReleases
-                ? existing?.releasesStatus === "ready" ||
-                  existing?.releasesStatus === "seeding"
-                    ? existing.releasesStatus
-                    : ("pending" as const)
-                : null;
-
             const rgValues = {
                 musicbrainzId: rg.id,
                 artistId,
@@ -109,28 +84,16 @@ export async function processFetchArtist(
                 firstReleaseDate: parseDate(rg["first-release-date"]),
                 coverArtUrl: coverArtUrl(rg.id),
                 lastFetchedAt: new Date(),
-                releasesStatus,
-                releasesFetchedAt:
-                    releasesStatus === "ready"
-                        ? (existing?.releasesFetchedAt ?? null)
-                        : null,
             };
-
-            await db.insert(releaseGroup).values(rgValues).onConflictDoUpdate({
-                target: releaseGroup.musicbrainzId,
-                set: rgValues,
-            });
-
-            if (releasesStatus === "pending") {
-                releaseGroupMbidsToSeed.push(rg.id);
-            }
+            // Only metadata is refreshed here. Never reset edition state.
+            await db
+                .insert(releaseGroup)
+                .values({ ...rgValues, releasesStatus: "pending" })
+                .onConflictDoUpdate({
+                    target: releaseGroup.musicbrainzId,
+                    set: rgValues,
+                });
         }
-
-        await Promise.all(
-            releaseGroupMbidsToSeed.map((releaseGroupMbid) =>
-                enqueueFetchReleases(releaseGroupMbid),
-            ),
-        );
 
         await db
             .update(artist)

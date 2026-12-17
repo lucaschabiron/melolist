@@ -8,12 +8,7 @@ import {
 import { coverArtUrl, getReleaseGroup } from "@melolist/musicbrainz";
 import type { Job } from "bullmq";
 import { enqueueFetchReleases, type MusicbrainzJobData } from "@melolist/queue";
-import {
-    isCanonicalAlbumReleaseGroup,
-    joinArtistCredit,
-    mapReleaseType,
-    parseDate,
-} from "../mappers";
+import { joinArtistCredit, mapReleaseType, parseDate } from "../mappers";
 
 async function upsertArtistStub(
     mbid: string,
@@ -64,25 +59,6 @@ export async function processFetchReleaseGroup(
         );
         const mappedType = mapReleaseType(rg);
         const secondaryTypes = rg["secondary-types"] ?? [];
-        const shouldSeedReleases = isCanonicalAlbumReleaseGroup(
-            mappedType,
-            secondaryTypes,
-        );
-        const [existing] = await db
-            .select({
-                releasesStatus: releaseGroup.releasesStatus,
-                releasesFetchedAt: releaseGroup.releasesFetchedAt,
-            })
-            .from(releaseGroup)
-            .where(eq(releaseGroup.musicbrainzId, mbid))
-            .limit(1);
-        const releasesStatus = shouldSeedReleases
-            ? existing?.releasesStatus === "ready" ||
-              existing?.releasesStatus === "seeding"
-                ? existing.releasesStatus
-                : ("pending" as const)
-            : null;
-
         const rgValues = {
             musicbrainzId: rg.id,
             artistId,
@@ -96,23 +72,21 @@ export async function processFetchReleaseGroup(
             firstReleaseDate: parseDate(rg["first-release-date"]),
             coverArtUrl: coverArtUrl(rg.id),
             lastFetchedAt: new Date(),
-            releasesStatus,
-            releasesFetchedAt:
-                releasesStatus === "ready"
-                    ? (existing?.releasesFetchedAt ?? null)
-                    : null,
         };
 
         const [row] = await db
             .insert(releaseGroup)
-            .values(rgValues)
+            .values({ ...rgValues, releasesStatus: "pending" })
             .onConflictDoUpdate({
                 target: releaseGroup.musicbrainzId,
                 set: rgValues,
             })
-            .returning({ id: releaseGroup.id });
+            .returning({
+                id: releaseGroup.id,
+                status: releaseGroup.releasesStatus,
+            });
 
-        if (releasesStatus === "pending") {
+        if (row!.status !== "ready" && row!.status !== "seeding") {
             await enqueueFetchReleases(rg.id);
         }
 
