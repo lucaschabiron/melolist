@@ -114,13 +114,19 @@ export default function LoginPage() {
         <div className="min-h-screen flex items-center justify-center bg-ink p-6">
             <div className="w-full max-w-[400px]">
                 <div className="mb-12 flex justify-center">
-                    <Image
-                        src="/logo-lockup.svg"
-                        alt="MeloList"
-                        width={140}
-                        height={28}
-                        priority
-                    />
+                    <Link
+                        href="/"
+                        aria-label="MeloList home"
+                        className="inline-block"
+                    >
+                        <Image
+                            src="/logo-lockup.svg"
+                            alt="MeloList"
+                            width={140}
+                            height={28}
+                            priority
+                        />
+                    </Link>
                 </div>
 
                 <form onSubmit={handleSubmit} noValidate>

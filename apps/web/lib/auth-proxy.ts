@@ -45,7 +45,21 @@ const redirectToAuthUnavailable = (request: NextRequest) => {
     return NextResponse.redirect(url);
 };
 
+function welcome(request: NextRequest) {
+    const url = request.nextUrl.clone();
+    url.pathname = "/welcome";
+    const response = NextResponse.rewrite(url);
+    // The same public URL serves a personal feed when a session is present.
+    response.headers.set("Cache-Control", "private, no-store");
+    return response;
+}
+
 export async function proxy(request: NextRequest) {
+    const { pathname } = request.nextUrl;
+    if (pathname === "/welcome") return NextResponse.next();
+    if (pathname === "/" && !request.headers.get("cookie"))
+        return welcome(request);
+
     let sessionResponse: Response;
 
     try {
@@ -75,7 +89,9 @@ export async function proxy(request: NextRequest) {
     if (handle) login.searchParams.set("profile", handle);
     const response = session
         ? NextResponse.next()
-        : NextResponse.redirect(login);
+        : pathname === "/"
+          ? welcome(request)
+          : NextResponse.redirect(login);
 
     appendSetCookieHeaders(sessionResponse.headers, response.headers);
 

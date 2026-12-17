@@ -55,14 +55,20 @@ export default function Recovery({ reset = false }: { reset?: boolean }) {
     return (
         <main className="min-h-screen flex justify-center items-center px-6 py-12">
             <div className="w-full max-w-[390px]">
-                <Image
-                    src="/logo-lockup.svg"
-                    alt="MeloList"
-                    width={142}
-                    height={30}
-                    className="mb-12"
-                    priority
-                />
+                <Link
+                    href="/"
+                    aria-label="MeloList home"
+                    className="inline-block"
+                >
+                    <Image
+                        src="/logo-lockup.svg"
+                        alt="MeloList"
+                        width={142}
+                        height={30}
+                        className="mb-12"
+                        priority
+                    />
+                </Link>
                 <h1 className="text-[30px] font-semibold tracking-tight leading-tight">
                     {invalid
                         ? "Link unavailable"

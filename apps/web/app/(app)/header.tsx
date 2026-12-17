@@ -206,7 +206,7 @@ function MenuItem({
 export function Header() {
     const router = useRouter();
     const pathname = usePathname();
-    const { data: session } = useSession();
+    const { data: session, isPending } = useSession();
 
     const handleSignOut = async () => {
         await signOut();
@@ -252,7 +252,9 @@ export function Header() {
                     </nav>
                     <div className="flex shrink-0 items-center gap-3 md:gap-6 ml-auto md:ml-0">
                         <SearchOverlay handle={session?.user.username} />
-                        {session?.user ? (
+                        {isPending ? (
+                            <span className="size-9" aria-hidden="true" />
+                        ) : session?.user ? (
                             <ProfileMenu
                                 user={session.user as SessionUser}
                                 onSignOut={handleSignOut}
