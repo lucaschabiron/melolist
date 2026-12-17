@@ -99,3 +99,6 @@ textarea::placeholder {
     background: var(--color-line);
     border-radius: 3px;
 }
+:root[data-theme="dark"] .brand-logo {
+    filter: brightness(0) invert(1);
+}

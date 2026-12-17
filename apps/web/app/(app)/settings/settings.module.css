@@ -125,7 +125,11 @@
     color: var(--color-danger);
 }
 .red:not(:disabled):hover {
-    background: #fbe1dc;
+    background: color-mix(
+        in srgb,
+        var(--color-danger) 12%,
+        var(--color-canvas)
+    );
 }
 .row,
 .actions,

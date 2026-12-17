@@ -1,5 +1,6 @@
 "use client";
 
+import { ThemeShortcut } from "../appearance";
 import { BrandLogo } from "../brand-logo";
 import dynamic from "next/dynamic";
 import { apiBaseUrl } from "../../lib/config";
@@ -161,6 +162,7 @@ function ProfileMenu({
                         label="Settings"
                         onSelect={() => setOpen(false)}
                     />
+                    <ThemeShortcut />
                     <button
                         type="button"
                         role="menuitem"

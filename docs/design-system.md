@@ -11,14 +11,18 @@
 - Keep headers typographic. Reserve the optional vinyl treatment for album art and hide the decorative disc from assistive technology. Leave photos, album grids and reading areas free of glows, gradients and overlaid decoration.
 - Keep the existing English interface copy consistent across screens. Use short verbs on buttons. Describe what happened and how to recover on errors.
 
+## Appearance
+
+System follows the device by default. Settings → Account stores a light or dark override in the current browser. The profile menu offers a quick switch. Use the same semantic roles for both palettes. Dark mode uses warm charcoal, a bronze heading band, saffron links and an ivory foreground. Only the monochrome wordmark changes polarity. Keep images and artwork untouched and let native controls inherit the active color scheme.
+
 ## Color and state contract
 
 | Role | Use |
 |---|---|
-| `canvas`, `surface` | Ivory page and raised controls |
+| `canvas`, `surface` | Page background and raised controls |
 | `saffron`, `tint` | Page heading and subtle highlighted areas |
 | `ink`, `muted` | Primary text and supporting copy |
-| `action`, `action-hover`, `on-action` | Primary button, hover state and its foreground. Use action on light backgrounds for active links, keyboard focus and ratings |
+| `action`, `action-hover`, `on-action` | Primary button, hover state and its foreground. Use action on canvas and surface backgrounds for active links, keyboard focus and ratings |
 | `track`, `love` | Unfilled score segments and active favorite hearts |
 | `line`, `edge` | Decorative separators and interactive control boundaries |
 | `danger` | Destructive labels and errors. Pair with a message and an appropriate icon |

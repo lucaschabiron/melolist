@@ -1,3 +1,4 @@
+import { ThemeSync } from "./appearance";
 import type { Metadata } from "next";
 import localFont from "next/font/local";
 import "./globals.css";
@@ -38,14 +39,28 @@ export const metadata: Metadata = {
     description: "Your music, catalogued.",
 };
 
+// Set the palette before first paint, even on cached or signed-out pages.
+const initTheme = `(()=>{
+    let mode;
+    try{mode=localStorage.getItem("melolist.theme")}catch{}
+    const root=document.documentElement;
+    const manual=mode==="dark"||mode==="light";
+    root.dataset.preference=manual?mode:"system";
+    root.dataset.theme=manual?mode:matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";
+})()`;
+
 export default function RootLayout({
     children,
 }: Readonly<{
     children: React.ReactNode;
 }>) {
     return (
-        <html lang="en">
+        <html lang="en" suppressHydrationWarning>
+            <head>
+                <script dangerouslySetInnerHTML={{ __html: initTheme }} />
+            </head>
             <body className={`${geistSans.variable} ${instrument.variable}`}>
+                <ThemeSync />
                 {children}
             </body>
         </html>

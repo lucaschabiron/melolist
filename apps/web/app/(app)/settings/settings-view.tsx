@@ -8,6 +8,7 @@ import { Avatar, CoverArt, Icon } from "../_components/primitives";
 import { Modal } from "../release-groups/[mbid]/album-primitives";
 import { Connections } from "../profile/[handle]/connections";
 import { request } from "../release-groups/[mbid]/album-client";
+import { Appearance } from "../../appearance";
 import { Apps } from "./apps";
 import { Imports } from "./imports";
 import css from "./settings.module.css";
@@ -765,6 +766,9 @@ function Account({ me }: { me: MeResponse }) {
     }
     return (
         <section>
+            <div className={css.section}>
+                <Appearance />
+            </div>
             <form className={css.section} onSubmit={(e) => submit(e, "name")}>
                 <h2>Account details</h2>
                 <p>

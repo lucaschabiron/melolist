@@ -58,7 +58,6 @@
     padding: 0;
     border: 0;
     color: var(--color-ink);
-    color-scheme: light;
 }
 .dialog::backdrop {
     background: #030305a8;

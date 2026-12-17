@@ -858,7 +858,6 @@
     margin-top: 18px;
 }
 .editDate input {
-    color-scheme: light;
     padding: 10px;
     border: 1px solid var(--color-edge);
     border-radius: 8px;

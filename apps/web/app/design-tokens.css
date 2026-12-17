@@ -39,3 +39,22 @@
 
     --ease-out: cubic-bezier(0.2, 0.6, 0.2, 1);
 }
+
+/* Warm ink surfaces, a bronze index band and a brighter saffron accent. */
+:root[data-theme="dark"] {
+    color-scheme: dark;
+    --color-canvas: #171512;
+    --color-surface: #24211d;
+    --color-saffron: #402e19;
+    --color-ink: #fff3dd;
+    --color-muted: #cbbba6;
+    --color-action: #ffbc63;
+    --color-action-hover: #ffd28b;
+    --color-on-action: #271908;
+    --color-love: #ff899d;
+    --color-danger: #ff9a90;
+    --color-line: #514638;
+    --color-edge: #a48e72;
+    --color-tint: #362916;
+    --color-track: #715532;
+}

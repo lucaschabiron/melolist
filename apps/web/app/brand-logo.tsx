@@ -15,7 +15,7 @@ export function BrandLogo({
             alt="MeloList"
             width={width}
             height={Math.round((width * 100) / 492)}
-            className={className}
+            className={`brand-logo ${className ?? ""}`}
             priority
             unoptimized
         />
