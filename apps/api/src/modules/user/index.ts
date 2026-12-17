@@ -1,3 +1,10 @@
+import {
+    saveEntry,
+    editListen,
+    publicAlbums,
+    artistsFor,
+    diaryDate,
+} from "./library";
 import { removal, setHidden } from "./removal";
 import { resolveAlbum } from "../catalog/hybrid";
 import { Elysia, t } from "elysia";
@@ -18,6 +25,10 @@ import {
     userActivity,
     userFollow,
     userLibraryItem,
+    diaryEntry,
+    favoriteArtist,
+    musicList,
+    musicListItem,
     userProfileTable,
     userReview,
     userTrackRating,
@@ -177,53 +188,18 @@ async function visibleActivityRows(
             and(
                 eq(userActivity.userId, userId),
                 eq(userActivity.hiddenOnProfile, false),
+                inArray(userActivity.type, [
+                    "rated",
+                    "reviewed",
+                    "revisited",
+                    "loved",
+                ]),
             ),
         )
         .orderBy(desc(userActivity.createdAt))
-        .limit(Math.max(limit + offset, limit) * 3)
-        .offset(0);
-
-    const releaseGroupIds = [
-        ...new Set(
-            rows
-                .filter((row) => row.type === "owned" || row.type === "unowned")
-                .map((row) => row.releaseGroupId),
-        ),
-    ];
-    const collectionItems =
-        releaseGroupIds.length > 0
-            ? await db
-                  .select({
-                      releaseGroupId: userLibraryItem.releaseGroupId,
-                      owned: userLibraryItem.owned,
-                  })
-                  .from(userLibraryItem)
-                  .where(
-                      and(
-                          eq(userLibraryItem.userId, userId),
-                          inArray(
-                              userLibraryItem.releaseGroupId,
-                              releaseGroupIds,
-                          ),
-                      ),
-                  )
-            : [];
-    const ownedByReleaseGroup = new Map(
-        collectionItems.map((item) => [item.releaseGroupId, item.owned]),
-    );
-    const seenCollectionActivity = new Set<string>();
-
-    return rows
-        .filter((row) => {
-            if (row.type !== "owned" && row.type !== "unowned") return true;
-            if (seenCollectionActivity.has(row.releaseGroupId)) return false;
-            seenCollectionActivity.add(row.releaseGroupId);
-            return (
-                row.type === "owned" &&
-                ownedByReleaseGroup.get(row.releaseGroupId) === true
-            );
-        })
-        .slice(offset, offset + limit);
+        .limit(limit)
+        .offset(offset);
+    return rows;
 }
 
 async function hydratePins(ids: string[]) {
@@ -405,8 +381,24 @@ export const userController = new Elysia({
                     userId: user.id,
                     releaseGroupId: album.id,
                     status: "backlog",
+                    wanted: true,
                 })
-                .onConflictDoNothing()
+                .onConflictDoUpdate({
+                    target: [
+                        userLibraryItem.userId,
+                        userLibraryItem.releaseGroupId,
+                    ],
+                    set: {
+                        wanted: true,
+                        status: "backlog",
+                        updatedAt: new Date(),
+                    },
+                    setWhere: and(
+                        eq(userLibraryItem.heard, false),
+                        eq(userLibraryItem.archived, false),
+                        eq(userLibraryItem.wanted, false),
+                    ),
+                })
                 .returning({ id: userLibraryItem.id });
             return { added: saved.length > 0 };
         },
@@ -616,37 +608,57 @@ export const userController = new Elysia({
             }
 
             const weekAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
-            const [items, reviewCountRows, trackCountRows] = await Promise.all([
-                db
-                    .select({
-                        rating: userLibraryItem.rating,
-                        status: userLibraryItem.status,
-                        owned: userLibraryItem.owned,
-                        artistId: releaseGroup.artistId,
-                        artistName: artist.name,
-                        addedAt: userLibraryItem.createdAt,
-                        firstReleaseDate: releaseGroup.firstReleaseDate,
-                        releaseType: releaseGroup.releaseType,
-                    })
-                    .from(userLibraryItem)
-                    .innerJoin(
-                        releaseGroup,
-                        eq(userLibraryItem.releaseGroupId, releaseGroup.id),
-                    )
-                    .innerJoin(artist, eq(releaseGroup.artistId, artist.id))
-                    .where(eq(userLibraryItem.userId, target.user.id)),
-                db
-                    .select({
-                        value: count(),
-                        recent: sql<number>`count(*) filter (where ${userReview.createdAt} >= ${weekAgo.toISOString()})::int`,
-                    })
-                    .from(userReview)
-                    .where(eq(userReview.userId, target.user.id)),
-                db
-                    .select({ value: count() })
-                    .from(userTrackRating)
-                    .where(eq(userTrackRating.userId, target.user.id)),
-            ]);
+            const [items, reviewCountRows, trackCountRows, ownedRows] =
+                await Promise.all([
+                    db
+                        .select({
+                            rating: userLibraryItem.rating,
+                            status: sql<string>`case when ${userLibraryItem.favorite} then 'loved' else 'listened' end`,
+                            artistId: releaseGroup.artistId,
+                            artistName: artist.name,
+                            addedAt: userLibraryItem.createdAt,
+                            firstReleaseDate: releaseGroup.firstReleaseDate,
+                            releaseType: releaseGroup.releaseType,
+                        })
+                        .from(userLibraryItem)
+                        .innerJoin(
+                            releaseGroup,
+                            eq(userLibraryItem.releaseGroupId, releaseGroup.id),
+                        )
+                        .innerJoin(artist, eq(releaseGroup.artistId, artist.id))
+                        .where(
+                            and(
+                                eq(userLibraryItem.userId, target.user.id),
+                                publicAlbums,
+                            ),
+                        ),
+                    db
+                        .select({
+                            value: count(),
+                            recent: sql<number>`count(*) filter (where ${userReview.createdAt} >= ${weekAgo.toISOString()})::int`,
+                        })
+                        .from(userReview)
+                        .where(eq(userReview.userId, target.user.id)),
+                    db
+                        .select({ value: count() })
+                        .from(userTrackRating)
+                        .where(eq(userTrackRating.userId, target.user.id)),
+                    target.isOwnProfile
+                        ? db
+                              .select({ value: count() })
+                              .from(userLibraryItem)
+                              .where(
+                                  and(
+                                      eq(
+                                          userLibraryItem.userId,
+                                          target.user.id,
+                                      ),
+                                      eq(userLibraryItem.archived, false),
+                                      eq(userLibraryItem.owned, true),
+                                  ),
+                              )
+                        : [],
+                ]);
 
             const ratedItems = items.filter((item) => item.rating !== null);
             const ratingSum = ratedItems.reduce(
@@ -679,7 +691,7 @@ export const userController = new Elysia({
                         ratedItems.length > 0
                             ? ratingSum / ratedItems.length / 10
                             : null,
-                    owned: items.filter((item) => item.owned).length,
+                    owned: ownedRows[0]?.value ?? 0,
                     statusBreakdown,
                 },
             };
@@ -723,6 +735,7 @@ export const userController = new Elysia({
                 .where(
                     and(
                         eq(userLibraryItem.userId, target.user.id),
+                        publicAlbums,
                         sql`${userLibraryItem.rating} IS NOT NULL`,
                     ),
                 )
@@ -736,8 +749,10 @@ export const userController = new Elysia({
                     id: row.id,
                     rating: ratingFromDb(row.rating)!,
                     status: row.status,
-                    owned: row.owned,
-                    listenedAt: row.listenedAt?.toISOString() ?? null,
+                    owned: target.isOwnProfile && row.owned,
+                    listenedAt: target.isOwnProfile
+                        ? (row.listenedAt?.toISOString() ?? null)
+                        : null,
                     updatedAt: row.updatedAt.toISOString(),
                     releaseGroup: serializeReleaseGroup({
                         ...row.releaseGroup,
@@ -775,7 +790,8 @@ export const userController = new Elysia({
                 .select({
                     id: userLibraryItem.id,
                     rating: userLibraryItem.rating,
-                    status: userLibraryItem.status,
+                    favorite: userLibraryItem.favorite,
+                    heard: userLibraryItem.heard,
                     owned: userLibraryItem.owned,
                     listenedAt: userLibraryItem.listenedAt,
                     updatedAt: userLibraryItem.updatedAt,
@@ -791,8 +807,14 @@ export const userController = new Elysia({
                 .where(
                     and(
                         eq(userLibraryItem.userId, target.user.id),
-                        query.status
-                            ? eq(userLibraryItem.status, query.status)
+                        query.status === "backlog" && target.isOwnProfile
+                            ? and(
+                                  eq(userLibraryItem.wanted, true),
+                                  eq(userLibraryItem.archived, false),
+                              )
+                            : publicAlbums,
+                        query.status === "loved"
+                            ? eq(userLibraryItem.favorite, true)
                             : undefined,
                     ),
                 )
@@ -808,9 +830,12 @@ export const userController = new Elysia({
                 items: rows.map((row) => ({
                     id: row.id,
                     rating: ratingFromDb(row.rating),
-                    status: row.status,
-                    owned: row.owned,
-                    listenedAt: row.listenedAt?.toISOString() ?? null,
+                    status: row.heard ? "listened" : "backlog",
+                    favorite: row.favorite,
+                    owned: target.isOwnProfile && row.owned,
+                    listenedAt: target.isOwnProfile
+                        ? (row.listenedAt?.toISOString() ?? null)
+                        : null,
                     updatedAt: row.updatedAt.toISOString(),
                     releaseGroup: serializeReleaseGroup({
                         ...row.releaseGroup,
@@ -1179,26 +1204,137 @@ export const userController = new Elysia({
     )
 
     .get(
+        "/me/favorite-artists",
+        async ({ user }) => ({ artists: await artistsFor(user.id) }),
+        { auth: true },
+    )
+    .get(
+        "/me/artist/:id",
+        async ({ params, user, status }) => {
+            if (!UUID_RE.test(params.id))
+                return status(400, { error: "Invalid id" });
+            return (
+                (await artistsFor(user.id, params.id))[0] ??
+                status(404, { error: "Unknown artist" })
+            );
+        },
+        { auth: true },
+    )
+    .put(
+        "/me/artist/:id",
+        async ({ params, user, status, body }) => {
+            if (!UUID_RE.test(params.id))
+                return status(400, { error: "Invalid id" });
+            const [row] = await db
+                .select({ id: artist.id })
+                .from(artist)
+                .where(eq(artist.musicbrainzId, params.id));
+            if (!row) return status(404, { error: "Unknown artist" });
+            if (body.favorite)
+                await db
+                    .insert(favoriteArtist)
+                    .values({ userId: user.id, artistId: row.id })
+                    .onConflictDoNothing();
+            else
+                await db
+                    .delete(favoriteArtist)
+                    .where(
+                        and(
+                            eq(favoriteArtist.artistId, row.id),
+                            eq(favoriteArtist.userId, user.id),
+                        ),
+                    );
+            return { favorite: body.favorite };
+        },
+        { auth: true, body: t.Object({ favorite: t.Boolean() }) },
+    )
+    .get(
+        "/me/lists",
+        async ({ user }) => {
+            const { rows } = await db.execute(sql`
+ SELECT l.id,l.name,coalesce(json_agg(json_build_object('mbid',g.musicbrainz_id,'title',g.title,'artist',g.primary_artist_credit,'artistMbid',a.musicbrainz_id,'cover',g.cover_art_url) ORDER BY i.added DESC,g.id) FILTER(WHERE g.id IS NOT NULL),'[]') AS items
+ FROM music_list l LEFT JOIN music_list_item i ON i.list_id=l.id LEFT JOIN release_group g ON g.id=i.release_group_id LEFT JOIN artist a ON a.id=g.artist_id
+ WHERE l.user_id=${user.id} GROUP BY l.id ORDER BY l.created_at DESC`);
+            return { lists: rows };
+        },
+        { auth: true },
+    )
+    .post(
+        "/me/lists",
+        async ({ user, body, status }) => {
+            const name = body.name.trim();
+            if (!name) return status(400, { error: "Name required" });
+            const [list] = await db
+                .insert(musicList)
+                .values({ userId: user.id, name })
+                .onConflictDoNothing()
+                .returning();
+            return list ?? status(409, { error: "That name is taken" });
+        },
+        { auth: true, body: t.Object({ name: t.String({ maxLength: 80 }) }) },
+    )
+    .patch(
+        "/me/lists/:id",
+        async ({ user, params, body, status }) => {
+            if (!UUID_RE.test(params.id))
+                return status(400, { error: "Invalid id" });
+            const match = and(
+                eq(musicList.userId, user.id),
+                eq(musicList.id, params.id),
+            );
+            const [list] = await db.select().from(musicList).where(match);
+            if (!list) return status(404, { error: "Unknown list" });
+            if (body.remove) {
+                await db.delete(musicList).where(match);
+                return { ok: true };
+            }
+            if (!body.mbid || !UUID_RE.test(body.mbid))
+                return status(400, { error: "Invalid album" });
+            const rg = await releaseGroupByMbid(body.mbid);
+            if (!rg) return status(404, { error: "Unknown album" });
+            if (body.include)
+                await db
+                    .insert(musicListItem)
+                    .values({ listId: list.id, releaseGroupId: rg.id })
+                    .onConflictDoNothing();
+            else
+                await db
+                    .delete(musicListItem)
+                    .where(
+                        and(
+                            eq(musicListItem.listId, list.id),
+                            eq(musicListItem.releaseGroupId, rg.id),
+                        ),
+                    );
+            return { ok: true };
+        },
+        {
+            auth: true,
+            body: t.Object({
+                remove: t.Optional(t.Boolean()),
+                mbid: t.Optional(t.String()),
+                include: t.Optional(t.Boolean()),
+            }),
+        },
+    )
+    .patch(
+        "/me/diary/:id",
+        async ({ user, body, params, status }) => {
+            const date = body.date === null ? null : diaryDate(body.date);
+            if (!UUID_RE.test(params.id) || (body.date !== null && !date))
+                return status(400, { error: "Invalid entry" });
+            if (!(await editListen(user.id, params.id, date)))
+                return status(404, { error: "Unknown entry" });
+            return { ok: true };
+        },
+        {
+            auth: true,
+            body: t.Object({ date: t.Union([t.String(), t.Null()]) }),
+        },
+    )
+    .get(
         "/me/collection",
         async ({ user }) => {
-            // Combine explicit listening dates (including dated reviews)
-            // with the latest listen logged by this account.
-            const listens = db
-                .select({
-                    group: userActivity.releaseGroupId,
-                    latest: sql<Date>`max(${userActivity.createdAt})`.as(
-                        "last_listen",
-                    ),
-                })
-                .from(userActivity)
-                .where(
-                    and(
-                        eq(userActivity.userId, user.id),
-                        inArray(userActivity.type, ["listened", "revisited"]),
-                    ),
-                )
-                .groupBy(userActivity.releaseGroupId)
-                .as("listens");
             const items = await db
                 .select({
                     id: userLibraryItem.id,
@@ -1214,10 +1350,14 @@ export const userController = new Elysia({
                     owned: userLibraryItem.owned,
                     added: userLibraryItem.createdAt,
                     updated: userLibraryItem.updatedAt,
-                    listened:
-                        sql`greatest(${userLibraryItem.listenedAt}, ${listens.latest})`.mapWith(
-                            userActivity.createdAt,
-                        ),
+                    listened: userLibraryItem.listenedAt,
+                    heard: userLibraryItem.heard,
+                    favorite: userLibraryItem.favorite,
+                    wanted: userLibraryItem.wanted,
+                    archived: userLibraryItem.archived,
+                    copies: userLibraryItem.copies,
+                    reviewed: sql<boolean>`exists(select 1 from user_review r where r.user_id=${user.id} and r.release_group_id=${releaseGroup.id})`,
+                    plays: sql<number>`(select count(*)::int from diary_entry d where d.user_id=${user.id} and d.release_group_id=${releaseGroup.id})`,
                 })
                 .from(userLibraryItem)
                 .innerJoin(
@@ -1225,7 +1365,7 @@ export const userController = new Elysia({
                     eq(releaseGroup.id, userLibraryItem.releaseGroupId),
                 )
                 .innerJoin(artist, eq(artist.id, releaseGroup.artistId))
-                .leftJoin(listens, eq(listens.group, releaseGroup.id))
+
                 .where(eq(userLibraryItem.userId, user.id))
                 .orderBy(
                     desc(userLibraryItem.updatedAt),
@@ -1244,32 +1384,28 @@ export const userController = new Elysia({
         "/me/collection/history",
         async ({ user, query }) => {
             const { limit, offset } = parseLimitOffset(query);
-            // Use the event log, so repeated listens survive changes to the
-            // current status, rating or most recent listening date.
             const events = await db
                 .select({
-                    id: userActivity.id,
-                    kind: userActivity.type,
-                    at: userActivity.createdAt,
+                    id: diaryEntry.id,
+                    at: diaryEntry.at,
                     mbid: releaseGroup.musicbrainzId,
                     title: releaseGroup.title,
                     artist: releaseGroup.primaryArtistCredit,
                     artistMbid: artist.musicbrainzId,
                     cover: releaseGroup.coverArtUrl,
                 })
-                .from(userActivity)
+                .from(diaryEntry)
                 .innerJoin(
                     releaseGroup,
-                    eq(releaseGroup.id, userActivity.releaseGroupId),
+                    eq(releaseGroup.id, diaryEntry.releaseGroupId),
                 )
                 .innerJoin(artist, eq(artist.id, releaseGroup.artistId))
-                .where(
-                    and(
-                        eq(userActivity.userId, user.id),
-                        inArray(userActivity.type, ["listened", "revisited"]),
-                    ),
+                .where(eq(diaryEntry.userId, user.id))
+                .orderBy(
+                    desc(diaryEntry.at),
+                    desc(diaryEntry.createdAt),
+                    desc(diaryEntry.id),
                 )
-                .orderBy(desc(userActivity.createdAt), desc(userActivity.id))
                 .limit(limit + 1)
                 .offset(offset);
             return {
@@ -1303,24 +1439,42 @@ export const userController = new Elysia({
                 )
                 .limit(1);
 
-            const [mainReview] = await db
+            const reviews = await db
                 .select()
                 .from(userReview)
                 .where(
                     and(
                         eq(userReview.userId, user.id),
                         eq(userReview.releaseGroupId, rg.id),
-                        eq(userReview.isMain, true),
                     ),
                 )
-                .orderBy(desc(userReview.createdAt))
-                .limit(1);
-
+                .orderBy(desc(userReview.createdAt), desc(userReview.id));
+            const mainReview = reviews.find((r) => r.isMain);
+            const history = await db
+                .select({ id: diaryEntry.id, at: diaryEntry.at })
+                .from(diaryEntry)
+                .where(
+                    and(
+                        eq(diaryEntry.userId, user.id),
+                        eq(diaryEntry.releaseGroupId, rg.id),
+                    ),
+                )
+                .orderBy(desc(diaryEntry.at));
             return {
+                history,
+                reviews: reviews.map((r) => ({
+                    ...r,
+                    rating: ratingFromDb(r.rating),
+                })),
                 libraryItem: libraryItem
                     ? {
                           id: libraryItem.id,
                           status: libraryItem.status,
+                          heard: libraryItem.heard,
+                          wanted: libraryItem.wanted,
+                          favorite: libraryItem.favorite,
+                          archived: libraryItem.archived,
+                          copies: libraryItem.copies,
                           rating: ratingFromDb(libraryItem.rating),
                           owned: libraryItem.owned,
                           listenedAt:
@@ -1557,112 +1711,69 @@ export const userController = new Elysia({
                 });
             }
 
-            const listenedAt =
-                body.listenedAt === undefined || body.listenedAt === null
-                    ? body.listenedAt
-                    : new Date(body.listenedAt);
-            if (
-                listenedAt instanceof Date &&
-                Number.isNaN(listenedAt.getTime())
-            ) {
-                return status(400, { error: "invalid listenedAt" });
-            }
-
-            const shouldUpsert =
-                body.status !== undefined ||
-                body.rating !== undefined ||
-                body.owned !== undefined ||
-                body.listenedAt !== undefined;
-
-            const now = new Date();
-            let itemId: string | null = null;
-
-            if (shouldUpsert) {
-                const insertValues: typeof userLibraryItem.$inferInsert = {
-                    userId: user.id,
-                    releaseGroupId: rg.id,
-                    status: (body.status ?? "listened") as LibraryStatus,
-                    rating: rating === undefined ? null : rating,
-                    owned: body.owned ?? false,
-                    listenedAt: listenedAt === undefined ? null : listenedAt,
-                    updatedAt: now,
-                };
-
-                const updateSet: Partial<typeof userLibraryItem.$inferInsert> =
-                    { updatedAt: now };
-                if (body.status !== undefined) updateSet.status = body.status;
-                if (body.rating !== undefined)
-                    updateSet.rating = rating === undefined ? null : rating;
-                if (body.owned !== undefined) updateSet.owned = body.owned;
-                if (body.listenedAt !== undefined)
-                    updateSet.listenedAt =
-                        listenedAt === undefined ? null : listenedAt;
-
-                const [item] = await db
-                    .insert(userLibraryItem)
-                    .values(insertValues)
-                    .onConflictDoUpdate({
-                        target: [
-                            userLibraryItem.userId,
-                            userLibraryItem.releaseGroupId,
-                        ],
-                        set: updateSet,
-                    })
-                    .returning({ id: userLibraryItem.id });
-                itemId = item?.id ?? null;
-            }
-
-            const activities: (typeof userActivity.$inferInsert)[] = [];
-            if (body.rating !== undefined && rating !== null) {
-                activities.push({
-                    userId: user.id,
-                    releaseGroupId: rg.id,
-                    type: "rated",
+            const date = body.listenedAt
+                ? diaryDate(body.listenedAt)
+                : body.revisited
+                  ? new Date()
+                  : undefined;
+            if (date === null || (body.logId && !UUID_RE.test(body.logId)))
+                return status(400, { error: "Invalid listen" });
+            const item = await db.transaction((tx) =>
+                saveEntry(tx, user.id, rg.id, {
                     rating,
+                    date,
+                    logId: body.logId,
+                    favorite:
+                        body.favorite ??
+                        (body.status === "loved" ? true : undefined),
+                    heard:
+                        body.heard ??
+                        (body.status === "listened" ? true : undefined),
+                    wanted:
+                        body.wanted ??
+                        (body.status === "backlog" ||
+                        body.status === "listening"
+                            ? true
+                            : undefined),
+                    archived:
+                        body.archived ??
+                        (body.status === "shelved" ? true : undefined),
+                    copies:
+                        body.copies ??
+                        (body.owned === undefined
+                            ? undefined
+                            : body.owned
+                              ? { other: 1 }
+                              : {}),
+                }),
+            );
+            if (!item)
+                return status(409, {
+                    error: "Check ratings, reviews and diary entries first.",
                 });
-            }
-            if (body.status !== undefined) {
-                activities.push({
-                    userId: user.id,
-                    releaseGroupId: rg.id,
-                    type:
-                        body.status === "loved"
-                            ? "loved"
-                            : body.status === "listened"
-                              ? "listened"
-                              : "status_changed",
-                    status: body.status,
-                });
-            }
-            if (body.owned !== undefined) {
-                activities.push({
-                    userId: user.id,
-                    releaseGroupId: rg.id,
-                    type: body.owned ? "owned" : "unowned",
-                });
-            }
-            if (body.revisited) {
-                activities.push({
-                    userId: user.id,
-                    releaseGroupId: rg.id,
-                    type: "revisited",
-                    rating: rating === undefined ? null : rating,
-                });
-            }
-
-            if (activities.length > 0) {
-                await db.insert(userActivity).values(activities);
-            }
-
-            return {
-                ok: true,
-                libraryItemId: itemId,
-            };
+            return { ok: true, libraryItemId: item.id };
         },
         {
             auth: true,
             params: t.Object({ mbid: t.String() }),
             body: t.Object({
+                favorite: t.Optional(t.Boolean()),
+                heard: t.Optional(t.Boolean()),
+                wanted: t.Optional(t.Boolean()),
+                archived: t.Optional(t.Boolean()),
+                copies: t.Optional(
+                    t.Object(
+                        {
+                            vinyl: t.Integer({ minimum: 0, maximum: 999 }),
+                            cd: t.Integer({ minimum: 0, maximum: 999 }),
+                            cassette: t.Integer({ minimum: 0, maximum: 999 }),
+                            digital: t.Integer({ minimum: 0, maximum: 999 }),
+                            other: t.Integer({ minimum: 0, maximum: 999 }),
+                        },
+                        { additionalProperties: false },
+                    ),
+                ),
+                logId: t.Optional(t.String()),
                 status: t.Optional(
                     t.Union(LIBRARY_STATUSES.map((value) => t.Literal(value))),
                 ),
@@ -1692,15 +1803,15 @@ export const userController = new Elysia({
                 .map((tag) => tag.trim())
                 .filter((tag) => tag.length > 0)
                 .slice(0, 12);
-            const listenedAt = body.listenedAt
-                ? new Date(body.listenedAt)
-                : null;
-            if (listenedAt && Number.isNaN(listenedAt.getTime())) {
-                return status(400, { error: "invalid listenedAt" });
-            }
+            const date = body.listenedAt
+                ? diaryDate(body.listenedAt)
+                : undefined;
+            if (date === null)
+                return status(400, { error: "Invalid listen date" });
             const now = new Date();
 
             const review = await db.transaction(async (tx) => {
+                await saveEntry(tx, user.id, rg.id, { rating, date }, true);
                 await tx
                     .update(userReview)
                     .set({ isMain: false, updatedAt: now })
@@ -1723,28 +1834,6 @@ export const userController = new Elysia({
                         isMain: true,
                     })
                     .returning();
-
-                await tx
-                    .insert(userLibraryItem)
-                    .values({
-                        userId: user.id,
-                        releaseGroupId: rg.id,
-                        status: "listened",
-                        rating,
-                        listenedAt,
-                        updatedAt: now,
-                    })
-                    .onConflictDoUpdate({
-                        target: [
-                            userLibraryItem.userId,
-                            userLibraryItem.releaseGroupId,
-                        ],
-                        set: {
-                            rating,
-                            ...(listenedAt ? { listenedAt } : {}),
-                            updatedAt: now,
-                        },
-                    });
 
                 await tx.insert(userActivity).values({
                     userId: user.id,
@@ -1841,7 +1930,7 @@ export const userController = new Elysia({
             if (updated?.isMain) {
                 await db
                     .update(userLibraryItem)
-                    .set({ rating, updatedAt: now })
+                    .set({ rating, heard: true, wanted: false, updatedAt: now })
                     .where(
                         and(
                             eq(userLibraryItem.userId, user.id),

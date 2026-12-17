@@ -62,7 +62,7 @@ function Shelf({ discovery }: { discovery: HomeDiscovery }) {
             setSaved((old) => ({ ...old, [item.mbid]: "Saved" }));
             setNotice(
                 r.added
-                    ? item.title + " added to your backlog."
+                    ? item.title + " saved to Want to listen."
                     : item.title + " is already in your library.",
             );
             router.refresh();
@@ -158,11 +158,11 @@ function Shelf({ discovery }: { discovery: HomeDiscovery }) {
                                 className={css.save}
                                 disabled={!!saved[item.mbid]}
                                 aria-label={
-                                    (saved[item.mbid] || "Add to backlog") +
+                                    (saved[item.mbid] || "Want to listen") +
                                     " · " +
                                     item.title
                                 }
-                                title="Add to backlog"
+                                title="Want to listen"
                                 onClick={() => save(item)}
                             >
                                 <Icon
@@ -580,10 +580,10 @@ function Library({ handle, data }: { handle: string; data: Dashboard }) {
                     Open <Icon name="chev-right" size={14} />
                 </Link>
             </div>
-            {s.libraryItems ? (
+            {s.libraryItems || s.owned ? (
                 <>
                     <Link
-                        href={profileLink(handle) + "?tab=stats"}
+                        href="/library?view=stats"
                         className={css.stats}
                         aria-label="View your library stats"
                     >
@@ -618,7 +618,7 @@ function Library({ handle, data }: { handle: string; data: Dashboard }) {
             )}
             {!!listening.length && (
                 <div className={css.listening}>
-                    <h3>Currently listening</h3>
+                    <h3>Want to listen</h3>
                     <div>
                         {listening.map(({ releaseGroup: g, id }) => (
                             <Link

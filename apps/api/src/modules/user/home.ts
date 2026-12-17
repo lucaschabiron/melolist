@@ -140,8 +140,8 @@ async function suggestions(viewer: string) {
         FROM "user" u LEFT JOIN user_profile p ON p."userId"=u.id
         JOIN user_library_item l ON l.user_id=u.id
         LEFT JOIN user_library_item mine ON mine.user_id=${viewer} AND mine.release_group_id=l.release_group_id
-            AND mine.rating IS NOT NULL AND l.rating IS NOT NULL
-        WHERE ${discoverable} AND u.id<>${viewer}
+            AND NOT mine.archived AND mine.rating IS NOT NULL AND l.rating IS NOT NULL
+        WHERE ${discoverable} AND NOT l.archived AND (l.heard OR l.favorite) AND u.id<>${viewer}
         AND NOT EXISTS(SELECT 1 FROM user_follow f WHERE f.follower_id=${viewer} AND f.following_id=u.id)
         GROUP BY u.id ORDER BY shared DESC,max(l.updated_at) DESC,u.id LIMIT 4`);
     return rows;
@@ -176,19 +176,20 @@ async function recommendations(viewer: string) {
         sql`SELECT relpages AS pages FROM pg_class WHERE oid=to_regclass('mb_catalog.album')`,
     );
     const favorites = sql`
-        SELECT g.artist_id,ar.musicbrainz_id AS artist_mbid
-        FROM user_library_item l JOIN release_group g ON g.id=l.release_group_id
-        JOIN artist ar ON g.artist_id=ar.id
-        WHERE l.user_id=${viewer} AND (l.status='loved' OR l.rating>=70)
-        GROUP BY g.artist_id,ar.musicbrainz_id
-        ORDER BY count(*) DESC,max(l.updated_at) DESC,g.artist_id LIMIT 8`;
+        SELECT picks.artist_id,ar.musicbrainz_id AS artist_mbid FROM (
+ SELECT g.artist_id,0 AS priority,l.updated_at AS updated FROM user_library_item l JOIN release_group g ON g.id=l.release_group_id
+ WHERE l.user_id=${viewer} AND NOT l.archived AND (l.favorite OR l.rating>=70)
+ UNION ALL SELECT f.artist_id,1,NULL FROM favorite_artist f WHERE f.user_id=${viewer}
+ ) picks JOIN artist ar ON ar.id=picks.artist_id
+ GROUP BY picks.artist_id,ar.musicbrainz_id
+ ORDER BY max(priority) DESC,count(*) DESC,max(updated) DESC,picks.artist_id LIMIT 8`;
     if (!state) {
         const { rows } =
             await db.execute<Pick>(sql`WITH favorites AS (${favorites})
             SELECT ${album}, f.artist_id IS NOT NULL AS familiar
             FROM release_group g LEFT JOIN favorites f ON f.artist_id=g.artist_id
             WHERE ${eligible} AND g.release_type='album' AND coalesce(cardinality(g.secondary_types),0)=0
-            AND NOT EXISTS(SELECT 1 FROM user_library_item l WHERE l.user_id=${viewer} AND l.release_group_id=g.id)
+            AND NOT EXISTS(SELECT 1 FROM user_library_item l WHERE l.user_id=${viewer} AND l.release_group_id=g.id AND (l.heard OR l.wanted OR l.archived OR l.owned OR l.favorite))
             ORDER BY familiar DESC,g.cover_art_url IS NOT NULL DESC,g.id LIMIT 48`);
         return mixPicks(rows);
     }
@@ -212,7 +213,7 @@ async function recommendations(viewer: string) {
         FROM candidates c JOIN mb_catalog.artist a ON a.mbid=c.artist_mbid
         LEFT JOIN release_group g ON g.musicbrainz_id=c.mbid
         WHERE g.removed_at IS NULL AND g.merged_into_id IS NULL
-          AND NOT EXISTS(SELECT 1 FROM user_library_item l WHERE l.user_id=${viewer} AND l.release_group_id=g.id)
+          AND NOT EXISTS(SELECT 1 FROM user_library_item l WHERE l.user_id=${viewer} AND l.release_group_id=g.id AND (l.heard OR l.wanted OR l.archived OR l.owned OR l.favorite))
         ORDER BY c.familiar DESC,c.editions DESC,c.mbid`);
     return mixPicks(rows);
 }

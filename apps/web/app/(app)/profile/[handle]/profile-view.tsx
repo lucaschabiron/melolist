@@ -94,6 +94,7 @@ export type ProfileActivityItem = {
 };
 
 export type ProfileLibraryItem = {
+    favorite: boolean;
     id: string;
     rating: number | null;
     status: string;

@@ -61,7 +61,7 @@ export async function myLibrary() {
         dashboard: async () => {
             const [{ summary }, listening, reviews] = await Promise.all([
                 read<{ summary: ProfileSummary }>(`${user}/library/summary`),
-                page("library", "status=listening&limit=12"),
+                page("library", "status=backlog&limit=12"),
                 page("reviews", "limit=3"),
             ]);
             return { summary, listening, reviews };

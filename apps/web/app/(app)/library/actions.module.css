@@ -1,0 +1,135 @@
+.controls {
+    margin-top: 16px;
+    min-width: 0;
+}
+.controls > button,
+.option,
+.step,
+.line,
+.lists form,
+.lists footer,
+.controls footer,
+.line a {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+.controls > button,
+.option,
+.step,
+.line {
+    width: 100%;
+    padding: 12px 0;
+    min-height: 44px;
+    border-bottom: 1px solid #ffffff17;
+    text-align: left;
+    overflow-wrap: anywhere;
+}
+.controls button,
+.lists button {
+    font-size: 14px;
+    cursor: pointer;
+}
+.controls > button > :nth-child(2),
+.option svg,
+.step strong,
+.line a,
+.line h3 {
+    margin-right: auto;
+}
+.controls > button > :nth-child(2) {
+    margin-right: 0;
+    margin-left: auto;
+}
+.controls > button small {
+    max-width: 52%;
+    text-align: right;
+    color: #c5c5ce;
+}
+.controls button[aria-pressed="true"],
+.option[aria-pressed="true"],
+.controls > button:hover,
+.line a:hover {
+    color: #f3c27b;
+}
+.controls footer,
+.lists footer {
+    justify-content: flex-end;
+    margin-top: 24px;
+    gap: 20px;
+}
+.step button {
+    font-size: 20px;
+    height: 34px;
+    width: 34px;
+    border-radius: 50%;
+    border: 1px solid #ffffff30;
+}
+.step span {
+    width: 2em;
+    text-align: center;
+}
+.controls button:disabled,
+.lists button:disabled {
+    opacity: 0.5;
+    cursor: default;
+}
+.controls .save,
+.lists .save {
+    background: #fafafa;
+    color: #111;
+    font-weight: 600;
+    padding: 11px 17px;
+    border-radius: 25px;
+    white-space: nowrap;
+    justify-content: center;
+}
+.lists {
+    max-width: 800px;
+    margin: 24px 0;
+}
+.lists h2 {
+    font-size: 24px;
+    font-weight: 600;
+    letter-spacing: -0.03em;
+}
+.lists h3 {
+    font-size: 18px;
+    font-weight: 600;
+    letter-spacing: -0.02em;
+}
+.lists p,
+.lists small,
+.line button {
+    color: #b4b4bf;
+    font-size: 14px;
+    display: block;
+    margin: 6px 0;
+}
+.lists form {
+    margin: 18px 0;
+}
+.lists form input {
+    border: 1px solid #ffffff30;
+    background: #ffffff07;
+    margin: 0;
+    padding: 10px 12px;
+    border-radius: 9px;
+    min-width: 0;
+    width: 100%;
+    font-size: 16px;
+}
+.line button {
+    flex-shrink: 0;
+    min-height: 35px;
+}
+.line {
+    justify-content: space-between;
+}
+.line a {
+    min-width: 0;
+    font-size: 14px;
+}
+.lists section {
+    margin-top: 36px;
+}

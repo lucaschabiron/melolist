@@ -279,18 +279,80 @@ export function RatingBar({
     );
 }
 
+export function today() {
+    const now = new Date();
+    return new Date(now.getTime() - now.getTimezoneOffset() * 60000)
+        .toISOString()
+        .slice(0, 10);
+}
+function DiaryChoice({
+    date,
+    change,
+}: {
+    date: string;
+    change: (s: string) => void;
+}) {
+    return (
+        <>
+            <label
+                style={{
+                    display: "flex",
+                    gap: 10,
+                    alignItems: "center",
+                    cursor: "pointer",
+                }}
+            >
+                <input
+                    type="checkbox"
+                    checked={!!date}
+                    onChange={(e) => change(e.target.checked ? today() : "")}
+                    style={{
+                        width: 18,
+                        height: 18,
+                        margin: 0,
+                        accentColor: "#f3c27b",
+                    }}
+                />
+                Also log a listen in my diary
+            </label>
+            {date && (
+                <label>
+                    Listened on
+                    <input
+                        type="date"
+                        required
+                        max={today()}
+                        value={date}
+                        onChange={(e) => change(e.target.value)}
+                    />
+                </label>
+            )}
+        </>
+    );
+}
+
 export function RatingEditor({
     title,
     initial,
     save,
     close,
+    diary = false,
+    preset,
 }: {
     title: string;
     initial: number | null;
-    save: (rating: number | null) => Promise<void>;
+    diary?: boolean;
+    preset?: number | null;
+    save: (
+        rating: number | null,
+        date?: string,
+        logId?: string,
+    ) => Promise<void>;
     close: () => void;
 }) {
-    const [draft, setDraft] = useState(initial?.toFixed(1) ?? "");
+    const [draft, setDraft] = useState((preset ?? initial)?.toFixed(1) ?? "");
+    const [date, setDate] = useState("");
+    const [logId] = useState(() => crypto.randomUUID());
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState(false);
     const rating = parseRating(draft);
@@ -298,7 +360,7 @@ export function RatingEditor({
         if (busy) return;
         setBusy(true);
         try {
-            await save(value);
+            await save(value, value !== null && date ? date : undefined, logId);
             close();
         } catch {
             setError(true);
@@ -315,6 +377,7 @@ export function RatingEditor({
             >
                 <h2>Rate {title}</h2>
                 <Score draft={draft} setDraft={setDraft} />
+                {diary && <DiaryChoice date={date} change={setDate} />}
                 {error && (
                     <p role="alert">Couldn’t save your rating. Try again.</p>
                 )}
@@ -459,19 +522,12 @@ export function ReviewEditor({
                     />
                 </label>
                 {labels.length > 12 && <p role="alert">Use up to 12 tags.</p>}
-                {!review && (
-                    <label>
-                        Listened on (optional)
-                        <input
-                            type="date"
-                            value={date}
-                            onChange={(e) => setDate(e.target.value)}
-                        />
-                    </label>
-                )}
+                {!review && <DiaryChoice date={date} change={setDate} />}
                 <p>
                     Your review follows your profile privacy settings. Saving it
-                    also updates your album rating.
+                    {review && "isMain" in review && !review.isMain
+                        ? "keeps your current album rating."
+                        : "also updates your album rating."}
                 </p>
                 {error && (
                     <p role="alert">

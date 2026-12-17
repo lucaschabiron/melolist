@@ -90,8 +90,7 @@ export function RemovalDialog({
                     {review
                         ? "Your current album rating will stay. If this is your main review, an earlier review will take its place if available."
                         : "Your album rating, library status and reviews will stay."}{" "}
-                    {impact?.listen &&
-                        "This also removes the entry from listening history."}
+                    {impact?.listen && "Your private diary will stay intact."}
                 </p>
             )}
             {impact ? (

@@ -8,6 +8,13 @@ export type RecordInfo = {
     cover: string | null;
 };
 export type Item = RecordInfo & {
+    favorite?: boolean;
+    wanted?: boolean;
+    heard?: boolean;
+    archived?: boolean;
+    copies?: Record<string, number>;
+    reviewed?: boolean;
+    plays?: number;
     id: string;
     type: string;
     released: string | null;
@@ -20,7 +27,7 @@ export type Item = RecordInfo & {
 };
 export type Listen = RecordInfo & {
     id: string;
-    kind: "revisited" | "listened";
+
     at: string;
 };
 export type Filters = {

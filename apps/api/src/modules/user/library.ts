@@ -1,0 +1,215 @@
+import {
+    db,
+    sql,
+    eq,
+    and,
+    desc,
+    userActivity,
+    userLibraryItem,
+    diaryEntry,
+    userReview,
+} from "@melolist/db";
+type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
+export const publicAlbums = and(
+    eq(userLibraryItem.heard, true),
+    eq(userLibraryItem.archived, false),
+);
+export type EntryChange = {
+    rating?: number | null;
+    heard?: boolean;
+    wanted?: boolean;
+    favorite?: boolean;
+    archived?: boolean;
+    copies?: Record<string, number>;
+    date?: Date;
+    logId?: string;
+};
+export function diaryDate(input: string) {
+    const day = input.slice(0, 10);
+    if (
+        input !== day &&
+        (!input.startsWith(day + "T") || !Number.isFinite(Date.parse(input)))
+    )
+        return null;
+    const date = new Date(day + "T12:00:00Z");
+    if (
+        !/^\d{4}-\d\d-\d\d$/.test(day) ||
+        !Number.isFinite(date.getTime()) ||
+        date.toISOString().slice(0, 10) !== day ||
+        date.getTime() > Date.now() + 26 * 3600000
+    )
+        return null;
+    return date;
+}
+async function lock(tx: Tx, userId: string, releaseGroupId: string) {
+    await tx.execute(
+        sql`select pg_advisory_xact_lock(hashtextextended(${userId} || ':' || ${releaseGroupId},0))`,
+    );
+}
+async function latest(tx: Tx, userId: string, group: string) {
+    const [row] = await tx
+        .select({ at: diaryEntry.at })
+        .from(diaryEntry)
+        .where(
+            and(
+                eq(diaryEntry.userId, userId),
+                eq(diaryEntry.releaseGroupId, group),
+            ),
+        )
+        .orderBy(desc(diaryEntry.at))
+        .limit(1);
+    return row?.at ?? null;
+}
+
+// Serialize per album, including the first write. A rating or review marks
+// an album as heard but only a user-provided date adds a diary entry.
+export async function saveEntry(
+    tx: Tx,
+    userId: string,
+    releaseGroupId: string,
+    change: EntryChange,
+    review = false,
+) {
+    await lock(tx, userId, releaseGroupId);
+    const [old] = await tx
+        .select()
+        .from(userLibraryItem)
+        .where(
+            and(
+                eq(userLibraryItem.userId, userId),
+                eq(userLibraryItem.releaseGroupId, releaseGroupId),
+            ),
+        );
+    const rating =
+        change.rating === undefined ? (old?.rating ?? null) : change.rating;
+    const heard =
+        !!change.date ||
+        change.rating != null ||
+        review ||
+        (change.heard ?? old?.heard ?? false);
+    if (!heard && old?.heard) {
+        const [r] = await tx
+            .select({ id: userReview.id })
+            .from(userReview)
+            .where(
+                and(
+                    eq(userReview.userId, userId),
+                    eq(userReview.releaseGroupId, releaseGroupId),
+                ),
+            )
+            .limit(1);
+        if (r || rating !== null || old.listenedAt) return null;
+    }
+    const wanted =
+        change.date || change.rating != null || review || change.heard
+            ? false
+            : (change.wanted ?? old?.wanted ?? false);
+    const favorite = change.favorite ?? old?.favorite ?? false;
+    const archived = change.archived ?? old?.archived ?? false;
+    const copies = change.copies ?? old?.copies ?? {};
+    const owned = Object.values(copies).some((n) => n > 0);
+    const base = { userId, releaseGroupId };
+    let listenedAt = old?.listenedAt ?? null;
+    if (change.date) {
+        const inserted = await tx
+            .insert(diaryEntry)
+            .values({ ...base, id: change.logId, at: change.date })
+            .onConflictDoNothing()
+            .returning();
+        if (!inserted.length) {
+            const [prior] = await tx
+                .select()
+                .from(diaryEntry)
+                .where(
+                    and(
+                        eq(diaryEntry.id, change.logId!),
+                        eq(diaryEntry.userId, userId),
+                        eq(diaryEntry.releaseGroupId, releaseGroupId),
+                    ),
+                );
+            return prior?.at.getTime() === change.date.getTime()
+                ? (old ?? null)
+                : null;
+        }
+        listenedAt = await latest(tx, userId, releaseGroupId);
+    }
+    const status = heard
+        ? ("listened" as const)
+        : wanted
+          ? ("backlog" as const)
+          : ("shelved" as const);
+    const fields = {
+        status,
+        rating,
+        favorite,
+        heard,
+        wanted,
+        archived,
+        owned,
+        copies,
+        listenedAt,
+        updatedAt: new Date(),
+    };
+    const [item] = await tx
+        .insert(userLibraryItem)
+        .values({ ...base, ...fields })
+        .onConflictDoUpdate({
+            target: [userLibraryItem.userId, userLibraryItem.releaseGroupId],
+            set: fields,
+        })
+        .returning();
+    const posts: (typeof userActivity.$inferInsert)[] = [];
+    if (!review && change.rating != null && old?.rating !== rating)
+        posts.push({ ...base, type: "rated", rating });
+    if (change.favorite && !old?.favorite)
+        posts.push({ ...base, type: "loved" });
+    if (change.date && !review && !posts.length)
+        posts.push({ ...base, type: "revisited" });
+    if (posts.length) await tx.insert(userActivity).values(posts);
+    return item!;
+}
+export async function editListen(
+    userId: string,
+    id: string,
+    date: Date | null,
+) {
+    return db.transaction(async (tx) => {
+        const match = and(eq(diaryEntry.userId, userId), eq(diaryEntry.id, id));
+        const [entry] = await tx.select().from(diaryEntry).where(match);
+        if (!entry) return false;
+        await lock(tx, userId, entry.releaseGroupId);
+        const result = date
+            ? await tx.update(diaryEntry).set({ at: date }).where(match)
+            : await tx.delete(diaryEntry).where(match);
+        if (!result.rowCount) return false;
+        await tx
+            .update(userLibraryItem)
+            .set({ listenedAt: await latest(tx, userId, entry.releaseGroupId) })
+            .where(
+                and(
+                    eq(userLibraryItem.userId, userId),
+                    eq(userLibraryItem.releaseGroupId, entry.releaseGroupId),
+                ),
+            );
+        return true;
+    });
+}
+
+export async function artistsFor(userId: string, mbid?: string) {
+    const { rows } = await db.execute<{
+        mbid: string;
+        name: string;
+        image: string | null;
+        favorite: boolean;
+        average: number | null;
+        rated: number;
+    }>(sql`
+ SELECT a.musicbrainz_id AS mbid,a.name,a.image_url AS image,f.user_id IS NOT NULL AS favorite,
+ (round(avg(l.rating)/10,1))::float AS average,count(l.rating)::int AS rated
+ FROM artist a LEFT JOIN favorite_artist f ON f.artist_id=a.id AND f.user_id=${userId}
+ LEFT JOIN release_group g ON g.artist_id=a.id AND g.release_type='album'
+ LEFT JOIN user_library_item l ON l.release_group_id=g.id AND l.user_id=${userId} AND l.heard AND NOT l.archived
+ WHERE ${mbid ? sql`a.musicbrainz_id=${mbid}` : sql`f.user_id IS NOT NULL`}
+ GROUP BY a.id,f.user_id ORDER BY a.name`);
+    return rows;
+}

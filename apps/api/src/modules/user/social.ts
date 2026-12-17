@@ -167,7 +167,7 @@ export async function sharedRatings(id: string, viewer: string) {
         FROM user_library_item a JOIN user_library_item b USING (release_group_id)
         JOIN release_group g ON g.id=a.release_group_id
         WHERE a.user_id=${viewer} AND b.user_id=${id} AND g.musicbrainz_id IS NOT NULL
-            AND a.rating IS NOT NULL AND b.rating IS NOT NULL
+            AND NOT a.archived AND NOT b.archived AND a.rating IS NOT NULL AND b.rating IS NOT NULL
         ORDER BY least(a.rating,b.rating) DESC, a.rating+b.rating DESC, g.id
         LIMIT 5`);
     return {

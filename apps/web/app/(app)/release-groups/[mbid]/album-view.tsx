@@ -1,4 +1,5 @@
 "use client";
+import { AlbumActions, type Action } from "../../library/actions";
 import { RemovalDialog } from "../../_components/removal-dialog";
 
 import Link from "next/link";
@@ -20,7 +21,6 @@ import {
     type LibraryUpdate,
     type ListenerState,
     type Review,
-    STATUSES,
     metrics,
     dateLabel,
     releaseLabel,
@@ -36,7 +36,6 @@ import {
 import {
     Artwork,
     Glyph,
-    Modal,
     RatingBar,
     RatingEditor,
     ReviewEditor,
@@ -360,7 +359,6 @@ export default function AlbumView({
     const {
         state,
         disabled,
-        busy,
         error,
         change,
         save,
@@ -369,7 +367,15 @@ export default function AlbumView({
     const [modal, setModal] = useState<
         "score" | "review" | "delete" | "library" | null
     >(null);
-    const [logged, setLogged] = useState(false);
+    const [action, setAction] = useState<Action>("menu");
+    const [preset, setPreset] = useState<number | null>(null);
+    const [selected, setSelected] = useState<Review | null>(null);
+    const [message, setMessage] = useState("");
+    function manage(next: Action) {
+        setAction(next);
+        setModal("library");
+    }
+
     const close = () => setModal(null);
     if (!data)
         return (
@@ -415,14 +421,8 @@ export default function AlbumView({
         </>
     );
     function commit(fields: LibraryUpdate) {
-        void save(fields)
-            .then(() => {
-                if (fields.revisited) setLogged(true);
-                close();
-            })
-            .catch(() => {
-                /* useLibrary displays the failure. */
-            });
+        setMessage("");
+        void save(fields).catch(() => {});
     }
     return (
         <main className={css.page}>
@@ -461,18 +461,19 @@ export default function AlbumView({
                         <button
                             className={css.primary}
                             disabled={disabled}
-                            onClick={() => setModal("library")}
-                            aria-haspopup="dialog"
+                            onClick={() => manage("menu")}
                         >
-                            {item ? (
+                            {item?.archived ? (
+                                "Archived"
+                            ) : item?.heard ? (
                                 <>
-                                    <StatusGlyph kind={item.status} size={16} />
-                                    {
-                                        STATUSES.find(
-                                            (s) => s.id === item.status,
-                                        )?.label
-                                    }
+                                    <Glyph name="check" />
+                                    Listened
                                 </>
+                            ) : item?.wanted ? (
+                                "Want to listen"
+                            ) : item?.owned || item?.favorite ? (
+                                "Manage album"
                             ) : (
                                 <>
                                     <Icon name="plus" size={16} />
@@ -483,16 +484,30 @@ export default function AlbumView({
                         </button>
                         <button
                             className={css.secondary}
-                            disabled={disabled}
-                            onClick={() => setModal("review")}
+                            disabled={disabled || !!item?.archived}
+                            onClick={() => {
+                                setSelected(null);
+                                setModal("review");
+                            }}
                         >
                             <Icon name="edit" size={15} />
-                            {review ? "Edit review" : "Write review"}
+                            {review ? "New review" : "Write review"}
                         </button>
                         <Share />
                     </div>
                 </div>
             </header>
+            {item?.archived && (
+                <p className={css.notice}>
+                    This album is archived. Open “Archived” above to restore it
+                    before making changes.
+                </p>
+            )}
+            {message && !error && (
+                <p role="status" className={css.notice}>
+                    {message}
+                </p>
+            )}
             {error && (
                 <p role="alert" className={css.notice}>
                     {error}{" "}
@@ -511,8 +526,11 @@ export default function AlbumView({
                         <div className={css.scoreHead}>
                             <h2>Your rating</h2>
                             <button
-                                disabled={disabled}
-                                onClick={() => setModal("score")}
+                                disabled={disabled || !!item?.archived}
+                                onClick={() => {
+                                    setPreset(null);
+                                    setModal("score");
+                                }}
                                 aria-label="Edit album rating"
                                 title="Enter a precise rating"
                             >
@@ -525,69 +543,108 @@ export default function AlbumView({
                         </div>
                         <RatingBar
                             value={score}
-                            disabled={disabled}
-                            onChange={(rating) => commit({ rating })}
+                            disabled={disabled || !!item?.archived}
+                            onChange={(rating) => {
+                                setPreset(rating);
+                                setModal("score");
+                            }}
                         />
                         <div className={css.scale}>
                             <span>1</span>
                             <span>10</span>
                         </div>
-                        <div className={css.personal}>
+                        <div className={css.quick}>
                             <button
-                                disabled={disabled}
-                                onClick={() => commit({ owned: !item?.owned })}
-                                aria-pressed={!!item?.owned}
-                            >
-                                <Glyph name="album" />
-                                {item?.owned ? "Owned" : "Mark as owned"}
-                                {item?.owned && <Glyph name="check" />}
-                            </button>
-                            <button
-                                disabled={disabled || logged}
+                                disabled={disabled || !!item?.archived}
+                                aria-pressed={!!item?.favorite}
                                 onClick={() =>
-                                    commit({
-                                        revisited: true,
-                                        listenedAt: new Date().toISOString(),
-                                    })
+                                    commit({ favorite: !item?.favorite })
                                 }
                             >
-                                <Glyph name="headphones" />
-                                {logged ? "Listen logged" : "Log a listen"}
+                                <StatusGlyph kind="loved" size={17} />
+                                Favorite
+                            </button>
+                            <button
+                                disabled={disabled || !!item?.archived}
+                                aria-pressed={!!item?.wanted}
+                                onClick={() =>
+                                    commit({ wanted: !item?.wanted })
+                                }
+                            >
+                                <StatusGlyph kind="backlog" size={17} />
+                                Want to listen
+                            </button>
+                            <button
+                                disabled={disabled || !!item?.archived}
+                                aria-pressed={!!item?.owned}
+                                onClick={() => manage("copies")}
+                            >
+                                <Glyph name="album" />
+                                Collection
+                            </button>
+                            <button
+                                disabled={disabled || !!item?.archived}
+                                onClick={() => manage("lists")}
+                            >
+                                <Icon name="plus" size={16} />
+                                Add to list
                             </button>
                         </div>
+                        <button
+                            className={css.logButton}
+                            disabled={disabled || !!item?.archived}
+                            onClick={() => manage("listen")}
+                        >
+                            <Glyph name="headphones" />
+                            Log a listen
+                        </button>
                         {item?.listenedAt && (
                             <p className={css.listened}>
-                                Last listened {dateLabel(item.listenedAt)}
+                                <Link href="/library?view=diary">
+                                    {state?.history?.length}{" "}
+                                    {state?.history?.length === 1
+                                        ? "listen"
+                                        : "listens"}{" "}
+                                    · Last listened {dateLabel(item.listenedAt)}
+                                </Link>
                             </p>
                         )}
                     </section>
-                    {review && (
-                        <section className={css.yours}>
+                    {state?.reviews?.map((r, index) => (
+                        <section key={r.id} className={css.yours}>
                             <div className={css.scoreHead}>
-                                <h2>Your review</h2>
+                                <h2>
+                                    {index ? "Earlier review" : "Your review"}
+                                </h2>
                                 <strong>
                                     <Glyph name="star" filled size={14} />
-                                    {review.rating.toFixed(1)}
+                                    {r.rating.toFixed(1)}
                                 </strong>
                             </div>
-                            <time>{dateLabel(review.createdAt)}</time>
-                            <ReviewText review={review} />
+                            <time>{dateLabel(r.createdAt)}</time>
+                            <ReviewText review={r} />
                             <div className={css.manage}>
                                 <button
-                                    disabled={disabled}
-                                    onClick={() => setModal("review")}
+                                    disabled={disabled || !!item?.archived}
+                                    onClick={() => {
+                                        setSelected(r);
+                                        setModal("review");
+                                    }}
                                 >
                                     Edit
                                 </button>
                                 <button
-                                    disabled={disabled}
-                                    onClick={() => setModal("delete")}
+                                    disabled={disabled || !!item?.archived}
+                                    onClick={() => {
+                                        setSelected(r);
+                                        setModal("delete");
+                                    }}
                                 >
                                     Delete
                                 </button>
                             </div>
                         </section>
-                    )}
+                    ))}
                     <a
                         className={css.source}
                         target="_blank"
@@ -601,55 +658,45 @@ export default function AlbumView({
             <Reviews id={mbid} />
             {artist?.musicbrainzId && <More artist={artist} id={mbid} />}
             {modal === "library" && (
-                <Modal close={close} label="Library status" busy={busy}>
-                    <h2>Library status</h2>
-                    <p>{album.title}</p>
-                    <div className={css.statuses}>
-                        {STATUSES.map((s) => (
-                            <button
-                                type="button"
-                                disabled={disabled}
-                                key={s.id}
-                                aria-pressed={s.id === item?.status}
-                                onClick={() => {
-                                    if (s.id === item?.status) close();
-                                    else commit({ status: s.id });
-                                }}
-                            >
-                                <StatusGlyph kind={s.id} size={18} />
-                                {s.label}
-                                {s.id === item?.status && (
-                                    <Glyph name="check" />
-                                )}
-                            </button>
-                        ))}
-                    </div>
-                    {error && <p role="alert">{error}</p>}
-                </Modal>
+                <AlbumActions
+                    initial={action}
+                    mbid={mbid}
+                    title={album.title}
+                    item={item ?? null}
+                    close={close}
+                    save={async (fields, note) => {
+                        await save(fields);
+                        setMessage(note);
+                    }}
+                />
             )}
             {modal === "score" && (
                 <RatingEditor
+                    diary
                     title={album.title}
                     initial={score}
+                    preset={preset}
                     close={close}
-                    save={(rating) => save({ rating })}
+                    save={(rating, listenedAt, logId) =>
+                        save({ rating, listenedAt, logId })
+                    }
                 />
             )}
             {modal === "review" && (
                 <ReviewEditor
                     album={album}
-                    review={review}
+                    review={selected}
                     initial={score}
                     close={close}
                     save={(draft) =>
-                        change(() => saveReview(mbid, review?.id, draft))
+                        change(() => saveReview(mbid, selected?.id, draft))
                     }
                 />
             )}
-            {modal === "delete" && review && (
+            {modal === "delete" && selected && (
                 <RemovalDialog
                     kind="reviews"
-                    id={review.id}
+                    id={selected.id}
                     title={album.title}
                     close={close}
                     done={() => {

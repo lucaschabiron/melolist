@@ -767,3 +767,25 @@
         width: 27px;
     }
 }
+
+.actions {
+    flex-wrap: wrap;
+}
+.actions button[aria-pressed="true"] {
+    color: #ff879b;
+    background: #48242e;
+    border-color: #ff879b60;
+}
+.actions button[aria-pressed="true"] svg {
+    fill: currentColor;
+}
+.myAverage {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    color: #ddd;
+    margin-left: 4px;
+}
+.myAverage svg {
+    color: #f3c27b;
+}

@@ -133,9 +133,9 @@ export async function snapshotDiscography(
     >(sql`
         SELECT g.mbid AS "musicbrainzId", g.title, kind AS "releaseType", cached.cover_art_url AS "coverArtUrl",
             secondary AS "secondaryTypes", issued::text AS "firstReleaseDate", g.editions, g.credit,
-            item.status AS "libraryStatus",item.rating / 10.0::float AS "myRating"
+            CASE WHEN item.heard THEN 'Listened' WHEN item.wanted THEN 'Want to listen' WHEN item.favorite THEN 'Favorite' WHEN item.owned THEN 'Owned' END AS "libraryStatus",item.rating / 10.0::float AS "myRating"
         FROM mb_catalog.album g LEFT JOIN release_group cached ON cached.musicbrainz_id=g.mbid
-        LEFT JOIN user_library_item item ON item.release_group_id=cached.id AND item.user_id=${userId}
+        LEFT JOIN user_library_item item ON item.release_group_id=cached.id AND item.user_id=${userId} AND NOT item.archived
         WHERE artist_mbid=${mbid} ${filter}`);
     return discography(rows, canonical).map((r) => ({
         ...r,

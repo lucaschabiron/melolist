@@ -59,13 +59,28 @@ export type Review = {
     tags: string[];
     createdAt: string;
 };
+export type Copies = Record<string, number>;
+export type Flags = {
+    heard: boolean;
+    wanted: boolean;
+    favorite: boolean;
+    archived: boolean;
+    copies: Copies;
+    owned: boolean;
+    rating: number | null;
+};
 export type ListenerState = {
-    libraryItem: {
-        status: StatusId;
-        rating: number | null;
-        owned: boolean;
-        listenedAt: string | null;
-    } | null;
+    reviews: Review[];
+    history: { id: string; at: string }[];
+
+    libraryItem:
+        | (Flags & {
+              status: StatusId;
+              rating: number | null;
+              owned: boolean;
+              listenedAt: string | null;
+          })
+        | null;
     mainReview: Review | null;
 };
 export type ReviewDraft = Pick<Review, "body" | "tags" | "rating"> & {
@@ -76,7 +91,8 @@ export type Community = {
     items: (Review & { handle: string; image: string | null })[];
     hasMore: boolean;
 };
-export type LibraryUpdate = {
+export type LibraryUpdate = Partial<Flags> & {
+    logId?: string;
     rating?: number | null;
     status?: StatusId;
     owned?: boolean;

@@ -3,7 +3,8 @@
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { apiBaseUrl } from "../../../../lib/config";
-import { Icon } from "../../_components/primitives";
+import { request } from "../../release-groups/[mbid]/album-client";
+import { Icon, StatusGlyph } from "../../_components/primitives";
 import {
     type Artist,
     type Catalog,
@@ -256,6 +257,74 @@ function About({ artist }: { artist: Artist }) {
     );
 }
 
+function FavoriteArtist({ id }: { id: string }) {
+    const url = "users/me/artist/" + id;
+    const [data, setData] = useState<{
+        favorite: boolean;
+        average: number | null;
+        rated: number;
+    } | null>(null);
+    const [busy, setBusy] = useState(false),
+        [error, setError] = useState(false);
+    useEffect(() => {
+        const ctl = new AbortController();
+        void request<NonNullable<typeof data>>(
+            url,
+            "GET",
+            undefined,
+            ctl.signal,
+        )
+            .then(setData)
+            .catch((e) => {
+                if (!ctl.signal.aborted && !String(e).includes("401"))
+                    setError(true);
+            });
+        return () => ctl.abort();
+    }, [url]);
+    async function toggle() {
+        if (!data || busy) return;
+        setBusy(true);
+        setError(false);
+        try {
+            await request(url, "PUT", { favorite: !data.favorite });
+            setData({ ...data, favorite: !data.favorite });
+        } catch {
+            setError(true);
+        } finally {
+            setBusy(false);
+        }
+    }
+    return (
+        <>
+            {data && (
+                <button
+                    disabled={busy}
+                    onClick={toggle}
+                    title={
+                        data.favorite
+                            ? "Remove from favorite artists"
+                            : "Add to favorite artists"
+                    }
+                    aria-label="Favorite artist"
+                    aria-pressed={data.favorite}
+                >
+                    <StatusGlyph kind="loved" size={18} />
+                </button>
+            )}
+            {data && data.average !== null && (
+                <span
+                    className={styles.myAverage}
+                    title="Your average album rating"
+                >
+                    <Glyph name="star" />
+                    {data.average.toFixed(1)} · {data.rated}{" "}
+                    {data.rated === 1 ? "album" : "albums"}
+                </span>
+            )}
+            {error && <span role="alert">Favorites unavailable</span>}
+        </>
+    );
+}
 function Hero({ artist, releases }: { artist: Artist; releases: Release[] }) {
     const profile = artist.profile;
     const [failed, setFailed] = useState<string | null>(null);
@@ -370,6 +439,10 @@ function Hero({ artist, releases }: { artist: Artist; releases: Release[] }) {
                             <Glyph name="share" />
                         )}
                     </button>
+                    <FavoriteArtist
+                        key={artist.musicbrainzId}
+                        id={artist.musicbrainzId}
+                    />
                     <span role="status">{copied ? "Link copied" : ""}</span>
                 </div>
                 {sharing && (
@@ -489,16 +562,6 @@ function Discography({ items }: { items: Release[] }) {
                     >
                         <Icon name="check" size={14} />
                         {saved.length} in library{" "}
-                        {rated.length > 0 && (
-                            <>
-                                <Glyph name="star" />
-                                {(
-                                    rated.reduce((a, b) => a + b, 0) /
-                                    rated.length
-                                ).toFixed(1)}{" "}
-                                avg
-                            </>
-                        )}
                     </button>
                 )}
                 {items.length > 0 && (

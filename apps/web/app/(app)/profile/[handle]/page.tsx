@@ -58,30 +58,24 @@ async function fetchProfileActivity(handle: string, cookieHeader: string) {
     return "items" in payload ? payload.items : [];
 }
 
-async function fetchProfileLibrary(handle: string, cookieHeader: string) {
-    const res = await apiFetch(
-        `users/${encodeURIComponent(handle)}/library?limit=100`,
-        cookieHeader,
-    );
-    if (!res.ok) return [];
-    const payload = (await res.json()) as
-        | { privateProfile: true; message: string }
-        | { privateProfile: false; items: ProfileLibraryItem[] };
-    return "items" in payload ? payload.items : [];
+async function fetchProfilePages<T>(
+    handle: string,
+    cookieHeader: string,
+    resource: "library" | "reviews",
+) {
+    const items: T[] = [];
+    for (;;) {
+        const res = await apiFetch(
+            `users/${encodeURIComponent(handle)}/${resource}?limit=100&offset=${items.length}`,
+            cookieHeader,
+        );
+        if (!res.ok) return [];
+        const payload = (await res.json()) as { items?: T[] };
+        if (!payload.items) return [];
+        items.push(...payload.items);
+        if (payload.items.length < 100) return items;
+    }
 }
-
-async function fetchProfileReviews(handle: string, cookieHeader: string) {
-    const res = await apiFetch(
-        `users/${encodeURIComponent(handle)}/reviews?limit=100`,
-        cookieHeader,
-    );
-    if (!res.ok) return [];
-    const payload = (await res.json()) as
-        | { privateProfile: true; message: string }
-        | { privateProfile: false; items: ProfileReviewItem[] };
-    return "items" in payload ? payload.items : [];
-}
-
 async function fetchProfileTracks(handle: string, cookieHeader: string) {
     const res = await apiFetch(
         `users/${encodeURIComponent(handle)}/tracks?limit=500`,
@@ -115,9 +109,17 @@ export default async function ProfileDetailPage({
             fetchProfile(handleLower, cookieHeader),
             fetchProfileSummary(handleLower, cookieHeader),
             fetchProfileActivity(handleLower, cookieHeader),
-            fetchProfileLibrary(handleLower, cookieHeader),
+            fetchProfilePages<ProfileLibraryItem>(
+                handleLower,
+                cookieHeader,
+                "library",
+            ),
             fetchProfileTracks(handleLower, cookieHeader),
-            fetchProfileReviews(handleLower, cookieHeader),
+            fetchProfilePages<ProfileReviewItem>(
+                handleLower,
+                cookieHeader,
+                "reviews",
+            ),
         ]);
     if (result === "unauthorized") redirect("/login");
     if (!result) notFound();

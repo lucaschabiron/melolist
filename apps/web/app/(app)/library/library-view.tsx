@@ -1,18 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { Fragment, useEffect, useMemo, useState, useTransition } from "react";
-import { CoverArt, Icon, StatusGlyph } from "../_components/primitives";
-import {
-    Glyph,
-    Modal,
-    RatingEditor,
-} from "../release-groups/[mbid]/album-primitives";
-import {
-    STATUSES,
-    type LibraryUpdate,
-} from "../release-groups/[mbid]/album-data";
+import { Avatar, CoverArt, Icon, StatusGlyph } from "../_components/primitives";
+import { Glyph, Modal, today } from "../release-groups/[mbid]/album-primitives";
+import { AlbumActions, Lists, formats, copiesText } from "./actions";
 import { request, updateLibrary } from "../release-groups/[mbid]/album-client";
 import {
     art,
@@ -29,7 +22,6 @@ import {
 } from "./library-data";
 import css from "./library.module.css";
 
-const statuses = [{ id: "all", label: "All" }, ...STATUSES] as const;
 const batch = 36;
 
 function SymbolIcon({
@@ -140,7 +132,6 @@ function Score({ item }: { item: Item }) {
     );
 }
 function RecordCard({ item, edit }: { item: Item; edit: () => void }) {
-    const status = STATUSES.find((s) => s.id === item.status);
     return (
         <article className={css.item}>
             <Sleeve item={item} />
@@ -148,14 +139,27 @@ function RecordCard({ item, edit }: { item: Item; edit: () => void }) {
             <span className={css.year}>
                 {item.released?.slice(0, 4) ?? "—"}
             </span>
-            <span className={css.state} data-status={item.status}>
-                <StatusGlyph kind={item.status} size={15} />
-                {status?.label}
-                {item.owned && (
-                    <span title="Owned" aria-label="Owned">
-                        <Glyph name="album" size={14} />
-                    </span>
-                )}
+            <span
+                className={css.state}
+                data-status={item.favorite ? "loved" : ""}
+            >
+                {item.favorite && <StatusGlyph kind="loved" size={15} />}
+                <span title={copiesText(item.copies)}>
+                    {[
+                        item.wanted
+                            ? "Want to listen"
+                            : item.plays
+                              ? item.plays +
+                                (item.plays === 1 ? " listen" : " listens")
+                              : item.heard
+                                ? "Listened"
+                                : "",
+                        copiesText(item.copies),
+                    ]
+                        .filter(Boolean)
+                        .join(" · ") ||
+                        (item.favorite ? "Favorite" : "Archived")}
+                </span>
             </span>
             <Score item={item} />
             <span className={css.date}>
@@ -183,6 +187,30 @@ function RecordCard({ item, edit }: { item: Item; edit: () => void }) {
 }
 
 function History() {
+    const router = useRouter();
+    const [edit, setEdit] = useState<Listen | null>(null),
+        [date, setDate] = useState(""),
+        [busy, setBusy] = useState(false),
+        [remove, setRemove] = useState(false),
+        [failed, setFailed] = useState(false);
+    async function save() {
+        if (busy || !edit) return;
+        setBusy(true);
+        setFailed(false);
+        try {
+            await request("users/me/diary/" + edit.id, "PATCH", {
+                date: remove ? null : date,
+            });
+            setEdit(null);
+            setOffset(0);
+            setRetry((n) => n + 1);
+            router.refresh();
+        } catch {
+            setFailed(true);
+        } finally {
+            setBusy(false);
+        }
+    }
     const [events, setEvents] = useState<Listen[]>([]);
     const [offset, setOffset] = useState(0);
     const [more, setMore] = useState(false);
@@ -217,6 +245,7 @@ function History() {
     const day = (at: string) =>
         new Date(at).toLocaleDateString("en-US", {
             weekday: "long",
+            timeZone: "UTC",
             month: "long",
             day: "numeric",
             year: "numeric",
@@ -231,24 +260,18 @@ function History() {
                     <article>
                         <Sleeve item={event} />
                         <Identity item={event} />
-                        <span>
-                            <Glyph
-                                name={
-                                    event.kind === "revisited"
-                                        ? "headphones"
-                                        : "check"
-                                }
-                            />
-                            {event.kind === "revisited"
-                                ? "Logged a listen"
-                                : "Marked listened"}
-                        </span>
-                        <time dateTime={event.at}>
-                            {new Date(event.at).toLocaleTimeString([], {
-                                hour: "numeric",
-                                minute: "2-digit",
-                            })}
-                        </time>
+                        <button
+                            className={css.outline}
+                            aria-label={"Edit listen for " + event.title}
+                            onClick={() => {
+                                setDate(event.at.slice(0, 10));
+                                setRemove(false);
+                                setFailed(false);
+                                setEdit(event);
+                            }}
+                        >
+                            Edit
+                        </button>
                     </article>
                 </Fragment>
             ))}
@@ -275,120 +298,63 @@ function History() {
                 <div className={css.empty}>
                     <Glyph name="headphones" size={32} />
                     <h2>No listens logged yet</h2>
-                    <p>
-                        Log a listen or mark a release as listened to see it
-                        here.
-                    </p>
+                    <p>Choose “Log a listen” on an album page to add a date.</p>
                 </div>
             ) : null}
+            {edit && (
+                <Modal
+                    label="Edit listen"
+                    close={() => setEdit(null)}
+                    busy={busy}
+                >
+                    <form
+                        className={css.editDate}
+                        onSubmit={(e) => {
+                            e.preventDefault();
+                            void save();
+                        }}
+                    >
+                        <h3>{edit.title}</h3>
+                        {!remove && (
+                            <input
+                                aria-label="Listen date"
+                                type="date"
+                                required
+                                value={date}
+                                max={today()}
+                                onChange={(e) => setDate(e.target.value)}
+                            />
+                        )}
+                        <p>
+                            {remove
+                                ? "Remove this listen from your diary? "
+                                : ""}
+                            Changes affect your diary only. Your rating, reviews
+                            and social posts stay as they are.
+                        </p>
+                        <div>
+                            <button
+                                type="button"
+                                disabled={busy}
+                                onClick={() => setRemove(!remove)}
+                            >
+                                {remove ? "Back" : "Remove…"}
+                            </button>
+                            <button className={css.primary} disabled={busy}>
+                                {remove ? "Remove listen" : "Save date"}
+                            </button>
+                        </div>
+                        {failed && (
+                            <p role="alert">
+                                Couldn’t update your diary. Try again.
+                            </p>
+                        )}
+                    </form>
+                </Modal>
+            )}
         </section>
     );
 }
-
-function Manage({
-    item,
-    close,
-    onSave,
-}: {
-    item: Item;
-    close: () => void;
-    onSave: (message: string) => void;
-}) {
-    const [rating, setRating] = useState(false);
-    const [busy, setBusy] = useState(false);
-    const [error, setError] = useState(false);
-    async function save(fields: LibraryUpdate, message: string) {
-        await updateLibrary(item.mbid!, fields);
-        onSave(message);
-    }
-    function commit(fields: LibraryUpdate, message: string) {
-        if (busy) return;
-        setBusy(true);
-        setError(false);
-        void save(fields, message).catch(() => {
-            setBusy(false);
-            setError(true);
-        });
-    }
-    if (rating)
-        return (
-            <RatingEditor
-                title={item.title}
-                initial={item.rating}
-                save={(value) => save({ rating: value }, "Rating updated")}
-                close={close}
-            />
-        );
-    return (
-        <Modal label="Manage release" close={close} busy={busy}>
-            <div className={css.manage}>
-                <div className={css.selected}>
-                    <Cover item={item} />
-                    <Identity item={item} />
-                </div>
-                <h3>Library status</h3>
-                {STATUSES.map((s) => (
-                    <button
-                        key={s.id}
-                        disabled={busy}
-                        aria-pressed={s.id === item.status}
-                        onClick={() =>
-                            s.id === item.status
-                                ? close()
-                                : commit(
-                                      { status: s.id },
-                                      `Moved to ${s.label}`,
-                                  )
-                        }
-                    >
-                        <StatusGlyph kind={s.id} size={17} />
-                        {s.label}
-                        {s.id === item.status && <Icon name="check" />}
-                    </button>
-                ))}
-                <hr />
-                <button disabled={busy} onClick={() => setRating(true)}>
-                    <Glyph name="star" />
-                    Your rating
-                    <Score item={item} />
-                </button>
-                <button
-                    disabled={busy}
-                    onClick={() =>
-                        commit(
-                            { owned: !item.owned },
-                            item.owned
-                                ? "Removed ownership"
-                                : "Marked as owned",
-                        )
-                    }
-                    aria-pressed={item.owned}
-                >
-                    <Glyph name="album" />
-                    {item.owned ? "Owned" : "Mark as owned"}
-                    {item.owned && <Icon name="check" />}
-                </button>
-                <button
-                    disabled={busy}
-                    onClick={() =>
-                        commit(
-                            {
-                                revisited: true,
-                                listenedAt: new Date().toISOString(),
-                            },
-                            "Listen logged",
-                        )
-                    }
-                >
-                    <Glyph name="headphones" />
-                    Log a listen
-                </button>
-                {error && <p role="alert">Couldn’t save changes. Try again.</p>}
-            </div>
-        </Modal>
-    );
-}
-
 function FindMusic() {
     return (
         <button
@@ -400,14 +366,252 @@ function FindMusic() {
         </button>
     );
 }
-export default function Library({ items }: { items: Item[] }) {
+const views = {
+    albums: "Albums",
+    want: "Want to listen",
+    favorites: "Favorites",
+    diary: "Diary",
+    collection: "Collection",
+    lists: "Lists",
+    stats: "Stats",
+};
+type View = keyof typeof views | "archive";
+const facets = {
+    all: "All",
+    favorite: "Favorited",
+    rated: "Rated",
+    reviewed: "Reviewed",
+};
+function subset(items: Item[], view: View) {
+    return items.filter((i) =>
+        view === "archive"
+            ? i.archived
+            : !i.archived &&
+              (view === "collection"
+                  ? i.owned
+                  : view === "want"
+                    ? i.wanted
+                    : view === "favorites"
+                      ? i.favorite
+                      : i.heard),
+    );
+}
+function ArtistShelf() {
+    const [artists, setArtists] = useState<
+        | {
+              mbid: string;
+              name: string;
+              image: string | null;
+              average: number | null;
+              rated: number;
+          }[]
+        | null
+    >(null);
+    const [error, setError] = useState(false);
+    useEffect(() => {
+        const ctl = new AbortController();
+        void request<{ artists: NonNullable<typeof artists> }>(
+            "users/me/favorite-artists",
+            "GET",
+            undefined,
+            ctl.signal,
+        )
+            .then((r) => setArtists(r.artists))
+            .catch(() => {
+                if (!ctl.signal.aborted) setError(true);
+            });
+        return () => ctl.abort();
+    }, []);
+    return (
+        <section className={css.artists}>
+            <h2>Favorite artists</h2>
+            {error ? (
+                <p role="alert">Couldn’t load favorite artists.</p>
+            ) : !artists ? (
+                <p>Loading…</p>
+            ) : !artists.length ? (
+                <p>Tap the heart on an artist’s page to save them here.</p>
+            ) : (
+                <div>
+                    {artists.map((a) => (
+                        <Link key={a.mbid} href={"/artists/" + a.mbid}>
+                            <Avatar
+                                size={59}
+                                imageUrl={a.image}
+                                seed={a.mbid}
+                                name={a.name}
+                            />
+                            <span>
+                                <strong>{a.name}</strong>
+                                <small>
+                                    {a.average === null
+                                        ? "No albums rated"
+                                        : a.average.toFixed(1) +
+                                          " avg · " +
+                                          a.rated +
+                                          " rated"}
+                                </small>
+                            </span>
+                        </Link>
+                    ))}
+                </div>
+            )}
+            <h2>Favorite releases</h2>
+        </section>
+    );
+}
+function Insights({ items }: { items: Item[] }) {
+    const active = subset(items, "albums");
+    const plays = items
+        .filter((i) => i.plays)
+        .sort((a, b) => b.plays! - a.plays!);
+    const scores = active.filter((i) => i.rating !== null);
+    const bins = Array.from(
+        { length: 10 },
+        (_, i) =>
+            scores.filter((a) => Math.min(Math.floor(a.rating!), 9) === i)
+                .length,
+    );
+    const artists = new Map<string, number>();
+    active.forEach((i) =>
+        artists.set(i.artist, (artists.get(i.artist) ?? 0) + 1),
+    );
+    return (
+        <div className={css.insights}>
+            <section>
+                <h2>Rating distribution</h2>
+                <p>
+                    {scores.length} rated releases ·{" "}
+                    {stats(active).average ?? "—"} average
+                </p>
+                <div className={css.histogram}>
+                    {bins.map((n, i) => (
+                        <div key={i} title={i + " to " + (i + 1)}>
+                            <small>{n || ""}</small>
+                            <span
+                                style={{
+                                    height: Math.max(
+                                        2,
+                                        (104 * n) / Math.max(1, ...bins),
+                                    ),
+                                }}
+                            />
+                            <small>{i === 9 ? "9–10" : i + "+"}</small>
+                        </div>
+                    ))}
+                </div>
+            </section>
+            <section>
+                <h2>Most played</h2>
+                <p>
+                    {plays.reduce((s, i) => s + i.plays!, 0)} diary entries ·{" "}
+                    {plays.length} distinct releases
+                </p>
+                {plays.slice(0, 6).map((i) => (
+                    <article key={i.id}>
+                        <Sleeve item={i} />
+                        <Identity item={i} />
+                        <b>{i.plays}</b>
+                    </article>
+                ))}
+                {!plays.length && <p>Log a listen to start your history.</p>}
+            </section>
+            <section>
+                <h2>Top artists</h2>
+                <p>By releases listened to</p>
+                {[...artists.entries()]
+                    .sort((a, b) => b[1] - a[1])
+                    .slice(0, 6)
+                    .map(([name, n]) => (
+                        <p key={name}>
+                            {name}
+                            <b>{n}</b>
+                        </p>
+                    ))}
+            </section>
+            <section>
+                <h2>Collection by format</h2>
+                <p>All copies, including repeated purchases</p>
+                {Object.entries(formats).map(([key, title]) => (
+                    <p key={key}>
+                        {title}
+                        <b>
+                            {subset(items, "collection").reduce(
+                                (n, i) => n + (i.copies?.[key] ?? 0),
+                                0,
+                            )}
+                        </b>
+                    </p>
+                ))}
+            </section>
+        </div>
+    );
+}
+
+export default function Library({ items: all }: { items: Item[] }) {
     const router = useRouter();
-    const [filters, setFilters] = useState(initial);
+    const params = useSearchParams();
+    const current = params.get("view") ?? "albums";
+    const view: View =
+        current === "archive" || Object.hasOwn(views, current)
+            ? (current as View)
+            : "albums";
+    const items = useMemo(() => subset(all, view), [all, view]);
+    const heard = useMemo(() => subset(all, "albums"), [all]);
+    const totals = useMemo(() => stats(heard), [heard]);
+    const facet = params.get("filter") ?? "all";
+    const format = params.get("format") ?? "";
+    const filters: Filters = {
+        ...initial,
+        query: params.get("q") ?? "",
+        rating: params.get("rating") ?? "",
+        type: params.get("type") ?? "",
+        decade: params.get("decade") ?? "",
+        owned: params.get("owned") === "1",
+    };
+    const sort = (
+        Object.hasOwn(sorts, params.get("sort") ?? "")
+            ? params.get("sort")
+            : "updated"
+    ) as Sort;
+    const count = Math.max(batch, Number(params.get("count")) || batch);
     const [showFilters, setShowFilters] = useState(false);
-    const [history, setHistory] = useState(false);
+    function navigate(values: Record<string, string>, reset = false) {
+        const next = new URLSearchParams(reset ? "" : params.toString());
+        next.delete("count");
+        for (const [k, v] of Object.entries(values))
+            if (v) next.set(k, v);
+            else next.delete(k);
+        const url = "/library" + (next.size ? "?" + next.toString() : "");
+        if (reset) {
+            window.history.pushState(null, "", url);
+            setShowFilters(false);
+        } else window.history.replaceState(null, "", url);
+    }
+    function change(values: Partial<Filters>) {
+        navigate(
+            Object.fromEntries(
+                Object.entries(values).map(([k, v]) => [
+                    k === "query" ? "q" : k,
+                    v === true ? "1" : v === false ? "" : v,
+                ]),
+            ),
+        );
+    }
+    function clear() {
+        navigate({
+            q: "",
+            rating: "",
+            type: "",
+            decade: "",
+            owned: "",
+            filter: "",
+            format: "",
+        });
+        setShowFilters(false);
+    }
+
     const [list, setList] = useState(false);
-    const [sort, setSort] = useState<Sort>("updated");
-    const [count, setCount] = useState(batch);
     const [editing, setEditing] = useState<Item | null>(null);
     const [notice, setNotice] = useState("");
     const [saving, startTransition] = useTransition();
@@ -426,15 +630,27 @@ export default function Library({ items }: { items: Item[] }) {
     const summary = useMemo(() => stats(items), [items]);
     const stack = useMemo(
         () =>
-            items
-                .filter((i) => i.cover)
+            all
+                .filter(
+                    (i) =>
+                        i.cover &&
+                        !i.archived &&
+                        (i.heard || i.wanted || i.favorite || i.owned),
+                )
                 .slice(0, 3)
                 .reverse(),
-        [items],
+        [all],
     );
-    const visible = useMemo(
-        () => collection(items, filters, sort),
-        [items, filters, sort],
+    const visible = collection(items, filters, sort).filter(
+        (i) =>
+            (!format || !!i.copies?.[format]) &&
+            (facet === "favorite"
+                ? i.favorite
+                : facet === "reviewed"
+                  ? i.reviewed
+                  : facet === "rated"
+                    ? i.rating !== null
+                    : true),
     );
     const extras = [
         filters.type,
@@ -442,14 +658,6 @@ export default function Library({ items }: { items: Item[] }) {
         filters.rating,
         filters.owned,
     ].filter(Boolean).length;
-    function change(next: Partial<Filters>) {
-        setFilters((old) => ({ ...old, ...next }));
-        setCount(batch);
-    }
-    function clear() {
-        change(initial);
-        setShowFilters(false);
-    }
     function onSave(message: string) {
         setEditing(null);
         setNotice(message);
@@ -460,25 +668,33 @@ export default function Library({ items }: { items: Item[] }) {
             <header className={css.hero}>
                 <div>
                     <h1>Your library</h1>
-                    {items.length > 0 && (
+                    {heard.length > 0 && (
                         <div className={css.summary}>
                             <span>
-                                {items.length}{" "}
-                                {items.length === 1 ? "release" : "releases"}
+                                {heard.length}{" "}
+                                {heard.length === 1 ? "release" : "releases"}
                             </span>
                             <span>
-                                {summary.artists}{" "}
-                                {summary.artists === 1 ? "artist" : "artists"}
+                                {totals.artists}{" "}
+                                {totals.artists === 1 ? "artist" : "artists"}
                             </span>
-                            {summary.average !== null && (
+                            {totals.average !== null && (
                                 <span>
                                     <Glyph name="star" filled size={14} />
-                                    {summary.average} avg
+                                    {totals.average} avg
                                 </span>
                             )}
                         </div>
                     )}
-                    {items.length > 0 && <FindMusic />}
+                    <div className={css.heroActions}>
+                        <FindMusic />
+                        <button
+                            aria-pressed={view === "archive"}
+                            onClick={() => navigate({ view: "archive" }, true)}
+                        >
+                            Archive
+                        </button>
+                    </div>
                 </div>
                 {stack.length > 0 && (
                     <div className={css.stack} aria-hidden="true">
@@ -496,241 +712,322 @@ export default function Library({ items }: { items: Item[] }) {
             </header>
             <div className={css.heading}>
                 <nav aria-label="Library views">
-                    <button
-                        aria-pressed={!history}
-                        onClick={() => setHistory(false)}
-                    >
-                        Collection
-                    </button>
-                    <button
-                        aria-pressed={history}
-                        onClick={() => setHistory(true)}
-                    >
-                        <Glyph name="clock" />
-                        Listening history
-                    </button>
+                    {Object.entries(views).map(([key, label]) => (
+                        <button
+                            key={key}
+                            aria-pressed={key === view}
+                            onClick={() => navigate({ view: key }, true)}
+                        >
+                            {label}
+                        </button>
+                    ))}
                 </nav>
-                {!history && items.length > 0 && (
-                    <label className={css.search}>
-                        <Icon name="search" size={17} />
-                        <input
-                            aria-label="Search library"
-                            type="search"
-                            placeholder="Search your library"
-                            value={filters.query}
-                            onChange={(e) => change({ query: e.target.value })}
-                        />
-                    </label>
-                )}
             </div>
-            {history ? (
+            {view === "favorites" && <ArtistShelf />}
+            {view === "diary" ? (
                 <History />
-            ) : !items.length ? (
-                <div className={css.empty}>
-                    <Glyph name="album" size={34} />
-                    <h2>Save your first release</h2>
-                    <p>
-                        Find an album, then choose Add to library on its page.
-                    </p>
-                    <FindMusic />
-                </div>
+            ) : view === "stats" ? (
+                <Insights items={all} />
+            ) : view === "lists" ? (
+                <Lists />
             ) : (
                 <>
-                    <div className={css.controls}>
-                        <nav
-                            aria-label="Library status"
-                            className={css.statuses}
-                        >
-                            {statuses.map((s) => (
-                                <button
-                                    aria-pressed={filters.status === s.id}
-                                    key={s.id}
-                                    onClick={() => change({ status: s.id })}
-                                >
-                                    {s.label}
-                                    <span>{summary.counts[s.id] ?? 0}</span>
-                                </button>
-                            ))}
-                        </nav>
-                        <div className={css.tools}>
-                            <button
-                                className={css.outline}
-                                aria-label={
-                                    extras ? `Filters (${extras})` : "Filters"
-                                }
-                                aria-expanded={showFilters}
-                                onClick={() => setShowFilters(!showFilters)}
-                            >
-                                <SymbolIcon name="filter" />
-                                <span>Filters</span>
-                                {extras ? `(${extras})` : ""}
-                            </button>
-                            <label className={css.sort}>
-                                <SymbolIcon name="sort" />
-                                <select
-                                    aria-label="Sort library"
-                                    value={sort}
-                                    onChange={(e) => {
-                                        setSort(e.target.value as Sort);
-                                        setCount(batch);
-                                    }}
-                                >
-                                    {Object.entries(sorts).map(
-                                        ([id, label]) => (
-                                            <option key={id} value={id}>
-                                                {label}
-                                            </option>
-                                        ),
-                                    )}
-                                </select>
-                                <Icon name="chev-down" size={13} />
-                            </label>
-                            <div className={css.switcher}>
-                                {["grid", "list"].map((value) => (
+                    {view === "archive" && (
+                        <h2 className={css.archTitle}>Archive</h2>
+                    )}
+                    {view === "collection" && (
+                        <div className={css.formats}>
+                            {Object.entries(formats).map(([k, label]) => {
+                                const n = items.reduce(
+                                    (s, i) => s + (i.copies?.[k] ?? 0),
+                                    0,
+                                );
+                                return (
                                     <button
-                                        key={value}
-                                        aria-label={
-                                            value === "list"
-                                                ? "List view"
-                                                : "Grid view"
+                                        key={k}
+                                        aria-pressed={format === k}
+                                        onClick={() =>
+                                            navigate({
+                                                format: k === format ? "" : k,
+                                            })
                                         }
-                                        aria-pressed={
-                                            list === (value === "list")
-                                        }
-                                        onClick={() => {
-                                            setList(value === "list");
-                                            try {
-                                                localStorage.setItem(
-                                                    "melolist-library-view",
-                                                    value,
-                                                );
-                                            } catch {
-                                                /* The in-memory choice still applies. */
-                                            }
-                                        }}
                                     >
-                                        <SymbolIcon
-                                            name={
-                                                value === "list"
-                                                    ? "list"
-                                                    : "grid"
-                                            }
-                                        />
+                                        {label} <strong>{n}</strong>
                                     </button>
-                                ))}
-                            </div>
-                        </div>
-                    </div>
-                    {showFilters && (
-                        <div className={css.filters}>
-                            <select
-                                aria-label="Release type"
-                                value={filters.type}
-                                onChange={(e) =>
-                                    change({ type: e.target.value })
-                                }
-                            >
-                                <option value="">All types</option>
-                                {summary.types.map((t) => (
-                                    <option value={t} key={t}>
-                                        {formatType(t)}
-                                    </option>
-                                ))}
-                            </select>
-                            <select
-                                aria-label="Decade"
-                                value={filters.decade}
-                                onChange={(e) =>
-                                    change({ decade: e.target.value })
-                                }
-                            >
-                                <option value="">All decades</option>
-                                {summary.decades.map((d) => (
-                                    <option key={d}>{d}</option>
-                                ))}
-                            </select>
-                            <select
-                                aria-label="Rating"
-                                value={filters.rating}
-                                onChange={(e) =>
-                                    change({ rating: e.target.value })
-                                }
-                            >
-                                <option value="">All ratings</option>
-                                <option value="rated">Rated</option>
-                                <option value="unrated">Unrated</option>
-                                <option value="high">8.0 and up</option>
-                            </select>
-                            <label>
-                                <input
-                                    type="checkbox"
-                                    checked={filters.owned}
-                                    onChange={(e) =>
-                                        change({ owned: e.target.checked })
-                                    }
-                                />
-                                Owned only
-                            </label>
+                                );
+                            })}
                         </div>
                     )}
-                    {(filters.query ||
-                        extras > 0 ||
-                        filters.status !== "all") && (
-                        <div className={css.results}>
-                            <span role="status">
-                                {visible.length} of {items.length} releases
-                            </span>
-                            <button onClick={clear}>
-                                <Icon name="x" size={14} />
-                                Clear filters
-                            </button>
-                        </div>
-                    )}
-                    {!visible.length ? (
+                    {!items.length ? (
                         <div className={css.empty}>
-                            <Icon name="search" size={26} />
-                            <h2>No matching releases</h2>
-                            <p>Try a different title, artist or filter.</p>
+                            <Glyph name="album" size={35} />
+                            <h2>
+                                {view === "want"
+                                    ? "What’s next?"
+                                    : view === "collection"
+                                      ? "Start your collection"
+                                      : view === "favorites"
+                                        ? "No favorite releases yet"
+                                        : view === "archive"
+                                          ? "Your archive is empty"
+                                          : "Start your library"}
+                            </h2>
+                            <p>
+                                {
+                                    {
+                                        want: "Choose Want to listen on an album page to save it for later.",
+                                        favorites:
+                                            "Mark an album as a favorite, with or without a rating.",
+                                        albums: "Mark a release as listened, rate it or write a review. Dates are optional.",
+                                        archive:
+                                            "Archived albums keep their ratings and history.",
+                                        collection:
+                                            "Add vinyl, CDs, cassettes or digital copies from an album page.",
+                                    }[view]
+                                }
+                            </p>
                         </div>
                     ) : (
-                        <section
-                            className={list ? css.list : css.grid}
-                            aria-label="Saved releases"
-                            aria-busy={saving}
-                        >
-                            {list && (
-                                <div className={css.labels}>
-                                    <span>Release</span>
-                                    <span>Year</span>
-                                    <span>Status</span>
-                                    <span>Rating</span>
-                                    <span>Last listened</span>
+                        <>
+                            <div className={css.controls}>
+                                <label className={css.search}>
+                                    <Icon name="search" size={17} />
+                                    <input
+                                        aria-label="Search library"
+                                        type="search"
+                                        placeholder="Search title or artist"
+                                        value={filters.query}
+                                        onChange={(e) =>
+                                            change({ query: e.target.value })
+                                        }
+                                    />
+                                </label>
+                                <nav
+                                    className={css.statuses}
+                                    aria-label="Quick filters"
+                                >
+                                    {Object.entries(facets)
+                                        .filter(
+                                            ([id]) =>
+                                                id !== "favorite" ||
+                                                view !== "favorites",
+                                        )
+                                        .map(([id, label]) => (
+                                            <button
+                                                key={id}
+                                                aria-pressed={facet === id}
+                                                onClick={() =>
+                                                    navigate({ filter: id })
+                                                }
+                                            >
+                                                {label}
+                                            </button>
+                                        ))}
+                                </nav>
+                                <div className={css.tools}>
+                                    <button
+                                        className={css.outline}
+                                        aria-label={
+                                            extras
+                                                ? `Filters (${extras})`
+                                                : "Filters"
+                                        }
+                                        aria-expanded={showFilters}
+                                        onClick={() =>
+                                            setShowFilters(!showFilters)
+                                        }
+                                    >
+                                        <SymbolIcon name="filter" />
+                                        <span>Filters</span>
+                                        {extras ? `(${extras})` : ""}
+                                    </button>
+                                    <label className={css.sort}>
+                                        <SymbolIcon name="sort" />
+                                        <select
+                                            aria-label="Sort library"
+                                            value={sort}
+                                            onChange={(e) => {
+                                                navigate({
+                                                    sort: e.target.value,
+                                                });
+                                            }}
+                                        >
+                                            {Object.entries(sorts).map(
+                                                ([id, label]) => (
+                                                    <option key={id} value={id}>
+                                                        {label}
+                                                    </option>
+                                                ),
+                                            )}
+                                        </select>
+                                        <Icon name="chev-down" size={13} />
+                                    </label>
+                                    <div className={css.switcher}>
+                                        {["grid", "list"].map((value) => (
+                                            <button
+                                                key={value}
+                                                aria-label={
+                                                    value === "list"
+                                                        ? "List view"
+                                                        : "Grid view"
+                                                }
+                                                aria-pressed={
+                                                    list === (value === "list")
+                                                }
+                                                onClick={() => {
+                                                    setList(value === "list");
+                                                    try {
+                                                        localStorage.setItem(
+                                                            "melolist-library-view",
+                                                            value,
+                                                        );
+                                                    } catch {
+                                                        /* The in-memory choice still applies. */
+                                                    }
+                                                }}
+                                            >
+                                                <SymbolIcon
+                                                    name={
+                                                        value === "list"
+                                                            ? "list"
+                                                            : "grid"
+                                                    }
+                                                />
+                                            </button>
+                                        ))}
+                                    </div>
+                                </div>
+                            </div>
+                            {showFilters && (
+                                <div className={css.filters}>
+                                    <select
+                                        aria-label="Release type"
+                                        value={filters.type}
+                                        onChange={(e) =>
+                                            change({ type: e.target.value })
+                                        }
+                                    >
+                                        <option value="">All types</option>
+                                        {summary.types.map((t) => (
+                                            <option value={t} key={t}>
+                                                {formatType(t)}
+                                            </option>
+                                        ))}
+                                    </select>
+                                    <select
+                                        aria-label="Decade"
+                                        value={filters.decade}
+                                        onChange={(e) =>
+                                            change({ decade: e.target.value })
+                                        }
+                                    >
+                                        <option value="">All decades</option>
+                                        {summary.decades.map((d) => (
+                                            <option key={d}>{d}</option>
+                                        ))}
+                                    </select>
+                                    <select
+                                        aria-label="Rating"
+                                        value={filters.rating}
+                                        onChange={(e) =>
+                                            change({ rating: e.target.value })
+                                        }
+                                    >
+                                        <option value="">All ratings</option>
+                                        <option value="rated">Rated</option>
+                                        <option value="unrated">Unrated</option>
+                                        <option value="high">8.0 and up</option>
+                                    </select>
+                                    {view !== "collection" && (
+                                        <label>
+                                            <input
+                                                type="checkbox"
+                                                checked={filters.owned}
+                                                onChange={(e) =>
+                                                    change({
+                                                        owned: e.target.checked,
+                                                    })
+                                                }
+                                            />
+                                            Owned only
+                                        </label>
+                                    )}
                                 </div>
                             )}
-                            {visible.slice(0, count).map((i) => (
-                                <RecordCard
-                                    key={i.id}
-                                    item={i}
-                                    edit={() => setEditing(i)}
-                                />
-                            ))}
-                        </section>
-                    )}
-                    {visible.length > count && (
-                        <button
-                            className={css.load}
-                            onClick={() => setCount(count + batch)}
-                        >
-                            Show more · {visible.length - count} remaining
-                        </button>
+                            {(filters.query ||
+                                extras > 0 ||
+                                facet !== "all" ||
+                                format) && (
+                                <div className={css.results}>
+                                    <span role="status">
+                                        {visible.length} of {items.length}{" "}
+                                        releases
+                                    </span>
+                                    <button onClick={clear}>
+                                        <Icon name="x" size={14} />
+                                        Clear filters
+                                    </button>
+                                </div>
+                            )}
+                            {!visible.length ? (
+                                <div className={css.empty}>
+                                    <Icon name="search" size={26} />
+                                    <h2>No matching releases</h2>
+                                    <p>
+                                        Try a different title, artist or filter.
+                                    </p>
+                                </div>
+                            ) : (
+                                <section
+                                    className={list ? css.list : css.grid}
+                                    aria-label="Saved releases"
+                                    aria-busy={saving}
+                                >
+                                    {list && (
+                                        <div className={css.labels}>
+                                            <span>Release</span>
+                                            <span>Year</span>
+                                            <span>Details</span>
+                                            <span>Rating</span>
+                                            <span>Last listened</span>
+                                        </div>
+                                    )}
+                                    {visible.slice(0, count).map((i) => (
+                                        <RecordCard
+                                            key={i.id}
+                                            item={i}
+                                            edit={() => setEditing(i)}
+                                        />
+                                    ))}
+                                </section>
+                            )}
+                            {visible.length > count && (
+                                <button
+                                    className={css.load}
+                                    onClick={() =>
+                                        navigate({
+                                            count: String(count + batch),
+                                        })
+                                    }
+                                >
+                                    Show more · {visible.length - count}{" "}
+                                    remaining
+                                </button>
+                            )}
+                        </>
                     )}
                 </>
-            )}
-            {editing && (
-                <Manage
+            )}{" "}
+            {editing?.mbid && (
+                <AlbumActions
+                    title={editing.title}
+                    mbid={editing.mbid}
                     item={editing}
                     close={() => setEditing(null)}
-                    onSave={onSave}
+                    save={async (fields, message) => {
+                        await updateLibrary(editing.mbid!, fields);
+                        onSave(message);
+                    }}
                 />
             )}
             {notice && (

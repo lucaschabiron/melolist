@@ -18,11 +18,8 @@ type AlbumSortKey = "recent" | "rating" | "year" | "title";
 
 const STATUS_FILTERS: Array<{ id: StatusId | "all"; label: string }> = [
     { id: "all", label: "All" },
-    { id: "loved", label: "Loved" },
-    { id: "listening", label: "Listening" },
-    { id: "listened", label: "Listened" },
-    { id: "backlog", label: "Backlog" },
-    { id: "shelved", label: "Shelved" },
+    { id: "loved", label: "Favorites" },
+    { id: "listened", label: "Other albums" },
 ];
 
 function compareAlbums(
@@ -80,7 +77,9 @@ export function AlbumListTab({
         const filtered =
             statusFilter === "all"
                 ? items
-                : items.filter((a) => a.status === statusFilter);
+                : items.filter(
+                      (a) => a.favorite === (statusFilter === "loved"),
+                  );
         const sorted = [...filtered].sort((a, b) => compareAlbums(a, b, sort));
         return sorted;
     }, [items, statusFilter, sort]);
@@ -182,7 +181,7 @@ export function AlbumListTab({
                     <div className="text-right">Year</div>
                     <div className="text-right">Rating</div>
                     <div className="text-center">Status</div>
-                    <div className="text-right">Listened</div>
+                    <div className="text-right">Updated</div>
                 </div>
                 {visible.map((album) => (
                     <div
@@ -226,16 +225,12 @@ export function AlbumListTab({
                         </div>
                         <div className="hidden md:flex justify-center text-paper">
                             <StatusGlyph
-                                kind={album.status as StatusId}
+                                kind={album.favorite ? "loved" : "listened"}
                                 size={13}
                             />
                         </div>
                         <div className="hidden md:block text-right text-caption text-steel truncate">
-                            {album.listenedAt
-                                ? new Date(
-                                      album.listenedAt,
-                                  ).toLocaleDateString()
-                                : "--"}
+                            {new Date(album.updatedAt).toLocaleDateString()}
                         </div>
                     </div>
                 ))}

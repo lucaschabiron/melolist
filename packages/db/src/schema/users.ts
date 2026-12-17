@@ -1,6 +1,7 @@
 import { relations, sql } from "drizzle-orm";
 import {
     boolean,
+    jsonb,
     check,
     primaryKey,
     index,
@@ -12,6 +13,7 @@ import {
     uniqueIndex,
     uuid,
 } from "drizzle-orm/pg-core";
+import { artist } from "./artists";
 import { user } from "./auth";
 import { releaseGroup } from "./release-groups";
 
@@ -81,6 +83,14 @@ export const userLibraryItem = pgTable(
             .references(() => releaseGroup.id, { onDelete: "cascade" }),
         status: userLibraryStatusEnum("status").notNull().default("listened"),
         rating: integer("rating"),
+        heard: boolean("heard").notNull().default(false),
+        wanted: boolean("wanted").notNull().default(false),
+        favorite: boolean("favorite").notNull().default(false),
+        archived: boolean("archived").notNull().default(false),
+        copies: jsonb("copies")
+            .$type<Record<string, number>>()
+            .notNull()
+            .default({}),
         owned: boolean("owned").notNull().default(false),
         listenedAt: timestamp("listened_at", { withTimezone: true }),
         createdAt: timestamp("created_at", { withTimezone: true })
@@ -304,3 +314,67 @@ export const userActivityRelations = relations(userActivity, ({ one }) => ({
         references: [userReview.id],
     }),
 }));
+
+export const diaryEntry = pgTable(
+    "diary_entry",
+    {
+        id: uuid("id").defaultRandom().primaryKey(),
+        userId: text("user_id")
+            .notNull()
+            .references(() => user.id, { onDelete: "cascade" }),
+        releaseGroupId: uuid("release_group_id")
+            .notNull()
+            .references(() => releaseGroup.id, { onDelete: "cascade" }),
+        at: timestamp("listened_at", { withTimezone: true }).notNull(),
+        createdAt: timestamp("created_at", { withTimezone: true })
+            .notNull()
+            .defaultNow(),
+    },
+    (t) => [
+        index("diary_owner_date_idx").on(t.userId, t.at, t.id),
+        index("diary_album_date_idx").on(t.userId, t.releaseGroupId, t.at),
+    ],
+);
+
+export const favoriteArtist = pgTable(
+    "favorite_artist",
+    {
+        userId: text("user_id")
+            .notNull()
+            .references(() => user.id, { onDelete: "cascade" }),
+        artistId: uuid("artist_id")
+            .notNull()
+            .references(() => artist.id, { onDelete: "cascade" }),
+    },
+    (t) => [primaryKey({ columns: [t.userId, t.artistId] })],
+);
+
+export const musicList = pgTable(
+    "music_list",
+    {
+        id: uuid("id").defaultRandom().primaryKey(),
+        userId: text("user_id")
+            .notNull()
+            .references(() => user.id, { onDelete: "cascade" }),
+        name: text("name").notNull(),
+        createdAt: timestamp("created_at", { withTimezone: true })
+            .notNull()
+            .defaultNow(),
+    },
+    (t) => [uniqueIndex("list_user_name").on(t.userId, t.name)],
+);
+export const musicListItem = pgTable(
+    "music_list_item",
+    {
+        listId: uuid("list_id")
+            .notNull()
+            .references(() => musicList.id, { onDelete: "cascade" }),
+        releaseGroupId: uuid("release_group_id")
+            .notNull()
+            .references(() => releaseGroup.id, { onDelete: "cascade" }),
+        added: timestamp("added", { withTimezone: true })
+            .notNull()
+            .defaultNow(),
+    },
+    (t) => [primaryKey({ columns: [t.listId, t.releaseGroupId] })],
+);

@@ -1,0 +1,486 @@
+"use client";
+import { useEffect, useState } from "react";
+import { Icon, StatusGlyph } from "../_components/primitives";
+import {
+    Modal,
+    Glyph,
+    RatingEditor,
+    today,
+} from "../release-groups/[mbid]/album-primitives";
+import { request } from "../release-groups/[mbid]/album-client";
+import type { Flags, LibraryUpdate } from "../release-groups/[mbid]/album-data";
+import Link from "next/link";
+import { CoverArt } from "../_components/primitives";
+import { art } from "./library-data";
+import type { RecordInfo } from "./library-data";
+import css from "./actions.module.css";
+
+export const formats = {
+    vinyl: "Vinyl",
+    cd: "CD",
+    cassette: "Cassette",
+    digital: "Digital",
+    other: "Other / unspecified",
+};
+export function copiesText(copies: Record<string, number> = {}) {
+    return Object.entries(formats)
+        .filter(([id]) => copies[id])
+        .map(
+            ([id, label]) =>
+                (id === "other" ? "Other" : label) +
+                (copies[id]! > 1 ? " ×" + copies[id] : ""),
+        )
+        .join(" · ");
+}
+type List = { id: string; name: string; items: RecordInfo[] };
+export function Lists({
+    album,
+    close,
+}: {
+    album?: string;
+    close?: () => void;
+}) {
+    const [lists, setLists] = useState<List[] | null>(null),
+        [name, setName] = useState(""),
+        [busy, setBusy] = useState(false),
+        [error, setError] = useState(""),
+        [remove, setRemove] = useState(""),
+        [retry, setRetry] = useState(0);
+    useEffect(() => {
+        const c = new AbortController();
+        void request<{ lists: List[] }>(
+            "users/me/lists",
+            "GET",
+            undefined,
+            c.signal,
+        )
+            .then((r) => setLists(r.lists))
+            .catch(() => {
+                if (!c.signal.aborted) setError("Couldn’t load your lists.");
+            });
+        return () => c.abort();
+    }, [retry]);
+    async function edit(id?: string, mbid?: string, include = false) {
+        if (busy) return;
+        setBusy(true);
+        setError("");
+        try {
+            if (!id) {
+                const r = await request<{ id: string }>(
+                    "users/me/lists",
+                    "POST",
+                    { name: name.trim() },
+                );
+                setName("");
+                if (album) {
+                    id = r.id;
+                    mbid = album;
+                    include = true;
+                }
+            }
+            if (id)
+                await request(
+                    "users/me/lists/" + id,
+                    "PATCH",
+                    mbid ? { mbid, include } : { remove: true },
+                );
+            setRemove("");
+            setLists(
+                (await request<{ lists: List[] }>("users/me/lists")).lists,
+            );
+        } catch (e) {
+            setError(
+                e instanceof Error && e.message.includes("409")
+                    ? "You already have a list with that name."
+                    : "Couldn’t update your lists. Try again.",
+            );
+        } finally {
+            setBusy(false);
+        }
+    }
+    return (
+        <div className={css.lists}>
+            <h2>{album ? "Add to a list" : "Your lists"}</h2>
+            <p>Private to you. Add releases from any album page.</p>
+            <form
+                onSubmit={(e) => {
+                    e.preventDefault();
+                    if (name.trim()) void edit();
+                }}
+            >
+                <input
+                    aria-label="List name"
+                    placeholder="New list name"
+                    maxLength={80}
+                    value={name}
+                    onChange={(e) => setName(e.target.value)}
+                />
+                <button className={css.save} disabled={busy || !name.trim()}>
+                    {album ? "Create & add" : "Create list"}
+                </button>
+            </form>
+            {error && (
+                <p role="alert">
+                    {error}{" "}
+                    <button
+                        onClick={() => {
+                            setError("");
+                            setRetry((n) => n + 1);
+                        }}
+                    >
+                        Reload
+                    </button>
+                </p>
+            )}
+            {!lists && !error && <p role="status">Loading lists…</p>}
+            {lists?.map((l) => {
+                const selected = l.items.some((i) => i.mbid === album);
+                return album ? (
+                    <button
+                        key={l.id}
+                        className={css.option}
+                        aria-pressed={selected}
+                        disabled={busy}
+                        onClick={() => edit(l.id, album, !selected)}
+                    >
+                        {l.name}
+                        <Icon name={selected ? "check" : "plus"} />
+                    </button>
+                ) : (
+                    <section key={l.id}>
+                        <div className={css.line}>
+                            <h3>
+                                {l.name} · {l.items.length}
+                            </h3>
+                            {remove !== l.id ? (
+                                <button onClick={() => setRemove(l.id)}>
+                                    Delete list…
+                                </button>
+                            ) : (
+                                <div>
+                                    <button onClick={() => setRemove("")}>
+                                        Cancel
+                                    </button>{" "}
+                                    <button
+                                        disabled={busy}
+                                        onClick={() => edit(l.id)}
+                                    >
+                                        Confirm deletion
+                                    </button>
+                                </div>
+                            )}
+                        </div>
+                        {!l.items.length && <p>No releases yet.</p>}
+                        {l.items.map((i) => (
+                            <div key={i.mbid} className={css.line}>
+                                <Link href={"/release-groups/" + i.mbid}>
+                                    <CoverArt
+                                        src={art(i)}
+                                        title={i.title}
+                                        seed={i.mbid!}
+                                        size={48}
+                                    />
+                                    <div>
+                                        <strong>{i.title}</strong>
+                                        <small>{i.artist}</small>
+                                    </div>
+                                </Link>
+                                <button
+                                    aria-label={
+                                        "Remove " + i.title + " from list"
+                                    }
+                                    disabled={busy}
+                                    onClick={() => edit(l.id, i.mbid!)}
+                                >
+                                    <Icon name="x" />
+                                </button>
+                            </div>
+                        ))}
+                    </section>
+                );
+            })}
+            {close && (
+                <footer>
+                    <button className={css.save} onClick={close}>
+                        Done
+                    </button>
+                </footer>
+            )}
+        </div>
+    );
+}
+export type Action =
+    | "menu"
+    | "listen"
+    | "copies"
+    | "rate"
+    | "lists"
+    | "archive";
+export function AlbumActions({
+    initial = "menu",
+    title,
+    mbid,
+    item,
+    save,
+    close,
+}: {
+    initial?: Action;
+    title: string;
+    mbid: string;
+    item: Partial<Flags> | null;
+    save: (fields: LibraryUpdate, message: string) => Promise<void>;
+    close: () => void;
+}) {
+    const [mode, setMode] = useState(initial),
+        [busy, setBusy] = useState(false),
+        [error, setError] = useState("");
+    const [day, setDay] = useState(today),
+        [id] = useState(() => crypto.randomUUID());
+    const [copies, setCopies] = useState<Record<string, number>>(() =>
+        Object.fromEntries(
+            Object.keys(formats).map((k) => [k, item?.copies?.[k] ?? 0]),
+        ),
+    );
+    async function commit(fields: LibraryUpdate, message: string) {
+        if (busy) return;
+        setBusy(true);
+        setError("");
+        try {
+            await save(fields, message);
+            close();
+        } catch (e) {
+            setBusy(false);
+            setError(
+                e instanceof Error && e.message.includes("409")
+                    ? "This album has a rating, review or diary entry. Archive it to keep your history."
+                    : "Couldn’t save. Please try again.",
+            );
+        }
+    }
+    if (mode === "rate")
+        return (
+            <RatingEditor
+                diary
+                title={title}
+                initial={item?.rating ?? null}
+                save={(rating, listenedAt, logId) =>
+                    save({ rating, listenedAt, logId }, "Rating updated")
+                }
+                close={close}
+            />
+        );
+    if (mode === "lists")
+        return (
+            <Modal label="Add to a list" close={close}>
+                <Lists album={mbid} close={close} />
+            </Modal>
+        );
+    const hasShelf =
+        item?.heard || item?.favorite || item?.wanted || item?.owned;
+    const label = {
+        menu: "Manage album",
+        copies: "Your collection",
+        listen: "Log a listen",
+        archive: "Archive this album?",
+    }[mode];
+    return (
+        <Modal label={label} close={close} busy={busy}>
+            <h2>{label}</h2>
+            <p>{title}</p>
+            <fieldset className={css.controls} disabled={busy}>
+                {mode === "menu" &&
+                    (item?.archived ? (
+                        <button
+                            className={css.save}
+                            onClick={() =>
+                                commit(
+                                    {
+                                        archived: false,
+                                        ...(!hasShelf ? { wanted: true } : {}),
+                                    },
+                                    "Restored",
+                                )
+                            }
+                        >
+                            {hasShelf
+                                ? "Restore to library"
+                                : "Move to Want to listen"}
+                        </button>
+                    ) : (
+                        <>
+                            <button
+                                aria-pressed={!!item?.heard}
+                                onClick={() =>
+                                    commit(
+                                        { heard: !item?.heard },
+                                        "Listening status updated",
+                                    )
+                                }
+                            >
+                                <StatusGlyph kind="listened" />
+                                {item?.heard ? "Listened" : "Mark as listened"}
+                                {item?.heard && <Icon name="check" />}
+                            </button>
+                            <button
+                                aria-pressed={!!item?.wanted}
+                                onClick={() =>
+                                    commit(
+                                        { wanted: !item?.wanted },
+                                        item?.wanted
+                                            ? "Removed from Want to listen"
+                                            : "Saved to Want to listen",
+                                    )
+                                }
+                            >
+                                <StatusGlyph kind="backlog" />
+                                Want to listen
+                                {item?.wanted && <Icon name="check" />}
+                            </button>
+                            <button
+                                aria-pressed={!!item?.favorite}
+                                onClick={() =>
+                                    commit(
+                                        { favorite: !item?.favorite },
+                                        "Favorites updated",
+                                    )
+                                }
+                            >
+                                <StatusGlyph kind="loved" />
+                                Favorite
+                                {item?.favorite && <Icon name="check" />}
+                            </button>
+                            <button onClick={() => setMode("rate")}>
+                                <Glyph name="star" />
+                                Your rating{" "}
+                                <strong>
+                                    {item?.rating?.toFixed(1) ?? "—"}
+                                </strong>
+                            </button>
+                            <button onClick={() => setMode("listen")}>
+                                <Glyph name="headphones" />
+                                Log a listen
+                            </button>
+                            <button onClick={() => setMode("copies")}>
+                                <Glyph name="album" />
+                                Collection{" "}
+                                <small>{copiesText(item?.copies)}</small>
+                            </button>
+                            <button onClick={() => setMode("lists")}>
+                                <Icon name="plus" />
+                                Add to a list
+                            </button>
+                            {hasShelf && (
+                                <button onClick={() => setMode("archive")}>
+                                    Archive album…
+                                </button>
+                            )}
+                        </>
+                    ))}
+                {mode === "listen" && (
+                    <>
+                        <label>
+                            Listened on
+                            <input
+                                type="date"
+                                value={day}
+                                max={today()}
+                                onChange={(e) => setDay(e.target.value)}
+                            />
+                        </label>
+                        <p>
+                            Adds one diary entry and marks the album as
+                            listened. Your followers may see this listen in
+                            their feed.
+                        </p>
+                        <footer>
+                            <button onClick={close}>Cancel</button>
+                            <button
+                                className={css.save}
+                                disabled={!day || day > today()}
+                                onClick={() =>
+                                    commit(
+                                        { listenedAt: day, logId: id },
+                                        "Listen logged",
+                                    )
+                                }
+                            >
+                                Save listen
+                            </button>
+                        </footer>
+                    </>
+                )}
+                {mode === "copies" && (
+                    <>
+                        <p>
+                            Private to you. Owning a copy doesn’t count as a
+                            listen.
+                        </p>
+                        {Object.entries(formats).map(([k, label]) => (
+                            <div className={css.step} key={k}>
+                                <strong>{label}</strong>
+                                <button
+                                    disabled={!copies[k]}
+                                    aria-label={"Remove " + label}
+                                    onClick={() =>
+                                        setCopies({
+                                            ...copies,
+                                            [k]: copies[k]! - 1,
+                                        })
+                                    }
+                                >
+                                    −
+                                </button>
+                                <span>{copies[k]}</span>
+                                <button
+                                    aria-label={"Add " + label}
+                                    disabled={copies[k]! >= 999}
+                                    onClick={() =>
+                                        setCopies({
+                                            ...copies,
+                                            [k]: copies[k]! + 1,
+                                        })
+                                    }
+                                >
+                                    +
+                                </button>
+                            </div>
+                        ))}
+                        <footer>
+                            <button onClick={close}>Cancel</button>
+                            <button
+                                className={css.save}
+                                onClick={() =>
+                                    commit({ copies }, "Collection updated")
+                                }
+                            >
+                                Save collection
+                            </button>
+                        </footer>
+                    </>
+                )}
+                {mode === "archive" && (
+                    <>
+                        <p>
+                            Hide this album from your active library and profile
+                            album list. Your ratings, reviews, diary, copies and
+                            posts stay intact. Restore it from the archive at
+                            any time.
+                        </p>
+                        <footer>
+                            <button onClick={close}>Cancel</button>
+                            <button
+                                className={css.save}
+                                onClick={() =>
+                                    commit({ archived: true }, "Album archived")
+                                }
+                            >
+                                Archive
+                            </button>
+                        </footer>
+                    </>
+                )}
+            </fieldset>
+            {error && <p role="alert">{error}</p>}
+        </Modal>
+    );
+}
