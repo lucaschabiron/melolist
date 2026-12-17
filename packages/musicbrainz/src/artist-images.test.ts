@@ -128,3 +128,36 @@ test("optional provider failure leaves MusicBrainz metadata usable", async () =>
     expect(result.imageUrl).toBeNull();
     expect(result.profile.article).toBeNull();
 });
+
+test("the snapshot fallback refuses mismatched external identifiers", async () => {
+    const artist = {
+        id: "00000000-0000-4000-8000-000000000001",
+        name: "Example",
+    };
+    globalThis.fetch = (async (input: URL) => {
+        if (input.searchParams.get("action") === "query") {
+            expect(input.searchParams.get("srsearch")).toBe(
+                "haswbstatement:P434=" + artist.id,
+            );
+            return Response.json({ query: { search: [{ title: "Q42" }] } });
+        }
+        return Response.json({
+            entities: {
+                Q42: {
+                    claims: {
+                        P434: [
+                            {
+                                mainsnak: {
+                                    datavalue: { value: "another id" },
+                                },
+                            },
+                        ],
+                    },
+                },
+            },
+        });
+    }) as unknown as typeof fetch;
+    await expect(artistProfile(artist, true)).rejects.toThrow(
+        "Unverified Wikidata artist",
+    );
+});

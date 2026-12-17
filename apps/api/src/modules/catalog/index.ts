@@ -55,7 +55,13 @@ function refreshProfile(
     const age = row.lastFetchedAt
         ? Date.now() - new Date(String(row.lastFetchedAt)).getTime()
         : Infinity;
-    if (!row.profile || age > (row.imageUrl ? 30 : 1) * 86400000) {
+    const partial =
+        typeof row.profile === "object" &&
+        row.profile &&
+        "partial" in row.profile &&
+        row.profile.partial;
+    const ttl = partial ? 3600000 : (row.imageUrl ? 30 : 1) * 86400000;
+    if (!row.profile || age > ttl) {
         void enqueueRefreshArtist(mbid).catch(() =>
             console.warn("[artists] profile queue unavailable"),
         );

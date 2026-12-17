@@ -1,12 +1,8 @@
 import { createHash } from "node:crypto";
 import sharp from "sharp";
 import { db, eq, artist, releaseGroup, and } from "@melolist/db";
-import {
-    artistProfile,
-    coverArtUrl,
-    getArtist,
-    MusicbrainzError,
-} from "@melolist/musicbrainz";
+import { coverArtUrl, MusicbrainzError } from "@melolist/musicbrainz";
+import { loadArtist } from "./processors/fetch-artist";
 import type { ImageJob } from "@melolist/queue";
 
 const maxBytes = 10 * 1024 * 1024;
@@ -216,7 +212,7 @@ export async function processImage(store: Store, job: ImageJob) {
 async function sampleArtist(id: string) {
     for (let attempt = 0; ; attempt++) {
         try {
-            return await getArtist(id);
+            return await loadArtist(id);
         } catch (error) {
             if (
                 !(error instanceof MusicbrainzError) ||
@@ -243,8 +239,7 @@ export async function verifyImages(store: Store) {
         "a74b1b7f-71a5-4011-9441-d0b5e4122711",
         "87c5dedd-371d-4a53-9f7f-80522fb7f3cb",
     ]) {
-        const artist = await sampleArtist(id);
-        const { imageUrl, profile, bio } = await artistProfile(artist);
+        const { mb: artist, imageUrl, profile, bio } = await sampleArtist(id);
         if (!imageUrl) throw new Error("Sample portrait unavailable");
         const portrait = await cacheImage(
             store,
@@ -258,6 +253,7 @@ export async function verifyImages(store: Store) {
             portrait,
             JSON.stringify({
                 bio: !!bio,
+                partial: profile.partial,
                 genres: profile.genres.length,
                 connections: profile.connections.length,
             }),

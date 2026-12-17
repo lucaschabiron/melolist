@@ -2,7 +2,11 @@ import type { MbArtist } from "./types";
 
 type Claim = { rank?: string; mainsnak?: { datavalue?: { value?: string } } };
 type Entity = {
-    claims?: { P18?: Claim[] };
+    claims?: {
+        P18?: Claim[];
+        P434?: Claim[];
+        P31?: { mainsnak?: { datavalue?: { value?: { id?: string } } } }[];
+    };
     sitelinks?: { enwiki?: { title: string } };
 };
 type Intro = {
@@ -182,7 +186,27 @@ export function artistConnections(mb: MbArtist) {
         .slice(0, 40);
 }
 
-export async function artistProfile(mb: MbArtist) {
+// Exact external-ID search only. Never infer an artist from a name match.
+async function linkedEntity(mbid: string) {
+    if (!/^[a-f0-9-]{36}$/i.test(mbid)) return;
+    const search = await wiki<{ query?: { search?: { title: string }[] } }>(
+        "www.wikidata.org",
+        {
+            action: "query",
+            list: "search",
+            srsearch: "haswbstatement:P434=" + mbid,
+            srnamespace: "0",
+            srlimit: "2",
+            srprop: "",
+        },
+    );
+    const results = search?.query?.search;
+    if (results?.length === 1 && /^Q\d+$/.test(results[0]!.title))
+        return results[0]!.title;
+}
+
+export async function artistProfile(mb: MbArtist, partial = false) {
+    let type = mb.type ?? null;
     let qid: string | undefined, title: string | undefined;
     const photos: Candidate[] = [];
     const preferred = selections[mb.id];
@@ -218,6 +242,7 @@ export async function artistProfile(mb: MbArtist) {
             }
         }
     }
+    if (partial) qid = await linkedEntity(mb.id);
     if (qid) {
         const entity = (
             await wiki<{ entities?: Record<string, Entity> }>(
@@ -230,6 +255,25 @@ export async function artistProfile(mb: MbArtist) {
                 },
             )
         )?.entities?.[qid];
+        if (partial) {
+            if (
+                !entity?.claims?.P434?.some(
+                    (c) =>
+                        c.rank !== "deprecated" &&
+                        c.mainsnak?.datavalue?.value === mb.id,
+                )
+            )
+                throw new Error("Unverified Wikidata artist");
+            const instances =
+                entity.claims.P31?.map(
+                    (c) => c.mainsnak?.datavalue?.value?.id,
+                ) ?? [];
+            if (instances.includes("Q5")) type = "Person";
+            else if (
+                instances.some((id) => id === "Q215380" || id === "Q5741069")
+            )
+                type = "Group";
+        }
         title = entity?.sitelinks?.enwiki?.title ?? title;
         for (const claim of entity?.claims?.P18 ?? []) {
             const file = claim.mainsnak?.datavalue?.value;
@@ -268,9 +312,10 @@ export async function artistProfile(mb: MbArtist) {
                 photos.push({ file: page.pageimage, priority: 12 });
         }
     }
-    const selected = await choosePhoto(photos, mb.type === "Group");
+    const selected = await choosePhoto(photos, type === "Group");
     const profile = {
-        type: mb.type ?? null,
+        type,
+        partial,
         article,
         photo: selected
             ? {

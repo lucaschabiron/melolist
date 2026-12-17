@@ -11,6 +11,8 @@ import {
     browseReleaseGroupsByArtist,
     coverArtUrl,
     getArtist,
+    MusicbrainzError,
+    type MbArtist,
     artistProfile,
 } from "@melolist/musicbrainz";
 import type { Job } from "bullmq";
@@ -22,6 +24,31 @@ import {
     parseYear,
 } from "../mappers";
 
+export async function loadArtist(mbid: string) {
+    let mb: MbArtist;
+    try {
+        mb = await getArtist(mbid);
+    } catch (error) {
+        if (!(error instanceof MusicbrainzError) || error.status !== 503)
+            throw error;
+        const { rows } = await db.execute(
+            sql`SELECT to_regclass('mb_catalog.artist') AS installed`,
+        );
+        if (!rows[0]?.installed) throw error;
+        const local = (
+            await db.execute<MbArtist>(sql`
+            SELECT mbid AS id, name, coalesce(sort_name,name) AS "sort-name", comment AS disambiguation, country,
+                json_build_object('begin',founded::text,'end',dissolved::text) AS "life-span"
+            FROM mb_catalog.artist WHERE mbid=${mbid}`)
+        ).rows[0];
+        if (!local) throw error;
+        const details = await artistProfile(local, true);
+        if (!details.imageUrl && !details.bio) throw error;
+        return { mb: local, ...details };
+    }
+    return { mb, ...(await artistProfile(mb)) };
+}
+
 export async function processFetchArtist(
     job: Job<MusicbrainzJobData["fetch-artist"]>,
 ): Promise<{ artistId: string }> {
@@ -29,8 +56,7 @@ export async function processFetchArtist(
     let profileWritten = false;
 
     try {
-        const mb = await getArtist(mbid);
-        const { imageUrl, profile, bio } = await artistProfile(mb);
+        const { mb, imageUrl, profile, bio } = await loadArtist(mbid);
 
         const values = {
             musicbrainzId: mb.id,
@@ -63,7 +89,11 @@ export async function processFetchArtist(
                     bio:
                         bio ??
                         sql`CASE WHEN artist.profile->>'article' IS NOT NULL THEN artist.bio END`,
-                    profile: sql`excluded.profile || jsonb_build_object(
+                    profile: sql`excluded.profile ||
+                        CASE WHEN ${profile.partial}::boolean AND artist.profile IS NOT NULL THEN
+                            jsonb_build_object('genres',artist.profile->'genres','connections',artist.profile->'connections',
+                                'type',coalesce(artist.profile->>'type',excluded.profile->>'type'))
+                        ELSE '{}'::jsonb END || jsonb_build_object(
                         'photo', coalesce(nullif(excluded.profile->'photo','null'::jsonb),artist.profile->'photo'),
                         'article',coalesce(nullif(excluded.profile->'article','null'::jsonb),artist.profile->'article')
                     )`,

@@ -54,6 +54,10 @@ use MusicBrainz IDs and exact Commons filenames. Artist object keys include
 a source hash so a replacement can bypass a cached portrait. Album keys
 remain stable. An older profile is refreshed on its next visit. Subsequent
 visits can refresh after 30 days or one day when the photo is missing.
+During MusicBrainz overload, the worker can use the local artist and
+look up a unique Wikidata item by its MusicBrainz ID (P434). It verifies
+that ID before using the entry and preserves any cached genres and members.
+These partial profiles become eligible for refresh after one hour.
 
 The authenticated discography includes only the viewer's library flags
 and ratings. Do not share response caches between viewers. The default
