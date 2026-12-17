@@ -129,3 +129,21 @@ test("normalize R2 dashboard fields and refuse other signing endpoints", () => {
     );
     expect(() => publicBase(endpoint)).toThrow("IMAGES_R2_PUBLIC_BASE_URL");
 });
+
+test("a new portrait bypasses the cached object for the previous source", async () => {
+    const store = {
+        base: "https://images.example.com",
+        client: { file: () => ({ exists: async () => true }) },
+    } as unknown as Parameters<typeof cacheImage>[0];
+    globalThis.fetch = (async () =>
+        new Response(null, {
+            headers: { "Content-Type": "image/webp" },
+        })) as unknown as typeof fetch;
+    const portrait = { kind: "artists" as const, mbid: job.mbid };
+    const first = "https://upload.wikimedia.org/portrait.jpg";
+    const second = "https://upload.wikimedia.org/new.jpg";
+    const previous = await cacheImage(store, portrait, first);
+    expect(await cacheImage(store, portrait, first)).toBe(previous);
+    expect(await cacheImage(store, portrait, second)).not.toBe(previous);
+    expect(previous).toStartWith(store.base + "/artists/" + job.mbid + "-");
+});

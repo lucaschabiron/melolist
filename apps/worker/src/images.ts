@@ -219,7 +219,7 @@ export async function verifyImages(store: Store) {
     console.info("[images] R2 cover verified", url);
     for (const id of [
         "a74b1b7f-71a5-4011-9441-d0b5e4122711",
-        "87c2739b-0f38-47ee-ab91-2b89e8da7466",
+        "87c5dedd-371d-4a53-9f7f-80522fb7f3cb",
     ]) {
         const artist = await getArtist(id);
         const { imageUrl, profile, bio } = await artistProfile(artist);
