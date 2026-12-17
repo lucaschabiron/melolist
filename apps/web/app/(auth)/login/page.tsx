@@ -22,10 +22,18 @@ export default function LoginPage() {
     const isEmail = trimmedIdentifier.includes("@");
     const verificationEmail = isEmail ? trimmedIdentifier : null;
 
+    const profile =
+        typeof window === "undefined"
+            ? null
+            : new URLSearchParams(window.location.search).get("profile");
+    const destination =
+        profile && /^[a-z0-9_.]{2,30}$/i.test(profile)
+            ? "/profile/" + profile
+            : "/";
     const callbackURL =
         typeof window === "undefined"
             ? undefined
-            : new URL("/", window.location.origin).toString();
+            : new URL(destination, window.location.origin).toString();
 
     const validate = (): FieldErrors => {
         const e: FieldErrors = {};
@@ -81,7 +89,7 @@ export default function LoginPage() {
             setErrors({ form: error.message ?? "Sign in failed." });
             return;
         }
-        router.push("/");
+        router.push(destination);
     };
 
     const handleResendVerification = async () => {

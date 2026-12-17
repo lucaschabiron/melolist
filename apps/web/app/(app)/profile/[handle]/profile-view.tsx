@@ -34,7 +34,8 @@ export type ProfileData = {
     isOwnProfile: boolean;
     privateProfile?: boolean;
     pinnedReleaseGroups: PinnedReleaseGroup[];
-    canUnfollow: boolean;
+    requested: boolean;
+    requests: number;
     social: {
         followers: number;
         following: number;
@@ -351,26 +352,35 @@ function LatestActivity({
 
 function PrivateProfile({ profile }: { profile: ProfileData }) {
     return (
-        <main className="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 pt-16 md:pt-24 pb-24">
-            <section className="flex flex-col items-center text-center">
-                <Avatar
-                    imageUrl={profile.imageUrl}
-                    name={profile.handle}
-                    seed={profile.handle}
-                    size={112}
-                />
-                <h1
-                    className="mt-6 text-[32px] sm:text-h1 font-medium text-paper"
-                    style={{
-                        letterSpacing: "-0.02em",
-                        lineHeight: 1.05,
-                    }}
-                >
-                    {profile.handle}
-                </h1>
-                <p className="mt-3 text-body text-[#aaaab3]">Private profile</p>
-                {profile.canUnfollow && <ProfileLinks profile={profile} />}
-            </section>
+        <main className={css.page}>
+            <div className={css.locked}>
+                <section className="flex flex-col items-center text-center">
+                    <Avatar
+                        imageUrl={profile.imageUrl}
+                        name={profile.handle}
+                        seed={profile.handle}
+                        size={112}
+                    />
+                    <h1
+                        className="mt-6 text-[32px] sm:text-h1 font-medium text-paper"
+                        style={{
+                            letterSpacing: "-0.02em",
+                            lineHeight: 1.05,
+                        }}
+                    >
+                        {profile.handle}
+                    </h1>
+                    <p className="mt-3 text-body text-[#aaaab3]">
+                        Private profile
+                    </p>
+                    <p role="status">
+                        {profile.requested
+                            ? "Request sent. You’ll see their music once they accept."
+                            : "Request access to see their library, reviews and activity."}
+                    </p>
+                    <ProfileLinks profile={profile} />
+                </section>
+            </div>
         </main>
     );
 }

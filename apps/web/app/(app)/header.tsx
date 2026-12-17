@@ -1,12 +1,18 @@
 "use client";
 
 import Image from "next/image";
+import dynamic from "next/dynamic";
+import { apiBaseUrl } from "../../lib/config";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { signOut, useSession } from "../lib/auth-client";
 import { Avatar, Icon } from "./_components/primitives";
 import { SearchOverlay } from "./search-overlay";
+
+const RequestList = dynamic(() =>
+    import("./profile/[handle]/connections").then((m) => m.Connections),
+);
 
 const NAV_LINKS = [
     { label: "Home", href: "/" },
@@ -29,6 +35,39 @@ function ProfileMenu({
     onSignOut: () => void | Promise<void>;
 }) {
     const [open, setOpen] = useState(false);
+    const [requests, setRequests] = useState(0);
+    const [inbox, setInbox] = useState(false);
+    useEffect(() => {
+        const controller = new AbortController();
+        let latest = 0;
+        async function refresh() {
+            const seq = ++latest;
+            try {
+                const r = await fetch(
+                    new URL("users/me/follow-requests/count", apiBaseUrl),
+                    {
+                        credentials: "include",
+                        cache: "no-store",
+                        signal: controller.signal,
+                    },
+                );
+                if (!r.ok) return;
+                const { count } = await r.json();
+                if (!controller.signal.aborted && seq === latest)
+                    setRequests(count);
+            } catch {
+                /* The inbox is also available on the profile. */
+            }
+        }
+        void refresh();
+        window.addEventListener("focus", refresh);
+        window.addEventListener("melolist:requests", refresh);
+        return () => {
+            controller.abort();
+            window.removeEventListener("focus", refresh);
+            window.removeEventListener("melolist:requests", refresh);
+        };
+    }, [user.id, open]);
     const containerRef = useRef<HTMLDivElement>(null);
     const publicHandle = user.username ?? user.name;
 
@@ -74,6 +113,19 @@ function ProfileMenu({
                 />
             </button>
 
+            {requests > 0 && (
+                <span
+                    aria-label="Pending follow requests"
+                    className="absolute top-0 right-0 pointer-events-none rounded-full border-2 border-ink bg-[#f4c47d] size-3"
+                />
+            )}
+            {inbox && user.username && (
+                <RequestList
+                    type="requests"
+                    handle={user.username}
+                    close={() => setInbox(false)}
+                />
+            )}
             {open && (
                 <div
                     role="menu"
@@ -84,6 +136,19 @@ function ProfileMenu({
                             {publicHandle}
                         </div>
                     </div>
+                    {requests > 0 && user.username && (
+                        <button
+                            type="button"
+                            role="menuitem"
+                            className="w-full flex items-center justify-between gap-2 rounded-sm px-3 py-2 text-caption text-[#f4c47d] hover:bg-paper/5 cursor-pointer"
+                            onClick={() => {
+                                setOpen(false);
+                                setInbox(true);
+                            }}
+                        >
+                            Follow requests <b>{requests}</b>
+                        </button>
+                    )}
                     <MenuItem
                         href={profileHref}
                         icon="user"

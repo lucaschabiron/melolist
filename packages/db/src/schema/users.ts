@@ -28,6 +28,8 @@ export const userProfileTable = pgTable("user_profile", {
 export const userFollow = pgTable(
     "user_follow",
     {
+        id: uuid("id").defaultRandom().notNull().unique(),
+        pending: boolean("pending").notNull().default(false),
         followerId: text("follower_id")
             .notNull()
             .references(() => user.id, { onDelete: "cascade" }),

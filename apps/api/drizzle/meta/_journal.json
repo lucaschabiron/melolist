@@ -99,6 +99,13 @@
             "when": 1797527750603,
             "tag": "0013_user_follow",
             "breakpoints": true
+        },
+        {
+            "idx": 14,
+            "version": "7",
+            "when": 1797528603866,
+            "tag": "0014_follow_requests",
+            "breakpoints": true
         }
     ]
 }

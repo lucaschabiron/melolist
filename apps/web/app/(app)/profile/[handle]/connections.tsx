@@ -7,10 +7,15 @@ import { Avatar, Icon } from "../../_components/primitives";
 import type { ProfileData } from "./profile-view";
 import css from "./profile.module.css";
 
-type List = "followers" | "following";
-type Member = { handle: string; imageUrl: string | null; bio: string | null };
+type List = "followers" | "following" | "requests";
+type Member = {
+    connectionId?: string;
+    handle: string;
+    imageUrl: string | null;
+    bio: string | null;
+};
 
-function Connections({
+export function Connections({
     handle,
     type,
     close,
@@ -20,7 +25,50 @@ function Connections({
     close: () => void;
 }) {
     const ref = useRef<HTMLDialogElement>(null);
-    const [page, setPage] = useState(0);
+    const router = useRouter();
+    const [offset, setOffset] = useState(0);
+    const [busy, setBusy] = useState<string | null>(null);
+    const [notice, setNotice] = useState("");
+    async function manage(m: Member, action: "accept" | "decline" | "remove") {
+        if (!m.connectionId || busy) return;
+        if (
+            action === "remove" &&
+            !window.confirm("Remove @" + m.handle + " from your followers?")
+        )
+            return;
+        setBusy(m.connectionId);
+        setNotice("");
+        try {
+            const r = await fetch(
+                new URL("users/me/followers/" + m.connectionId, apiBaseUrl),
+                {
+                    method: "POST",
+                    credentials: "include",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ action }),
+                },
+            );
+            if (!r.ok && r.status !== 404) throw new Error();
+            setMembers((old) =>
+                old.filter((item) => item.connectionId !== m.connectionId),
+            );
+            setNotice(
+                !r.ok
+                    ? "This relationship has already changed."
+                    : action === "accept"
+                      ? "Accepted @" + m.handle
+                      : action === "decline"
+                        ? "Request declined."
+                        : "Follower removed.",
+            );
+            window.dispatchEvent(new Event("melolist:requests"));
+            router.refresh();
+        } catch {
+            setNotice("Couldn’t save. Try again.");
+        } finally {
+            setBusy(null);
+        }
+    }
     const [attempt, setAttempt] = useState(0);
     const [members, setMembers] = useState<Member[]>([]);
     const [more, setMore] = useState(false);
@@ -38,7 +86,7 @@ function Connections({
     }, []);
     useEffect(() => {
         const controller = new AbortController();
-        const path = `users/${encodeURIComponent(handle)}/connections/${type}?limit=25&offset=${page * 25}`;
+        const path = `users/${encodeURIComponent(handle)}/connections/${type}?limit=25&offset=${offset}`;
         async function load() {
             try {
                 const response = await fetch(new URL(path, apiBaseUrl), {
@@ -65,7 +113,7 @@ function Connections({
         }
         void load();
         return () => controller.abort();
-    }, [handle, type, page, attempt]);
+    }, [handle, type, offset, attempt]);
     return (
         <dialog
             ref={ref}
@@ -79,33 +127,79 @@ function Connections({
             <div>
                 <header>
                     <h2 id="connections-title">
-                        {type === "followers" ? "Followers" : "Following"}
+                        {type === "requests"
+                            ? "Follow requests"
+                            : type === "followers"
+                              ? "Followers"
+                              : "Following"}
                     </h2>
                     <button aria-label="Close" onClick={close}>
                         <Icon name="x" />
                     </button>
                 </header>
                 <div className={css.members}>
+                    {notice && (
+                        <div role="status" className={css.notice}>
+                            {notice}
+                        </div>
+                    )}
                     {members.map((m) => (
-                        <Link
-                            key={m.handle}
-                            href={`/profile/${encodeURIComponent(m.handle)}`}
-                            onClick={close}
+                        <div
+                            key={m.connectionId ?? m.handle}
+                            className={css.member}
                         >
-                            <Avatar
-                                imageUrl={m.imageUrl}
-                                name={m.handle}
-                                seed={m.handle}
-                                size={44}
-                            />
-                            <span className={css.copy}>
-                                <strong>
-                                    @<span>{m.handle}</span>
-                                </strong>
-                                {m.bio && <small>{m.bio}</small>}
-                            </span>
-                            <Icon name="chev-right" size={15} />
-                        </Link>
+                            <Link
+                                href={`/profile/${encodeURIComponent(m.handle)}`}
+                                onClick={close}
+                            >
+                                <Avatar
+                                    imageUrl={m.imageUrl}
+                                    name={m.handle}
+                                    seed={m.handle}
+                                    size={44}
+                                />
+                                <span className={css.copy}>
+                                    <strong>
+                                        @<span>{m.handle}</span>
+                                    </strong>
+                                    {m.bio && <small>{m.bio}</small>}
+                                </span>
+                                {!m.connectionId && (
+                                    <Icon name="chev-right" size={15} />
+                                )}
+                            </Link>
+                            {m.connectionId && (
+                                <div className={css.manage}>
+                                    {type === "requests" ? (
+                                        <>
+                                            <button
+                                                disabled={!!busy || pending}
+                                                onClick={() =>
+                                                    manage(m, "accept")
+                                                }
+                                            >
+                                                Accept
+                                            </button>
+                                            <button
+                                                disabled={!!busy || pending}
+                                                onClick={() =>
+                                                    manage(m, "decline")
+                                                }
+                                            >
+                                                Decline
+                                            </button>
+                                        </>
+                                    ) : (
+                                        <button
+                                            disabled={!!busy || pending}
+                                            onClick={() => manage(m, "remove")}
+                                        >
+                                            Remove
+                                        </button>
+                                    )}
+                                </div>
+                            )}
+                        </div>
                     ))}
                     {pending ? (
                         <p role="status">Loading…</p>
@@ -127,16 +221,19 @@ function Connections({
                             className={css.action}
                             onClick={() => {
                                 setPending(true);
-                                setPage((v) => v + 1);
+                                setOffset(members.length);
+                                setAttempt((v) => v + 1);
                             }}
                         >
                             Show more
                         </button>
                     ) : !members.length ? (
                         <p>
-                            {type === "followers"
-                                ? "No public followers yet."
-                                : "No public profiles followed yet."}
+                            {type === "requests"
+                                ? "No pending requests."
+                                : type === "followers"
+                                  ? "No followers to show."
+                                  : "No profiles to show."}
                         </p>
                     ) : null}
                 </div>
@@ -151,7 +248,20 @@ export function ProfileLinks({ profile }: { profile: ProfileData }) {
     const [failed, setFailed] = useState(false);
     const [list, setList] = useState<List | null>(null);
     const { social, handle } = profile;
-    const following = social?.isFollowing || profile.canUnfollow;
+    const following = social?.isFollowing;
+    const requested = profile.requested;
+    const [copied, setCopied] = useState(false);
+    async function copy() {
+        const url =
+            window.location.origin + "/profile/" + encodeURIComponent(handle);
+        try {
+            await navigator.clipboard.writeText(url);
+            setCopied(true);
+            setTimeout(() => setCopied(false), 2000);
+        } catch {
+            window.prompt("Copy profile link", url);
+        }
+    }
     function toggle() {
         setFailed(false);
         start(async () => {
@@ -162,7 +272,7 @@ export function ProfileLinks({ profile }: { profile: ProfileData }) {
                         apiBaseUrl,
                     ),
                     {
-                        method: following ? "DELETE" : "PUT",
+                        method: following || requested ? "DELETE" : "PUT",
                         credentials: "include",
                     },
                 );
@@ -176,29 +286,52 @@ export function ProfileLinks({ profile }: { profile: ProfileData }) {
     return (
         <div className={css.links}>
             {profile.isOwnProfile ? (
-                <Link href="/settings" className={css.action}>
-                    <Icon name="edit" size={14} />
-                    Edit profile
-                </Link>
+                <div className={css.owner}>
+                    <button
+                        onClick={copy}
+                        className={css.share}
+                        aria-label="Copy profile link"
+                        title="Copy profile link"
+                    >
+                        <Icon name={copied ? "check" : "external"} size={16} />
+                        {copied && <span role="status">Copied</span>}
+                    </button>
+                    <Link href="/settings" className={css.action}>
+                        <Icon name="edit" size={14} />
+                        Edit profile
+                    </Link>
+                </div>
             ) : (
-                (social || following) && (
+                (social || profile.privateProfile) && (
                     <button
                         type="button"
                         className={css.action}
-                        data-primary={!following}
+                        data-primary={!following && !requested}
                         disabled={pending}
                         onClick={toggle}
-                        aria-label={following ? "Unfollow" : "Follow"}
+                        aria-label={
+                            requested
+                                ? "Cancel request"
+                                : following
+                                  ? "Unfollow"
+                                  : profile.privateProfile
+                                    ? "Request to follow"
+                                    : "Follow"
+                        }
                     >
                         <Icon
-                            name={following ? "check" : "plus"}
+                            name={
+                                requested ? "x" : following ? "check" : "plus"
+                            }
                             size={16}
                             stroke={2}
                         />
                         {pending ? (
                             "Saving…"
+                        ) : requested ? (
+                            "Cancel request"
                         ) : profile.privateProfile ? (
-                            "Unfollow"
+                            "Request to follow"
                         ) : following ? (
                             <>
                                 <span className={css.current}>Following</span>
@@ -220,6 +353,16 @@ export function ProfileLinks({ profile }: { profile: ProfileData }) {
                         <b>{social.following}</b> Following
                     </button>
                 </div>
+            )}
+            {profile.isOwnProfile && profile.isPrivate && (
+                <button
+                    className={css.requests}
+                    onClick={() => setList("requests")}
+                >
+                    Follow requests{" "}
+                    {profile.requests > 0 && <b>{profile.requests}</b>}
+                    <Icon name="chev-right" size={14} />
+                </button>
             )}
             {list && (
                 <Connections

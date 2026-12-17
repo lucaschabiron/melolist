@@ -68,9 +68,14 @@ export async function proxy(request: NextRequest) {
         }
     }
 
+    const login = new URL("/login", request.url);
+    const handle = request.nextUrl.pathname.match(
+        /^\/profile\/([a-z0-9_.]{2,30})$/i,
+    )?.[1];
+    if (handle) login.searchParams.set("profile", handle);
     const response = session
         ? NextResponse.next()
-        : NextResponse.redirect(new URL("/login", request.url));
+        : NextResponse.redirect(login);
 
     appendSetCookieHeaders(sessionResponse.headers, response.headers);
 

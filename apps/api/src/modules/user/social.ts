@@ -1,63 +1,149 @@
-import { db, sql } from "@melolist/db";
+import { db, sql, userProfileTable, userFollow, and, eq } from "@melolist/db";
 
-// Use the same visibility rule for search, counts, lists and new follows.
-export const discoverable = sql`u.email_verified AND u.username IS NOT NULL AND p."isPrivate" IS NOT TRUE`;
+const member = sql`u.email_verified AND u.username IS NOT NULL`;
+export const discoverable = sql`${member} AND p."isPrivate" IS NOT TRUE`;
 
-function connections(id: string, type: "followers" | "following") {
-    const incoming = type === "followers";
+type List = "followers" | "following" | "requests";
+
+function connections(id: string, type: List, owner: boolean) {
+    const incoming = type !== "following";
     const other = incoming ? sql`f.follower_id` : sql`f.following_id`;
-    const owner = incoming ? sql`f.following_id` : sql`f.follower_id`;
+    const userId = incoming ? sql`f.following_id` : sql`f.follower_id`;
     return sql`FROM user_follow f
         JOIN "user" u ON u.id = ${other}
         LEFT JOIN user_profile p ON p."userId" = u.id
-        WHERE ${owner} = ${id} AND ${discoverable}`;
+        WHERE ${userId} = ${id} AND f.pending = ${type === "requests"}
+        AND ${owner ? member : discoverable}`;
+}
+
+export async function requestCount(id: string) {
+    const { rows } = await db.execute<{ count: number }>(
+        sql`SELECT count(*)::int AS count ${connections(id, "requests", true)}`,
+    );
+    return rows[0]!.count;
 }
 
 export async function socialSummary(id: string, viewer: string) {
+    const owner = id === viewer;
     const { rows } = await db.execute<{
         followers: number;
         following: number;
         isFollowing: boolean;
         followsYou: boolean;
     }>(sql`SELECT
-        (SELECT count(*)::int ${connections(id, "followers")}) AS followers,
-        (SELECT count(*)::int ${connections(id, "following")}) AS following,
-        EXISTS(SELECT 1 FROM user_follow WHERE follower_id=${viewer} AND following_id=${id}) AS "isFollowing",
-        EXISTS(SELECT 1 FROM user_follow WHERE follower_id=${id} AND following_id=${viewer}) AS "followsYou"`);
+        (SELECT count(*)::int ${connections(id, "followers", owner)}) AS followers,
+        (SELECT count(*)::int ${connections(id, "following", owner)}) AS following,
+        EXISTS(SELECT 1 FROM user_follow WHERE follower_id=${viewer} AND following_id=${id} AND NOT pending) AS "isFollowing",
+        EXISTS(SELECT 1 FROM user_follow WHERE follower_id=${id} AND following_id=${viewer} AND NOT pending) AS "followsYou"`);
     return rows[0]!;
 }
 
 export async function listConnections(
     id: string,
-    type: "followers" | "following",
+    type: List,
     limit: number,
     offset: number,
+    viewer: string,
 ) {
+    const owner = id === viewer;
+    if (type === "requests" && !owner) return { items: [], hasMore: false };
     const { rows } = await db.execute<{
         handle: string;
         imageUrl: string | null;
         bio: string | null;
+        connectionId?: string;
     }>(sql`
-        SELECT u.username AS handle, u.image AS "imageUrl", left(p.bio,120) AS bio
-        ${connections(id, type)}
+        SELECT u.username AS handle, u.image AS "imageUrl",
+            CASE WHEN p."isPrivate" IS NOT TRUE THEN left(p.bio,120) END AS bio
+            ${owner && type !== "following" ? sql`, f.id AS "connectionId"` : sql``}
+        ${connections(id, type, owner)}
         ORDER BY f.created_at DESC, u.username
         LIMIT ${limit + 1} OFFSET ${offset}`);
     return { items: rows.slice(0, limit), hasMore: rows.length > limit };
 }
 
 export async function follow(handle: string, viewer: string) {
-    // Check eligibility in the statement that writes the relationship.
-    const { rows } = await db.execute<{ id: string }>(sql`
-        WITH target AS (
-            SELECT u.id FROM "user" u
-            LEFT JOIN user_profile p ON p."userId"=u.id
-            WHERE u.username=${handle} AND u.id<>${viewer} AND ${discoverable}
-        ), inserted AS (
-            INSERT INTO user_follow (follower_id, following_id)
-            SELECT ${viewer}, id FROM target ON CONFLICT DO NOTHING
-        )
-        SELECT id FROM target`);
-    return rows[0]?.id;
+    // Serialize with profile privacy changes, even before a profile row exists.
+    return db.transaction(async (tx) => {
+        const target = await tx.execute<{ id: string }>(sql`
+            SELECT u.id FROM "user" u WHERE u.username=${handle} AND u.id<>${viewer} AND ${member}
+            AND EXISTS(SELECT 1 FROM "user" v WHERE v.id=${viewer} AND v.email_verified AND v.username IS NOT NULL)
+            FOR NO KEY UPDATE OF u`);
+        const id = target.rows[0]?.id;
+        if (!id) return;
+        const [profile] = await tx
+            .select({ private: userProfileTable.isPrivate })
+            .from(userProfileTable)
+            .where(eq(userProfileTable.userId, id));
+        await tx
+            .insert(userFollow)
+            .values({
+                followerId: viewer,
+                followingId: id,
+                pending: profile?.private ?? false,
+            })
+            .onConflictDoNothing();
+        const [row] = await tx
+            .select({ pending: userFollow.pending })
+            .from(userFollow)
+            .where(
+                and(
+                    eq(userFollow.followerId, viewer),
+                    eq(userFollow.followingId, id),
+                ),
+            );
+        return row;
+    });
+}
+
+export async function updateProfile(
+    id: string,
+    updates: Partial<typeof userProfileTable.$inferInsert>,
+) {
+    await db.transaction(async (tx) => {
+        if (updates.isPrivate !== undefined)
+            await tx.execute(
+                sql`SELECT id FROM "user" WHERE id=${id} FOR NO KEY UPDATE`,
+            );
+        await tx
+            .insert(userProfileTable)
+            .values({ ...updates, userId: id })
+            .onConflictDoUpdate({
+                target: userProfileTable.userId,
+                set: updates,
+            });
+        if (updates.isPrivate === false)
+            await tx
+                .update(userFollow)
+                .set({ pending: false })
+                .where(
+                    and(
+                        eq(userFollow.followingId, id),
+                        eq(userFollow.pending, true),
+                    ),
+                );
+    });
+}
+
+export async function manageFollower(
+    owner: string,
+    id: string,
+    action: "accept" | "decline" | "remove",
+) {
+    // The row ID changes after cancellation, so stale actions cannot approve a new request.
+    const match = and(
+        eq(userFollow.id, id),
+        eq(userFollow.followingId, owner),
+        eq(userFollow.pending, action !== "remove"),
+    );
+    const result =
+        action === "accept"
+            ? await db
+                  .update(userFollow)
+                  .set({ pending: false, createdAt: new Date() })
+                  .where(match)
+            : await db.delete(userFollow).where(match);
+    return result.rowCount === 1;
 }
 
 export async function unfollow(handle: string, viewer: string) {

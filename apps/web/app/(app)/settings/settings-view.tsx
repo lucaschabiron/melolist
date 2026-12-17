@@ -1,14 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import {
-    useCallback,
-    useEffect,
-    useId,
-    useRef,
-    useState,
-    useTransition,
-} from "react";
+import { useEffect, useId, useRef, useState, useTransition } from "react";
 import { apiBaseUrl } from "../../../lib/config";
 import { authClient } from "../../lib/auth-client";
 import { Avatar, CoverArt, Icon } from "../_components/primitives";
@@ -1242,31 +1235,38 @@ function DangerCard({ me }: { me: MeResponse }) {
 }
 
 function PrivacyCard({ me }: { me: MeResponse }) {
+    const router = useRouter();
     const [isPrivate, setIsPrivate] = useState(me.isPrivate);
+    const [saved, setSaved] = useState(me.isPrivate);
     const [state, setState] = useState<SaveState>("idle");
-    const [isPending, startTransition] = useTransition();
-
-    const dirty = isPrivate !== me.isPrivate;
-
-    const save = useCallback(() => {
+    const dirty = isPrivate !== saved;
+    async function save() {
         setState("saving");
-        startTransition(() => {
-            void patchMe({ isPrivate })
-                .then(() => {
-                    setState("saved");
-                    setTimeout(() => setState("idle"), 1800);
-                })
-                .catch(() => setState("error"));
-        });
-    }, [isPrivate]);
+        try {
+            await patchMe({ isPrivate });
+            setSaved(isPrivate);
+            setState("saved");
+            window.dispatchEvent(new Event("melolist:requests"));
+            router.refresh();
+            setTimeout(() => setState("idle"), 1800);
+        } catch {
+            setState("error");
+        }
+    }
 
     return (
         <SectionCard title="Privacy">
             <ToggleRow
                 label="Private profile"
-                description="When on, visitors only see a private profile message. Your library, reviews, activity, and pinned albums are hidden."
+                description={
+                    saved && !isPrivate
+                        ? "Making your profile public will accept all pending requests and make your library, activity and reviews visible to other members."
+                        : "Private profiles stay out of search. Share your profile link to receive requests. Existing followers keep access until you remove them."
+                }
                 checked={isPrivate}
-                onChange={setIsPrivate}
+                onChange={(v) => {
+                    if (state !== "saving") setIsPrivate(v);
+                }}
             />
             <div className="mt-6 flex items-center justify-end gap-4">
                 {state === "error" && (
@@ -1274,11 +1274,7 @@ function PrivacyCard({ me }: { me: MeResponse }) {
                         Couldn&apos;t save. Try again.
                     </span>
                 )}
-                <SaveButton
-                    state={isPending ? "saving" : state}
-                    dirty={dirty}
-                    onClick={save}
-                />
+                <SaveButton state={state} dirty={dirty} onClick={save} />
             </div>
         </SectionCard>
     );
