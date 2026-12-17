@@ -39,10 +39,22 @@ function Join() {
 export default function Welcome() {
     return (
         <div className={css.page} id="top">
+            <script
+                type="application/ld+json"
+                dangerouslySetInnerHTML={{
+                    __html: JSON.stringify({
+                        "@context": "https://schema.org",
+                        "@type": "WebSite",
+                        name: "MeloList",
+                        url: "https://melolist.com/",
+                        description: metadata.description,
+                    }),
+                }}
+            />
             <header className={css.top}>
                 <BrandLogo width={143} />
                 <nav aria-label="Main">
-                    <a href="#how-it-works">How it works</a>
+                    <Link href="/discover">Discover</Link>
                     <Link href="/login">Sign in</Link>
                     <Link href="/signup" className={css.join}>
                         Join for free
@@ -64,6 +76,13 @@ export default function Welcome() {
                         <Join />
                     </div>
                 </RecordShelf>
+                <nav aria-label="Explore MeloList" className={css.explore}>
+                    <Link href="/discover">Browse music →</Link>
+                    <Link href="/charts">Top albums →</Link>
+                    <Link href="/new-releases">New releases →</Link>
+                    <Link href="/community">Reviews & lists →</Link>
+                    <Link href="/guides">Listening guides →</Link>
+                </nav>
                 <section className={css.end}>
                     <h2>
                         What did you <em>play today?</em>

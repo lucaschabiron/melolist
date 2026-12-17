@@ -243,6 +243,7 @@ async function fallback<T>(source: Promise<T[]>): Promise<T[]> {
 
 export async function searchCatalog(
     query: string,
+    allowRemote = true,
 ): Promise<CatalogSearchResponse> {
     const trimmedQuery = query.trim();
     const normalizedQuery = normalizeSearchQuery(trimmedQuery)
@@ -269,7 +270,10 @@ export async function searchCatalog(
     );
     // A native hit must not wait on a remote provider or its cache.
     const remote =
-        !localOnly() && !localArtists.length && !localReleaseGroups.length;
+        allowRemote &&
+        !localOnly() &&
+        !localArtists.length &&
+        !localReleaseGroups.length;
     const [remoteArtists, remoteReleaseGroups] = await Promise.all([
         remote
             ? fallback(getCachedRemoteArtists(trimmedQuery, normalizedQuery))

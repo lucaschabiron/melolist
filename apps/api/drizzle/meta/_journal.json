@@ -169,6 +169,13 @@
             "when": 1797547187162,
             "tag": "0023_reconcile_drafts",
             "breakpoints": true
+        },
+        {
+            "idx": 24,
+            "version": "7",
+            "when": 1797548828282,
+            "tag": "0024_publish_lists",
+            "breakpoints": true
         }
     ]
 }

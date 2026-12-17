@@ -366,6 +366,7 @@ export const musicList = pgTable(
             .notNull()
             .references(() => user.id, { onDelete: "cascade" }),
         name: text("name").notNull(),
+        published: boolean("published").notNull().default(false),
         createdAt: timestamp("created_at", { withTimezone: true })
             .notNull()
             .defaultNow(),

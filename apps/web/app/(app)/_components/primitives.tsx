@@ -408,6 +408,7 @@ export function GenericCover({
 }
 
 export function CoverArt({
+    loading,
     src,
     title,
     seed,
@@ -416,6 +417,7 @@ export function CoverArt({
     className = "",
 }: {
     src: string | null | undefined;
+    loading?: "eager" | "lazy";
     title: string;
     seed: string;
     size?: number;
@@ -453,6 +455,7 @@ export function CoverArt({
         // eslint-disable-next-line @next/next/no-img-element
         <img
             src={displayed}
+            loading={loading}
             alt={`${title} cover`}
             width={size}
             height={size}

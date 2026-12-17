@@ -17,6 +17,7 @@ const RequestList = dynamic(() =>
 
 const NAV_LINKS = [
     { label: "Home", href: "/" },
+    { label: "Discover", href: "/discover" },
     { label: "Library", href: "/library" },
     { label: "Rankings", href: "/rankings" },
 ];

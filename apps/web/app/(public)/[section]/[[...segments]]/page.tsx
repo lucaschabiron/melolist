@@ -1,0 +1,577 @@
+import Link from "next/link";
+import { notFound, redirect } from "next/navigation";
+import type { Metadata } from "next";
+import { CoverArt } from "../../../(app)/_components/primitives";
+import {
+    absolute,
+    albumURL,
+    memberURL,
+    reviewURL,
+    readPage,
+    describe,
+    url,
+    guides,
+    genreURL,
+    decades,
+    type Album,
+    type Artist,
+    type Review,
+    type List,
+    type Data,
+} from "../../../../lib/public-music";
+import { Member } from "../../member";
+import { graph } from "../../structure";
+import css from "../../public.module.css";
+
+export const dynamic = "force-dynamic";
+type Props = {
+    params: Promise<{ section: string; segments?: string[] }>;
+    searchParams: Promise<{ q?: string }>;
+};
+async function load(props: Props) {
+    const { section, segments = [] } = await props.params;
+    const raw = segments[0] ?? "";
+    let key = raw;
+    if (
+        ["listener", "album", "artist", "track", "review", "list"].includes(
+            section,
+        )
+    ) {
+        if (segments.length !== 1) notFound();
+        key = (raw.split("~").pop() ?? "").toLowerCase();
+        if (section === "listener" && !/^[a-z0-9._]{2,30}$/.test(key))
+            notFound();
+        if (
+            section !== "listener" &&
+            !/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(key)
+        )
+            notFound();
+    } else if (section === "charts") {
+        if (
+            segments.length &&
+            (segments.length !== 2 ||
+                !["genre", "year", "decade"].includes(raw))
+        )
+            notFound();
+        key = segments.join("/");
+        // Catch-all params can retain path escapes in the server render.
+        if (raw === "genre" && /%[0-9a-f]{2}/i.test(key)) {
+            try {
+                key = decodeURIComponent(key);
+            } catch {
+                notFound();
+            }
+        }
+        if (key.length > 150) notFound();
+    } else if (section === "guides") {
+        if (segments.length > 1) notFound();
+    } else {
+        if (segments.length) notFound();
+        const q = (await props.searchParams).q;
+        if (
+            section === "discover" &&
+            typeof q === "string" &&
+            q.trim().length >= 2
+        )
+            key = q.trim().slice(0, 100);
+    }
+    const data = await readPage(section, key);
+    if (!data) notFound();
+    return { section, key, data, raw, ...describe(section, key, data) };
+}
+export async function generateMetadata(props: Props): Promise<Metadata> {
+    const { title, description, path, picture, indexable } = await load(props);
+    return {
+        title: title + " · MeloList",
+        description,
+        alternates: { canonical: absolute(path) },
+        robots: { index: indexable, follow: true },
+        openGraph: {
+            title,
+            description,
+            url: absolute(path),
+            siteName: "MeloList",
+            images: picture ? [picture] : ["/opengraph-image.png"],
+        },
+        twitter: {
+            card: "summary_large_image",
+            title,
+            description,
+            images: picture ? [picture] : ["/opengraph-image.png"],
+        },
+    };
+}
+
+const year = (a: Album) => a.date?.slice(0, 4);
+const thumb = (s?: string | null) =>
+    s?.replace(
+        /(coverartarchive\.org\/release-group\/[a-f0-9-]+\/front)$/i,
+        "$1-500",
+    );
+function Art({ item }: { item: Album }) {
+    return (
+        <CoverArt
+            loading="lazy"
+            src={thumb(item.image)}
+            title={item.title}
+            seed={item.id}
+            radius={2}
+            className={css.art}
+        />
+    );
+}
+function Albums({
+    title,
+    items = [],
+    ranked = false,
+}: {
+    title: string;
+    items?: Album[];
+    ranked?: boolean;
+}) {
+    if (!items.length) return null;
+    return (
+        <section>
+            <h2>{title}</h2>
+            <ol className={ranked ? css.chart : css.grid}>
+                {items.map((a, i) => (
+                    <li key={a.id}>
+                        <Link href={albumURL(a)} prefetch={false}>
+                            {ranked && (
+                                <em className="editorial">
+                                    {String(i + 1).padStart(2, "0")}
+                                </em>
+                            )}
+                            <Art item={a} />
+                            <div>
+                                <strong>{a.title}</strong>
+                                <small>
+                                    {[a.artist, year(a)]
+                                        .filter(Boolean)
+                                        .join(" · ")}
+                                </small>
+                            </div>
+                            {ranked && (
+                                <div>
+                                    <b>{Number(a.rating).toFixed(1)}</b>
+                                    <small>
+                                        {a.votes}{" "}
+                                        {a.votes === 1 ? "rating" : "ratings"}
+                                    </small>
+                                </div>
+                            )}
+                        </Link>
+                    </li>
+                ))}
+            </ol>
+        </section>
+    );
+}
+function Artists({ items = [] }: { items?: Artist[] }) {
+    if (!items.length) return null;
+    return (
+        <section>
+            <h2>Artists</h2>
+            <div className={css.artists}>
+                {items.map((a) => (
+                    <Link
+                        key={a.id}
+                        href={url("artist", a.id, a.name)}
+                        prefetch={false}
+                    >
+                        <CoverArt
+                            src={a.image}
+                            seed={a.id}
+                            title={a.name}
+                            className={css.art}
+                            radius={500}
+                        />
+                        <div>
+                            <strong>{a.name}</strong>
+                            <small>{a.detail || a.country}</small>
+                        </div>
+                    </Link>
+                ))}
+            </div>
+        </section>
+    );
+}
+function Reviews({ items = [] }: { items?: Review[] }) {
+    if (!items.length) return null;
+    return (
+        <section>
+            <h2>Listener reviews</h2>
+            <div className={css.reviews}>
+                {items.map((r) => (
+                    <article key={r.reviewId}>
+                        <Link href={albumURL(r)} className={css.credit}>
+                            <Art item={r} />
+                            <div>
+                                <strong>{r.title}</strong>
+                                <small>{r.artist}</small>
+                            </div>
+                            <b>{r.rating}/10</b>
+                        </Link>
+                        <Link href={reviewURL(r)} className={css.quote}>
+                            {r.body}
+                        </Link>
+                        <small>
+                            <Link href={memberURL(r.handle)}>@{r.handle}</Link>{" "}
+                            · {r.posted} ·{" "}
+                            <Link href={reviewURL(r)}>Read review →</Link>
+                        </small>
+                    </article>
+                ))}
+            </div>
+        </section>
+    );
+}
+function Lists({ items = [] }: { items?: List[] }) {
+    if (!items.length) return null;
+    return (
+        <section>
+            <h2>Community lists</h2>
+            {items.map((l) => (
+                <Link
+                    key={l.id}
+                    className={css.line}
+                    href={url("list", l.id, l.name)}
+                >
+                    <strong>{l.name}</strong>
+                    <small>
+                        @{l.handle} · {l.count} releases →
+                    </small>
+                </Link>
+            ))}
+        </section>
+    );
+}
+function Filters({ data, keyName }: { data: Data; keyName: string }) {
+    const years = data.years ?? [];
+    return (
+        <form className={css.filters} action="/charts" method="get">
+            <Link href="/charts">All time</Link>
+            {(
+                [
+                    [
+                        "Year",
+                        years.map((y) => [String(y), "/charts/year/" + y]),
+                    ],
+                    [
+                        "Decade",
+                        decades(years).map((y) => [
+                            y + "s",
+                            "/charts/decade/" + y,
+                        ]),
+                    ],
+                    ["Genre", (data.genres ?? []).map((g) => [g, genreURL(g)])],
+                ] as const
+            ).map(
+                ([label, links]) =>
+                    links.length > 0 && (
+                        <details key={label}>
+                            <summary>{label}</summary>
+                            <div>
+                                {links.map(([name, href]) => (
+                                    <Link
+                                        aria-current={
+                                            href === keyName
+                                                ? "page"
+                                                : undefined
+                                        }
+                                        prefetch={false}
+                                        key={href}
+                                        href={href!}
+                                    >
+                                        {name}
+                                    </Link>
+                                ))}
+                            </div>
+                        </details>
+                    ),
+            )}
+        </form>
+    );
+}
+function duration(ms: number | null) {
+    if (!ms) return "";
+    const s = Math.round(ms / 1000);
+    return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0");
+}
+export default async function Page(props: Props) {
+    const { section, key, raw, data, title, description, path } =
+        await load(props);
+    const {
+        album,
+        artist,
+        profile,
+        track,
+        albums = [],
+        reviews,
+        lists,
+        tracks,
+        review,
+        list,
+    } = data;
+    if (
+        ["artist", "track", "album", "review", "list"].includes(section) &&
+        path !== "/" + section + "/" + raw &&
+        (raw.includes("~") || list || review)
+    )
+        redirect(path);
+    const guide =
+        section === "guides" ? guides.find((g) => g.slug === key) : undefined;
+    const release = album ?? review ?? (track ? albums[0] : undefined);
+    const target = album
+        ? "/release-groups/" + album.id
+        : artist
+          ? "/artists/" + artist.id
+          : profile
+            ? "/profile/" + profile.handle
+            : track
+              ? "/tracks/" + track.id
+              : undefined;
+    const heading = album?.title ?? track?.title ?? list?.name ?? title;
+    const words = heading.split(" ");
+    const accent = words.pop();
+    const isChart = section === "charts";
+    return (
+        <main className={css.main}>
+            <script
+                type="application/ld+json"
+                dangerouslySetInnerHTML={{
+                    __html: graph(data, path, title, description),
+                }}
+            />
+            <div className={"index-band " + css.hero}>
+                <div className={css.heroText}>
+                    <span className={css.kicker}>
+                        {guide ? (
+                            <Link href="/guides">Listening guides</Link>
+                        ) : release ? (
+                            release.kind + " · " + (year(release) ?? "MeloList")
+                        ) : section === "listener" ? (
+                            "Listener"
+                        ) : (
+                            section.replace("-", " ")
+                        )}
+                    </span>
+                    <h1 className="index-title">
+                        {words.join(" ")}
+                        {words.length ? " " : ""}
+                        <em>{accent}</em>
+                    </h1>
+                    {release && (
+                        <p>
+                            <Link
+                                href={url(
+                                    "artist",
+                                    release.artistId,
+                                    release.artist,
+                                )}
+                            >
+                                {release.artist} →
+                            </Link>
+                        </p>
+                    )}
+                    {artist && (
+                        <p>
+                            {[
+                                artist.detail,
+                                artist.country,
+                                artist.year,
+                                ...(artist.genres ?? []),
+                            ]
+                                .filter(Boolean)
+                                .join(" · ")}
+                        </p>
+                    )}
+                    {profile && <p>{profile.bio}</p>}
+                    {list && (
+                        <p>
+                            By{" "}
+                            <Link href={memberURL(list.handle)}>
+                                @{list.handle}
+                            </Link>{" "}
+                            · {list.count} releases
+                        </p>
+                    )}
+                    {!artist && !release && !profile && !list && (
+                        <p>{guide?.intro ?? description}</p>
+                    )}
+                    {target && <Member target={target} />}
+                    {section === "discover" && (
+                        <form className={css.search} action="/discover">
+                            <input
+                                type="search"
+                                minLength={2}
+                                maxLength={100}
+                                name="q"
+                                defaultValue={key}
+                                aria-label="Search music and listeners"
+                                placeholder="Artist, album or @listener"
+                                required
+                            />
+                            <button className={css.cta}>Search</button>
+                        </form>
+                    )}
+                </div>
+                {release ? (
+                    <Art item={release} />
+                ) : artist?.image ? (
+                    <CoverArt
+                        src={artist.image}
+                        title={artist.name}
+                        seed={artist.id}
+                        className={css.art}
+                        radius={2}
+                    />
+                ) : null}
+            </div>
+            {artist?.photo && (
+                <small>
+                    Photo · {artist.photo.author} · {artist.photo.license} ·{" "}
+                    <a
+                        href={
+                            "https://commons.wikimedia.org/wiki/File:" +
+                            encodeURIComponent(artist.photo.file)
+                        }
+                    >
+                        Wikimedia Commons
+                    </a>
+                </small>
+            )}
+            {artist?.bio && (
+                <section className={css.prose}>
+                    <h2>About {artist.name}</h2>
+                    <p>{artist.bio}</p>
+                    {artist.article?.startsWith("https://") && (
+                        <a href={artist.article}>Wikipedia · CC BY-SA ↗</a>
+                    )}
+                </section>
+            )}
+            {isChart && <Filters data={data} keyName={path} />}
+            {isChart && !albums.length && (
+                <p>
+                    Charts appear as listeners rate albums on public profiles.
+                </p>
+            )}
+            {section === "discover" &&
+                key &&
+                !albums.length &&
+                !data.artists?.length &&
+                !data.people?.length && (
+                    <p>No results. Try a shorter name or check the spelling.</p>
+                )}
+            {section === "discover" && <Artists items={data.artists} />}
+            {track && <p>{duration(track.ms)}</p>}
+            {tracks && tracks.length > 0 && (
+                <section>
+                    <h2>Track list</h2>
+                    {tracks.map((t, i) => (
+                        <Link
+                            className={css.line}
+                            prefetch={false}
+                            key={i}
+                            href={url("track", t.id, t.title)}
+                        >
+                            <small>{String(i + 1).padStart(2, "0")}</small>
+                            <strong>{t.title}</strong>
+                            <small>{duration(t.ms)}</small>
+                        </Link>
+                    ))}
+                </section>
+            )}
+            {review && (
+                <article className={css.prose}>
+                    <div className={css.line}>
+                        <Link href={memberURL(review.handle)}>
+                            @{review.handle}
+                        </Link>
+                        <small>{review.posted}</small>
+                        <b>{review.rating}/10</b>
+                    </div>
+                    <p>{review.body}</p>
+                    <Link href={albumURL(review)}>
+                        Explore {review.title} →
+                    </Link>
+                </article>
+            )}
+            <Albums
+                items={albums}
+                ranked={isChart}
+                title={
+                    isChart
+                        ? "Community ranking"
+                        : artist
+                          ? "Main albums"
+                          : profile
+                            ? "Pinned albums"
+                            : track
+                              ? "Appears on"
+                              : album
+                                ? "Keep listening"
+                                : list
+                                  ? "On this list"
+                                  : key
+                                    ? "Releases"
+                                    : section === "new-releases"
+                                      ? "Latest albums"
+                                      : "Listener favourites"
+                }
+            />
+            {data.other?.length ? (
+                <details className={css.more} open={!albums.length}>
+                    <summary>Other releases ({data.other.length})</summary>
+                    <Albums
+                        title="More from the discography"
+                        items={data.other}
+                    />
+                </details>
+            ) : null}
+            <Albums title="New releases" items={data.recent} />
+            {data.people?.length ? (
+                <section>
+                    <h2>Listeners</h2>
+                    {data.people.map(({ handle }) => (
+                        <Link
+                            className={css.line}
+                            key={handle}
+                            href={memberURL(handle)}
+                        >
+                            @{handle} →
+                        </Link>
+                    ))}
+                </section>
+            ) : null}
+            <Lists items={lists} />
+            <Reviews items={reviews} />
+            {section === "community" && !reviews?.length && !lists?.length && (
+                <p>Public reviews and published lists will appear here.</p>
+            )}
+            {section === "guides" &&
+                (guide ? (
+                    <article className={css.prose}>
+                        {guide.sections.map(([head, body]) => (
+                            <section key={head}>
+                                <h2>{head}</h2>
+                                <p>{body}</p>
+                            </section>
+                        ))}
+                        <Link href="/discover">Find a record →</Link>
+                    </article>
+                ) : (
+                    guides.map((g) => (
+                        <section className={css.prose} key={g.slug}>
+                            <h2>
+                                <Link href={"/guides/" + g.slug}>
+                                    {g.title} →
+                                </Link>
+                            </h2>
+                            <p>{g.intro}</p>
+                        </section>
+                    ))
+                ))}
+        </main>
+    );
+}

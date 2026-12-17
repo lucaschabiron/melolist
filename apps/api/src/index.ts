@@ -1,3 +1,4 @@
+import { publicCatalog } from "./modules/catalog/public";
 import { importController } from "./modules/imports";
 import { Elysia } from "elysia";
 import { db, sql } from "@melolist/db";
@@ -30,6 +31,7 @@ const app = new Elysia()
             (await readAvatar(params.userId, params.file)) ?? status(404),
     )
     .use(authController)
+    .use(publicCatalog)
     .use(catalogController)
     .use(userController)
     .use(importController)

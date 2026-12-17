@@ -31,11 +31,18 @@ export default function LoginPage() {
         typeof window === "undefined"
             ? null
             : new URLSearchParams(window.location.search).get("connect");
+    const next =
+        typeof window === "undefined"
+            ? null
+            : new URLSearchParams(window.location.search).get("next");
     const destination = connect
         ? "/connect/mcp?" + new URLSearchParams(connect).toString()
-        : profile && /^[a-z0-9_.]{2,30}$/i.test(profile)
-          ? "/profile/" + profile
-          : "/";
+        : next &&
+            /^\/(?:artists|tracks|release-groups)\/[a-f0-9-]{36}$/i.test(next)
+          ? next
+          : profile && /^[a-z0-9_.]{2,30}$/i.test(profile)
+            ? "/profile/" + profile
+            : "/";
     const callbackURL =
         typeof window === "undefined"
             ? undefined

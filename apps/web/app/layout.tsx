@@ -35,6 +35,12 @@ export const metadata: Metadata = {
             },
         ],
     },
+    verification: {
+        google: process.env.GOOGLE_SITE_VERIFICATION,
+        other: process.env.BING_SITE_VERIFICATION
+            ? { "msvalidate.01": process.env.BING_SITE_VERIFICATION }
+            : {},
+    },
     title: "MeloList",
     description: "Your music, catalogued.",
 };

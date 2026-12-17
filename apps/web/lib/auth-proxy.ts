@@ -56,9 +56,45 @@ function welcome(request: NextRequest) {
 
 export async function proxy(request: NextRequest) {
     const { pathname } = request.nextUrl;
-    if (pathname === "/welcome") return NextResponse.next();
-    if (pathname === "/" && !request.headers.get("cookie"))
-        return welcome(request);
+    if (
+        /^\/(?:welcome|discover|charts|community|new-releases|guides|artist|album|track|listener|list|review|sitemaps)(?:\/|$)/.test(
+            pathname,
+        )
+    )
+        return NextResponse.next();
+    const publicAlias = pathname.match(
+        /^\/(artists|release-groups|tracks|profile)\/([^/]+)$/,
+    );
+    const hub =
+        pathname === "/rankings"
+            ? "/charts"
+            : pathname === "/reviews"
+              ? "/community"
+              : null;
+    function guest() {
+        if (pathname === "/") return welcome(request);
+        if (publicAlias || hub) {
+            const destination = request.nextUrl.clone();
+            const routes: Record<string, string> = {
+                artists: "artist",
+                "release-groups": "album",
+                tracks: "track",
+                profile: "listener",
+            };
+            destination.pathname = publicAlias
+                ? "/" + routes[publicAlias[1]!] + "/" + publicAlias[2]
+                : hub!;
+            const response = NextResponse.rewrite(destination);
+            response.headers.set("Cache-Control", "private, no-store");
+            return response;
+        }
+        return NextResponse.redirect(login);
+    }
+    if (
+        (pathname === "/" || publicAlias || hub) &&
+        !request.headers.get("cookie")
+    )
+        return guest();
 
     let sessionResponse: Response;
 
@@ -93,11 +129,7 @@ export async function proxy(request: NextRequest) {
     ) {
         login.searchParams.set("connect", request.nextUrl.search.slice(1));
     }
-    const response = session
-        ? NextResponse.next()
-        : pathname === "/"
-          ? welcome(request)
-          : NextResponse.redirect(login);
+    const response = session ? NextResponse.next() : guest();
 
     appendSetCookieHeaders(sessionResponse.headers, response.headers);
 

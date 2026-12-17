@@ -1,0 +1,364 @@
+.site {
+    max-width: 1184px;
+    margin: auto;
+    padding: 0 32px;
+    color: var(--color-ink);
+    line-height: 1.55;
+    overflow-wrap: anywhere;
+}
+.header,
+.footer,
+.member,
+.header nav,
+.hero,
+.search,
+.line,
+.credit,
+.chart a,
+.filters,
+.artists a {
+    display: flex;
+    align-items: center;
+    gap: 20px;
+}
+.header,
+.footer,
+.hero {
+    justify-content: space-between;
+}
+.header {
+    min-height: 80px;
+    font-size: 15px;
+    font-weight: 550;
+}
+.header nav {
+    gap: 26px;
+    color: var(--color-muted);
+}
+.header a,
+.line,
+.filters a,
+.filters summary {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+}
+.site a:hover,
+.filters summary:hover,
+.filters [aria-current],
+.site b,
+.prose a,
+.main small a {
+    color: var(--color-action);
+}
+.footer {
+    border-top: 1px solid var(--color-line);
+    margin-top: 64px;
+    padding: 24px 0 42px;
+    font-size: 14px;
+}
+.hero {
+    padding: 42px 0;
+    margin-bottom: 32px;
+    gap: 5%;
+}
+.heroText {
+    flex: 1;
+    min-width: 0;
+}
+.hero h1 {
+    font-size: clamp(44px, 5.6vw, 80px);
+    text-wrap: balance;
+}
+.hero p {
+    margin: 14px 0 0;
+    max-width: 58ch;
+    color: var(--color-muted);
+    font-size: 17px;
+}
+.hero p a {
+    font-weight: 550;
+    color: var(--color-action);
+}
+.heroText > .cta {
+    margin-top: 20px;
+}
+.kicker {
+    display: block;
+    color: var(--color-muted);
+    font-size: 12px;
+    font-weight: 620;
+    letter-spacing: 0.13em;
+    text-transform: uppercase;
+    margin-bottom: 12px;
+}
+.site .cta {
+    font-weight: 600;
+    cursor: pointer;
+    background: var(--color-action);
+    color: var(--color-on-action);
+    border-radius: var(--radius-control);
+    padding: 10px 18px;
+    font-size: 15px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 44px;
+}
+.site .cta:hover {
+    background: var(--color-action-hover);
+    color: var(--color-on-action);
+}
+.search {
+    margin-top: 24px;
+    max-width: 620px;
+    gap: 10px;
+}
+.search input {
+    background: var(--color-surface);
+    border: 1px solid var(--color-edge);
+    border-radius: var(--radius-control);
+    padding: 11px 16px;
+    flex: 1;
+    min-width: 0;
+}
+.main section,
+.more,
+.prose {
+    margin: 40px 0;
+}
+.main h2 {
+    font-size: clamp(24px, 3vw, 34px);
+    line-height: 1.14;
+    font-weight: 620;
+    letter-spacing: -0.04em;
+    margin-bottom: 20px;
+}
+.site strong {
+    font-weight: 600;
+    line-height: 1.32;
+    display: block;
+}
+.site small {
+    display: block;
+    color: var(--color-muted);
+    font-size: 14px;
+    line-height: 1.45;
+    margin-top: 3px;
+}
+.art {
+    display: block;
+    width: 100%;
+    aspect-ratio: 1;
+    object-fit: cover;
+    height: auto;
+}
+.hero > .art {
+    width: 24%;
+    max-width: 230px;
+    box-shadow: 0 8px 18px #0002;
+}
+.grid,
+.artists,
+.reviews {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 26px 18px;
+}
+.grid .art {
+    margin-bottom: 10px;
+}
+.artists {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+.artists a {
+    gap: 12px;
+}
+.artists .art,
+.credit .art,
+.chart .art {
+    width: 58px;
+}
+.reviews {
+    grid-template-columns: 1fr 1fr;
+    gap: 30px 48px;
+}
+.reviews article {
+    border-top: 1px solid var(--color-line);
+    padding: 18px 0 0;
+}
+.credit,
+.line,
+.chart a {
+    gap: 16px;
+}
+.credit b,
+.line > :last-child,
+.chart a > div:last-child {
+    margin-left: auto;
+    text-align: right;
+    flex-shrink: 0;
+}
+.quote {
+    font:
+        italic 400 26px/1.26 var(--display-serif),
+        Georgia,
+        serif;
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-line-clamp: 3;
+    -webkit-box-orient: vertical;
+    margin: 14px 0;
+}
+.prose {
+    max-width: 68ch;
+    font-size: 18px;
+}
+.prose p {
+    white-space: pre-line;
+    margin: 20px 0;
+}
+.chart,
+.line {
+    max-width: 850px;
+}
+.line,
+.chart a {
+    border-bottom: 1px solid var(--color-line);
+    padding: 12px 0;
+}
+.chart em {
+    font-size: 30px;
+    min-width: 2ch;
+}
+.chart b {
+    font-size: 22px;
+}
+.filters {
+    flex-wrap: wrap;
+    gap: 8px 26px;
+    font-weight: 550;
+    position: relative;
+}
+.filters summary,
+.more summary {
+    cursor: pointer;
+    color: var(--color-action);
+}
+.filters summary::after {
+    content: "＋";
+    margin-left: 8px;
+}
+.filters details[open] summary::after {
+    content: "−";
+}
+.filters details > div {
+    position: absolute;
+    inset: auto auto auto 0;
+    z-index: 2;
+    max-height: 42vh;
+    overflow: auto;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 20px;
+    width: min(100%, 560px);
+    padding: 8px 20px;
+    background: var(--color-surface);
+    border: 1px solid var(--color-edge);
+    border-radius: 6px;
+    box-shadow: 0 8px 18px #0002;
+}
+.more summary {
+    padding: 14px 0;
+    border-block: 1px solid var(--color-line);
+    font-weight: 550;
+}
+@media (max-width: 970px) {
+    .header {
+        flex-wrap: wrap;
+        gap: 0;
+        padding: 12px 0 4px;
+    }
+    .header nav {
+        order: 3;
+        flex: 0 0 100%;
+        gap: 20px;
+        white-space: nowrap;
+        overflow-x: auto;
+    }
+    .grid {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+    .artists {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+}
+@media (max-width: 690px) {
+    .site {
+        padding: 0 5%;
+        font-size: 15px;
+    }
+    .header nav {
+        gap: 17px;
+        font-size: 14px;
+    }
+    .header img {
+        width: 108px;
+    }
+    .member {
+        gap: 12px;
+    }
+    .site .cta {
+        padding: 10px 13px;
+        font-size: 14px;
+    }
+    .hero {
+        padding: 26px 0;
+        align-items: flex-start;
+        gap: 18px;
+        flex-direction: column-reverse;
+    }
+    .hero > .art {
+        width: 34%;
+        max-width: 156px;
+    }
+    .heroText {
+        width: 100%;
+    }
+    .hero h1 {
+        font-size: clamp(38px, 10.5vw, 58px);
+    }
+    .hero p {
+        font-size: 16px;
+    }
+    .grid,
+    .artists {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 20px 14px;
+    }
+    .artists a {
+        gap: 8px;
+        font-size: 14px;
+    }
+    .artists .art {
+        width: 42px;
+    }
+    .reviews {
+        grid-template-columns: minmax(0, 1fr);
+    }
+    .chart a,
+    .line,
+    .credit,
+    .filters {
+        gap: 12px;
+    }
+    .chart .art {
+        width: 46px;
+    }
+    .main section {
+        margin: 28px 0;
+    }
+    .site small {
+        font-size: 13px;
+    }
+}

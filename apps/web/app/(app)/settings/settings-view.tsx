@@ -560,7 +560,7 @@ function Privacy({ me }: { me: MeResponse }) {
                         <p id="privacy-note">
                             {privateMode
                                 ? "Only approved followers can see your library, activity and reviews. Your profile is hidden from search. Share your profile link to receive requests."
-                                : "Other members can find you in search and see your library, activity and reviews. Going private keeps your existing followers."}
+                                : "Your profile, pinned albums, reviews and published lists are visible on the web and may appear in search engines. Members can see your library and activity. Going private keeps existing followers."}
                         </p>
                     </div>
                     <button

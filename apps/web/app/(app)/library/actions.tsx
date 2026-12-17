@@ -32,7 +32,12 @@ export function copiesText(copies: Record<string, number> = {}) {
         )
         .join(" · ");
 }
-type List = { id: string; name: string; items: RecordInfo[] };
+type List = {
+    published: boolean;
+    id: string;
+    name: string;
+    items: RecordInfo[];
+};
 export function Lists({
     album,
     close,
@@ -60,7 +65,12 @@ export function Lists({
             });
         return () => c.abort();
     }, [retry]);
-    async function edit(id?: string, mbid?: string, include = false) {
+    async function edit(
+        id?: string,
+        mbid?: string,
+        include = false,
+        published?: boolean,
+    ) {
         if (busy) return;
         setBusy(true);
         setError("");
@@ -82,7 +92,11 @@ export function Lists({
                 await request(
                     "users/me/lists/" + id,
                     "PATCH",
-                    mbid ? { mbid, include } : { remove: true },
+                    published !== undefined
+                        ? { published }
+                        : mbid
+                          ? { mbid, include }
+                          : { remove: true },
                 );
             setRemove("");
             setLists(
@@ -92,7 +106,9 @@ export function Lists({
             setError(
                 e instanceof Error && e.message.includes("409")
                     ? "You already have a list with that name."
-                    : "Couldn’t update your lists. Try again.",
+                    : e instanceof Error && e.message.includes("403")
+                      ? "Only public profiles can publish lists."
+                      : "Couldn’t update your lists. Try again.",
             );
         } finally {
             setBusy(false);
@@ -101,7 +117,10 @@ export function Lists({
     return (
         <div className={css.lists}>
             <h2>{album ? "Add to a list" : "Your lists"}</h2>
-            <p>Private to you. Add releases from any album page.</p>
+            <p>
+                Lists start private. Published lists and future additions are
+                visible on the web when your profile is public.
+            </p>
             <form
                 onSubmit={(e) => {
                     e.preventDefault();
@@ -144,6 +163,7 @@ export function Lists({
                         onClick={() => edit(l.id, album, !selected)}
                     >
                         {l.name}
+                        {l.published ? " · Published" : ""}
                         <Icon name={selected ? "check" : "plus"} />
                     </button>
                 ) : (
@@ -152,6 +172,30 @@ export function Lists({
                             <h3>
                                 {l.name} · {l.items.length}
                             </h3>
+                            <button
+                                disabled={
+                                    busy || (!l.published && !l.items.length)
+                                }
+                                onClick={() => {
+                                    if (
+                                        l.published ||
+                                        window.confirm(
+                                            "Publish this list and its albums on the web? Anyone can read it while your profile is public.",
+                                        )
+                                    )
+                                        void edit(
+                                            l.id,
+                                            undefined,
+                                            false,
+                                            !l.published,
+                                        );
+                                }}
+                            >
+                                {l.published ? "Make private" : "Publish"}
+                            </button>
+                            {l.published && l.items.length > 0 && (
+                                <Link href={"/list/" + l.id}>View →</Link>
+                            )}
                             {remove !== l.id ? (
                                 <button onClick={() => setRemove(l.id)}>
                                     Delete list…

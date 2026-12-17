@@ -1,0 +1,86 @@
+import { test, expect } from "bun:test";
+import { db, sql } from "@melolist/db";
+import { publicPage, sitemap } from "./public";
+
+const url = process.env.TEST_DATABASE_URL;
+const isolated =
+    !!url &&
+    url === process.env.DATABASE_URL &&
+    ["localhost", "127.0.0.1", "[::1]"].includes(new URL(url).hostname);
+
+test.skipIf(!isolated)(
+    "Public pages and sitemaps respect publication, archiving, account verification and privacy",
+    async () => {
+        const id = crypto.randomUUID();
+        const handle = "seo" + id.slice(0, 8);
+        async function visible(kind: string, expected: boolean) {
+            const key = kind === "listener" ? handle : id;
+            const result = await publicPage(kind, key);
+            expect(Boolean(result)).toBe(expected);
+            const map = await sitemap(kind, 1);
+            expect(
+                map &&
+                    "items" in map &&
+                    map.items?.some((row) => row.id === key),
+            ).toBe(expected);
+            if (result)
+                expect(JSON.stringify(result)).not.toContain("@example.test");
+        }
+        try {
+            await db.execute(sql`INSERT INTO "user"(id,name,username,email,email_verified,created_at,updated_at)
+        VALUES(${id},'Secret',${handle},${id + "@example.test"},false,now(),now())`);
+            await db.execute(
+                sql`INSERT INTO user_profile("userId","isPrivate") VALUES(${id},false)`,
+            );
+            await db.execute(
+                sql`INSERT INTO artist(id,name) VALUES(${id},'Example')`,
+            );
+            await db.execute(
+                sql`INSERT INTO release_group(id,artist_id,title,primary_artist_credit) VALUES(${id},${id},'Record','Example')`,
+            );
+            await db.execute(
+                sql`INSERT INTO user_library_item(user_id,release_group_id) VALUES(${id},${id})`,
+            );
+            await db.execute(
+                sql`INSERT INTO user_review(id,user_id,release_group_id,body,rating) VALUES(${id},${id},${id},'An excellent record',85)`,
+            );
+            await db.execute(
+                sql`INSERT INTO music_list(id,user_id,name) VALUES(${id},${id},'My list')`,
+            );
+            await db.execute(
+                sql`INSERT INTO music_list_item(list_id,release_group_id) VALUES(${id},${id})`,
+            );
+            await visible("listener", false);
+            await visible("review", false);
+            await db.execute(
+                sql`UPDATE "user" SET email_verified=true WHERE id=${id}`,
+            );
+            await visible("listener", true);
+            await visible("review", true);
+            await visible("list", false);
+            await db.execute(
+                sql`UPDATE music_list SET published=true WHERE id=${id}`,
+            );
+            await visible("list", true);
+            await db.execute(
+                sql`UPDATE user_library_item SET archived=true WHERE user_id=${id}`,
+            );
+            await visible("review", false);
+            await visible("listener", true);
+            await db.execute(
+                sql`UPDATE user_library_item SET archived=false WHERE user_id=${id}`,
+            );
+            await db.execute(
+                sql`UPDATE user_profile SET "isPrivate"=true WHERE "userId"=${id}`,
+            );
+            for (const kind of ["listener", "list", "review"])
+                await visible(kind, false);
+            expect(
+                JSON.stringify(await publicPage("community", "")),
+            ).not.toContain(handle);
+        } finally {
+            await db.execute(sql`DELETE FROM "user" WHERE id=${id}`);
+            await db.execute(sql`DELETE FROM artist WHERE id=${id}`);
+        }
+    },
+);
