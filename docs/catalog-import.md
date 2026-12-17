@@ -19,7 +19,7 @@ That means:
 
 | Question | Decision |
 |---|---|
-| Source | MusicBrainz full export (`mbdump.tar.bz2` + `mbdump-derived.tar.bz2`), published twice weekly. Core data is CC0. |
+| Source | MusicBrainz full export (`mbdump.tar.bz2` + `mbdump-derived.tar.bz2`, optionally `mbdump-cover-art-archive.tar.bz2`), published twice weekly. Core data is CC0. |
 | Updates | Re-import each new export and apply a diff. Keep the design compatible with adding hourly replication packets later. |
 | Scope | All artists and release groups. Releases, media and tracks for **official** releases only. |
 | Runtime fallback | None. If it's not in our DB, it doesn't exist until the next import. |
@@ -161,5 +161,13 @@ steps 2–3 assumes a full reload.
   Fallback: load `mb` in a throwaway DB and copy only our tables across.
 - **First import on prod:** run the importer from a beefier one-off machine
   against the prod DB, or let the Railway cron do it?
-- `release_group_meta` (first release date) lives in `mbdump-derived`. Confirm
-  that when we download the first export.
+
+## Verified against the 2026-12-16 export
+
+- `LATEST` → `20261216-002810`. Sizes: `mbdump.tar.bz2` 7 GB,
+  `mbdump-derived.tar.bz2` 513 MB, `mbdump-cover-art-archive.tar.bz2` 166 MB.
+  The 16 GB `mbdump-edit` archive isn't needed.
+- `release_group_meta` (first release date, rating) is in `mbdump-derived`.
+- **Bonus:** `mbdump-cover-art-archive` says which releases actually have a
+  front image. Use it to set `cover_art_url` only when art exists, instead of
+  building URLs that 404.
