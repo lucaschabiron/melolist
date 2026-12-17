@@ -249,7 +249,7 @@ function Lists({ items = [] }: { items?: List[] }) {
 function Filters({ data, keyName }: { data: Data; keyName: string }) {
     const years = data.years ?? [];
     return (
-        <form className={css.filters} action="/charts" method="get">
+        <nav className={css.filters} aria-label="Album chart filters">
             <Link href="/charts">All time</Link>
             {(
                 [
@@ -269,7 +269,7 @@ function Filters({ data, keyName }: { data: Data; keyName: string }) {
             ).map(
                 ([label, links]) =>
                     links.length > 0 && (
-                        <details key={label}>
+                        <details key={label} name="chart-filter">
                             <summary>{label}</summary>
                             <div>
                                 {links.map(([name, href]) => (
@@ -290,7 +290,7 @@ function Filters({ data, keyName }: { data: Data; keyName: string }) {
                         </details>
                     ),
             )}
-        </form>
+        </nav>
     );
 }
 function duration(ms: number | null) {

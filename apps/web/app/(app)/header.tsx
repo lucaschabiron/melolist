@@ -241,14 +241,14 @@ export function Header() {
     return (
         <header className="border-b-[0.5px] border-(--hairline)">
             <div className="max-w-[1184px] mx-auto px-4 sm:px-6 lg:px-8 pt-3 md:py-4">
-                <div className="flex items-center gap-4 md:gap-12">
+                <div className="flex items-center gap-4 lg:gap-12">
                     <Link href="/" aria-label="Home" className="shrink-0">
                         <BrandLogo width={130} className="w-28 md:w-[130px]" />
                     </Link>
-                    <nav className="hidden md:flex md:gap-6 md:flex-1">
+                    <nav className="hidden md:flex md:gap-4 lg:gap-6 md:flex-1">
                         {renderLinks("desktop")}
                     </nav>
-                    <div className="flex shrink-0 items-center gap-3 md:gap-6 ml-auto md:ml-0">
+                    <div className="flex shrink-0 items-center gap-3 lg:gap-6 ml-auto md:ml-0">
                         <SearchOverlay handle={session?.user.username} />
                         {isPending ? (
                             <span className="size-9" aria-hidden="true" />
