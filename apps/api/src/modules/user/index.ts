@@ -1,3 +1,4 @@
+import { removal, setHidden } from "./removal";
 import { resolveAlbum } from "../catalog/hybrid";
 import { Elysia, t } from "elysia";
 import {
@@ -172,7 +173,12 @@ async function visibleActivityRows(
             eq(userActivity.releaseGroupId, releaseGroup.id),
         )
         .innerJoin(artist, eq(releaseGroup.artistId, artist.id))
-        .where(eq(userActivity.userId, userId))
+        .where(
+            and(
+                eq(userActivity.userId, userId),
+                eq(userActivity.hiddenOnProfile, false),
+            ),
+        )
         .orderBy(desc(userActivity.createdAt))
         .limit(Math.max(limit + offset, limit) * 3)
         .offset(0);
@@ -452,6 +458,8 @@ export const userController = new Elysia({
                 location: profile?.location ?? null,
                 isPrivate: profile?.isPrivate ?? false,
                 pinnedReleaseGroupIds: profile?.pinnedReleaseGroupIds ?? [],
+                pins: await hydratePins(profile?.pinnedReleaseGroupIds ?? []),
+                requests: await requestCount(user.id),
             };
         },
         { auth: true },
@@ -1475,30 +1483,64 @@ export const userController = new Elysia({
         },
     )
 
-    .delete(
+    .patch(
         "/me/activity/:id",
-        async ({ params: { id }, user, status }) => {
-            if (!UUID_RE.test(id)) return status(400, { error: "invalid id" });
-
-            const [deleted] = await db
-                .delete(userActivity)
-                .where(
-                    and(
-                        eq(userActivity.id, id),
-                        eq(userActivity.userId, user.id),
-                    ),
-                )
-                .returning({ id: userActivity.id });
-
-            if (!deleted) return status(404, { error: "activity not found" });
+        async ({ params, user, body, status }) => {
+            if (
+                !UUID_RE.test(params.id) ||
+                !(await setHidden(user.id, params.id, body.hidden))
+            )
+                return status(404, { error: "Activity unavailable" });
             return { ok: true };
+        },
+        { auth: true, body: t.Object({ hidden: t.Boolean() }) },
+    )
+    .get(
+        "/me/:kind/:id/removal",
+        async ({ user, params, status }) => {
+            if (!UUID_RE.test(params.id))
+                return status(400, { error: "invalid id" });
+            return (
+                (await removal(user.id, params.kind, params.id)) ??
+                status(404, { error: "Unavailable" })
+            );
         },
         {
             auth: true,
-            params: t.Object({ id: t.String() }),
+            params: t.Object({
+                kind: t.Union([t.Literal("reviews"), t.Literal("activity")]),
+                id: t.String(),
+            }),
         },
     )
-
+    .delete(
+        "/me/:kind/:id",
+        async ({ user, params, query, status }) => {
+            if (!UUID_RE.test(params.id))
+                return status(400, { error: "invalid id" });
+            const result = await removal(
+                user.id,
+                params.kind,
+                params.id,
+                query.confirm,
+            );
+            if (result === "changed")
+                return status(409, {
+                    error: "Check the latest interaction counts.",
+                });
+            return result ?? status(404, { error: "Unavailable" });
+        },
+        {
+            auth: true,
+            params: t.Object({
+                kind: t.Union([t.Literal("reviews"), t.Literal("activity")]),
+                id: t.String(),
+            }),
+            query: t.Object({
+                confirm: t.String({ minLength: 64, maxLength: 64 }),
+            }),
+        },
+    )
     .put(
         "/me/library/release-groups/:mbid",
         async ({ params: { mbid }, body, user, status }) => {
@@ -1738,87 +1780,6 @@ export const userController = new Elysia({
         },
     )
 
-    .delete(
-        "/me/reviews/:id",
-        async ({ params: { id }, user, status }) => {
-            if (!UUID_RE.test(id)) return status(400, { error: "invalid id" });
-
-            const [existing] = await db
-                .select()
-                .from(userReview)
-                .where(
-                    and(eq(userReview.id, id), eq(userReview.userId, user.id)),
-                )
-                .limit(1);
-
-            if (!existing) return status(404, { error: "review not found" });
-
-            await db.transaction(async (tx) => {
-                await tx
-                    .delete(userActivity)
-                    .where(eq(userActivity.reviewId, id));
-                await tx.delete(userReview).where(eq(userReview.id, id));
-
-                if (!existing.isMain) return;
-
-                const [latest] = await tx
-                    .select()
-                    .from(userReview)
-                    .where(
-                        and(
-                            eq(userReview.userId, user.id),
-                            eq(
-                                userReview.releaseGroupId,
-                                existing.releaseGroupId,
-                            ),
-                        ),
-                    )
-                    .orderBy(desc(userReview.createdAt))
-                    .limit(1);
-
-                if (!latest) {
-                    await tx
-                        .update(userLibraryItem)
-                        .set({ rating: null, updatedAt: new Date() })
-                        .where(
-                            and(
-                                eq(userLibraryItem.userId, user.id),
-                                eq(
-                                    userLibraryItem.releaseGroupId,
-                                    existing.releaseGroupId,
-                                ),
-                            ),
-                        );
-                    return;
-                }
-
-                await tx
-                    .update(userReview)
-                    .set({ isMain: true, updatedAt: new Date() })
-                    .where(eq(userReview.id, latest.id));
-
-                await tx
-                    .update(userLibraryItem)
-                    .set({ rating: latest.rating, updatedAt: new Date() })
-                    .where(
-                        and(
-                            eq(userLibraryItem.userId, user.id),
-                            eq(
-                                userLibraryItem.releaseGroupId,
-                                existing.releaseGroupId,
-                            ),
-                        ),
-                    );
-            });
-
-            return { ok: true };
-        },
-        {
-            auth: true,
-            params: t.Object({ id: t.String() }),
-        },
-    )
-
     .patch(
         "/me/reviews/:id",
         async ({ params: { id }, body, user, status }) => {
@@ -1923,6 +1884,11 @@ export const userController = new Elysia({
         "/me",
         async ({ body, user, status }) => {
             if (body.pinnedReleaseGroupIds) {
+                if (
+                    new Set(body.pinnedReleaseGroupIds).size !==
+                    body.pinnedReleaseGroupIds.length
+                )
+                    return status(400, { error: "Duplicate pins" });
                 if (body.pinnedReleaseGroupIds.length > MAX_PINNED_ALBUMS) {
                     return status(400, {
                         error: `at most ${MAX_PINNED_ALBUMS} pinned albums`,

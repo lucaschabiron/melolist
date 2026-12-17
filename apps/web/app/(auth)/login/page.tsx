@@ -163,12 +163,12 @@ export default function LoginPage() {
                     />
 
                     <div className="flex justify-end -mt-2 mb-6">
-                        <a
-                            href="#"
-                            className="text-caption text-steel hover:text-paper transition-colors duration-[120ms]"
+                        <Link
+                            href="/forgot-password"
+                            className="text-caption text-[#cfced4] hover:text-white"
                         >
                             Forgot password?
-                        </a>
+                        </Link>
                     </div>
 
                     {errors.form && (

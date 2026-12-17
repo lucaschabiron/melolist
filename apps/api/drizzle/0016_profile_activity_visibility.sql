@@ -1,0 +1,1 @@
+ALTER TABLE "user_activity" ADD COLUMN "hidden_on_profile" boolean DEFAULT false NOT NULL;

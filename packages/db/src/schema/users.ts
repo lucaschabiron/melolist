@@ -182,6 +182,7 @@ export const userActivity = pgTable(
         releaseGroupId: uuid("release_group_id")
             .notNull()
             .references(() => releaseGroup.id, { onDelete: "cascade" }),
+        hiddenOnProfile: boolean("hidden_on_profile").notNull().default(false),
         reviewId: uuid("review_id").references(() => userReview.id, {
             onDelete: "set null",
         }),

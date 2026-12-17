@@ -1,4 +1,5 @@
 "use client";
+import { RemovalDialog } from "../../_components/removal-dialog";
 
 import { useRouter } from "next/navigation";
 import Link from "next/link";
@@ -618,18 +619,6 @@ async function updateReview(
     return (await response.json()) as ProfileReviewItem;
 }
 
-async function deleteReview(id: string) {
-    const response = await fetch(
-        new URL(`users/me/reviews/${id}`, apiBaseUrl),
-        {
-            method: "DELETE",
-            credentials: "include",
-        },
-    );
-    if (!response.ok)
-        throw new Error(`review delete failed (${response.status})`);
-}
-
 export function ReviewsTab({
     initialItems,
     standalone = false,
@@ -711,25 +700,24 @@ export function ReviewsTab({
             .finally(() => setSavingId(null));
     }
 
-    function removeReview(review: ProfileReviewItem) {
-        if (savingId || !window.confirm("Delete this review?")) return;
-        setError(null);
-        setSavingId(review.id);
-        void deleteReview(review.id)
-            .then(() => {
-                setItems((current) =>
-                    current.filter((item) => item.id !== review.id),
-                );
-                router.refresh();
-            })
-            .catch(() =>
-                setError("Couldn’t delete your review. Please try again."),
-            )
-            .finally(() => setSavingId(null));
-    }
-
+    const [deleting, setDeleting] = useState<ProfileReviewItem | null>(null);
     return (
         <div className="mt-10 flex flex-col gap-8">
+            {deleting && (
+                <RemovalDialog
+                    kind="reviews"
+                    id={deleting.id}
+                    title={deleting.releaseGroup.title}
+                    close={() => setDeleting(null)}
+                    done={() => {
+                        setItems((current) =>
+                            current.filter((item) => item.id !== deleting.id),
+                        );
+                        setDeleting(null);
+                        setError(null);
+                    }}
+                />
+            )}
             <header className="flex flex-col gap-4 md:flex-row md:items-baseline md:justify-between md:gap-6">
                 <div className="flex items-baseline gap-4">
                     <Heading
@@ -863,7 +851,8 @@ export function ReviewsTab({
                                             </button>
                                             <button
                                                 onClick={() =>
-                                                    removeReview(review)
+                                                    !savingId &&
+                                                    setDeleting(review)
                                                 }
                                                 className="bg-transparent border-0 p-0 text-steel cursor-pointer hover:text-paper"
                                             >

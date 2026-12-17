@@ -15,7 +15,7 @@ export function Favorites({ profile }: { profile: ProfileData }) {
             <div className={css.heading}>
                 <h2>Pinned albums</h2>
                 {profile.isOwnProfile && (
-                    <Link href="/settings">
+                    <Link href="/settings?tab=profile#pins">
                         <Icon name="pin" size={14} />
                         {pins.length ? "Manage pins" : "Choose albums"}
                     </Link>
@@ -50,7 +50,10 @@ export function Favorites({ profile }: { profile: ProfileData }) {
                     ))}
                 </div>
             ) : (
-                <Link href="/settings" className={css.invitation}>
+                <Link
+                    href="/settings?tab=profile#pins"
+                    className={css.invitation}
+                >
                     <Icon name="plus" /> Pick up to four albums to introduce
                     yourself.
                 </Link>

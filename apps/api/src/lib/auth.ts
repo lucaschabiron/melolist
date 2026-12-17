@@ -49,6 +49,8 @@ async function sendEmail(
                     To: [{ Email: to }],
                     Subject: subject,
                     HTMLPart: html,
+                    TrackClicks: "disabled",
+                    TrackOpens: "disabled",
                 },
             ],
         }),
@@ -145,6 +147,30 @@ export const auth = betterAuth({
     emailAndPassword: {
         enabled: true,
         requireEmailVerification: true,
+        resetPasswordTokenExpiresIn: 30 * 60,
+        revokeSessionsOnPasswordReset: true,
+        sendResetPassword: async ({ user, token }) => {
+            // Keep the secret out of HTTP request URLs and referrer headers.
+            const link = new URL(
+                "/reset-password",
+                process.env.APP_URL ?? "http://localhost:3001",
+            );
+            link.hash = new URLSearchParams({ token }).toString();
+            // The request response must not disclose whether an address exists.
+            void sendEmail(
+                user.email,
+                "Reset your MeloList password",
+                `<div style="font:16px/1.5 system-ui,sans-serif;max-width:480px;margin:auto;padding:28px">
+                 <h2>MeloList</h2><p>Choose a new password for your account. This link is valid for 30 minutes and can only be used once.</p>
+                 <a style="display:inline-block;background:#131313;color:white;border-radius:24px;padding:12px 22px" href="${link.href}">Reset password</a>
+                 <p>After you reset your password, you’ll be signed out on all devices.</p>
+                 <p>If you didn’t request a reset, you can ignore this email.</p></div>`,
+            ).catch(() =>
+                console.error(
+                    "[mail] Password reset email could not be delivered",
+                ),
+            );
+        },
     },
     emailVerification: {
         sendOnSignUp: true,

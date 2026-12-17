@@ -1,3 +1,4 @@
+import { removal, setHidden } from "./removal";
 import { test, expect } from "bun:test";
 import { feed, parseCursor } from "./home";
 import { comments, postComment, setLike, deleteComment } from "./interactions";
@@ -9,6 +10,8 @@ import {
     userActivity,
     releaseGroup,
     artist,
+    userLibraryItem,
+    userReview,
     activityLike,
     activityComment,
     eq,
@@ -30,36 +33,30 @@ async function fixture() {
     const artistId = crypto.randomUUID(),
         group = crypto.randomUUID(),
         id = crypto.randomUUID();
-    await db
-        .insert(user)
-        .values(
-            users.map((id) => ({
-                id,
-                username: id,
-                email: id + "@example.test",
-                name: "Test listener",
-                emailVerified: true,
-            })),
-        );
-    await db.insert(artist).values({ id: artistId, name: seed });
-    await db
-        .insert(releaseGroup)
-        .values({
-            id: group,
-            musicbrainzId: crypto.randomUUID(),
-            artistId,
-            primaryArtistCredit: seed,
-            title: seed,
-        });
-    await db
-        .insert(userActivity)
-        .values({
+    await db.insert(user).values(
+        users.map((id) => ({
             id,
-            userId: owner,
-            releaseGroupId: group,
-            type: "rated",
-            rating: 80,
-        });
+            username: id,
+            email: id + "@example.test",
+            name: "Test listener",
+            emailVerified: true,
+        })),
+    );
+    await db.insert(artist).values({ id: artistId, name: seed });
+    await db.insert(releaseGroup).values({
+        id: group,
+        musicbrainzId: crypto.randomUUID(),
+        artistId,
+        primaryArtistCredit: seed,
+        title: seed,
+    });
+    await db.insert(userActivity).values({
+        id,
+        userId: owner,
+        releaseGroupId: group,
+        type: "rated",
+        rating: 80,
+    });
     async function cleanup() {
         await db.delete(user).where(inArray(user.id, users));
         await db.delete(releaseGroup).where(eq(releaseGroup.id, group));
@@ -74,13 +71,11 @@ test.skipIf(!isolated)(
         const { id, owner, viewer, cleanup } = await fixture();
         try {
             await updateProfile(owner, { isPrivate: true });
-            await db
-                .insert(userFollow)
-                .values({
-                    followerId: viewer,
-                    followingId: owner,
-                    pending: true,
-                });
+            await db.insert(userFollow).values({
+                followerId: viewer,
+                followingId: owner,
+                pending: true,
+            });
             const message = crypto.randomUUID();
             expect(await setLike(id, viewer, true)).toBeNull();
             expect(await comments(id, viewer)).toBeNull();
@@ -148,14 +143,12 @@ test.skipIf(!isolated)(
             await updateProfile(viewer, { isPrivate: true });
             expect((await comments(id, other))?.comments).toBe(0);
             expect((await comments(id, owner))?.comments).toBe(1);
-            await db
-                .insert(userActivity)
-                .values({
-                    userId: owner,
-                    releaseGroupId: group,
-                    type: "rated",
-                    rating: 90,
-                });
+            await db.insert(userActivity).values({
+                userId: owner,
+                releaseGroupId: group,
+                type: "rated",
+                rating: 90,
+            });
             expect(
                 (await feed(other, "community")).items.some(
                     (row) => row.id === id,
@@ -206,16 +199,14 @@ test.skipIf(!isolated)(
         const { id, owner, viewer, cleanup } = await fixture();
         try {
             const createdAt = new Date();
-            await db
-                .insert(activityComment)
-                .values(
-                    Array.from({ length: 18 }, (_, i) => ({
-                        activityId: id,
-                        userId: viewer,
-                        createdAt,
-                        body: "reply " + i,
-                    })),
-                );
+            await db.insert(activityComment).values(
+                Array.from({ length: 18 }, (_, i) => ({
+                    activityId: id,
+                    userId: viewer,
+                    createdAt,
+                    body: "reply " + i,
+                })),
+            );
             const page = (await comments(id, owner))!;
             expect(page.comments).toBe(18);
             expect(page.items).toHaveLength(15);
@@ -227,6 +218,107 @@ test.skipIf(!isolated)(
             const ids = [...older.items, ...page.items].map((r) => r.id);
             expect(new Set(ids).size).toBe(18);
             expect(ids).toEqual([...ids].sort());
+        } finally {
+            await cleanup();
+        }
+    },
+);
+
+test.skipIf(!isolated)(
+    "hiding is reversible, and a new comment invalidates a removal preview",
+    async () => {
+        const { id, owner, viewer, cleanup } = await fixture();
+        try {
+            expect(await setHidden(viewer, id, true)).toBe(false);
+            expect(await removal(viewer, "activity", id)).toBeNull();
+            await setLike(id, viewer, true);
+            expect(await setHidden(owner, id, true)).toBe(true);
+            expect((await feed(owner, "mine")).items[0]).toMatchObject({
+                id,
+                likes: 1,
+            });
+            expect(await setHidden(owner, id, false)).toBe(true);
+            const first = await removal(owner, "activity", id);
+            if (!first || typeof first === "string" || !("version" in first))
+                throw Error("missing preview");
+            await postComment(id, viewer, crypto.randomUUID(), "hello");
+            expect(await removal(owner, "activity", id, first.version)).toBe(
+                "changed",
+            );
+            const second = await removal(owner, "activity", id);
+            if (!second || typeof second === "string" || !("version" in second))
+                throw Error("missing preview");
+            expect(second).toMatchObject({ comments: 1, likes: 1 });
+            expect(
+                await removal(owner, "activity", id, second.version),
+            ).toEqual({ ok: true });
+            expect(await comments(id, viewer)).toBeNull();
+        } finally {
+            await cleanup();
+        }
+    },
+);
+test.skipIf(!isolated)(
+    "deleting the main and last reviews preserves the current independent rating",
+    async () => {
+        const { id, owner, viewer, group, cleanup } = await fixture();
+        try {
+            const data = { userId: owner, releaseGroupId: group };
+            await db.insert(userLibraryItem).values({ ...data, rating: 80 });
+            const previous = crypto.randomUUID(),
+                main = crypto.randomUUID();
+            await db.insert(userReview).values([
+                {
+                    ...data,
+                    id: previous,
+                    body: "Earlier",
+                    rating: 70,
+                    isMain: false,
+                },
+                {
+                    ...data,
+                    id: main,
+                    body: "Current",
+                    rating: 90,
+                    isMain: true,
+                },
+            ]);
+            await db
+                .update(userActivity)
+                .set({ reviewId: main, type: "reviewed" })
+                .where(eq(userActivity.id, id));
+            await postComment(id, viewer, crypto.randomUUID(), "hello");
+            for (const review of [main, previous]) {
+                const preview = await removal(owner, "reviews", review);
+                if (
+                    !preview ||
+                    typeof preview === "string" ||
+                    !("version" in preview)
+                )
+                    throw Error("missing preview");
+                expect(preview.comments).toBe(review === main ? 1 : 0);
+                expect(
+                    await removal(viewer, "reviews", review, preview.version),
+                ).toBeNull();
+                expect(
+                    await removal(owner, "reviews", review, preview.version),
+                ).toEqual({ ok: true });
+                const [album] = await db
+                    .select()
+                    .from(userLibraryItem)
+                    .where(eq(userLibraryItem.userId, owner));
+                expect(album?.rating).toBe(80);
+                const [remaining] = await db
+                    .select()
+                    .from(userReview)
+                    .where(eq(userReview.userId, owner));
+                if (review === main)
+                    expect(remaining).toMatchObject({
+                        id: previous,
+                        isMain: true,
+                    });
+                else expect(remaining).toBeUndefined();
+            }
         } finally {
             await cleanup();
         }

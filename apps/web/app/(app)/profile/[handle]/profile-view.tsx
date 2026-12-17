@@ -5,8 +5,10 @@ import { ProfileLinks } from "./connections";
 import { Common, Favorites, RecentReviews, Summary } from "./overview";
 import css from "./profile.module.css";
 import { useState } from "react";
-import { apiBaseUrl } from "../../../../lib/config";
-import { Avatar, CoverArt, Icon } from "../../_components/primitives";
+import { RemovalDialog } from "../../_components/removal-dialog";
+import { request } from "../../release-groups/[mbid]/album-client";
+import { useRouter } from "next/navigation";
+import { Avatar, CoverArt } from "../../_components/primitives";
 import { type ActivityEntry, type ActivityKind } from "./profile-data";
 import {
     AlbumListTab,
@@ -191,18 +193,6 @@ const ACTIVITY_VERB: Record<ActivityKind, string> = {
     status_changed: "updated",
 };
 
-async function deleteActivity(id: string) {
-    const response = await fetch(
-        new URL(`users/me/activity/${id}`, apiBaseUrl),
-        {
-            method: "DELETE",
-            credentials: "include",
-        },
-    );
-    if (!response.ok)
-        throw new Error(`activity delete failed (${response.status})`);
-}
-
 function ActivityItem({
     entry,
     canDelete,
@@ -283,10 +273,13 @@ function ActivityItem({
             {canDelete && (
                 <button
                     onClick={onDelete}
-                    aria-label="Remove activity"
+                    aria-label={"Manage activity for " + entry.target}
+                    title="Manage activity"
                     className="shrink-0 mt-0.5 bg-transparent border-0 text-[#aaaab3] cursor-pointer p-1 transition-colors duration-120 hover:text-paper"
                 >
-                    <Icon name="x" size={14} stroke={1.5} />
+                    <span aria-hidden="true" className="block min-w-7 min-h-7">
+                        •••
+                    </span>
                 </button>
             )}
         </article>
@@ -410,18 +403,22 @@ export default function ProfileView({
             .getElementById("profile-tabs")
             ?.scrollIntoView({ block: "start" });
     }
-    const [activityItems, setActivityItems] = useState(activity);
-
-    function removeActivity(id: string) {
-        const previous = activityItems;
-        setError(false);
-        setActivityItems((items) => items.filter((item) => item.id !== id));
-        void deleteActivity(id).catch(() => {
+    const router = useRouter();
+    const [selected, setSelected] = useState<ProfileActivityItem | null>(null);
+    const [hidden, setHidden] = useState<string | null>(null);
+    async function undo() {
+        if (!hidden) return;
+        try {
+            await request("users/me/activity/" + hidden, "PATCH", {
+                hidden: false,
+            });
+            setError(false);
+            setHidden(null);
+            router.refresh();
+        } catch {
             setError(true);
-            setActivityItems(previous);
-        });
+        }
     }
-
     if (profile.privateProfile) {
         return <PrivateProfile profile={profile} />;
     }
@@ -454,13 +451,44 @@ export default function ProfileView({
                                 open={() => switchTab("reviews")}
                             />
                             <LatestActivity
-                                activity={activityItems}
+                                activity={activity.filter(
+                                    (a) => a.id !== hidden,
+                                )}
                                 canDelete={profile.isOwnProfile}
-                                onDelete={removeActivity}
+                                onDelete={(id) =>
+                                    setSelected(
+                                        activity.find((a) => a.id === id) ??
+                                            null,
+                                    )
+                                }
                             />
+                            {selected && (
+                                <RemovalDialog
+                                    kind="activity"
+                                    id={selected.id}
+                                    title={selected.releaseGroup.title}
+                                    close={() => setSelected(null)}
+                                    done={(hide) => {
+                                        setError(false);
+                                        setHidden(hide ? selected.id : null);
+                                        setSelected(null);
+                                    }}
+                                />
+                            )}
+                            {hidden && (
+                                <p role="status">
+                                    Hidden from profile.{" "}
+                                    <button
+                                        className="underline cursor-pointer"
+                                        onClick={undo}
+                                    >
+                                        Undo
+                                    </button>
+                                </p>
+                            )}
                             {error && (
                                 <p role="alert">
-                                    Couldn’t remove activity. Try again.
+                                    Couldn’t restore activity. Try again.
                                 </p>
                             )}
                         </div>

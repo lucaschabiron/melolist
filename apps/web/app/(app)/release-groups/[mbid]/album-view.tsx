@@ -1,4 +1,5 @@
 "use client";
+import { RemovalDialog } from "../../_components/removal-dialog";
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
@@ -25,7 +26,6 @@ import {
     releaseLabel,
 } from "./album-data";
 import {
-    deleteReview,
     getAlbum,
     getAlbums,
     getCommunity,
@@ -647,36 +647,16 @@ export default function AlbumView({
                 />
             )}
             {modal === "delete" && review && (
-                <Modal label="Delete review" close={close} busy={busy}>
-                    <h2>Delete your review?</h2>
-                    <p>
-                        This will permanently delete the review for{" "}
-                        {album.title}. Your previous review and rating will be
-                        restored if available. Otherwise your album rating will
-                        be cleared.
-                    </p>
-                    {error && <p role="alert">{error}</p>}
-                    <div className={css.formButtons}>
-                        <button
-                            className={css.quiet}
-                            disabled={disabled}
-                            onClick={close}
-                        >
-                            Cancel
-                        </button>
-                        <button
-                            disabled={disabled}
-                            className={css.danger}
-                            onClick={() =>
-                                void change(() => deleteReview(review.id))
-                                    .then(close)
-                                    .catch(() => {})
-                            }
-                        >
-                            Delete review
-                        </button>
-                    </div>
-                </Modal>
+                <RemovalDialog
+                    kind="reviews"
+                    id={review.id}
+                    title={album.title}
+                    close={close}
+                    done={() => {
+                        close();
+                        loadLibrary();
+                    }}
+                />
             )}
         </main>
     );

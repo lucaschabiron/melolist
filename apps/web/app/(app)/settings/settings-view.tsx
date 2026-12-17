@@ -1,11 +1,21 @@
 "use client";
-
-import { useRouter } from "next/navigation";
-import { useEffect, useId, useRef, useState, useTransition } from "react";
+import { useEffect, useRef, useState } from "react";
+import Link from "next/link";
+import { useRouter, useSearchParams } from "next/navigation";
 import { apiBaseUrl } from "../../../lib/config";
 import { authClient } from "../../lib/auth-client";
 import { Avatar, CoverArt, Icon } from "../_components/primitives";
+import { Modal } from "../release-groups/[mbid]/album-primitives";
+import { Connections } from "../profile/[handle]/connections";
+import { request } from "../release-groups/[mbid]/album-client";
+import css from "./settings.module.css";
 
+type Pin = {
+    mbid: string;
+    title: string;
+    primaryArtistCredit: string;
+    coverArtUrl: string | null;
+};
 export type MeResponse = {
     id: string;
     handle: string | null;
@@ -15,18 +25,9 @@ export type MeResponse = {
     bio: string | null;
     location: string | null;
     isPrivate: boolean;
-    pinnedReleaseGroupIds: string[];
+    pins: Pin[];
+    requests: number;
 };
-
-const TABS = [
-    { id: "profile", label: "Profile" },
-    { id: "account", label: "Account" },
-] as const;
-type TabId = (typeof TABS)[number]["id"];
-
-type SaveState = "idle" | "saving" | "saved" | "error";
-
-const MAX_PINNED = 4;
 
 async function patchMe(body: Record<string, unknown>) {
     const res = await fetch(new URL("users/me", apiBaseUrl), {
@@ -64,1276 +65,913 @@ async function deleteAvatar() {
     if (!res.ok) throw new Error(`status ${res.status}`);
 }
 
-function Label({
-    htmlFor,
-    children,
+type Hit = Omit<Pin, "primaryArtistCredit"> & {
+    artistCredit: string;
+    firstReleaseDate: string | null;
+};
+function Picker({
+    pins,
+    index,
+    close,
+    update,
 }: {
-    htmlFor?: string;
-    children: React.ReactNode;
+    pins: Pin[];
+    index: number;
+    close: () => void;
+    update: (p: Pin[]) => void;
 }) {
+    const pin = pins[index];
+    const [query, setQuery] = useState(""),
+        [results, setResults] = useState<Hit[]>([]),
+        [state, setState] = useState(""),
+        [attempt, setAttempt] = useState(0);
+    const input = useRef<HTMLInputElement>(null);
+    useEffect(() => {
+        input.current?.focus();
+    }, []);
+    useEffect(() => {
+        const q = query.trim();
+        if (q.length < 2) return;
+        const c = new AbortController();
+        const t = setTimeout(() => {
+            void request<{ releaseGroups: Hit[] }>(
+                "catalog/search/release-groups?q=" + encodeURIComponent(q),
+                "GET",
+                undefined,
+                c.signal,
+            )
+                .then((r) => {
+                    if (c.signal.aborted) return;
+                    setResults(r.releaseGroups);
+                    setState(
+                        r.releaseGroups.length
+                            ? ""
+                            : "No albums found. Try a different title.",
+                    );
+                })
+                .catch(() => {
+                    if (!c.signal.aborted) setState("error");
+                });
+        }, 240);
+        return () => {
+            clearTimeout(t);
+            c.abort();
+        };
+    }, [attempt, query]);
+    function move(by: number) {
+        const next = pins.slice();
+        next.splice(index, 1);
+        next.splice(index + by, 0, pin!);
+        update(next);
+    }
     return (
-        <label
-            htmlFor={htmlFor}
-            className="block text-micro font-medium uppercase text-steel mb-2"
-            style={{ letterSpacing: "0.08em" }}
-        >
-            {children}
-        </label>
-    );
-}
-
-function FieldHint({ children }: { children: React.ReactNode }) {
-    return <p className="mt-1.5 text-caption text-steel">{children}</p>;
-}
-
-function TextInput({
-    id,
-    value,
-    onChange,
-    placeholder,
-    disabled,
-    type = "text",
-    autoComplete,
-}: {
-    id?: string;
-    value: string;
-    onChange: (v: string) => void;
-    placeholder?: string;
-    disabled?: boolean;
-    type?: string;
-    autoComplete?: string;
-}) {
-    return (
-        <input
-            id={id}
-            type={type}
-            autoComplete={autoComplete}
-            value={value}
-            onChange={(e) => onChange(e.target.value)}
-            placeholder={placeholder}
-            disabled={disabled}
-            className="w-full px-3 py-2.5 bg-ink border-[0.5px] border-(--hairline) rounded-sm text-paper text-body outline-none focus:border-paper/30 disabled:opacity-60 disabled:cursor-not-allowed"
-            style={{ fontVariantNumeric: "tabular-nums" }}
-        />
-    );
-}
-
-function Textarea({
-    id,
-    value,
-    onChange,
-    placeholder,
-    rows = 4,
-}: {
-    id?: string;
-    value: string;
-    onChange: (v: string) => void;
-    placeholder?: string;
-    rows?: number;
-}) {
-    return (
-        <textarea
-            id={id}
-            rows={rows}
-            value={value}
-            onChange={(e) => onChange(e.target.value)}
-            placeholder={placeholder}
-            className="w-full px-3 py-2.5 bg-ink border-[0.5px] border-(--hairline) rounded-sm text-paper font-serif text-body outline-none resize-y focus:border-paper/30"
-            style={{ lineHeight: 1.6 }}
-        />
-    );
-}
-
-function ToggleRow({
-    label,
-    description,
-    checked,
-    onChange,
-}: {
-    label: string;
-    description?: string;
-    checked: boolean;
-    onChange: (v: boolean) => void;
-}) {
-    return (
-        <div className="flex items-start justify-between gap-6">
-            <div className="flex-1 min-w-0">
-                <div className="text-body text-paper font-medium">{label}</div>
-                {description && (
-                    <p className="mt-1.5 text-caption text-steel">
-                        {description}
-                    </p>
+        <Modal label="Pinned albums" close={close}>
+            <div className={css.picker}>
+                <h2>{pin ? "Edit pinned album" : "Pin an album"}</h2>
+                {pin && (
+                    <>
+                        <div className={css.hit}>
+                            <CoverArt
+                                src={pin.coverArtUrl}
+                                title={pin.title}
+                                seed={pin.mbid}
+                                size={65}
+                            />
+                            <div>
+                                <strong>{pin.title}</strong>
+                                <small>{pin.primaryArtistCredit}</small>
+                            </div>
+                        </div>
+                        <div className={css.row}>
+                            <button
+                                className={css.pill}
+                                disabled={!index}
+                                onClick={() => move(-1)}
+                            >
+                                Move left
+                            </button>
+                            <button
+                                className={css.pill}
+                                disabled={index === pins.length - 1}
+                                onClick={() => move(1)}
+                            >
+                                Move right
+                            </button>
+                            <button
+                                className={css.red}
+                                onClick={() =>
+                                    update(pins.filter((_, i) => i !== index))
+                                }
+                            >
+                                Unpin
+                            </button>
+                        </div>
+                    </>
                 )}
+                <label>
+                    {pin ? "Replace with" : "Search for an album"}
+                    <input
+                        ref={input}
+                        type="search"
+                        value={query}
+                        onChange={(e) => {
+                            setQuery(e.target.value);
+                            setResults([]);
+                            setState(
+                                e.target.value.trim().length < 2
+                                    ? ""
+                                    : "Searching…",
+                            );
+                        }}
+                        placeholder="Album title or artist"
+                    />
+                </label>
+                {state === "error" ? (
+                    <p role="alert">
+                        Couldn’t search.{" "}
+                        <button onClick={() => setAttempt((a) => a + 1)}>
+                            Try again
+                        </button>
+                    </p>
+                ) : (
+                    <p role="status">{state}</p>
+                )}
+                <div className={css.results}>
+                    {results.map((r) => {
+                        const duplicate = pins.some((p) => p.mbid === r.mbid);
+                        return (
+                            <button
+                                key={r.mbid}
+                                className={css.hit}
+                                disabled={duplicate}
+                                onClick={() => {
+                                    const next = pins.slice();
+                                    next[index] = {
+                                        ...r,
+                                        primaryArtistCredit: r.artistCredit,
+                                    };
+                                    update(next);
+                                }}
+                            >
+                                <CoverArt
+                                    src={r.coverArtUrl}
+                                    seed={r.mbid}
+                                    title={r.title}
+                                    size={48}
+                                />
+                                <div>
+                                    <strong>{r.title}</strong>
+                                    <small>
+                                        {r.artistCredit}
+                                        {r.firstReleaseDate
+                                            ? " · " +
+                                              r.firstReleaseDate.slice(0, 4)
+                                            : ""}
+                                    </small>
+                                </div>
+                                {duplicate && <small>Pinned</small>}
+                            </button>
+                        );
+                    })}
+                </div>
             </div>
-            <button
-                type="button"
-                role="switch"
-                aria-checked={checked}
-                onClick={() => onChange(!checked)}
-                className="relative shrink-0 w-10 h-6 rounded-full transition-colors duration-150"
-                style={{
-                    background: checked ? "#F7F7F7" : "rgba(107,107,107,0.35)",
-                }}
-            >
-                <span
-                    className="absolute top-0.5 left-0.5 w-5 h-5 rounded-full transition-transform duration-150"
-                    style={{
-                        background: checked ? "#0D0D0D" : "#F7F7F7",
-                        transform: checked
-                            ? "translateX(16px)"
-                            : "translateX(0)",
+        </Modal>
+    );
+}
+
+function Profile({ me }: { me: MeResponse }) {
+    const router = useRouter();
+    const [saved, setSaved] = useState({
+        bio: me.bio ?? "",
+        location: me.location ?? "",
+        pins: me.pins,
+    });
+    const [draft, setDraft] = useState(saved),
+        [photo, setPhoto] = useState<File | null | undefined>(undefined),
+        [preview, setPreview] = useState<string | null>(null);
+    const [slot, setSlot] = useState<number | null>(null),
+        [busy, setBusy] = useState(false),
+        [notice, setNotice] = useState(""),
+        [error, setError] = useState("");
+    const file = useRef<HTMLInputElement>(null);
+    const dirty =
+        photo !== undefined ||
+        draft.bio !== saved.bio ||
+        draft.location !== saved.location ||
+        draft.pins.map((p) => p.mbid).join() !==
+            saved.pins.map((p) => p.mbid).join();
+    useEffect(() => {
+        if (!preview) return;
+        return () => URL.revokeObjectURL(preview);
+    }, [preview]);
+    useEffect(() => {
+        if (!dirty) return;
+        const warn = (e: BeforeUnloadEvent) => {
+            e.preventDefault();
+            e.returnValue = true;
+        };
+        function leave(event: MouseEvent) {
+            if (
+                event.ctrlKey ||
+                event.metaKey ||
+                event.shiftKey ||
+                event.altKey ||
+                event.button !== 0
+            )
+                return;
+            const link =
+                event.target instanceof Element
+                    ? event.target.closest("a")
+                    : null;
+            if (
+                link &&
+                link.target !== "_blank" &&
+                link.pathname !== location.pathname &&
+                !window.confirm("Discard your unsaved profile changes?")
+            ) {
+                event.preventDefault();
+                event.stopPropagation();
+            }
+        }
+        window.addEventListener("beforeunload", warn);
+        document.addEventListener("click", leave, true);
+        return () => {
+            window.removeEventListener("beforeunload", warn);
+            document.removeEventListener("click", leave, true);
+        };
+    }, [dirty]);
+    function choose(f?: File | null) {
+        setError("");
+        setNotice("");
+        if (f && f.size > 5 * 1024 * 1024) {
+            setError("Choose a photo under 5 MB.");
+            return;
+        }
+        setPhoto(f);
+        setPreview(f ? URL.createObjectURL(f) : null);
+    }
+    function change(values: Partial<typeof draft>) {
+        setNotice("");
+        setError("");
+        setDraft({ ...draft, ...values });
+    }
+    async function save() {
+        if (busy || !dirty) return;
+        setBusy(true);
+        setError("");
+        setNotice("");
+        const values = {
+            ...draft,
+            location: draft.location.trim(),
+            bio: draft.bio.trim(),
+        };
+        try {
+            await patchMe({
+                bio: values.bio || null,
+                location: values.location || null,
+                pinnedReleaseGroupIds: values.pins.map((p) => p.mbid),
+            });
+            setSaved(values);
+            setDraft(values);
+        } catch {
+            setError(
+                "Couldn’t save your profile. Your changes are still here.",
+            );
+            setBusy(false);
+            return;
+        }
+        try {
+            if (photo) await uploadAvatar(photo);
+            else if (photo === null) await deleteAvatar();
+            choose();
+            setNotice("Profile saved");
+        } catch {
+            setError(
+                "Profile details saved. The photo couldn’t be updated. Retry or choose another image.",
+            );
+        } finally {
+            router.refresh();
+            setBusy(false);
+        }
+    }
+    return (
+        <section>
+            <fieldset disabled={busy}>
+                <div className={css.portrait}>
+                    <Avatar
+                        name={me.handle}
+                        imageUrl={photo === undefined ? me.imageUrl : preview}
+                        seed={me.id}
+                        size={78}
+                    />
+                    <div>
+                        <h2>{me.handle}</h2>
+                        <div className={css.row}>
+                            <button
+                                className={css.pill}
+                                onClick={() => file.current?.click()}
+                            >
+                                <Icon name="edit" size={14} />
+                                {me.imageUrl || photo
+                                    ? "Change photo"
+                                    : "Upload photo"}
+                            </button>
+                            {(photo !== undefined || me.imageUrl) && (
+                                <button
+                                    className={css.text}
+                                    onClick={() =>
+                                        choose(
+                                            photo !== undefined
+                                                ? undefined
+                                                : null,
+                                        )
+                                    }
+                                >
+                                    {photo !== undefined ? "Undo" : "Remove"}
+                                </button>
+                            )}
+                        </div>
+                        <input
+                            hidden
+                            ref={file}
+                            type="file"
+                            accept="image/png,image/jpeg,image/webp,image/avif"
+                            onChange={(e) => {
+                                const f = e.target.files?.[0];
+                                if (f) choose(f);
+                                e.target.value = "";
+                            }}
+                        />
+                    </div>
+                </div>
+                <div className={css.section} id="pins">
+                    <h2>Pinned albums</h2>
+                    <p>
+                        Choose up to four albums to introduce yourself. Select a
+                        cover to move or replace it.
+                    </p>
+                    <div className={css.covers}>
+                        {Array.from({ length: 4 }, (_, i) => {
+                            const pin = draft.pins[i];
+                            return (
+                                <button
+                                    key={i}
+                                    className={css.cover}
+                                    aria-label={
+                                        pin
+                                            ? "Edit " + pin.title
+                                            : "Add album " + (i + 1)
+                                    }
+                                    onClick={() =>
+                                        setSlot(pin ? i : draft.pins.length)
+                                    }
+                                >
+                                    {pin ? (
+                                        <>
+                                            <CoverArt
+                                                className={css.art}
+                                                src={pin.coverArtUrl}
+                                                title={pin.title}
+                                                seed={pin.mbid}
+                                            />
+                                            <strong>{pin.title}</strong>
+                                            <small>
+                                                {pin.primaryArtistCredit}
+                                            </small>
+                                        </>
+                                    ) : (
+                                        <span className={css.empty}>
+                                            <Icon name="plus" size={24} />
+                                        </span>
+                                    )}
+                                </button>
+                            );
+                        })}
+                    </div>
+                </div>
+                <div className={css.section}>
+                    <h2>About you</h2>
+                    <label className={css.field}>
+                        Bio
+                        <textarea
+                            rows={3}
+                            value={draft.bio}
+                            placeholder="What are you listening to?"
+                            onChange={(e) => change({ bio: e.target.value })}
+                        />
+                    </label>
+                    <label className={css.field}>
+                        Location
+                        <input
+                            placeholder="City or region"
+                            value={draft.location}
+                            onChange={(e) =>
+                                change({ location: e.target.value })
+                            }
+                        />
+                    </label>
+                </div>
+            </fieldset>
+            <div className={css.save} data-dirty={dirty}>
+                {error ? (
+                    <span role="alert">{error}</span>
+                ) : (
+                    <span role="status">
+                        {busy ? "Saving…" : dirty ? "Unsaved changes" : notice}
+                    </span>
+                )}
+                {dirty && (
+                    <button
+                        className={css.text}
+                        disabled={busy}
+                        onClick={() => {
+                            setDraft(saved);
+                            choose();
+                        }}
+                    >
+                        Discard
+                    </button>
+                )}
+                <button
+                    className={css.primary}
+                    disabled={!dirty || busy}
+                    onClick={save}
+                >
+                    Save changes
+                </button>
+            </div>
+            {slot !== null && (
+                <Picker
+                    index={slot}
+                    pins={draft.pins}
+                    close={() => setSlot(null)}
+                    update={(pins) => {
+                        change({ pins });
+                        setSlot(null);
                     }}
                 />
-            </button>
-        </div>
-    );
-}
-
-function SaveButton({
-    state,
-    dirty,
-    onClick,
-    label,
-}: {
-    state: SaveState;
-    dirty: boolean;
-    onClick: () => void;
-    label?: string;
-}) {
-    const text =
-        state === "saving"
-            ? "Saving…"
-            : state === "saved"
-              ? "Saved"
-              : (label ?? "Save changes");
-    return (
-        <button
-            type="button"
-            onClick={onClick}
-            disabled={!dirty || state === "saving"}
-            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-sm bg-paper text-ink text-caption font-medium cursor-pointer transition-opacity duration-120 disabled:opacity-40 disabled:cursor-not-allowed"
-        >
-            {state === "saved" && <Icon name="check" size={14} stroke={2} />}
-            <span>{text}</span>
-        </button>
-    );
-}
-
-function GhostButton({
-    onClick,
-    disabled,
-    children,
-}: {
-    onClick?: () => void;
-    disabled?: boolean;
-    children: React.ReactNode;
-}) {
-    return (
-        <button
-            type="button"
-            onClick={onClick}
-            disabled={disabled}
-            className="inline-flex items-center gap-2 px-3.5 py-2 rounded-sm bg-transparent text-paper text-caption font-medium cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed transition-[border-color,opacity] duration-120"
-            style={{ border: "0.5px solid rgba(107,107,107,0.5)" }}
-        >
-            {children}
-        </button>
-    );
-}
-
-function SectionCard({
-    title,
-    description,
-    children,
-}: {
-    title: string;
-    description?: string;
-    children: React.ReactNode;
-}) {
-    return (
-        <section className="rounded-md border-[0.5px] border-(--hairline) bg-surface p-6 md:p-8">
-            <div className="mb-6">
-                <h2
-                    className="text-h3 font-medium text-paper"
-                    style={{ letterSpacing: "-0.005em" }}
-                >
-                    {title}
-                </h2>
-                {description && (
-                    <p className="mt-1.5 text-caption text-steel">
-                        {description}
-                    </p>
-                )}
-            </div>
-            {children}
+            )}
         </section>
     );
 }
 
-function AvatarSection({ me }: { me: MeResponse }) {
+function Privacy({ me }: { me: MeResponse }) {
     const router = useRouter();
-    const [imageUrl, setImageUrl] = useState(me.imageUrl);
-    const [busy, setBusy] = useState(false);
-    const [error, setError] = useState<string | null>(null);
-    const fileRef = useRef<HTMLInputElement>(null);
-
-    const onPick = () => fileRef.current?.click();
-
-    const onFile = async (ev: React.ChangeEvent<HTMLInputElement>) => {
-        const file = ev.target.files?.[0];
-        ev.target.value = "";
-        if (!file) return;
+    const [confirm, setConfirm] = useState(false),
+        [busy, setBusy] = useState(false),
+        [error, setError] = useState(""),
+        [list, setList] = useState<"requests" | "followers" | null>(null);
+    const [privateMode, setPrivateMode] = useState(me.isPrivate),
+        [count, setCount] = useState(me.requests);
+    async function toggle() {
         setBusy(true);
-        setError(null);
+        setError("");
         try {
-            const result = await uploadAvatar(file);
-            setImageUrl(result.imageUrl);
-            router.refresh();
-        } catch (err) {
-            setError(err instanceof Error ? err.message : "Upload failed.");
-        } finally {
-            setBusy(false);
-        }
-    };
-
-    const onRemove = async () => {
-        setBusy(true);
-        setError(null);
-        try {
-            await deleteAvatar();
-            setImageUrl(null);
-            router.refresh();
-        } catch {
-            setError("Could not remove the photo.");
-        } finally {
-            setBusy(false);
-        }
-    };
-
-    return (
-        <SectionCard
-            title="Profile picture"
-            description="A square photo. Anything else will be cropped from the center."
-        >
-            <div className="flex items-center gap-5">
-                <Avatar
-                    imageUrl={imageUrl}
-                    name={me.displayName}
-                    seed={me.id}
-                    size={80}
-                />
-                <div className="flex flex-col gap-2">
-                    <div className="flex items-center gap-2">
-                        <GhostButton onClick={onPick} disabled={busy}>
-                            <Icon name="edit" size={14} stroke={1.5} />
-                            <span>{busy ? "Working…" : "Upload photo"}</span>
-                        </GhostButton>
-                        {imageUrl && (
-                            <button
-                                type="button"
-                                onClick={onRemove}
-                                disabled={busy}
-                                className="text-caption text-steel hover:text-paper disabled:opacity-50 transition-colors duration-120"
-                            >
-                                Remove
-                            </button>
-                        )}
-                    </div>
-                    <span className="text-micro text-steel">
-                        PNG, JPG, WebP, or AVIF · up to 5 MB · resized to
-                        512×512 WebP.
-                    </span>
-                    {error && (
-                        <span className="text-micro text-paper/60">
-                            {error}
-                        </span>
-                    )}
-                </div>
-                <input
-                    ref={fileRef}
-                    type="file"
-                    accept="image/jpeg,image/png,image/webp,image/avif,image/gif"
-                    className="hidden"
-                    onChange={onFile}
-                />
-            </div>
-        </SectionCard>
-    );
-}
-
-type SearchHit = {
-    mbid: string;
-    title: string;
-    artistCredit: string;
-    firstReleaseDate: string | null;
-    coverArtUrl: string | null;
-    releaseType: string;
-};
-
-type ResolvedPin = SearchHit;
-
-async function searchReleaseGroups(q: string): Promise<SearchHit[]> {
-    const res = await fetch(
-        `${apiBaseUrl}catalog/search/release-groups?q=${encodeURIComponent(q)}`,
-        { credentials: "include" },
-    );
-    if (!res.ok) throw new Error(`search failed (${res.status})`);
-    const data = (await res.json()) as {
-        releaseGroups: SearchHit[];
-    };
-    return data.releaseGroups;
-}
-
-async function resolveReleaseGroupByMbid(
-    mbid: string,
-): Promise<ResolvedPin | null> {
-    const res = await fetch(
-        new URL(`catalog/release-groups/${mbid}`, apiBaseUrl),
-        { credentials: "include", cache: "no-store" },
-    );
-    if (!res.ok) return null;
-    const data = (await res.json()) as {
-        releaseGroup?: {
-            musicbrainzId: string;
-            title: string;
-            primaryArtistCredit: string;
-            firstReleaseDate: string | null;
-            coverArtUrl: string | null;
-            releaseType: string;
-        };
-    };
-    if (!data.releaseGroup) return null;
-    return {
-        mbid: data.releaseGroup.musicbrainzId,
-        title: data.releaseGroup.title,
-        artistCredit: data.releaseGroup.primaryArtistCredit,
-        firstReleaseDate: data.releaseGroup.firstReleaseDate,
-        coverArtUrl: data.releaseGroup.coverArtUrl,
-        releaseType: data.releaseGroup.releaseType,
-    };
-}
-
-function CoverThumb({ item, size = 56 }: { item: ResolvedPin; size?: number }) {
-    return (
-        <CoverArt
-            src={item.coverArtUrl}
-            title={item.title}
-            seed={item.mbid}
-            size={size}
-            radius={4}
-        />
-    );
-}
-
-function PinSlotPicker({
-    onPick,
-    onCancel,
-}: {
-    onPick: (item: SearchHit) => void;
-    onCancel: () => void;
-}) {
-    const [query, setQuery] = useState("");
-    const [debounced, setDebounced] = useState("");
-    const [hits, setHits] = useState<SearchHit[] | null>(null);
-    const [loading, setLoading] = useState(false);
-    const [error, setError] = useState<string | null>(null);
-
-    useEffect(() => {
-        const t = window.setTimeout(() => setDebounced(query.trim()), 300);
-        return () => window.clearTimeout(t);
-    }, [query]);
-
-    useEffect(() => {
-        if (debounced.length < 2) {
-            setHits(null);
-            setError(null);
-            setLoading(false);
-            return;
-        }
-        const ctrl = new AbortController();
-        setLoading(true);
-        setError(null);
-        searchReleaseGroups(debounced)
-            .then((results) => {
-                if (ctrl.signal.aborted) return;
-                setHits(results);
-            })
-            .catch(() => {
-                if (ctrl.signal.aborted) return;
-                setError("Search failed. Try again.");
-            })
-            .finally(() => {
-                if (!ctrl.signal.aborted) setLoading(false);
-            });
-        return () => ctrl.abort();
-    }, [debounced]);
-
-    return (
-        <div className="rounded-sm border-[0.5px] border-(--hairline) bg-ink p-3">
-            <div className="flex items-center gap-2">
-                <Icon name="search" size={14} stroke={1.5} />
-                <input
-                    autoFocus
-                    type="search"
-                    value={query}
-                    onChange={(e) => setQuery(e.target.value)}
-                    placeholder="Search albums…"
-                    className="flex-1 bg-transparent text-body text-paper outline-none placeholder:text-steel"
-                />
-                <button
-                    type="button"
-                    onClick={onCancel}
-                    className="text-steel hover:text-paper transition-colors duration-120"
-                    aria-label="Cancel"
-                >
-                    <Icon name="x" size={14} stroke={1.5} />
-                </button>
-            </div>
-            {debounced.length >= 2 && (
-                <div className="mt-3 max-h-72 overflow-y-auto">
-                    {loading && (
-                        <div className="px-2 py-3 text-caption text-steel">
-                            Searching…
-                        </div>
-                    )}
-                    {error && (
-                        <div className="px-2 py-3 text-caption text-steel">
-                            {error}
-                        </div>
-                    )}
-                    {!loading && !error && hits && hits.length === 0 && (
-                        <div className="px-2 py-3 text-caption text-steel">
-                            No albums found.
-                        </div>
-                    )}
-                    {!loading &&
-                        !error &&
-                        hits?.map((hit) => {
-                            const year = hit.firstReleaseDate?.slice(0, 4);
-                            return (
-                                <button
-                                    type="button"
-                                    key={hit.mbid}
-                                    onClick={() => onPick(hit)}
-                                    className="w-full text-left flex items-center gap-3 px-2 py-2 rounded-sm hover:bg-paper/4 transition-colors duration-120"
-                                >
-                                    <CoverThumb item={hit} size={40} />
-                                    <div className="min-w-0 flex-1">
-                                        <div className="truncate text-body font-medium text-paper">
-                                            {hit.title}
-                                        </div>
-                                        <div className="truncate text-caption text-steel">
-                                            {hit.artistCredit}
-                                            {year ? ` · ${year}` : ""}
-                                        </div>
-                                    </div>
-                                </button>
-                            );
-                        })}
-                </div>
-            )}
-        </div>
-    );
-}
-
-function PinSlot({
-    index,
-    item,
-    canMoveUp,
-    canMoveDown,
-    onPick,
-    onClear,
-    onMoveUp,
-    onMoveDown,
-}: {
-    index: number;
-    item: ResolvedPin | null;
-    canMoveUp: boolean;
-    canMoveDown: boolean;
-    onPick: (item: SearchHit) => void;
-    onClear: () => void;
-    onMoveUp: () => void;
-    onMoveDown: () => void;
-}) {
-    const [picking, setPicking] = useState(false);
-
-    if (picking) {
-        return (
-            <PinSlotPicker
-                onPick={(hit) => {
-                    onPick(hit);
-                    setPicking(false);
-                }}
-                onCancel={() => setPicking(false)}
-            />
-        );
-    }
-
-    if (!item) {
-        return (
-            <button
-                type="button"
-                onClick={() => setPicking(true)}
-                className="w-full flex items-center gap-3 px-3 py-3 rounded-sm border-[0.5px] border-dashed border-(--hairline) text-steel hover:text-paper hover:border-paper/30 transition-colors duration-120 cursor-pointer"
-            >
-                <div
-                    className="w-14 h-14 rounded-sm flex items-center justify-center shrink-0"
-                    style={{ background: "rgba(107,107,107,0.1)" }}
-                >
-                    <Icon name="plus" size={16} stroke={1.5} />
-                </div>
-                <span className="text-caption font-medium">
-                    Add pin {index + 1}
-                </span>
-            </button>
-        );
-    }
-
-    const year = item.firstReleaseDate?.slice(0, 4);
-    return (
-        <div className="flex items-center gap-3 px-3 py-3 rounded-sm bg-ink border-[0.5px] border-(--hairline)">
-            <CoverThumb item={item} size={56} />
-            <div className="min-w-0 flex-1">
-                <div className="truncate text-body font-medium text-paper">
-                    {item.title}
-                </div>
-                <div className="truncate text-caption text-steel">
-                    {item.artistCredit}
-                    {year ? ` · ${year}` : ""}
-                </div>
-            </div>
-            <div className="flex items-center gap-1 shrink-0">
-                <IconBtn
-                    label="Move up"
-                    disabled={!canMoveUp}
-                    onClick={onMoveUp}
-                >
-                    <ChevUp />
-                </IconBtn>
-                <IconBtn
-                    label="Move down"
-                    disabled={!canMoveDown}
-                    onClick={onMoveDown}
-                >
-                    <ChevDown />
-                </IconBtn>
-                <IconBtn label="Replace" onClick={() => setPicking(true)}>
-                    <Icon name="edit" size={13} stroke={1.5} />
-                </IconBtn>
-                <IconBtn label="Remove" onClick={onClear}>
-                    <Icon name="x" size={14} stroke={1.5} />
-                </IconBtn>
-            </div>
-        </div>
-    );
-}
-
-function IconBtn({
-    label,
-    disabled,
-    onClick,
-    children,
-}: {
-    label: string;
-    disabled?: boolean;
-    onClick: () => void;
-    children: React.ReactNode;
-}) {
-    return (
-        <button
-            type="button"
-            aria-label={label}
-            onClick={onClick}
-            disabled={disabled}
-            className="w-7 h-7 inline-flex items-center justify-center rounded-sm text-steel hover:text-paper hover:bg-paper/4 disabled:opacity-30 disabled:cursor-not-allowed transition-colors duration-120 cursor-pointer"
-        >
-            {children}
-        </button>
-    );
-}
-
-function ChevUp() {
-    return (
-        <svg
-            width="13"
-            height="13"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="1.5"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-        >
-            <path d="m18 15-6-6-6 6" />
-        </svg>
-    );
-}
-
-function ChevDown() {
-    return (
-        <svg
-            width="13"
-            height="13"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="1.5"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-        >
-            <path d="m6 9 6 6 6-6" />
-        </svg>
-    );
-}
-
-function PinnedAlbumsCard({ me }: { me: MeResponse }) {
-    const [pins, setPins] = useState<Array<ResolvedPin | null>>(() =>
-        Array(MAX_PINNED).fill(null),
-    );
-    const [loading, setLoading] = useState(true);
-    const [state, setState] = useState<SaveState>("idle");
-    const requestSeq = useRef(0);
-
-    useEffect(() => {
-        let cancelled = false;
-        (async () => {
-            const ids = me.pinnedReleaseGroupIds.slice(0, MAX_PINNED);
-            const resolved = await Promise.all(
-                ids.map((id) => resolveReleaseGroupByMbid(id)),
-            );
-            if (cancelled) return;
-            const next: Array<ResolvedPin | null> =
-                Array(MAX_PINNED).fill(null);
-            resolved.forEach((r, i) => {
-                next[i] = r;
-            });
-            setPins(next);
-            setLoading(false);
-            setState("idle");
-        })();
-        return () => {
-            cancelled = true;
-        };
-    }, [me.pinnedReleaseGroupIds]);
-
-    const compactPins = (items: Array<ResolvedPin | null>) => {
-        const filled = items.filter((pin): pin is ResolvedPin => pin !== null);
-        const next: Array<ResolvedPin | null> = Array(MAX_PINNED).fill(null);
-        filled.forEach((pin, i) => {
-            next[i] = pin;
-        });
-        return next;
-    };
-
-    const pinIds = (items: Array<ResolvedPin | null>) =>
-        items
-            .filter((pin): pin is ResolvedPin => pin !== null)
-            .map((p) => p.mbid);
-
-    const commitPins = (
-        next: Array<ResolvedPin | null>,
-        previous: Array<ResolvedPin | null>,
-    ) => {
-        setPins(next);
-        setState("saving");
-        const requestId = requestSeq.current + 1;
-        requestSeq.current = requestId;
-        void patchMe({ pinnedReleaseGroupIds: pinIds(next) })
-            .then(() => {
-                if (requestId !== requestSeq.current) return;
-                setState("saved");
-                window.setTimeout(() => {
-                    if (requestId === requestSeq.current) setState("idle");
-                }, 1400);
-            })
-            .catch(() => {
-                if (requestId !== requestSeq.current) return;
-                setPins(previous);
-                setState("error");
-            });
-    };
-
-    const moveUp = (idx: number) => {
-        if (idx === 0) return;
-        const previous = pins;
-        const next = [...pins];
-        [next[idx - 1], next[idx]] = [next[idx]!, next[idx - 1]!];
-        commitPins(next, previous);
-    };
-
-    const moveDown = (idx: number) => {
-        if (idx >= MAX_PINNED - 1) return;
-        const previous = pins;
-        const next = [...pins];
-        [next[idx + 1], next[idx]] = [next[idx]!, next[idx + 1]!];
-        commitPins(next, previous);
-    };
-
-    const onPick = (idx: number, hit: SearchHit) => {
-        if (pins.some((p) => p?.mbid === hit.mbid)) return;
-        const previous = pins;
-        const next = [...pins];
-        next[idx] = hit;
-        commitPins(next, previous);
-    };
-
-    return (
-        <SectionCard
-            title="Pinned albums"
-            description={`Up to ${MAX_PINNED} albums shown on your profile.`}
-        >
-            {loading ? (
-                <div className="rounded-sm border-[0.5px] border-(--hairline) bg-ink px-4 py-6 text-caption text-steel text-center">
-                    Loading your pins…
-                </div>
-            ) : (
-                <div className="flex flex-col gap-3">
-                    {pins.map((pin, i) => (
-                        <PinSlot
-                            key={i}
-                            index={i}
-                            item={pin}
-                            canMoveUp={i > 0 && pin !== null}
-                            canMoveDown={
-                                i < MAX_PINNED - 1 &&
-                                pin !== null &&
-                                pins[i + 1] !== null
-                            }
-                            onPick={(hit) => onPick(i, hit)}
-                            onClear={() => {
-                                const previous = pins;
-                                const next = [...pins];
-                                next[i] = null;
-                                commitPins(compactPins(next), previous);
-                            }}
-                            onMoveUp={() => moveUp(i)}
-                            onMoveDown={() => moveDown(i)}
-                        />
-                    ))}
-                </div>
-            )}
-            <div className="mt-4 min-h-4 text-right">
-                {state === "saving" && (
-                    <span className="text-caption text-steel">Saving…</span>
-                )}
-                {state === "saved" && (
-                    <span className="text-caption text-steel">Saved</span>
-                )}
-                {state === "error" && (
-                    <span className="text-caption text-steel">
-                        Couldn&apos;t save. Reverted.
-                    </span>
-                )}
-            </div>
-        </SectionCard>
-    );
-}
-
-function ProfileTab({ me }: { me: MeResponse }) {
-    const bioId = useId();
-    const locationId = useId();
-
-    const [bio, setBio] = useState(me.bio ?? "");
-    const [location, setLocation] = useState(me.location ?? "");
-    const [state, setState] = useState<SaveState>("idle");
-    const [isPending, startTransition] = useTransition();
-
-    const dirty = bio !== (me.bio ?? "") || location !== (me.location ?? "");
-
-    const save = () => {
-        setState("saving");
-        startTransition(() => {
-            void patchMe({
-                bio: bio.trim() === "" ? null : bio,
-                location: location.trim() === "" ? null : location,
-            })
-                .then(() => {
-                    setState("saved");
-                    setTimeout(() => setState("idle"), 1800);
-                })
-                .catch(() => setState("error"));
-        });
-    };
-
-    return (
-        <div className="flex flex-col gap-8">
-            <AvatarSection me={me} />
-
-            <SectionCard title="About you">
-                <div className="flex flex-col gap-6">
-                    <div>
-                        <Label htmlFor={bioId}>Bio</Label>
-                        <Textarea
-                            id={bioId}
-                            value={bio}
-                            onChange={setBio}
-                            placeholder="A couple of sentences about the music you love."
-                            rows={4}
-                        />
-                        <FieldHint>
-                            Markdown coming later — plain text for now.
-                        </FieldHint>
-                    </div>
-                    <div>
-                        <Label htmlFor={locationId}>Location</Label>
-                        <TextInput
-                            id={locationId}
-                            value={location}
-                            onChange={setLocation}
-                            placeholder="Lyon, FR"
-                        />
-                    </div>
-                </div>
-                <div className="mt-6 flex items-center justify-end gap-4">
-                    {state === "error" && (
-                        <span className="text-caption text-steel">
-                            Couldn&apos;t save. Try again.
-                        </span>
-                    )}
-                    <SaveButton
-                        state={isPending ? "saving" : state}
-                        dirty={dirty}
-                        onClick={save}
-                    />
-                </div>
-            </SectionCard>
-
-            <PinnedAlbumsCard me={me} />
-        </div>
-    );
-}
-
-const USERNAME_RE = /^[a-z0-9_.]+$/i;
-
-function UsernameCard({ me }: { me: MeResponse }) {
-    const router = useRouter();
-    const usernameId = useId();
-    const emailId = useId();
-    const [username, setUsername] = useState(me.handle ?? "");
-    const [state, setState] = useState<SaveState>("idle");
-    const [error, setError] = useState<string | null>(null);
-    const [isPending, startTransition] = useTransition();
-
-    const trimmed = username.trim();
-    const normalized = trimmed.toLowerCase();
-    const dirty = normalized !== (me.handle ?? "").toLowerCase();
-
-    const save = () => {
-        setError(null);
-        if (trimmed.length < 3 || trimmed.length > 30) {
-            setError("Username must be 3–30 characters.");
-            return;
-        }
-        if (!USERNAME_RE.test(trimmed)) {
-            setError("Letters, numbers, underscores, and dots only.");
-            return;
-        }
-        setState("saving");
-        startTransition(async () => {
-            const { error: err } = await authClient.updateUser({
-                name: normalized,
-                username: normalized,
-            });
-            if (err) {
-                setError(err.message ?? "Could not change username.");
-                setState("error");
+            if (privateMode && !confirm) {
+                const current = await request<{ count: number }>(
+                    "users/me/follow-requests/count",
+                );
+                setCount(current.count);
+                setConfirm(true);
                 return;
             }
-            setState("saved");
-            router.refresh();
-            setTimeout(() => setState("idle"), 1800);
-        });
-    };
-
-    return (
-        <SectionCard title="Identity">
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
-                <div>
-                    <Label htmlFor={usernameId}>Username</Label>
-                    <TextInput
-                        id={usernameId}
-                        value={username}
-                        onChange={setUsername}
-                        autoComplete="username"
-                    />
-                    <FieldHint>
-                        Your public handle — letters, numbers, underscores, and
-                        dots. Always lowercase.
-                    </FieldHint>
-                </div>
-                <div>
-                    <Label htmlFor={emailId}>Email</Label>
-                    <TextInput
-                        id={emailId}
-                        value={me.email}
-                        onChange={() => {}}
-                        disabled
-                    />
-                    <FieldHint>Email change is coming later.</FieldHint>
-                </div>
-            </div>
-            <div className="mt-6 flex items-center justify-end gap-4">
-                {error && (
-                    <span className="text-caption text-steel">{error}</span>
-                )}
-                <SaveButton
-                    state={isPending ? "saving" : state}
-                    dirty={dirty}
-                    onClick={save}
-                    label="Update username"
-                />
-            </div>
-        </SectionCard>
-    );
-}
-
-function PasswordCard() {
-    const currentId = useId();
-    const newId = useId();
-    const confirmId = useId();
-    const [current, setCurrent] = useState("");
-    const [next, setNext] = useState("");
-    const [confirm, setConfirm] = useState("");
-    const [error, setError] = useState<string | null>(null);
-    const [state, setState] = useState<SaveState>("idle");
-    const [isPending, startTransition] = useTransition();
-
-    const dirty = current.length > 0 && next.length > 0 && confirm.length > 0;
-
-    const save = () => {
-        setError(null);
-        if (next.length < 6) {
-            setError("New password must be at least 6 characters.");
-            return;
-        }
-        if (next !== confirm) {
-            setError("Passwords don't match.");
-            return;
-        }
-        setState("saving");
-        startTransition(async () => {
-            const { error: err } = await authClient.changePassword({
-                currentPassword: current,
-                newPassword: next,
-                revokeOtherSessions: true,
-            });
-            if (err) {
-                setError(err.message ?? "Could not change password.");
-                setState("error");
-                return;
-            }
-            setCurrent("");
-            setNext("");
-            setConfirm("");
-            setState("saved");
-            setTimeout(() => setState("idle"), 1800);
-        });
-    };
-
-    return (
-        <SectionCard
-            title="Password"
-            description="Changing your password signs out other active sessions."
-        >
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-6">
-                <div>
-                    <Label htmlFor={currentId}>Current password</Label>
-                    <TextInput
-                        id={currentId}
-                        type="password"
-                        autoComplete="current-password"
-                        value={current}
-                        onChange={setCurrent}
-                    />
-                </div>
-                <div>
-                    <Label htmlFor={newId}>New password</Label>
-                    <TextInput
-                        id={newId}
-                        type="password"
-                        autoComplete="new-password"
-                        value={next}
-                        onChange={setNext}
-                    />
-                </div>
-                <div>
-                    <Label htmlFor={confirmId}>Confirm</Label>
-                    <TextInput
-                        id={confirmId}
-                        type="password"
-                        autoComplete="new-password"
-                        value={confirm}
-                        onChange={setConfirm}
-                    />
-                </div>
-            </div>
-            <div className="mt-6 flex items-center justify-end gap-4">
-                {error && (
-                    <span className="text-caption text-steel">{error}</span>
-                )}
-                <SaveButton
-                    state={isPending ? "saving" : state}
-                    dirty={dirty}
-                    onClick={save}
-                    label="Change password"
-                />
-            </div>
-        </SectionCard>
-    );
-}
-
-function DeleteAccountModal({
-    expectedHandle,
-    onClose,
-}: {
-    expectedHandle: string;
-    onClose: () => void;
-}) {
-    const router = useRouter();
-    const inputId = useId();
-    const passwordId = useId();
-    const [confirmText, setConfirmText] = useState("");
-    const [password, setPassword] = useState("");
-    const [error, setError] = useState<string | null>(null);
-    const [busy, setBusy] = useState(false);
-
-    const matches = confirmText.trim().toLowerCase() === expectedHandle;
-    const canDelete = matches && password.length > 0 && !busy;
-
-    const onConfirm = async () => {
-        if (!canDelete) return;
-        setBusy(true);
-        setError(null);
-        const { error: err } = await authClient.deleteUser({ password });
-        if (err) {
-            setError(err.message ?? "Could not delete the account.");
-            setBusy(false);
-            return;
-        }
-        router.replace("/login");
-    };
-
-    useEffect(() => {
-        const onKey = (e: globalThis.KeyboardEvent) => {
-            if (e.key === "Escape") onClose();
-        };
-        document.addEventListener("keydown", onKey);
-        const previous = document.body.style.overflow;
-        document.body.style.overflow = "hidden";
-        return () => {
-            document.removeEventListener("keydown", onKey);
-            document.body.style.overflow = previous;
-        };
-    }, [onClose]);
-
-    return (
-        <div
-            role="dialog"
-            aria-modal="true"
-            className="fixed inset-0 z-60 flex items-end sm:items-center justify-center"
-        >
-            <div
-                className="absolute inset-0 bg-ink/70 backdrop-blur-sm"
-                onClick={onClose}
-            />
-            <div className="relative w-full sm:max-w-md mx-auto bg-surface rounded-t-md sm:rounded-md border-[0.5px] border-(--hairline) p-6 md:p-8 shadow-[0_24px_60px_rgba(0,0,0,0.5)]">
-                <div className="flex items-start justify-between gap-4 mb-4">
-                    <h2
-                        className="text-h3 font-medium text-paper"
-                        style={{ letterSpacing: "-0.005em" }}
-                    >
-                        Delete your account
-                    </h2>
-                    <button
-                        type="button"
-                        onClick={onClose}
-                        aria-label="Close"
-                        className="text-steel hover:text-paper transition-colors duration-120"
-                    >
-                        <Icon name="x" size={16} stroke={1.5} />
-                    </button>
-                </div>
-                <p className="text-caption text-steel mb-5 leading-relaxed">
-                    This will permanently remove your profile, library, reviews,
-                    activity, and uploaded images. This can&apos;t be undone.
-                </p>
-                <div className="flex flex-col gap-4">
-                    <div>
-                        <Label htmlFor={inputId}>
-                            Type your username (
-                            <span className="text-paper">{expectedHandle}</span>
-                            ) to confirm
-                        </Label>
-                        <TextInput
-                            id={inputId}
-                            value={confirmText}
-                            onChange={setConfirmText}
-                            placeholder={expectedHandle}
-                        />
-                    </div>
-                    <div>
-                        <Label htmlFor={passwordId}>Password</Label>
-                        <TextInput
-                            id={passwordId}
-                            type="password"
-                            autoComplete="current-password"
-                            value={password}
-                            onChange={setPassword}
-                        />
-                    </div>
-                </div>
-                {error && (
-                    <p className="mt-4 text-caption text-paper/70">{error}</p>
-                )}
-                <div className="mt-6 flex items-center justify-end gap-2.5">
-                    <GhostButton onClick={onClose}>Cancel</GhostButton>
-                    <button
-                        type="button"
-                        onClick={onConfirm}
-                        disabled={!canDelete}
-                        className="inline-flex items-center gap-2 px-4 py-2.5 rounded-sm text-caption font-medium cursor-pointer transition-opacity duration-120 disabled:opacity-40 disabled:cursor-not-allowed"
-                        style={{
-                            background: matches ? "#b94c4c" : "#5b3030",
-                            color: "#F7F7F7",
-                        }}
-                    >
-                        {busy ? "Deleting…" : "Delete account"}
-                    </button>
-                </div>
-            </div>
-        </div>
-    );
-}
-
-function DangerCard({ me }: { me: MeResponse }) {
-    const [open, setOpen] = useState(false);
-    return (
-        <SectionCard
-            title="Danger zone"
-            description="Deleting your account removes your library, reviews, activity, and uploaded images. This can't be undone."
-        >
-            <button
-                type="button"
-                onClick={() => setOpen(true)}
-                disabled={!me.handle}
-                className="inline-flex items-center gap-2 px-3.5 py-2 rounded-sm bg-transparent text-caption font-medium cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed transition-colors duration-120 hover:bg-paper/4"
-                style={{
-                    border: "0.5px solid rgba(185,76,76,0.55)",
-                    color: "#e08585",
-                }}
-            >
-                Delete account…
-            </button>
-            {open && me.handle && (
-                <DeleteAccountModal
-                    expectedHandle={me.handle}
-                    onClose={() => setOpen(false)}
-                />
-            )}
-        </SectionCard>
-    );
-}
-
-function PrivacyCard({ me }: { me: MeResponse }) {
-    const router = useRouter();
-    const [isPrivate, setIsPrivate] = useState(me.isPrivate);
-    const [saved, setSaved] = useState(me.isPrivate);
-    const [state, setState] = useState<SaveState>("idle");
-    const dirty = isPrivate !== saved;
-    async function save() {
-        setState("saving");
-        try {
-            await patchMe({ isPrivate });
-            setSaved(isPrivate);
-            setState("saved");
+            await patchMe({ isPrivate: !privateMode });
+            setPrivateMode(!privateMode);
+            setCount(0);
+            setConfirm(false);
             window.dispatchEvent(new Event("melolist:requests"));
             router.refresh();
-            setTimeout(() => setState("idle"), 1800);
         } catch {
-            setState("error");
+            setError("Couldn’t update your privacy settings. Try again.");
+        } finally {
+            setBusy(false);
         }
     }
-
     return (
-        <SectionCard title="Privacy">
-            <ToggleRow
-                label="Private profile"
-                description={
-                    saved && !isPrivate
-                        ? "Making your profile public will accept all pending requests and make your library, activity and reviews visible to other members."
-                        : "Private profiles stay out of search. Share your profile link to receive requests. Existing followers keep access until you remove them."
-                }
-                checked={isPrivate}
-                onChange={(v) => {
-                    if (state !== "saving") setIsPrivate(v);
-                }}
-            />
-            <div className="mt-6 flex items-center justify-end gap-4">
-                {state === "error" && (
-                    <span className="text-caption text-steel">
-                        Couldn&apos;t save. Try again.
-                    </span>
-                )}
-                <SaveButton state={state} dirty={dirty} onClick={save} />
+        <section>
+            <div className={css.section}>
+                <h2>Profile visibility</h2>
+                <div className={css.between}>
+                    <div>
+                        <strong id="privacy-label">Private profile</strong>
+                        <p id="privacy-note">
+                            {privateMode
+                                ? "Only approved followers can see your library, activity and reviews. Your profile is hidden from search. Share your profile link to receive requests."
+                                : "Other members can find you in search and see your library, activity and reviews. Going private keeps your existing followers."}
+                        </p>
+                    </div>
+                    <button
+                        className={css.toggle}
+                        aria-labelledby="privacy-label"
+                        aria-describedby="privacy-note"
+                        role="switch"
+                        aria-checked={privateMode}
+                        disabled={busy}
+                        onClick={toggle}
+                    >
+                        <span />
+                    </button>
+                </div>
+                <p role="status" className={css.status}>
+                    {busy
+                        ? "Updating…"
+                        : privateMode
+                          ? "Your profile is private."
+                          : "Your profile is public."}
+                </p>
+                {!confirm && error && <p role="alert">{error}</p>}
             </div>
-        </SectionCard>
-    );
-}
-
-function AccountTab({ me }: { me: MeResponse }) {
-    return (
-        <div className="flex flex-col gap-8">
-            <UsernameCard me={me} />
-            <PasswordCard />
-            <PrivacyCard me={me} />
-            <DangerCard me={me} />
-        </div>
-    );
-}
-
-export default function SettingsView({ me }: { me: MeResponse }) {
-    const [tab, setTab] = useState<TabId>("profile");
-
-    return (
-        <main className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 pt-10 md:pt-16 pb-20">
-            <p
-                className="text-micro font-medium uppercase text-steel"
-                style={{ letterSpacing: "0.18em" }}
-            >
-                Settings
-            </p>
-            <h1
-                className="mt-3 text-h1 md:text-[48px] font-medium text-paper"
-                style={{ letterSpacing: "-0.02em", lineHeight: 1.05 }}
-            >
-                Your preferences
-            </h1>
-
-            <div className="mt-8 grid grid-cols-2 items-end gap-0 sm:flex sm:items-center sm:gap-8 border-b-[0.5px] border-(--hairline)">
-                {TABS.map((t) => {
-                    const active = t.id === tab;
-                    return (
+            <div className={css.section}>
+                <h2>Followers</h2>
+                <p>
+                    Review requests or remove someone’s access to your private
+                    profile.
+                </p>
+                <div className={css.row}>
+                    <button
+                        className={css.pill}
+                        onClick={() => setList("followers")}
+                    >
+                        Manage followers
+                    </button>
+                    {privateMode && (
                         <button
-                            key={t.id}
-                            onClick={() => setTab(t.id)}
-                            className="min-w-0 bg-transparent border-0 cursor-pointer text-caption font-medium py-3 transition-colors duration-120"
-                            style={{
-                                color: active ? "#F7F7F7" : "#6B6B6B",
-                                borderBottom: active
-                                    ? "1px solid #F7F7F7"
-                                    : "1px solid transparent",
-                                marginBottom: "-1px",
+                            className={css.pill}
+                            onClick={() => setList("requests")}
+                        >
+                            Follow requests · {me.requests}
+                        </button>
+                    )}
+                </div>
+            </div>
+            {list && me.handle && (
+                <Connections
+                    type={list}
+                    handle={me.handle}
+                    close={() => {
+                        setList(null);
+                        router.refresh();
+                    }}
+                />
+            )}
+            {confirm && (
+                <Modal
+                    label="Make profile public"
+                    close={() => {
+                        setError("");
+                        setConfirm(false);
+                    }}
+                    busy={busy}
+                >
+                    <h2>Make your profile public?</h2>
+                    <p>
+                        All pending follow requests will be accepted
+                        automatically. You currently have{" "}
+                        <strong>
+                            {count} pending{" "}
+                            {count === 1 ? "request" : "requests"}
+                        </strong>
+                        . Other members will be able to find you and see your
+                        library, activity and reviews.
+                    </p>
+                    {error && <p role="alert">{error}</p>}
+                    <div className={css.actions}>
+                        <button
+                            className={css.pill}
+                            disabled={busy}
+                            onClick={() => {
+                                setError("");
+                                setConfirm(false);
                             }}
                         >
-                            {t.label}
+                            Cancel
                         </button>
-                    );
-                })}
+                        <button
+                            className={css.primary}
+                            disabled={busy}
+                            onClick={toggle}
+                        >
+                            Make public
+                        </button>
+                    </div>
+                </Modal>
+            )}
+        </section>
+    );
+}
+function Account({ me }: { me: MeResponse }) {
+    const router = useRouter();
+    const [busy, setBusy] = useState(false),
+        [username, setUsername] = useState(me.handle ?? ""),
+        [saved, setSaved] = useState(username);
+    const [deleting, setDeleting] = useState(false),
+        [check, setCheck] = useState(""),
+        [password, setPassword] = useState("");
+    const [notice, setNotice] = useState<{
+        area: string;
+        message: string;
+        error?: boolean;
+    } | null>(null);
+    const normalized = username.trim().toLowerCase();
+    async function submit(
+        e: React.FormEvent<HTMLFormElement>,
+        area: "name" | "password" | "delete",
+    ) {
+        e.preventDefault();
+        if (busy) return;
+        const form = e.currentTarget,
+            data = new FormData(form);
+        setNotice(null);
+        setBusy(true);
+        try {
+            if (area === "name") {
+                const { error } = await authClient.updateUser({
+                    username: normalized,
+                    name: normalized,
+                });
+                if (error)
+                    return setNotice({
+                        area,
+                        message:
+                            error.message || "This username is unavailable.",
+                        error: true,
+                    });
+                setUsername(normalized);
+                setSaved(normalized);
+                router.refresh();
+            } else if (area === "password") {
+                const next = String(data.get("new"));
+                if (next !== data.get("confirm"))
+                    return setNotice({
+                        area,
+                        message: "Passwords don’t match.",
+                        error: true,
+                    });
+                const { error } = await authClient.changePassword({
+                    currentPassword: String(data.get("current")),
+                    newPassword: next,
+                    revokeOtherSessions: true,
+                });
+                if (error)
+                    return setNotice({
+                        area,
+                        message:
+                            error.message || "Check your current password.",
+                        error: true,
+                    });
+                form.reset();
+            } else {
+                if (!saved || check.trim().toLowerCase() !== saved) return;
+                const { error } = await authClient.deleteUser({ password });
+                if (error)
+                    return setNotice({
+                        area,
+                        message:
+                            "Couldn’t delete your account. Check your password.",
+                        error: true,
+                    });
+                window.location.replace("/login");
+                return;
+            }
+            setNotice({
+                area,
+                message:
+                    area === "name"
+                        ? "Username updated."
+                        : "Password changed. Your other sessions have ended.",
+            });
+        } catch {
+            setNotice({
+                area,
+                error: true,
+                message: "Couldn’t complete your request. Please try again.",
+            });
+        } finally {
+            setBusy(false);
+        }
+    }
+    function message(area: string) {
+        return notice?.area === area ? (
+            <p role={notice.error ? "alert" : "status"}>{notice.message}</p>
+        ) : null;
+    }
+    function close() {
+        setPassword("");
+        setCheck("");
+        setDeleting(false);
+        setNotice(null);
+    }
+    return (
+        <section>
+            <form className={css.section} onSubmit={(e) => submit(e, "name")}>
+                <h2>Account details</h2>
+                <p>
+                    Signed in as <strong>{me.email}</strong>
+                </p>
+                <label className={css.field}>
+                    Username
+                    <input
+                        autoComplete="username"
+                        required
+                        pattern="[a-zA-Z0-9._]{3,30}"
+                        title="Use 3–30 letters, numbers, underscores or dots."
+                        value={username}
+                        disabled={busy}
+                        onChange={(e) => {
+                            setUsername(e.target.value);
+                            setNotice(null);
+                        }}
+                    />
+                </label>
+                <p>
+                    Use 3–30 letters, numbers, dots or underscores. Changing
+                    your username also changes your profile link.
+                </p>
+                {message("name")}
+                <div className={css.row}>
+                    <button
+                        className={css.primary}
+                        disabled={busy || saved === normalized}
+                    >
+                        Update username
+                    </button>
+                </div>
+            </form>
+            <form
+                className={css.section}
+                onSubmit={(e) => submit(e, "password")}
+            >
+                <h2>Password</h2>
+                <p>
+                    Use 8–128 characters. Changing your password signs you out
+                    on other devices.
+                </p>
+                <label className={css.field}>
+                    Current password
+                    <input
+                        type="password"
+                        autoComplete="current-password"
+                        name="current"
+                        required
+                    />
+                </label>
+                <div className={css.two}>
+                    {["New password", "Confirm password"].map((label, i) => (
+                        <label key={label} className={css.field}>
+                            {label}
+                            <input
+                                type="password"
+                                minLength={8}
+                                maxLength={128}
+                                autoComplete="new-password"
+                                name={i ? "confirm" : "new"}
+                                required
+                            />
+                        </label>
+                    ))}
+                </div>
+                {message("password")}
+                <div className={css.row}>
+                    <button className={css.primary} disabled={busy}>
+                        Change password
+                    </button>
+                    <Link className={css.text} href="/forgot-password">
+                        Forgot password?
+                    </Link>
+                </div>
+            </form>
+            <div className={css.section}>
+                <h2>Delete account</h2>
+                <p>
+                    Permanently remove your library, reviews, activity,
+                    conversations and uploaded images.
+                </p>
+                <div className={css.row}>
+                    <button
+                        className={css.red}
+                        disabled={!saved || busy}
+                        onClick={() => setDeleting(true)}
+                    >
+                        Delete account…
+                    </button>
+                </div>
             </div>
+            {deleting && (
+                <Modal label="Delete account" close={close} busy={busy}>
+                    <h2>Delete your account?</h2>
+                    <p>
+                        All your data and discussions on your posts will be
+                        permanently deleted. This cannot be undone.
+                    </p>
+                    <form onSubmit={(e) => submit(e, "delete")}>
+                        <label>
+                            Type <strong>{saved}</strong> to confirm
+                            <input
+                                value={check}
+                                autoComplete="off"
+                                onChange={(e) => setCheck(e.target.value)}
+                            />
+                        </label>
+                        <label>
+                            Password
+                            <input
+                                value={password}
+                                autoComplete="current-password"
+                                type="password"
+                                onChange={(e) => setPassword(e.target.value)}
+                            />
+                        </label>
+                        {message("delete")}
+                        <div className={css.actions}>
+                            <button
+                                type="button"
+                                className={css.pill}
+                                disabled={busy}
+                                onClick={close}
+                            >
+                                Cancel
+                            </button>
+                            <button
+                                className={css.red}
+                                disabled={
+                                    busy ||
+                                    check.trim().toLowerCase() !== saved ||
+                                    !password
+                                }
+                            >
+                                Delete account
+                            </button>
+                        </div>
+                    </form>
+                </Modal>
+            )}
+        </section>
+    );
+}
 
-            <div className="mt-10">
-                {tab === "profile" && <ProfileTab me={me} />}
-                {tab === "account" && <AccountTab me={me} />}
+const tabs = ["Profile", "Privacy", "Account"];
+const paths = [
+    "M16 8a4 4 0 1 1-8 0 4 4 0 0 1 8 0ZM4 21v-1a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v1",
+    "M12 22S4 18 4 11V5l8-3 8 3v6c0 7-8 11-8 11Zm-3-10 2 2 4-5",
+    "M3 5h18v14H3zM6 9h5m-5 5h12m-3-5h3",
+];
+export default function SettingsView({ me }: { me: MeResponse }) {
+    const search = useSearchParams();
+    const tab = Math.max(
+        0,
+        tabs.findIndex((name) => name.toLowerCase() === search.get("tab")),
+    );
+    return (
+        <main className={css.page}>
+            <div className={css.title}>
+                <h1>Settings</h1>
+                {me.handle && (
+                    <Link className={css.pill} href={"/profile/" + me.handle}>
+                        View profile <Icon name="external" size={15} />
+                    </Link>
+                )}
+            </div>
+            <div className={css.layout}>
+                <nav className={css.nav} aria-label="Settings">
+                    {tabs.map((name, i) => (
+                        <button
+                            key={name}
+                            aria-current={tab === i ? "page" : undefined}
+                            onClick={() => {
+                                if (tab !== i)
+                                    window.history.pushState(
+                                        null,
+                                        "",
+                                        "/settings?tab=" + name.toLowerCase(),
+                                    );
+                            }}
+                        >
+                            <svg
+                                viewBox="0 0 24 24"
+                                fill="none"
+                                stroke="currentColor"
+                                strokeWidth="1.7"
+                                strokeLinecap="round"
+                                strokeLinejoin="round"
+                                width={18}
+                                height={18}
+                                aria-hidden="true"
+                            >
+                                <path d={paths[i]} />
+                            </svg>
+                            {name}
+                        </button>
+                    ))}
+                </nav>
+                <div className={css.content}>
+                    <div hidden={tab !== 0}>
+                        <Profile me={me} />
+                    </div>
+                    <div hidden={tab !== 1}>
+                        <Privacy me={me} />
+                    </div>
+                    {tab === 2 && <Account me={me} />}
+                </div>
             </div>
         </main>
     );

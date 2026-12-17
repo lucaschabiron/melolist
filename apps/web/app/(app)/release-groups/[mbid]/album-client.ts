@@ -52,8 +52,6 @@ export const saveReview = (
     reviewId
         ? request(`users/me/reviews/${reviewId}`, "PATCH", draft)
         : request(`users/me/reviews/release-groups/${id}`, "POST", draft);
-export const deleteReview = (id: string) =>
-    request(`users/me/reviews/${id}`, "DELETE");
 export const getCommunity = (
     id: string,
     sort: string,

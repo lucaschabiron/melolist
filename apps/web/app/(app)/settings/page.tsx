@@ -1,3 +1,4 @@
+export const metadata = { title: "Settings · MeloList" };
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { apiBaseUrl } from "../../../lib/config";
@@ -8,7 +9,8 @@ async function fetchMe(cookieHeader: string): Promise<MeResponse | null> {
         headers: cookieHeader ? { cookie: cookieHeader } : undefined,
         cache: "no-store",
     });
-    if (!res.ok) return null;
+    if (res.status === 401) return null;
+    if (!res.ok) throw new Error("Couldn’t load your settings.");
     return (await res.json()) as MeResponse;
 }
 

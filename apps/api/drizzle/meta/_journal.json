@@ -113,6 +113,13 @@
             "when": 1797529967465,
             "tag": "0015_activity_interactions",
             "breakpoints": true
+        },
+        {
+            "idx": 16,
+            "version": "7",
+            "when": 1797531986874,
+            "tag": "0016_profile_activity_visibility",
+            "breakpoints": true
         }
     ]
 }
