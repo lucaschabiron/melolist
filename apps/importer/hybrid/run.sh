@@ -1,0 +1,59 @@
+#!/usr/bin/env bash
+set -euo pipefail
+umask 077
+scripts=$(cd "$(dirname "$0")" && pwd)
+: "${DATABASE_URL:?Missing target database}" "${MB_EXPORT:?Pin a MusicBrainz export directory}"
+[[ $MB_EXPORT =~ ^[0-9]{8}-[0-9]{6}$ ]] || exit 2
+snapshot="hybrid-$MB_EXPORT"
+work=$(mktemp -d)
+cd "$work"
+cleanup() {
+    if [[ -f data/postmaster.pid ]]; then pg_ctl -D data -m immediate stop; fi
+    rm -rf -- "$work"
+}
+trap cleanup EXIT
+target() { psql -d "$DATABASE_URL" -X -v ON_ERROR_STOP=1 "$@"; }
+scratch() { psql -X -v ON_ERROR_STOP=1 -h "$work" -U postgres -d postgres "$@"; }
+if [[ $(target -Atc "SELECT count(*) FROM catalog_import WHERE export_id='$snapshot' AND status='completed'") == 1 ]]; then
+    echo "$snapshot is already installed"
+    exit 0
+fi
+target -c "SELECT public.immutable_unaccent('Mélolist'), pg_database_size(current_database())"
+base="https://data.metabrainz.org/pub/musicbrainz/data/fullexport/$MB_EXPORT"
+download() {
+    echo "Downloading $1"
+    for attempt in 1 2 3 4; do
+        curl -fsSL --connect-timeout 30 --speed-limit 1024 --speed-time 90 -C - "$base/$1" -o "$1" &
+        pid=$!
+        while kill -0 "$pid" 2>/dev/null; do
+            sleep 10
+            if [[ -f $1 ]]; then du -h "$1"; fi
+        done
+        if wait "$pid"; then break; fi
+        sleep "$attempt"
+    done
+    grep -F "*$1" SHA256SUMS | sha256sum -c -
+}
+curl -fsSL --retry 4 "$base/SHA256SUMS" -o SHA256SUMS
+download mbdump-derived.tar.bz2
+tar -I 'lbzip2 -n 4' -xf mbdump-derived.tar.bz2 --no-same-owner mbdump/release_group_meta
+download mbdump.tar.bz2
+echo 'Extracting selected core tables'
+tar -I 'lbzip2 -n 4' -xf mbdump.tar.bz2 --no-same-owner --occurrence=1 \
+    mbdump/{artist,artist_credit_name,iso_3166_1,release_group_primary_type,release_group_secondary_type,release_group,release_group_secondary_type_join}
+echo 'Preparing temporary database'
+initdb -D data --no-sync --auth=trust --encoding=UTF8 --locale=C.UTF-8 -U postgres > init.log
+pg_ctl -D data -l "$work/pg.log" -o "-h '' -k $work -F -c shared_buffers=128MB -c jit=off" start
+scratch -f "$scripts/prepare.sql"
+artists=$(scratch -Atc 'SELECT count(*) FROM mb_catalog.artist')
+albums=$(scratch -Atc 'SELECT count(*) FROM mb_catalog.album')
+bytes=$(scratch -Atc "SELECT pg_total_relation_size('mb_catalog.artist') + pg_total_relation_size('mb_catalog.album')")
+used=$(target -Atc 'SELECT pg_database_size(current_database())')
+echo "$snapshot has $artists artists, $albums release groups, $bytes bytes with indexes. Target currently $used bytes."
+# Leave room for WAL, temporary sorts, index size variation and the live cache.
+if (( artists < 2000000 || albums < 3000000 || used + bytes > 3000000000 )); then
+    echo 'Refusing incomplete or oversized import' >&2
+    exit 1
+fi
+target -v snapshot="$snapshot" -v expected_artists="$artists" -v expected_albums="$albums" -f "$scripts/publish.sql"
+echo "Published $snapshot"
