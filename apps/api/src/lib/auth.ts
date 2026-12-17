@@ -11,6 +11,39 @@ import { deleteObject, keyFromPublicUrl } from "@melolist/storage";
 const UNVERIFIED_ACCOUNT_TTL_MS = 1000 * 60 * 60 * 24 * 7;
 const normalizeUsername = (value: string) => value.toLowerCase();
 const usernamePlugin = username({ usernameNormalization: normalizeUsername });
+const cookieDomain = process.env.COOKIE_DOMAIN?.trim();
+const normalizedCookieDomain = cookieDomain?.replace(/^\./, "").toLowerCase();
+const invalidCookieDomain =
+    normalizedCookieDomain === "railway.app" ||
+    normalizedCookieDomain === "up.railway.app";
+const appEnv = (process.env.APP_ENV ?? process.env.NODE_ENV ?? "development")
+    .trim()
+    .toLowerCase();
+// Retain secure cookies for HTTPS deployments even if APP_ENV is unset.
+const secureCookies =
+    appEnv !== "development" ||
+    /^https:/i.test(process.env.BETTER_AUTH_URL ?? "") ||
+    /^https:/i.test(process.env.APP_URL ?? "") ||
+    !!process.env.RAILWAY_ENVIRONMENT_ID;
+
+if (invalidCookieDomain) {
+    console.warn(
+        "[auth] Ignoring shared Railway cookie domain. Use a parent domain you control.",
+    );
+} else if (
+    !cookieDomain &&
+    process.env.APP_URL &&
+    process.env.BETTER_AUTH_URL &&
+    URL.canParse(process.env.APP_URL) &&
+    URL.canParse(process.env.BETTER_AUTH_URL) &&
+    new URL(process.env.APP_URL).hostname !==
+        new URL(process.env.BETTER_AUTH_URL).hostname
+) {
+    console.warn(
+        "[auth] APP_URL and BETTER_AUTH_URL use different hosts without a shared COOKIE_DOMAIN.",
+    );
+}
+
 type ExistingUser = {
     id: string;
     email: string;
@@ -90,6 +123,7 @@ function buildSyntheticPendingUser(body: {
     name: string;
     image?: string;
     username?: string;
+    displayUsername?: string;
 }) {
     const now = new Date();
 
@@ -103,6 +137,9 @@ function buildSyntheticPendingUser(body: {
         updatedAt: now,
         ...(typeof body.username === "string"
             ? { username: normalizeUsername(body.username) }
+            : {}),
+        ...(typeof body.displayUsername === "string"
+            ? { displayUsername: body.displayUsername }
             : {}),
     };
 }
@@ -198,18 +235,19 @@ export const auth = betterAuth({
     },
     plugins: [usernamePlugin],
     trustedOrigins: [process.env.APP_URL ?? "http://localhost:3001"],
-    advanced: process.env.COOKIE_DOMAIN
-        ? {
-              crossSubDomainCookies: {
-                  enabled: true,
-                  domain: process.env.COOKIE_DOMAIN,
-              },
-              defaultCookieAttributes: {
-                  sameSite: "lax",
-                  secure: true,
-              },
-          }
-        : undefined,
+    advanced:
+        cookieDomain && !invalidCookieDomain
+            ? {
+                  crossSubDomainCookies: {
+                      enabled: true,
+                      domain: cookieDomain,
+                  },
+                  defaultCookieAttributes: {
+                      sameSite: "lax",
+                      secure: secureCookies,
+                  },
+              }
+            : undefined,
     user: {
         deleteUser: {
             enabled: true,
@@ -238,6 +276,26 @@ export const auth = betterAuth({
     },
     hooks: {
         before: createAuthMiddleware(async (ctx) => {
+            if (
+                process.env.AUTH_DEBUG === "true" &&
+                (ctx.path === "/sign-in/email" || ctx.path === "/get-session")
+            ) {
+                const headers = ctx.request?.headers;
+                console.info("[auth-debug] incoming-auth-request", {
+                    path: ctx.path,
+                    method: ctx.request?.method,
+                    origin: headers?.get("origin"),
+                    host: headers?.get("host"),
+                    hasCookieHeader: headers?.has("cookie") ?? false,
+                    sessionCookiePresent:
+                        headers
+                            ?.get("cookie")
+                            ?.includes("better-auth.session_token") ?? false,
+                    cookieDomain: cookieDomain ?? null,
+                    appEnv,
+                    secureCookies,
+                });
+            }
             if (
                 ctx.path === "/update-user" &&
                 typeof ctx.body.username === "string"
@@ -290,6 +348,10 @@ export const auth = betterAuth({
                                 username:
                                     typeof ctx.body.username === "string"
                                         ? ctx.body.username
+                                        : undefined,
+                                displayUsername:
+                                    typeof ctx.body.displayUsername === "string"
+                                        ? ctx.body.displayUsername
                                         : undefined,
                             }),
                         });
