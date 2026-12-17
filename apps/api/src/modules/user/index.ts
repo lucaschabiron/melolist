@@ -289,6 +289,40 @@ export const userController = new Elysia({
     )
 
     .get(
+        "/search/handles",
+        async ({ query, set }) => {
+            set.headers["cache-control"] = "private, no-store";
+            const term = query.q.trim().replace(/^@/, "").toLowerCase();
+            if (!/^[a-z0-9_.]{2,30}$/.test(term)) return { users: [] };
+
+            // Public profiles display the username. Never search the account
+            // name or email. Use literal matching so underscores stay literal.
+            const { rows } = await db.execute<{
+                handle: string;
+                imageUrl: string | null;
+                bio: string | null;
+            }>(sql`
+                SELECT u.username AS handle, u.image AS "imageUrl", left(p.bio, 120) AS bio
+                FROM "user" u LEFT JOIN user_profile p ON p."userId" = u.id
+                WHERE u.email_verified AND u.username IS NOT NULL
+                  AND p."isPrivate" IS NOT TRUE
+                  AND ${
+                      term.length < 3
+                          ? sql`starts_with(u.username, ${term})`
+                          : sql`strpos(u.username, ${term}) > 0`
+                  }
+                ORDER BY (u.username = ${term}) DESC,
+                    strpos(u.username, ${term}), length(u.username), u.username
+                LIMIT 12`);
+            return { users: rows };
+        },
+        {
+            auth: true,
+            query: t.Object({ q: t.String({ minLength: 2, maxLength: 128 }) }),
+        },
+    )
+
+    .get(
         "/:handle",
         async ({ params: { handle }, user: currentUser, status }) => {
             const handleLower = handle.toLowerCase();

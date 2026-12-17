@@ -186,7 +186,7 @@ export function Header() {
                         {renderLinks("desktop")}
                     </nav>
                     <div className="flex shrink-0 items-center gap-3 md:gap-6 ml-auto md:ml-0">
-                        <SearchOverlay />
+                        <SearchOverlay handle={session?.user.username} />
                         {session?.user ? (
                             <ProfileMenu
                                 user={session.user as SessionUser}
