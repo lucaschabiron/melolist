@@ -28,10 +28,12 @@ type Info = {
 type Pages<T> = { query?: { pages?: Record<string, T> } };
 type Candidate = { file: string; priority: number };
 
-// Prefer reviewed group shots over montages, logos and individual members.
+// Prefer reviewed portraits over grainy event photos, montages and logos.
 const selections: Record<string, string> = {
     "a74b1b7f-71a5-4011-9441-d0b5e4122711":
         "RadioheadMadrid081125-163 (54919148531).jpg",
+    "87c5dedd-371d-4a53-9f7f-80522fb7f3cb":
+        "Bjork Orkestral Paris (cropped).png",
     "f181961b-20f7-459e-89de-920ef03c7ed0": "The Strokes by Roger Woolman.jpg",
     "ada7a83c-e3e1-40f1-93f9-3e73dbc9298a":
         "Arctic Monkeys - Orange Stage - Roskilde Festival 2014.jpg",
@@ -309,7 +311,10 @@ export async function artistProfile(mb: MbArtist, partial = false) {
             article = `https://en.wikipedia.org/wiki/${encodeURIComponent(page.title.replaceAll(" ", "_"))}`;
             bio = page.extract.trim().split(/\n+/)[0]?.slice(0, 1800) ?? null;
             if (page.pageimage)
-                photos.push({ file: page.pageimage, priority: 12 });
+                photos.push({
+                    file: page.pageimage,
+                    priority: type === "Person" ? 24 : 12,
+                });
         }
     }
     const selected = await choosePhoto(photos, type === "Group");
