@@ -43,6 +43,7 @@ import {
     listConnections,
     sharedRatings,
 } from "./social";
+import { setLike, comments, postComment, deleteComment } from "./interactions";
 import { feed, parseCursor, discover } from "./home";
 import { libraryStats } from "./stats";
 
@@ -283,6 +284,76 @@ export const userController = new Elysia({
     .onBeforeHandle(({ set }) => {
         set.headers["cache-control"] = "private, no-store";
     })
+    .put(
+        "/activity/:id/like",
+        async ({ params, user, status }) => {
+            const result =
+                UUID_RE.test(params.id) &&
+                (await setLike(params.id, user.id, true));
+            return result || status(404, { error: "Activity unavailable" });
+        },
+        { auth: true },
+    )
+    .delete(
+        "/activity/:id/like",
+        async ({ params, user, status }) => {
+            const result =
+                UUID_RE.test(params.id) &&
+                (await setLike(params.id, user.id, false));
+            return result || status(404, { error: "Activity unavailable" });
+        },
+        { auth: true },
+    )
+    .get(
+        "/activity/:id/comments",
+        async ({ params, user, query, status }) => {
+            const cursor = query.before ? parseCursor(query.before) : undefined;
+            if (cursor === null)
+                return status(400, { error: "Invalid cursor" });
+            const result =
+                UUID_RE.test(params.id) &&
+                (await comments(params.id, user.id, cursor));
+            return result || status(404, { error: "Activity unavailable" });
+        },
+        {
+            auth: true,
+            query: t.Object({
+                before: t.Optional(t.String({ maxLength: 80 })),
+            }),
+        },
+    )
+    .post(
+        "/activity/:id/comments",
+        async ({ params, user, body, status }) => {
+            const text = body.body.trim();
+            if (!text || text.includes("\0") || !UUID_RE.test(body.id))
+                return status(400, { error: "Invalid comment" });
+            const result =
+                UUID_RE.test(params.id) &&
+                (await postComment(params.id, user.id, body.id, text));
+            return result || status(404, { error: "Activity unavailable" });
+        },
+        {
+            auth: true,
+            body: t.Object({
+                id: t.String(),
+                body: t.String({ minLength: 1, maxLength: 1000 }),
+            }),
+        },
+    )
+    .delete(
+        "/activity/:id/comments/:commentId",
+        async ({ params, user, status }) => {
+            if (
+                !UUID_RE.test(params.id) ||
+                !UUID_RE.test(params.commentId) ||
+                !(await deleteComment(params.id, user.id, params.commentId))
+            )
+                return status(404, { error: "Comment unavailable" });
+            return { ok: true };
+        },
+        { auth: true },
+    )
     .get(
         "/me/feed",
         ({ user, query, status }) => {
@@ -306,6 +377,7 @@ export const userController = new Elysia({
                     t.Union([
                         t.Literal("auto"),
                         t.Literal("community"),
+                        t.Literal("mine"),
                         t.Literal("following"),
                     ]),
                 ),

@@ -44,3 +44,5 @@ if (process.env.CHECK_SEARCH_ON_START === "true") {
         .catch(() => console.warn("[search] Catalog check failed"));
 }
 export type { HomeFeed, HomeDiscovery } from "./modules/user/home";
+
+export type { CommentPage, Reactions } from "./modules/user/interactions";

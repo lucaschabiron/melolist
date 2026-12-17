@@ -8,6 +8,7 @@ import type { myLibrary } from "./my-library";
 import { Avatar, CoverArt, Icon } from "./_components/primitives";
 import { request } from "./release-groups/[mbid]/album-client";
 import css from "./home.module.css";
+import { Interactions } from "./interactions";
 
 type Dashboard = Awaited<
     ReturnType<Awaited<ReturnType<typeof myLibrary>>["dashboard"]>
@@ -301,6 +302,7 @@ function Story({ item, now }: { item: Entry; now: number | null }) {
                     </div>
                 )}
             </div>
+            <Interactions entry={item} />
         </article>
     );
 }
@@ -390,12 +392,21 @@ function Activity({ initial }: { initial: HomeFeed }) {
                     Community
                 </button>
                 <button
+                    aria-pressed={scope === "mine"}
+                    onClick={() => load("mine", reviews)}
+                >
+                    You
+                </button>
+                <button
+                    aria-label="Reviews only"
                     className={css.reviews}
                     aria-pressed={reviews}
                     onClick={() => load(scope, !reviews)}
                 >
                     <Icon name={reviews ? "check" : "edit"} size={14} />
-                    Reviews only
+                    <span>
+                        Reviews<span> only</span>
+                    </span>
                 </button>
             </div>
             <div aria-busy={!!busy}>
@@ -416,14 +427,18 @@ function Activity({ initial }: { initial: HomeFeed }) {
                                     ? "No reviews here yet"
                                     : scope === "following"
                                       ? "Your following feed is quiet"
-                                      : "No activity from other listeners yet"}
+                                      : scope === "mine"
+                                        ? "Your activity will appear here"
+                                        : "No activity from other listeners yet"}
                             </h3>
                             <p>
                                 {reviews
                                     ? "Switch back to see ratings and listens."
                                     : scope === "following"
                                       ? "Follow listeners to see what they’re playing, rating and reviewing."
-                                      : "Find an album to rate or review, or look up a friend."}
+                                      : scope === "mine"
+                                        ? "Rate an album, log a listen or write a review."
+                                        : "Find an album to rate or review, or look up a friend."}
                             </p>
                             <button
                                 onClick={() =>

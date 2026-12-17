@@ -125,7 +125,7 @@
     color: var(--gold);
 }
 .story {
-    padding: 26px 0 29px;
+    padding: 24px 0 15px;
     border-bottom: 1px solid var(--rule);
 }
 .byline {
@@ -543,7 +543,7 @@
         padding-top: 22px;
     }
     .story {
-        padding: 21px 0 24px;
+        padding: 20px 0 11px;
     }
     .byline {
         font-size: 13px;
@@ -596,5 +596,18 @@
     }
     .info h3 {
         font-size: 18px;
+    }
+}
+
+@media (max-width: 430px), (min-width: 761px) and (max-width: 838px) {
+    .filters {
+        gap: clamp(10px, 3.5vw, 15px);
+    }
+    .filters .reviews {
+        padding: 8px 10px;
+    }
+    .filters .reviews svg,
+    .filters .reviews span span {
+        display: none;
     }
 }

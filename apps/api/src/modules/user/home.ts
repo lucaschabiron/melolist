@@ -1,7 +1,13 @@
 import { db, sql } from "@melolist/db";
+import {
+    visibleActivity,
+    visibleComments,
+    reactionFields,
+    type Reactions,
+} from "./interactions";
 import { discoverable } from "./social";
 
-type Scope = "following" | "community";
+type Scope = "following" | "community" | "mine";
 const pageSize = 12;
 const eligible = sql`g.musicbrainz_id IS NOT NULL AND g.removed_at IS NULL AND g.merged_into_id IS NULL`;
 const album = sql`g.musicbrainz_id AS mbid,g.title,g.primary_artist_credit AS artist,
@@ -13,16 +19,17 @@ type Album = {
     image: string | null;
     year: number | null;
 };
-type Event = Album & {
-    id: string;
-    handle: string;
-    avatar: string | null;
-    at: string;
-    kind: "reviewed" | "rated" | "loved" | "listened" | "revisited";
-    rating: number | null;
-    body: string | null;
-    artistId: string | null;
-};
+type Event = Album &
+    Reactions & {
+        id: string;
+        handle: string;
+        avatar: string | null;
+        at: string;
+        kind: "reviewed" | "rated" | "loved" | "listened" | "revisited";
+        rating: number | null;
+        body: string | null;
+        artistId: string | null;
+    };
 
 export function parseCursor(value: string) {
     const match = value.match(
@@ -51,34 +58,38 @@ async function activity(
     // over a quick rating and a rating over a status written in the same save.
     // Apply the cursor after grouping so repeated saves cannot straddle pages.
     const audience =
-        scope === "following"
-            ? sql`u.email_verified AND u.username IS NOT NULL AND EXISTS (
+        scope === "mine"
+            ? sql`u.id=${viewer}`
+            : scope === "following"
+              ? sql`u.email_verified AND u.username IS NOT NULL AND EXISTS (
             SELECT 1 FROM user_follow f WHERE f.follower_id=${viewer}
             AND f.following_id=u.id AND NOT f.pending)`
-            : discoverable;
+              : discoverable;
     const { rows } = await db.execute<Event>(sql`
         WITH stories AS (
-            SELECT DISTINCT ON (a.user_id,a.release_group_id,(a.created_at AT TIME ZONE 'UTC')::date)
+            SELECT row_number() over (
+                PARTITION BY a.user_id,a.release_group_id,(a.created_at AT TIME ZONE 'UTC')::date
+                ORDER BY CASE a.type WHEN 'reviewed' THEN 0 WHEN 'rated' THEN 1 WHEN 'loved' THEN 2 ELSE 3 END,
+                         a.created_at DESC,a.id DESC
+            ) AS position,
                 a.id,a.user_id,a.release_group_id,a.review_id,a.created_at,a.type,a.rating
             FROM user_activity a
             JOIN "user" u ON u.id=a.user_id
             LEFT JOIN user_profile p ON p."userId"=u.id
-            WHERE u.id<>${viewer} AND ${audience}
-            AND ((a.type='reviewed' AND a.review_id IS NOT NULL)
-                ${reviews ? sql`` : sql`OR a.type IN ('loved','listened','rated','revisited')`})
-            ORDER BY a.user_id,a.release_group_id,(a.created_at AT TIME ZONE 'UTC')::date,
-                CASE a.type WHEN 'reviewed' THEN 0 WHEN 'rated' THEN 1 WHEN 'loved' THEN 2 ELSE 3 END,
-                a.created_at DESC,a.id DESC
+            WHERE ${scope === "mine" ? sql`` : sql`u.id<>${viewer} AND`} ${audience} AND ${visibleActivity(reviews)}
         )
         SELECT s.id,u.username AS handle,u.image AS avatar,
             to_char(s.created_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS at,
             s.type AS kind,coalesce(r.rating,s.rating)/10.0::float AS rating,
-            r.body,ar.musicbrainz_id AS "artistId",${album}
+            r.body,ar.musicbrainz_id AS "artistId",${album},${reactionFields(viewer)}
         FROM stories s JOIN "user" u ON u.id=s.user_id
         JOIN release_group g ON g.id=s.release_group_id
         JOIN artist ar ON ar.id=g.artist_id
         LEFT JOIN user_review r ON r.id=s.review_id AND r.user_id=s.user_id AND r.release_group_id=g.id
         WHERE ${eligible} AND (s.type<>'reviewed' OR r.id IS NOT NULL)
+        -- A later save must not make an existing conversation disappear.
+        AND (s.position=1 OR EXISTS(SELECT 1 FROM activity_like l WHERE l.activity_id=s.id)
+             OR EXISTS(SELECT 1 ${visibleComments(viewer)}))
         ${before ? sql`AND (s.created_at,s.id)<(${before.at}::timestamptz,${before.id}::uuid)` : sql``}
         ORDER BY s.created_at DESC,s.id DESC LIMIT ${pageSize + 1}`);
     const items = rows.slice(0, pageSize);

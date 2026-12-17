@@ -202,6 +202,51 @@ export const userActivity = pgTable(
     ],
 );
 
+export const activityLike = pgTable(
+    "activity_like",
+    {
+        activityId: uuid("activity_id")
+            .notNull()
+            .references(() => userActivity.id, { onDelete: "cascade" }),
+        userId: text("user_id")
+            .notNull()
+            .references(() => user.id, { onDelete: "cascade" }),
+    },
+    (table) => [
+        primaryKey({ columns: [table.activityId, table.userId] }),
+        index("activity_like_user_idx").on(table.userId),
+    ],
+);
+
+export const activityComment = pgTable(
+    "activity_comment",
+    {
+        id: uuid("id").defaultRandom().primaryKey(),
+        activityId: uuid("activity_id")
+            .notNull()
+            .references(() => userActivity.id, { onDelete: "cascade" }),
+        userId: text("user_id")
+            .notNull()
+            .references(() => user.id, { onDelete: "cascade" }),
+        body: text("body").notNull(),
+        createdAt: timestamp("created_at", { withTimezone: true })
+            .defaultNow()
+            .notNull(),
+    },
+    (table) => [
+        index("activity_comment_thread_idx").on(
+            table.activityId,
+            table.createdAt,
+            table.id,
+        ),
+        index("activity_comment_user_idx").on(table.userId),
+        check(
+            "activity_comment_length",
+            sql`char_length(btrim(${table.body})) between 1 and 1000`,
+        ),
+    ],
+);
+
 export const userProfileRelations = relations(userProfileTable, ({ one }) => ({
     user: one(user, {
         fields: [userProfileTable.userId],

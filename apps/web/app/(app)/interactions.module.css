@@ -1,0 +1,194 @@
+.social {
+    margin-top: 13px;
+    font-size: 13px;
+    color: var(--muted);
+}
+.actions,
+.actions button,
+.author,
+.tools,
+.confirm {
+    display: flex;
+    align-items: center;
+}
+.actions {
+    gap: 20px;
+}
+.actions button {
+    font-weight: 550;
+    gap: 7px;
+    min-height: 36px;
+    padding: 3px 4px;
+    color: #bebec6;
+}
+.actions button:hover,
+.actions button[aria-expanded="true"],
+.author:hover,
+.older:hover,
+.thread button:hover:not(:disabled) {
+    color: var(--gold);
+}
+.actions .heart[aria-pressed="true"] {
+    color: #ff918b;
+}
+.heart svg {
+    transition: transform 0.15s ease-out;
+}
+.heart:active svg {
+    transform: scale(0.88);
+}
+.thread {
+    margin-top: 10px;
+    padding: 17px 20px;
+    border-radius: 13px;
+    background: #ffffff06;
+    border: 1px solid var(--rule);
+}
+.thread ol {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+}
+.thread li {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 2px 8px;
+    padding: 13px 0;
+}
+.thread li:first-child {
+    padding-top: 0;
+}
+.thread li + li {
+    border-top: 1px solid var(--rule);
+}
+.author {
+    gap: 10px;
+    justify-self: start;
+    min-width: 0;
+    max-width: 100%;
+    color: #fff;
+}
+.author strong {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 14px;
+    font-weight: 600;
+}
+.thread li p,
+.remove,
+.confirm {
+    grid-column: 1/-1;
+    margin-left: 40px;
+}
+.thread li p {
+    color: #e0e0e4;
+    font-size: 14px;
+    line-height: 1.55;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+.thread time,
+.remove,
+.confirm,
+.tools span {
+    font-size: 12px;
+}
+.remove,
+.confirm {
+    justify-self: start;
+    padding: 5px 0 0;
+}
+.confirm {
+    gap: 12px;
+    flex-wrap: wrap;
+}
+.confirm button:first-child {
+    color: #ff918b;
+}
+.confirm button {
+    font-weight: 600;
+}
+.thread form {
+    background: #121215;
+    border: 1px solid #ffffff24;
+    border-radius: 10px;
+    padding: 12px;
+}
+.thread form:focus-within {
+    border-color: #f4c47d99;
+}
+.thread textarea {
+    display: block;
+    width: 100%;
+    resize: vertical;
+    min-height: 46px;
+    max-height: 240px;
+    background: transparent;
+    color: #f8f8fa;
+    font-size: 15px;
+    line-height: 1.42;
+    outline: none;
+}
+.thread textarea::placeholder {
+    color: #a7a7ae;
+}
+.tools {
+    gap: 12px;
+    justify-content: flex-end;
+    margin-top: 8px;
+}
+.tools small {
+    flex: 1;
+    font-size: 12px;
+    line-height: 1.45;
+}
+.tools button {
+    font-size: 13px;
+    font-weight: 650;
+    background: var(--gold);
+    color: #171410;
+    border-radius: 22px;
+    padding: 8px 18px;
+}
+.thread .tools button:hover:not(:disabled) {
+    background: #ffd495;
+    color: #171410;
+}
+.error {
+    color: #ffaca0;
+    margin-bottom: 8px;
+}
+.error button,
+.older {
+    color: #dedee5;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+}
+.older {
+    margin-bottom: 16px;
+}
+@media (max-width: 760px) {
+    .social {
+        margin-top: 9px;
+    }
+    .thread {
+        padding: 12px;
+    }
+    .thread textarea {
+        font-size: 16px;
+    }
+    .actions button {
+        min-height: 40px;
+    }
+    .tools {
+        gap: 8px;
+    }
+    .tools small {
+        font-size: 11px;
+    }
+    .confirm {
+        gap: 8px;
+    }
+}
