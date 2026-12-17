@@ -1,5 +1,6 @@
 import {
     challenge,
+    codexId,
     metadata,
     protectedResource,
     issuer,
@@ -96,8 +97,10 @@ export const importController = new Elysia({ name: "imports" })
             .get(
                 "/",
                 async ({ user }) => {
-                    const [connection] = await db
-                        .select({ id: importGrant.id })
+                    const connections = await db
+                        .selectDistinct({
+                            native: sql<boolean>`${importGrant.client}=${codexId}`,
+                        })
                         .from(importGrant)
                         .where(
                             and(
@@ -105,8 +108,7 @@ export const importController = new Elysia({ name: "imports" })
                                 eq(importGrant.resource, resource),
                                 sql`access IS NOT NULL AND expires_at>now()`,
                             ),
-                        )
-                        .limit(1);
+                        );
                     const drafts = await db
                         .select({
                             id: albumImport.id,
@@ -127,19 +129,38 @@ export const importController = new Elysia({ name: "imports" })
                             desc(albumImport.createdAt),
                         )
                         .limit(40);
-                    return { connected: !!connection, resource, drafts };
+                    return {
+                        connected: connections.some((c) => !c.native),
+                        codexConnected: connections.some((c) => c.native),
+                        resource,
+                        drafts,
+                    };
                 },
                 { auth: true },
             )
             .delete(
                 "/connection",
-                async ({ user }) => {
+                async ({ user, query }) => {
                     await db
                         .delete(importGrant)
-                        .where(eq(importGrant.userId, user.id));
+                        .where(
+                            and(
+                                eq(importGrant.userId, user.id),
+                                query.client === "Codex"
+                                    ? eq(importGrant.client, codexId)
+                                    : sql`${importGrant.client} <> ${codexId}`,
+                            ),
+                        );
                     return { revoked: true };
                 },
-                { auth: true },
+                {
+                    auth: true,
+                    query: t.Object({
+                        client: t.Optional(
+                            t.Union([t.Literal("Codex"), t.Literal("ChatGPT")]),
+                        ),
+                    }),
+                },
             )
             .get(
                 "/:id",

@@ -5,7 +5,13 @@ import { BrandLogo } from "../../brand-logo";
 import { request } from "../../(app)/release-groups/[mbid]/album-client";
 import css from "./consent.module.css";
 
-type Preview = { account: string; handle: string; ready: true };
+type Preview = {
+    account: string;
+    handle: string;
+    ready: true;
+    client: "Codex" | "ChatGPT";
+    query: string;
+};
 const endpoint = "users/me/imports/consent";
 export default function Consent() {
     const [preview, setPreview] = useState<Preview | null>(null);
@@ -13,14 +19,15 @@ export default function Consent() {
     const [error, setError] = useState(false);
     useEffect(() => {
         const ctl = new AbortController();
+        const query = window.location.search;
         request<Preview>(
             endpoint,
             "POST",
-            { query: window.location.search, action: "preview" },
+            { query, action: "preview" },
             ctl.signal,
         )
             .then((data) => {
-                if (!ctl.signal.aborted) setPreview(data);
+                if (!ctl.signal.aborted) setPreview({ ...data, query });
             })
             .catch(() => {
                 if (!ctl.signal.aborted) setError(true);
@@ -35,7 +42,7 @@ export default function Consent() {
                 endpoint,
                 "POST",
                 {
-                    query: window.location.search,
+                    query: preview.query,
                     action,
                     account: preview.account,
                 },
@@ -51,14 +58,22 @@ export default function Consent() {
             <div className={css.content}>
                 <BrandLogo width={137} />
                 <h1>
-                    Connect <em className="editorial">ChatGPT</em>
+                    {preview ? (
+                        <>
+                            Connect{" "}
+                            <em className="editorial">{preview.client}</em>
+                        </>
+                    ) : (
+                        "Connect to MeloList"
+                    )}
                 </h1>
                 {error ? (
                     <>
                         <p role="alert">
-                            We couldn’t verify this connection. Start again from
-                            ChatGPT and make sure you’re signed in to the right
-                            account.
+                            We couldn’t verify this connection. Start a new
+                            connection from Codex or ChatGPT. For Codex, open
+                            the link on the same device that started the
+                            request.
                         </p>
                         <Link href="/settings?tab=imports">
                             Back to imports →
@@ -72,7 +87,7 @@ export default function Consent() {
                             Signed in as <strong>@{preview.handle}</strong>
                         </p>
                         <section>
-                            <h2>Allow ChatGPT to</h2>
+                            <h2>Allow {preview.client} to</h2>
                             <ul>
                                 <li>
                                     Prepare drafts from album lists and ratings
@@ -84,13 +99,15 @@ export default function Consent() {
                             </ul>
                         </section>
                         <p>
-                            ChatGPT can’t read your library or save changes. You
-                            review every import in MeloList.
+                            {preview.client} can’t read your library or save
+                            changes. You review every import in MeloList.
                         </p>
                         <p>
-                            Only continue if you started this connection in
-                            ChatGPT. You can disconnect at any time in Settings
-                            → Imports.
+                            {preview.client === "Codex"
+                                ? "Only continue if you started this request in Codex on this device. Your browser will return to a local app."
+                                : "Only continue if you started this connection in ChatGPT."}{" "}
+                            You can disconnect at any time in Settings →
+                            Imports.
                         </p>
                         <div className={css.actions}>
                             <button

@@ -22,7 +22,13 @@ type Draft = {
     expiresAt: string;
     imported: number | null;
 };
-type Inbox = { connected: boolean; resource: string; drafts: Draft[] };
+type Assistant = "ChatGPT" | "Codex";
+type Inbox = {
+    connected: boolean;
+    codexConnected: boolean;
+    resource: string;
+    drafts: Draft[];
+};
 function Copy({ label, value }: { label: string; value: string }) {
     const [state, set] = useState("Copy");
     return (
@@ -57,43 +63,48 @@ function Connect({
     disconnect,
 }: {
     inbox: Inbox;
-    disconnect: () => void;
+    disconnect: (client: Assistant) => void;
 }) {
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState(false);
-    async function revoke() {
+    async function revoke(client: Assistant) {
         setBusy(true);
         setError(false);
         try {
-            await request(path + "/connection", "DELETE");
-            disconnect();
+            await request(path + "/connection?client=" + client, "DELETE");
+            disconnect(client);
         } catch {
             setError(true);
         } finally {
             setBusy(false);
         }
     }
+    const active: Assistant[] = [];
+    if (inbox.connected) active.push("ChatGPT");
+    if (inbox.codexConnected) active.push("Codex");
     return (
         <section className={ui.section}>
             <h2>
-                {inbox.connected ? "Connected to " : "Connect "}{" "}
-                <em className="editorial">ChatGPT</em>
+                Connected <em className="editorial">apps</em>
             </h2>
-            {inbox.connected ? (
+            {active.length > 0 && (
                 <>
                     <p>
-                        ChatGPT can prepare album imports and check their
-                        status. Disconnecting ends all ChatGPT connections for
-                        this account. Existing drafts stay available.
+                        These apps can prepare album imports and check their
+                        status. Disconnecting an app ends its access on all
+                        devices. Existing drafts stay available.
                     </p>
                     <div className={ui.row}>
-                        <button
-                            className={ui.red}
-                            disabled={busy}
-                            onClick={revoke}
-                        >
-                            Disconnect ChatGPT
-                        </button>
+                        {active.map((client) => (
+                            <button
+                                key={client}
+                                className={ui.red}
+                                disabled={busy}
+                                onClick={() => revoke(client)}
+                            >
+                                Disconnect {client}
+                            </button>
+                        ))}
                     </div>
                     {error && (
                         <p role="alert">
@@ -101,18 +112,25 @@ function Connect({
                         </p>
                     )}
                 </>
-            ) : (
+            )}
+            {active.length < 2 && (
                 <>
-                    <p>
-                        In ChatGPT on the web, open Plugins, choose{" "}
-                        <strong>Add custom MCP server</strong> and enter this
-                        URL.
-                    </p>
+                    {!inbox.connected && (
+                        <p>
+                            In ChatGPT on the web, open Plugins and choose{" "}
+                            <strong>Add custom MCP server</strong>.
+                        </p>
+                    )}
+                    {!inbox.codexConnected && (
+                        <p>
+                            In Codex, add a Streamable HTTP server in MCP
+                            settings. Use OAuth and choose CIMD if prompted.
+                        </p>
+                    )}
                     <Copy label="Server URL" value={inbox.resource} />
                     <p>
-                        Choose OAuth and create the plugin. Sign in to MeloList
-                        and approve access to import drafts. Only you can save
-                        albums to your library.
+                        Sign in to MeloList and approve access to import drafts.
+                        Only you can save albums to your library.
                     </p>
                 </>
             )}
@@ -120,12 +138,12 @@ function Connect({
                 <summary>How to import an album list</summary>
                 <ol>
                     <li>
-                        Give ChatGPT your list or export with album titles,
+                        Give your assistant a list or export with album titles,
                         artists and optional ratings. Include the rating scale.
                     </li>
                     <li>
-                        Ask ChatGPT to prepare a MeloList import. Follow the
-                        link it returns or refresh your drafts here.
+                        Ask it to prepare a MeloList import. Follow the link it
+                        returns or refresh your drafts here.
                     </li>
                     <li>
                         Review the matches, then import the albums you select.
@@ -614,7 +632,8 @@ export function Imports({ draftId }: { draftId: string | null }) {
                 </div>
                 {inbox && !inbox.drafts.length && (
                     <p className={css.empty}>
-                        No drafts yet. Connect ChatGPT to send your first list.
+                        No drafts yet. Send your first list from Codex or
+                        ChatGPT.
                     </p>
                 )}
                 {inbox?.drafts.map((item) => (
@@ -674,7 +693,14 @@ export function Imports({ draftId }: { draftId: string | null }) {
             {inbox && (
                 <Connect
                     inbox={inbox}
-                    disconnect={() => setInbox({ ...inbox, connected: false })}
+                    disconnect={(client) =>
+                        setInbox({
+                            ...inbox,
+                            [client === "Codex"
+                                ? "codexConnected"
+                                : "connected"]: false,
+                        })
+                    }
                 />
             )}
         </div>

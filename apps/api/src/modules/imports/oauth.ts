@@ -37,6 +37,18 @@ export const digest = (value: string) =>
 const random = () => randomBytes(32).toString("base64url");
 const stableRedirect = "https://chatgpt.com/connector_platform_oauth_redirect";
 const stableId = "https://chatgpt.com/oauth/client.json";
+export const codexId = "https://chatgpt.com/oauth/codex/client.json";
+
+// RFC 8252 §7.3. Only the port can vary on the two loopback callbacks
+// published by Codex. Validate the literal URI before any URL normalization.
+function nativeRedirect(callback: string) {
+    const match =
+        /^http:\/\/(127\.0\.0\.1|localhost)(?::([1-9]\d{0,4}))?\/callback$/.exec(
+            callback,
+        );
+    if (!match || Number(match[2]) > 65535) return null;
+    return "http://" + match[1] + "/callback";
+}
 
 // Only ChatGPT's published HTTPS callbacks are eligible. No generic URL
 // resolution, wildcard subdomains, query strings or user-supplied redirects.
@@ -46,7 +58,9 @@ function chatgptId(callback: string) {
         /^https:\/\/chatgpt\.com\/connector\/oauth\/([a-zA-Z0-9_-]{1,160})$/.exec(
             callback,
         )?.[1];
-    return id ? "https://chatgpt.com/oauth/" + id + "/client.json" : null;
+    return id && id !== "codex"
+        ? "https://chatgpt.com/oauth/" + id + "/client.json"
+        : null;
 }
 const publicId = (callback: string) => "chatgpt-" + digest(callback);
 
@@ -76,15 +90,18 @@ export function register(body: unknown) {
     };
 }
 const documentSchema = z.object({
+    application_type: z.string().optional(),
     client_id: z.string(),
     redirect_uris: z.array(z.string()),
     token_endpoint_auth_methods_supported: z.array(z.string()).optional(),
     token_endpoint_auth_method: z.string().optional(),
 });
 async function validClient(client: string, callback: string) {
-    const expected = chatgptId(callback);
-    if (!expected) return false;
-    if (client === publicId(callback)) return true;
+    const native = client === codexId;
+    const registered = native ? nativeRedirect(callback) : callback;
+    const expected = native ? codexId : chatgptId(callback);
+    if (!expected || !registered) return false;
+    if (!native && client === publicId(callback)) return true;
     if (client !== expected) return false;
     // Fetch only the exact allowlisted document. ChatGPT publishes a plural
     // field alongside the older, more restrictive, singular declaration.
@@ -92,14 +109,15 @@ async function validClient(client: string, callback: string) {
         redirect: "error",
         signal: AbortSignal.timeout(6000),
     });
-    if (!response.ok) return false;
+    if (!response.ok) throw new Error("Client metadata unavailable");
     const doc = documentSchema.parse(await response.json());
     const methods = doc.token_endpoint_auth_methods_supported ?? [
         doc.token_endpoint_auth_method,
     ];
     return (
         doc.client_id === expected &&
-        doc.redirect_uris.includes(callback) &&
+        (!native || doc.application_type === "native") &&
+        doc.redirect_uris.includes(registered) &&
         methods.includes("none")
     );
 }
@@ -134,7 +152,13 @@ export async function consent(
         !(await validClient(client, callback))
     )
         return null;
-    if (decision === "preview") return { ready: true };
+    // Use the original URI (including the port) for both the browser redirect
+    // and the authorization code binding. Never return the portless template.
+    if (decision === "preview")
+        return {
+            ready: true,
+            client: client === codexId ? "Codex" : "ChatGPT",
+        };
     const redirect = new URL(callback);
     redirect.searchParams.set("state", state);
     redirect.searchParams.set("iss", issuer);
@@ -142,17 +166,15 @@ export async function consent(
         redirect.searchParams.set("error", "access_denied");
     else {
         const code = random();
-        await db
-            .insert(importGrant)
-            .values({
-                userId,
-                client,
-                callback,
-                resource,
-                challenge: verifierHash,
-                code: digest(code),
-                expiresAt: new Date(Date.now() + 300000),
-            });
+        await db.insert(importGrant).values({
+            userId,
+            client,
+            callback,
+            resource,
+            challenge: verifierHash,
+            code: digest(code),
+            expiresAt: new Date(Date.now() + 300000),
+        });
         redirect.searchParams.set("code", code);
     }
     return { redirect: redirect.href };
