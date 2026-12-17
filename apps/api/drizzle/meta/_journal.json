@@ -127,6 +127,13 @@
             "when": 1797533652815,
             "tag": "0017_library_diary",
             "breakpoints": true
+        },
+        {
+            "idx": 18,
+            "version": "7",
+            "when": 1797541422490,
+            "tag": "0018_catalog_identity",
+            "breakpoints": true
         }
     ]
 }

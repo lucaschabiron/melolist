@@ -46,3 +46,24 @@ if (process.env.CHECK_SEARCH_ON_START === "true") {
 export type { HomeFeed, HomeDiscovery } from "./modules/user/home";
 
 export type { CommentPage, Reactions } from "./modules/user/interactions";
+
+// Aggregate counts only. Avoid reading the multi-million-row source snapshot.
+if (process.env.RAILWAY_ENVIRONMENT_ID) {
+    void db
+        .execute(
+            sql`
+        SELECT (SELECT count(*) FROM recording) AS recordings,
+          (SELECT count(*) FROM release_track) AS appearances,
+          (SELECT count(*) FROM user_track_rating) AS ratings,
+          (SELECT count(*) FROM user_track_rating u LEFT JOIN recording r ON r.id=u.recording_id
+             WHERE r.id IS NULL) AS missing_recordings,
+          (SELECT coalesce(sum(cardinality(pinned_album_ids)),0) FROM user_profile) AS pins,
+          (SELECT count(*) FROM user_profile WHERE
+             cardinality(pinned_album_ids) <> cardinality("pinnedReleaseGroupIds")) AS incomplete_profiles
+    `,
+        )
+        .then(({ rows }) =>
+            console.info("[catalog] identity check", JSON.stringify(rows[0])),
+        )
+        .catch(() => console.warn("[catalog] identity check failed"));
+}
