@@ -25,6 +25,7 @@ export type ArtistProfile = {
     foundedYear: number | null;
     dissolvedYear: number | null;
     imageUrl: string | null;
+    profileSeedStatus?: string | null;
 };
 
 type ReleaseTypeId =
@@ -53,6 +54,7 @@ type ArtistRowDto = {
     disambiguation: string | null;
     country: string | null;
     imageUrl: string | null;
+    profileSeedStatus?: string | null;
     foundedYear: number | null;
     dissolvedYear: number | null;
 };
@@ -183,9 +185,10 @@ function usePolling(
             return mapReleaseGroups(payload.releaseGroups);
         };
 
+        let profileAttempts = 0;
         const poll = async () => {
             try {
-                if (needsProfile) {
+                if (needsProfile && profileAttempts++ < 10) {
                     const res = await fetch(
                         `${apiBaseUrl}catalog/artists/${mbid}`,
                         {
@@ -204,6 +207,8 @@ function usePolling(
                                 disambiguation: payload.artist.disambiguation,
                                 country: payload.artist.country,
                                 imageUrl: payload.artist.imageUrl,
+                                profileSeedStatus:
+                                    payload.artist.profileSeedStatus,
                                 foundedYear: payload.artist.foundedYear,
                                 dissolvedYear: payload.artist.dissolvedYear,
                             });
@@ -253,11 +258,13 @@ function ArtistImage({
     className?: string;
     radius?: number;
 }) {
-    if (profile?.imageUrl) {
+    const [failed, setFailed] = useState<string | null>(null);
+    if (profile?.imageUrl && profile.imageUrl !== failed) {
         return (
             // eslint-disable-next-line @next/next/no-img-element
             <img
                 src={profile.imageUrl}
+                onError={() => setFailed(profile.imageUrl)}
                 alt={`${profile.name} portrait`}
                 className={`shrink-0 object-cover ${className}`}
                 style={{ borderRadius: radius }}
@@ -818,7 +825,11 @@ export default function ArtistView({
     >(initialCanonicalReleaseGroups);
     const [following, setFollowing] = useState(false);
 
-    const needsProfile = profile === null;
+    const needsProfile =
+        profile === null ||
+        profile.profileSeedStatus === "pending" ||
+        profile.profileSeedStatus === "seeding" ||
+        profile.profileSeedStatus === null;
     const needsDiscography = releaseGroups === null;
     const needsCanonical = canonicalReleaseGroups === null;
 

@@ -1,0 +1,103 @@
+import { test, expect, afterEach } from "bun:test";
+import sharp from "sharp";
+import { allowedSource, cacheImage, thumbnail } from "./images";
+
+const original = globalThis.fetch;
+afterEach(() => {
+    globalThis.fetch = original;
+});
+const src =
+    "https://coverartarchive.org/release-group/b1392450-e666-3926-a536-22c65f834433/front-500";
+const job = {
+    kind: "covers" as const,
+    mbid: "b1392450-e666-3926-a536-22c65f834433",
+};
+
+test("only permitted HTTPS image hosts and redirect targets", async () => {
+    expect(
+        allowedSource(
+            new URL("https://ia801.us.archive.org/cover.jpg"),
+            "covers",
+        ),
+    ).toBe(true);
+    expect(
+        allowedSource(
+            new URL("https://upload.wikimedia.org/file.jpg"),
+            "artists",
+        ),
+    ).toBe(true);
+    for (const url of [
+        "https://archive.org.example.com",
+        "http://archive.org/file",
+        "https://archive.org:444",
+        "https://archive.org@localhost/",
+    ]) {
+        expect(allowedSource(new URL(url), "covers")).toBe(false);
+    }
+    globalThis.fetch = (async () =>
+        Response.redirect(
+            "https://unrelated.example/",
+        )) as unknown as typeof fetch;
+    await expect(thumbnail(src, "covers")).rejects.toThrow(
+        "Unexpected image host",
+    );
+});
+
+test("reject oversized images, skip missing art", async () => {
+    globalThis.fetch = (async () =>
+        new Response(null, { status: 404 })) as unknown as typeof fetch;
+    expect(await thumbnail(src, "covers")).toBeNull();
+    globalThis.fetch = (async () =>
+        new Response("bad", {
+            headers: {
+                "content-type": "image/png",
+                "content-length": "16000000",
+            },
+        })) as unknown as typeof fetch;
+    await expect(thumbnail(src, "covers")).rejects.toThrow("oversized");
+});
+
+test("cache once and return the R2 URL only after a public check", async () => {
+    const image = await sharp({
+        create: { width: 950, height: 475, channels: 3, background: "#eef" },
+    })
+        .png()
+        .toBuffer();
+    let writes = 0,
+        available = false;
+    const store = {
+        base: "https://images.example.com",
+        client: {
+            file: () => ({
+                exists: async () => writes > 0,
+                write: async (bytes: Buffer) => {
+                    const meta = await sharp(bytes).metadata();
+                    expect([meta.format, meta.width, meta.height]).toEqual([
+                        "webp",
+                        800,
+                        400,
+                    ]);
+                    writes++;
+                    return bytes.length;
+                },
+            }),
+        },
+    } as unknown as Parameters<typeof cacheImage>[0];
+    globalThis.fetch = (async (url: string) =>
+        String(url) === src
+            ? new Response(new Uint8Array(image), {
+                  headers: { "Content-Type": "image/png" },
+              })
+            : new Response(null, {
+                  status: available ? 200 : 404,
+                  headers: { "Content-Type": "image/webp" },
+              })) as unknown as typeof fetch;
+    await expect(cacheImage(store, job, src)).rejects.toThrow(
+        "Public image check failed",
+    );
+    available = true;
+    expect(await cacheImage(store, job, src)).toBe(
+        `${store.base}/covers/${job.mbid}.webp`,
+    );
+    expect(writes).toBe(1);
+});

@@ -17,8 +17,26 @@ Opening an album creates stable application IDs as needed. The worker
 requests editions and tracklists through the shared MusicBrainz rate limiter
 and saves them in the existing release, medium and track tables. The API
 prefers official editions with tracks. Opening an artist can enqueue profile
-image enrichment. It does not import every edition. Covers still use the
+image enrichment. It does not import every edition. Covers initially use the
 Cover Art Archive.
+
+### Catalog artwork
+
+Enable `CATALOG_IMAGE_CACHE=true` on the API. Configure the worker with
+`IMAGES_R2_ACCOUNT_ID`, `IMAGES_R2_BUCKET`, `IMAGES_R2_ACCESS_KEY_ID`,
+`IMAGES_R2_SECRET_ACCESS_KEY` and `IMAGES_R2_PUBLIC_BASE_URL`. Scope the
+credentials to the public artwork bucket. The API's `R2_*` variables
+continue to handle avatars separately.
+
+Opening an album or artist queues artwork on a dedicated, rate-limited
+BullMQ queue. The worker converts trusted source images to WebP and checks
+the public URL before replacing the original URL in Postgres. Search and
+discographies reuse these links. No bulk download runs on import.
+
+Set `CHECK_R2_ON_START=true` on the worker for a deployment to check a
+sample cover. Set `CHECK_MAILJET_ON_START=true` on the API to validate the
+Mailjet request in sandbox mode without delivery. Switch these flags off
+after verification.
 
 ### Running an import
 

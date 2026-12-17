@@ -14,6 +14,7 @@ import {
     sql,
 } from "@melolist/db";
 import {
+    enqueueImage,
     enqueueFetchArtist,
     enqueueFetchReleaseGroup,
     enqueueFetchReleases,
@@ -27,6 +28,24 @@ import { searchCatalog, searchCatalogReleaseGroups } from "./search";
 const UUID_RE =
     /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const ARTIST_DISCOGRAPHY_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+
+function requestArtwork(
+    kind: "covers" | "artists",
+    mbid: string,
+    url: unknown,
+) {
+    if (process.env.CATALOG_IMAGE_CACHE !== "true" || typeof url !== "string")
+        return;
+    if (
+        !/^https:\/\/(coverartarchive\.org|commons\.wikimedia\.org|upload\.wikimedia\.org)\//.test(
+            url,
+        )
+    )
+        return;
+    void enqueueImage(kind, mbid).catch(() =>
+        console.warn("[images] queue unavailable"),
+    );
+}
 
 function pollUrl(jobId: string): string {
     return `/catalog/jobs/${jobId}`;
@@ -168,6 +187,7 @@ export const catalogController = new Elysia({
             if (imported) {
                 if (imported.profileSeedStatus !== "ready")
                     await enqueueFetchArtist(mbid);
+                requestArtwork("artists", mbid, imported.imageUrl);
                 return { artist: imported };
             }
             const [row] = await db
@@ -177,6 +197,7 @@ export const catalogController = new Elysia({
                 .limit(1);
 
             if (row && row.profileSeedStatus === "ready") {
+                requestArtwork("artists", mbid, row.imageUrl);
                 return { artist: row };
             }
 
@@ -356,6 +377,7 @@ export const catalogController = new Elysia({
             const rg = await resolveAlbum(mbid);
 
             if (rg && rg.lastFetchedAt) {
+                requestArtwork("covers", mbid, rg.coverArtUrl);
                 const [artistRow] = await db
                     .select()
                     .from(artist)

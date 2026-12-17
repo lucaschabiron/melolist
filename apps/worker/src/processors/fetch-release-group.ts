@@ -70,13 +70,16 @@ export async function processFetchReleaseGroup(
             releaseType: mappedType,
             secondaryTypes,
             firstReleaseDate: parseDate(rg["first-release-date"]),
-            coverArtUrl: coverArtUrl(rg.id),
             lastFetchedAt: new Date(),
         };
 
         const [row] = await db
             .insert(releaseGroup)
-            .values({ ...rgValues, releasesStatus: "pending" })
+            .values({
+                ...rgValues,
+                coverArtUrl: coverArtUrl(rg.id),
+                releasesStatus: "pending",
+            })
             .onConflictDoUpdate({
                 target: releaseGroup.musicbrainzId,
                 set: rgValues,

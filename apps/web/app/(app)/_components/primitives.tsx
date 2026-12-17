@@ -430,8 +430,14 @@ export function CoverArt({
     className?: string;
 }) {
     const [failedSrc, setFailedSrc] = useState<string | null>(null);
+    const [failedFallback, setFailedFallback] = useState<string | null>(null);
+    const cachedId = src?.match(/\/covers\/([0-9a-f-]{36})\.webp$/i)?.[1];
+    const fallback = cachedId
+        ? `https://coverartarchive.org/release-group/${cachedId}/front-500`
+        : null;
+    const displayed = src === failedSrc ? fallback : src;
 
-    if (!src || failedSrc === src) {
+    if (!displayed || failedFallback === displayed) {
         return (
             <GenericCover
                 size={size}
@@ -443,21 +449,25 @@ export function CoverArt({
         );
     }
 
+    const fail = () =>
+        displayed === src
+            ? setFailedSrc(displayed)
+            : setFailedFallback(displayed);
     const sizeStyle: CSSProperties =
         size != null ? { width: size, height: size } : {};
 
     return (
         // eslint-disable-next-line @next/next/no-img-element
         <img
-            src={src}
+            src={displayed}
             alt={`${title} cover`}
             width={size}
             height={size}
             ref={(image) => {
                 // A failed request can finish before the server-rendered page hydrates.
-                if (image?.complete && !image.naturalWidth) setFailedSrc(src);
+                if (image?.complete && !image.naturalWidth) fail();
             }}
-            onError={() => setFailedSrc(src)}
+            onError={fail}
             className={`shrink-0 object-cover ${className}`}
             style={{ ...sizeStyle, borderRadius: radius }}
         />

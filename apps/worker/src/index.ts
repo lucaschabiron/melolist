@@ -1,5 +1,8 @@
+import { imageStore, processImage, verifyImages } from "./images";
 import { Worker } from "bullmq";
 import {
+    IMAGE_QUEUE,
+    type ImageJob,
     MUSICBRAINZ_QUEUE,
     getQueueRedis,
     type MusicbrainzJobData,
@@ -61,9 +64,46 @@ worker.on("failed", (job, err) => {
     );
 });
 
+// Keep artwork downloads out of the rate-limited MusicBrainz queue.
+function configuredImages() {
+    try {
+        return imageStore();
+    } catch {
+        console.error("[images] invalid R2 settings");
+        return null;
+    }
+}
+const store = configuredImages();
+const images = store
+    ? new Worker<ImageJob>(
+          IMAGE_QUEUE,
+          (job) => processImage(store, job.data),
+          {
+              connection: getQueueRedis(),
+              concurrency: 2,
+              limiter: { max: 2, duration: 1000 },
+          },
+      )
+    : null;
+images?.on("ready", () => console.info("[images] R2 worker ready"));
+images?.on("failed", (job, err) =>
+    console.warn("[images] job failed", job?.id, err.name),
+);
+if (process.env.CHECK_R2_ON_START === "true") {
+    if (!store) console.error("[images] missing configuration");
+    else
+        void verifyImages(store).catch((error) =>
+            console.error(
+                "[images] check failed",
+                error.code ?? error.name,
+                error.code ? "" : error.message,
+            ),
+        );
+}
+
 async function shutdown(signal: string) {
     console.log(`[worker] ${signal} received, closing...`);
-    await worker.close();
+    await Promise.all([worker.close(), images?.close()]);
     process.exit(0);
 }
 

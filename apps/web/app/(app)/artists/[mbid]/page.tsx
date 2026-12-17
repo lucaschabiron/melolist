@@ -12,6 +12,7 @@ type ArtistRow = {
     disambiguation: string | null;
     country: string | null;
     imageUrl: string | null;
+    profileSeedStatus?: string | null;
     foundedYear: number | null;
     dissolvedYear: number | null;
 };
@@ -34,6 +35,7 @@ function toProfile(row: ArtistRow): ArtistProfile {
         foundedYear: row.foundedYear,
         dissolvedYear: row.dissolvedYear,
         imageUrl: row.imageUrl,
+        profileSeedStatus: row.profileSeedStatus,
     };
 }
 

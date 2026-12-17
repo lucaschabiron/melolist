@@ -16,6 +16,7 @@ export async function hasCatalog() {
 }
 
 type Album = {
+    cover_art_url: string | null;
     mbid: string;
     title: string;
     kind: CatalogSearchReleaseGroupResult["releaseType"];
@@ -70,8 +71,9 @@ export async function searchSnapshot(query: string) {
         ), ranked AS (
             SELECT DISTINCT ON (mbid) * FROM matches ORDER BY mbid, score DESC
         )
-        SELECT g.mbid, g.artist_mbid, a.name, g.credit, g.title, g.kind, g.secondary, g.issued::text
+        SELECT cached.cover_art_url, g.mbid, g.artist_mbid, a.name, g.credit, g.title, g.kind, g.secondary, g.issued::text
         FROM ranked g JOIN mb_catalog.artist a ON a.mbid = g.artist_mbid
+        LEFT JOIN release_group cached ON cached.musicbrainz_id=g.mbid
         ORDER BY g.score DESC, g.editions DESC, g.issued, g.mbid LIMIT ${SEARCH_SECTION_LIMIT}`);
     const releaseGroups: CatalogSearchReleaseGroupResult[] = rows.map((r) => ({
         id: null,
@@ -82,7 +84,7 @@ export async function searchSnapshot(query: string) {
         releaseType: r.kind,
         secondaryTypes: r.secondary ?? [],
         firstReleaseDate: r.issued,
-        coverArtUrl: coverArtUrl(r.mbid),
+        coverArtUrl: r.cover_art_url ?? coverArtUrl(r.mbid),
         source: "local",
         seeded: true,
     }));
@@ -110,14 +112,17 @@ export async function snapshotDiscography(
             : query.type
               ? sql`AND kind=${query.type}`
               : sql``;
-    const { rows } = await db.execute<{ musicbrainzId: string }>(sql`
-        SELECT mbid AS "musicbrainzId", title, kind AS "releaseType",
+    const { rows } = await db.execute<{
+        musicbrainzId: string;
+        coverArtUrl: string | null;
+    }>(sql`
+        SELECT g.mbid AS "musicbrainzId", g.title, kind AS "releaseType", cached.cover_art_url AS "coverArtUrl",
             secondary AS "secondaryTypes", issued::text AS "firstReleaseDate"
-        FROM mb_catalog.album WHERE artist_mbid=${mbid} ${filter}
-        ORDER BY issued DESC NULLS LAST, title, mbid`);
+        FROM mb_catalog.album g LEFT JOIN release_group cached ON cached.musicbrainz_id=g.mbid WHERE artist_mbid=${mbid} ${filter}
+        ORDER BY issued DESC NULLS LAST, g.title, g.mbid`);
     return rows.map((r) => ({
         ...r,
-        coverArtUrl: coverArtUrl(r.musicbrainzId),
+        coverArtUrl: r.coverArtUrl ?? coverArtUrl(r.musicbrainzId),
     }));
 }
 

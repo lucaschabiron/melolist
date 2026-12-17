@@ -49,7 +49,11 @@ function relationResources(artist: MbArtist, type: string): string[] {
 function wikidataIdFromUrl(resource: string): string | null {
     try {
         const url = new URL(resource);
-        if (!url.hostname.endsWith("wikidata.org")) return null;
+        if (
+            url.hostname !== "www.wikidata.org" &&
+            url.hostname !== "wikidata.org"
+        )
+            return null;
         const match = url.pathname.match(/\/(?:wiki\/)?(Q\d+)$/);
         return match?.[1] ?? null;
     } catch {
@@ -60,7 +64,7 @@ function wikidataIdFromUrl(resource: string): string | null {
 function wikipediaTitleFromUrl(resource: string) {
     try {
         const url = new URL(resource);
-        if (!url.hostname.endsWith("wikipedia.org")) return null;
+        if (!url.hostname.endsWith(".wikipedia.org")) return null;
         const match = url.pathname.match(/^\/wiki\/(.+)$/);
         if (!match?.[1]) return null;
         return {

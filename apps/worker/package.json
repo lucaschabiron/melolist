@@ -11,7 +11,8 @@
         "@melolist/musicbrainz": "workspace:*",
         "@melolist/queue": "workspace:*",
         "bullmq": "^5.55.0",
-        "ioredis": "^5.4.1"
+        "ioredis": "^5.4.1",
+        "sharp": "^0.34.2"
     },
     "devDependencies": {
         "bun-types": "latest"

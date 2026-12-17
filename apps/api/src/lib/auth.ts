@@ -23,7 +23,12 @@ type ExistingUser = {
     displayUsername?: string | null;
 };
 
-async function sendEmail(to: string, subject: string, html: string) {
+async function sendEmail(
+    to: string,
+    subject: string,
+    html: string,
+    sandbox = false,
+) {
     const key = process.env.MAILJET_API_KEY;
     const secret = process.env.MAILJET_SECRET_KEY;
     if (!key || !secret) {
@@ -35,7 +40,9 @@ async function sendEmail(to: string, subject: string, html: string) {
             "Content-Type": "application/json",
             Authorization: `Basic ${btoa(`${key}:${secret}`)}`,
         },
+        signal: AbortSignal.timeout(15000),
         body: JSON.stringify({
+            SandboxMode: sandbox,
             Messages: [
                 {
                     From: { Email: "noreply@melolist.com", Name: "MeloList" },
@@ -46,11 +53,26 @@ async function sendEmail(to: string, subject: string, html: string) {
             ],
         }),
     });
-    if (!res.ok) {
+    const result = (await res.json().catch(() => null)) as {
+        Messages?: Array<{ Status: string }>;
+    } | null;
+    if (!res.ok || result?.Messages?.[0]?.Status !== "success") {
         throw new Error(
             `Verification email delivery failed with status ${res.status}.`,
         );
     }
+}
+
+// Mailjet validates credentials and message format without delivering mail.
+if (process.env.CHECK_MAILJET_ON_START === "true") {
+    void sendEmail(
+        "verification-test@example.com",
+        "Verify your MeloList account",
+        "<p>Verify your email address.</p>",
+        true,
+    )
+        .then(() => console.info("[mail] Mailjet sandbox passed"))
+        .catch((err) => console.error("[mail] sandbox failed", err.message));
 }
 
 function isExpiredUnverifiedUser(user: ExistingUser) {

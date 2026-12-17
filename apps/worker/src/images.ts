@@ -1,0 +1,182 @@
+import sharp from "sharp";
+import { db, eq, artist, releaseGroup, and } from "@melolist/db";
+import { coverArtUrl } from "@melolist/musicbrainz";
+import type { ImageJob } from "@melolist/queue";
+
+const maxBytes = 10 * 1024 * 1024;
+const mbidPattern = /^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i;
+
+export function imageStore() {
+    const {
+        IMAGES_R2_ACCOUNT_ID: account,
+        IMAGES_R2_BUCKET: bucket,
+        IMAGES_R2_ACCESS_KEY_ID: accessKeyId,
+        IMAGES_R2_SECRET_ACCESS_KEY: secretAccessKey,
+        IMAGES_R2_PUBLIC_BASE_URL: base,
+    } = process.env;
+    if (!account || !bucket || !accessKeyId || !secretAccessKey || !base)
+        return null;
+    if (
+        !/^[\da-f]{32}$/i.test(account) ||
+        !/^https:\/\/[a-z0-9.-]+\/?$/i.test(base)
+    )
+        throw new Error("Invalid R2 account ID or public URL");
+    return {
+        base: base.replace(/\/$/, ""),
+        client: new Bun.S3Client({
+            endpoint: `https://${account}.r2.cloudflarestorage.com`,
+            bucket,
+            region: "auto",
+            accessKeyId,
+            secretAccessKey,
+        }),
+    };
+}
+
+export function allowedSource(url: URL, kind: ImageJob["kind"]) {
+    if (url.protocol !== "https:" || url.port || url.username || url.password)
+        return false;
+    const host = url.hostname;
+    return kind === "covers"
+        ? host === "coverartarchive.org" ||
+              host === "archive.org" ||
+              host.endsWith(".archive.org")
+        : host === "commons.wikimedia.org" || host === "upload.wikimedia.org";
+}
+
+export async function thumbnail(source: string, kind: ImageJob["kind"]) {
+    let url = new URL(source);
+    const signal = AbortSignal.timeout(20000);
+    for (let i = 0; i < 6; i++) {
+        if (!allowedSource(url, kind)) throw new Error("Unexpected image host");
+        const response = await fetch(url, {
+            redirect: "manual",
+            signal,
+            headers: {
+                "User-Agent":
+                    process.env.MUSICBRAINZ_USER_AGENT ?? "MeloList/0.1",
+                Accept: "image/jpeg,image/webp,image/png,image/avif",
+            },
+        });
+        const location = response.headers.get("location");
+        if (response.status >= 300 && response.status < 400 && location) {
+            await response.body?.cancel();
+            url = new URL(location, url);
+            continue;
+        }
+        if (!response.ok) {
+            await response.body?.cancel();
+            if (response.status === 404 || response.status === 410) return null;
+            throw new Error(`Image source returned ${response.status}`);
+        }
+        if (
+            !response.body ||
+            Number(response.headers.get("content-length")) > maxBytes ||
+            !/^image\/(jpeg|png|webp|avif|gif)(;|$)/i.test(
+                response.headers.get("content-type") ?? "",
+            )
+        ) {
+            await response.body?.cancel();
+            throw new Error("Unsupported or oversized image");
+        }
+        const chunks: Buffer[] = [];
+        let size = 0;
+        for await (const chunk of response.body) {
+            size += chunk.byteLength;
+            if (size > maxBytes) throw new Error("Image exceeds byte limit");
+            chunks.push(Buffer.from(chunk));
+        }
+        const input = sharp(Buffer.concat(chunks), {
+            limitInputPixels: 24000000,
+            failOn: "error",
+        });
+        if (
+            !["jpeg", "png", "webp", "heif", "gif"].includes(
+                (await input.metadata()).format ?? "",
+            )
+        )
+            throw new Error("Unsupported image format");
+        return input
+            .rotate()
+            .resize(800, 800, { fit: "inside", withoutEnlargement: true })
+            .webp({ quality: 84 })
+            .toBuffer();
+    }
+    throw new Error("Too many redirects");
+}
+
+type Store = NonNullable<ReturnType<typeof imageStore>>;
+export async function cacheImage(store: Store, job: ImageJob, source: string) {
+    if (!mbidPattern.test(job.mbid)) throw new Error("Invalid image ID");
+    const path = `${job.kind}/${job.mbid.toLowerCase()}.webp`;
+    const file = store.client.file(path);
+    if (!(await file.exists())) {
+        const image = await thumbnail(source, job.kind);
+        if (!image) return null;
+        if (!(await file.write(image, { type: "image/webp" })))
+            throw new Error("Empty R2 write");
+    }
+    const url = `${store.base}/${path}`;
+    const check = await fetch(url, {
+        method: "HEAD",
+        redirect: "error",
+        signal: AbortSignal.timeout(10000),
+    });
+    if (
+        !check.ok ||
+        !check.headers.get("content-type")?.startsWith("image/webp")
+    )
+        throw new Error(`Public image check failed (${check.status})`);
+    return url;
+}
+
+export async function processImage(store: Store, job: ImageJob) {
+    const { kind, mbid } = job;
+    if (kind === "covers") {
+        const [row] = await db
+            .select({ src: releaseGroup.coverArtUrl })
+            .from(releaseGroup)
+            .where(eq(releaseGroup.musicbrainzId, mbid));
+        if (!row?.src || row.src !== coverArtUrl(mbid)) return;
+        const url = await cacheImage(store, job, row.src + "-500");
+        if (url)
+            await db
+                .update(releaseGroup)
+                .set({ coverArtUrl: url })
+                .where(
+                    and(
+                        eq(releaseGroup.musicbrainzId, mbid),
+                        eq(releaseGroup.coverArtUrl, row.src),
+                    ),
+                );
+    } else {
+        const [row] = await db
+            .select({ src: artist.imageUrl })
+            .from(artist)
+            .where(eq(artist.musicbrainzId, mbid));
+        if (!row?.src || !allowedSource(new URL(row.src), "artists")) return;
+        const url = await cacheImage(store, job, row.src);
+        if (url)
+            await db
+                .update(artist)
+                .set({ imageUrl: url })
+                .where(
+                    and(
+                        eq(artist.musicbrainzId, mbid),
+                        eq(artist.imageUrl, row.src),
+                    ),
+                );
+    }
+}
+
+// Warm one real cover when testing a new bucket. No catalog rows are created.
+export async function verifyImages(store: Store) {
+    const mbid = "b1392450-e666-3926-a536-22c65f834433";
+    const url = await cacheImage(
+        store,
+        { kind: "covers", mbid },
+        coverArtUrl(mbid) + "-500",
+    );
+    if (!url) throw new Error("Sample cover unavailable");
+    console.info("[images] R2 cover verified", url);
+}

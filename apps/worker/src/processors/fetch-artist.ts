@@ -1,3 +1,4 @@
+import { enqueueImage } from "@melolist/queue";
 import {
     artist,
     db,
@@ -57,6 +58,11 @@ export async function processFetchArtist(
 
         const artistId = row!.id;
         profileWritten = true;
+        if (imageUrl && process.env.IMAGES_R2_BUCKET) {
+            void enqueueImage("artists", mb.id).catch(() =>
+                console.warn("[images] portrait queue unavailable"),
+            );
+        }
 
         const catalog = await db.execute(
             sql`SELECT to_regclass('mb_catalog.artist') AS installed`,
@@ -82,13 +88,16 @@ export async function processFetchArtist(
                 releaseType: mappedType,
                 secondaryTypes,
                 firstReleaseDate: parseDate(rg["first-release-date"]),
-                coverArtUrl: coverArtUrl(rg.id),
                 lastFetchedAt: new Date(),
             };
             // Only metadata is refreshed here. Never reset edition state.
             await db
                 .insert(releaseGroup)
-                .values({ ...rgValues, releasesStatus: "pending" })
+                .values({
+                    ...rgValues,
+                    coverArtUrl: coverArtUrl(rg.id),
+                    releasesStatus: "pending",
+                })
                 .onConflictDoUpdate({
                     target: releaseGroup.musicbrainzId,
                     set: rgValues,
