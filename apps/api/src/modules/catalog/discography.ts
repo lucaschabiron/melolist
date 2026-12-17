@@ -1,78 +1,128 @@
-// Primary and secondary MusicBrainz types don't always describe an artist's
-// original album run. Reference the release groups, never individual editions.
-// The Beatles' core catalogue includes four film albums and excludes regional
-// reconfigurations. https://www.thebeatles.com/albums
-const coreAlbums = new Map<string, Set<string>>([
-    [
-        "b10bbbfc-cf9e-42e0-be17-e2c3e1d2600d",
-        new Set([
-            "de208292-8db5-3aed-a14a-b37a84d8c521", // Please Please Me
-            "a63dc65f-09f2-359b-a10e-648f00ecd96c", // With The Beatles
-            "06281c4d-112d-33b0-a25b-df63b420eae7", // A Hard Day's Night
-            "f50a3b6f-27f0-3832-bd3f-3568dc557d95", // Beatles for Sale
-            "0d44e1cb-c6e0-3453-8b68-4d2082f05421", // Help!
-            "dca03435-8adb-30a5-ba82-5a162267ff38", // Rubber Soul
-            "72d15666-99a7-321e-b1f3-a3f8c09dff9f", // Revolver
-            "9f7a4c28-8fa2-3113-929c-c47a9f7982c3", // Sgt. Pepper
-            "6e514645-fbee-34ac-97e0-c2120a4a5644", // Magical Mystery Tour
-            "055be730-dcad-31bf-b550-45ba9c202aa3", // The Beatles
-            "8d5f4b07-7e2e-4ffa-ac90-e4772c4d8525", // Yellow Submarine
-            "9162580e-5df4-32de-80cc-f45a8d8a9b1d", // Abbey Road
-            "bff544a7-56e0-3ed6-9e0f-3b676cca9111", // Let It Be
-        ]),
-    ],
-]);
-
-export function curatedAlbums(artistId: string) {
-    return coreAlbums.get(artistId.toLowerCase());
-}
-
 export type DiscographyRow = {
     musicbrainzId: string | null;
     title: string;
     releaseType: string;
     secondaryTypes: string[] | null;
     firstReleaseDate: string | null;
+    editions?: number;
 };
 
-// Suppress separately catalogued repackagings only when the original exists.
-// Don't require a minimum edition count, which would hide independent albums.
-const editionSuffix =
-    /(?:\s+|[:–—-]\s*|[[(])(?:(?:\d{4}|\d+(?:st|nd|rd|th) anniversary)\s+)?(?:remaster(?:ed)?|deluxe|expanded|special|anniversary|collector['’]s|super deluxe)(?: edition| version)?(?: \d{4})?[\])]?$/i;
+function isAlbum(row: DiscographyRow) {
+    return (
+        (row.releaseType === "album" && !row.secondaryTypes?.length) ||
+        (row.releaseType === "soundtrack" &&
+            (row.secondaryTypes ?? []).every((type) => type === "Soundtrack"))
+    );
+}
+
+function originalAlbums<T extends DiscographyRow>(rows: T[]) {
+    const candidates = rows.filter(isAlbum);
+    const dated = candidates.filter((r) => r.firstReleaseDate);
+    const available = dated.length ? dated : candidates;
+    // Collapse a qualified version only if its unqualified title is also
+    // present from the same artist, no later than the version.
+    const originals = new Map<string, string>();
+    for (const r of available) {
+        const name = r.title.toLowerCase().trim();
+        const date = r.firstReleaseDate ?? "";
+        if (!originals.has(name) || date < originals.get(name)!)
+            originals.set(name, date);
+    }
+    return available.filter((r) => {
+        const title = r.title.toLowerCase().trim();
+        const base = title.replace(
+            /\s+(?:\([^()]+\)|\[[^\]]+\]|[-–—]\s+.+)$/u,
+            "",
+        );
+        // Preserve distinct subtitles and sequels, even when a shorter title exists.
+        if (
+            !/\b(?:edition|remaster(?:ed)?|deluxe|expanded|anniversary)\b/u.test(
+                title.slice(base.length),
+            )
+        )
+            return true;
+        const originalDate = originals.get(base);
+        return (
+            originalDate === undefined ||
+            originalDate > (r.firstReleaseDate ?? "")
+        );
+    });
+}
+
+// Edition counts reflect distribution, not quality. Only narrow an artist's
+// catalogue when there is both a substantial reissued catalogue and a long
+// tail of one-off releases. The upper quartile resists a single huge hit.
+function mainAlbums<T extends DiscographyRow>(rows: T[]) {
+    const albums = originalAlbums(rows);
+    const counts = albums
+        .flatMap((r) => (r.editions && r.editions > 1 ? [r.editions] : []))
+        .sort((a, b) => a - b);
+    const reference = counts[Math.floor(counts.length * 0.75)] ?? 0;
+    const oneOffs = albums.filter(
+        (r) => r.editions != null && r.editions <= 1,
+    ).length;
+    const crowded =
+        counts.length >= 5 &&
+        reference >= 8 &&
+        oneOffs >= Math.max(3, albums.length / 4);
+    const hasStudio = albums.some((r) => r.releaseType === "album");
+    const recent = new Date().getUTCFullYear() - 1;
+
+    // A lower-distribution release is more likely to be an alternative
+    // edition in a crowded release window. Keep it when it stands alone.
+    const halfYear = 182 * 86400000;
+    const strongDates = !crowded
+        ? []
+        : albums
+              .flatMap((r) =>
+                  r.firstReleaseDate && (r.editions ?? 0) >= reference / 2
+                      ? [Date.parse(r.firstReleaseDate)]
+                      : [],
+              )
+              .sort((a, b) => a - b);
+    function crowdedWindow(date: number) {
+        let start = 0,
+            end = strongDates.length;
+        while (start < end) {
+            const mid = Math.floor((start + end) / 2);
+            if (strongDates[mid]! < date - halfYear) start = mid + 1;
+            else end = mid;
+        }
+        // At least two widely distributed albums within six months either side.
+        return (strongDates[start + 1] ?? Infinity) <= date + halfYear;
+    }
+    const main = new Set(
+        albums.filter((r) => {
+            const count = r.editions;
+            const studio = r.releaseType === "album";
+            if (!crowded)
+                return (
+                    studio ||
+                    !hasStudio ||
+                    (count ?? 0) >= Math.max(2, reference / 2)
+                );
+            // The on-demand cache may lack edition statistics. New albums also
+            // haven't had time to accumulate reissues.
+            if (
+                count == null ||
+                (studio && Number(r.firstReleaseDate?.slice(0, 4)) >= recent)
+            )
+                return true;
+            if (count >= reference / 2) return true;
+            if (!r.firstReleaseDate || count < reference / 4) return false;
+            const date = Date.parse(r.firstReleaseDate);
+            return !crowdedWindow(date);
+        }),
+    );
+    return main;
+}
 
 export function discography<T extends DiscographyRow>(
-    artistId: string,
     rows: T[],
     canonical: boolean,
 ) {
-    const curated = curatedAlbums(artistId);
-    const albums = rows.filter(
-        (r) => r.releaseType === "album" && !r.secondaryTypes?.length,
-    );
-    const titles = new Set(albums.map((r) => r.title.trim().toLowerCase()));
-    const main = curated
-        ? new Set(
-              rows.filter(
-                  (r) => r.musicbrainzId && curated.has(r.musicbrainzId),
-              ),
-          )
-        : new Set(
-              albums.filter((r) => {
-                  const title = r.title.trim().toLowerCase();
-                  const base = title.replace(editionSuffix, "").trim();
-                  if (base && base !== title && titles.has(base)) return false;
-                  return !/(?:^|[:–—(]\s*)(?:bootleg|outtakes|unreleased demos|demo sessions|live (?:at|from|in))\b|\b(?:demos|outtakes|bootleg)\)?$/i.test(
-                      title,
-                  );
-              }),
-          );
-    // Retain undated records in the full catalogue and support artists whose
-    // releases have no known dates yet.
-    const dated = [...main].some((r) => r.firstReleaseDate);
-    const annotated = rows.map((r) => ({
-        ...r,
-        isMainAlbum: main.has(r) && (!dated || !!r.firstReleaseDate),
-    }));
+    const main = mainAlbums(rows);
+    const annotated = rows.map((r) => ({ ...r, isMainAlbum: main.has(r) }));
     return (
         canonical ? annotated.filter((r) => r.isMainAlbum) : annotated
     ).sort(

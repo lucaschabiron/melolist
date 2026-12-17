@@ -5,12 +5,18 @@
 The API searches a compact snapshot in `mb_catalog.artist` and
 `mb_catalog.album`. An album row represents a MusicBrainz release group of
 any type. Discographies use the first credited artist, with the full credit
-saved for display. The main albums view uses dated albums without secondary types, omitting
-known repackagings and non-studio material. It keeps undated albums for
-artists with no dated albums. Explicit release group selections in
-`apps/api/src/modules/catalog/discography.ts` handle exceptions such as
-The Beatles’ original film albums. The full catalog stays accessible under
-All releases. The `canonical=true` query uses the same main album selection.
+saved for display.
+
+The Main albums tab uses the same rules for every artist. It starts with dated
+albums and considers soundtracks with comparable distribution. It keeps
+undated albums if none are dated. Deluxe editions and remasters can be grouped with
+an earlier matching title. In catalogues with many one-off releases and
+many reissues, the upper quartile of edition counts among reissues provides
+a reference for that artist. Less widely issued releases are more likely
+to appear if they stand apart from the main release dates. Recent studio
+albums have time to accumulate editions. Small catalogues and caches without
+edition counts retain their studio albums. The full catalog stays accessible
+under All releases. The `canonical=true` query uses the same selection.
 Dates with missing month or day default to January or the first day.
 
 Search combines accent-insensitive artist and title prefixes with artist

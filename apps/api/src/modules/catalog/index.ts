@@ -1,4 +1,4 @@
-import { curatedAlbums, discography } from "./discography";
+import { discography } from "./discography";
 import { resolveAlbum, snapshotArtist, snapshotDiscography } from "./hybrid";
 import { Elysia, t } from "elysia";
 import {
@@ -269,13 +269,9 @@ export const catalogController = new Elysia({
 
             const filters = [eq(releaseGroup.artistId, artistRow.id)];
             const canonical = query.canonical === "true";
-            const curated = curatedAlbums(mbid);
-            if (canonical && curated) {
-                filters.push(inArray(releaseGroup.musicbrainzId, [...curated]));
-            } else if (canonical) {
-                filters.push(eq(releaseGroup.releaseType, "album"));
+            if (canonical) {
                 filters.push(
-                    sql`(${releaseGroup.secondaryTypes} IS NULL OR cardinality(${releaseGroup.secondaryTypes}) = 0)`,
+                    inArray(releaseGroup.releaseType, ["album", "soundtrack"]),
                 );
             } else if (query.type) {
                 filters.push(
@@ -293,7 +289,7 @@ export const catalogController = new Elysia({
 
             return {
                 artist: artistRow,
-                releaseGroups: discography(mbid, rgs, canonical),
+                releaseGroups: discography(rgs, canonical),
                 discographyStatus: discographyIsStale
                     ? "refreshing"
                     : artistRow.discographySeedStatus,

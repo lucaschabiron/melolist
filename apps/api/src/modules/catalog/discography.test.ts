@@ -1,62 +1,88 @@
 import { expect, test } from "bun:test";
 import { discography, type DiscographyRow } from "./discography";
 
-const album: DiscographyRow = {
-    musicbrainzId: "de208292-8db5-3aed-a14a-b37a84d8c521",
-    title: "Please Please Me",
-    releaseType: "album",
-    secondaryTypes: [],
-    firstReleaseDate: "1963-03-22",
-};
-test("core discography includes film albums and leaves regional albums available in the full list", () => {
-    const id = "b10bbbfc-cf9e-42e0-be17-e2c3e1d2600d";
-    const film = {
-        ...album,
-        musicbrainzId: "0d44e1cb-c6e0-3453-8b68-4d2082f05421",
-        title: "Help!",
-        releaseType: "soundtrack",
-        secondaryTypes: ["Soundtrack"],
-        firstReleaseDate: "1965-08-06",
-    };
-    const regional = {
-        ...album,
-        musicbrainzId: "c2c696fc-6beb-3dfb-bb15-7bb021ebeb5d",
-        title: "Meet The Beatles!",
-        firstReleaseDate: "1964-01-20",
-    };
-    const rows = [film, regional, album];
-    expect(discography(id, rows, true).map((r) => r.title)).toEqual([
-        album.title,
-        film.title,
-    ]);
-    expect(discography(id, rows, false).map((r) => r.isMainAlbum)).toEqual([
-        true,
-        false,
-        true,
-    ]);
-    expect(rows[0]).toBe(film);
-});
-test("use full release dates, keep single-edition albums and hide repackagings when the original exists", () => {
-    const rows = [
-        "First (Deluxe Edition)",
-        "First",
-        "Second",
-        "Second - 2022 Remaster",
-        "Third",
-        "Live at the Bowl",
-        "First Demos",
-    ].map((title, i) => ({
-        ...album,
+function album(
+    title: string,
+    firstReleaseDate: string | null,
+    editions?: number,
+): DiscographyRow {
+    return {
         title,
+        musicbrainzId: null,
+        firstReleaseDate,
+        editions,
+        releaseType: "album",
+        secondaryTypes: [],
+    };
+}
+const main = (rows: DiscographyRow[]) =>
+    discography(rows, true).map((r) => r.title);
+
+test("small catalogues keep independent and newly issued albums in chronological order", () => {
+    const rows = [
+        album("Later", "2020-06-08", 1),
+        album("Undated", null, 1),
+        album("Earlier", "2020-06-07", 180),
+    ];
+    expect(main(rows)).toEqual(["Earlier", "Later"]);
+    expect(main([rows[1]!])).toEqual(["Undated"]);
+    expect(discography(rows, false).at(-1)?.title).toBe("Undated");
+    expect(rows[0]?.title).toBe("Later");
+    expect(main(rows.map((r) => ({ ...r, editions: undefined })))).toEqual([
+        "Earlier",
+        "Later",
+    ]);
+});
+test("preserve the only available version, or prefer its earlier original", () => {
+    const original = album("Record", "2019-08-03", 1);
+    const variants = [
+        album("Record (Deluxe Edition)", "2020-01-01", 1),
+        album("Record - 2022 Remaster", "2022-01-01", 1),
+    ];
+    expect(main([original, ...variants])).toEqual(["Record"]);
+    expect(main(variants)).toHaveLength(2);
+    expect(
+        main([original, album("Record - Part Two", "2020-05-01", 1)]),
+    ).toHaveLength(2);
+    expect(main([album("Record", "2024-01-01"), ...variants])).toHaveLength(3);
+});
+test("use types, edition counts and release timing for noisy catalogues regardless of artist or title", () => {
+    const rows = [
+        album("A", "1997-01-01", 20),
+        album("B", "1997-02-01", 7),
+        album("C", "1997-04-01", 20),
+        {
+            ...album("D", "1999-01-01", 7),
+            releaseType: "soundtrack",
+            secondaryTypes: ["Soundtrack"],
+        },
+        album("E", "2000-01-01", 24),
+        album("F", "2001-01-01", 20),
+        album("G", "2002-01-01", 1),
+        album("H", "2003-01-01", 1),
+        album("I", "2004-01-01", 1),
+        album("J", new Date().getUTCFullYear() + "-01-01", 1),
+        { ...album("K", "2005-01-01", 140), releaseType: "compilation" },
+        { ...album("L", "2006-01-01", 150), secondaryTypes: ["Live"] },
+        {
+            ...album("M", "2007-01-01", 160),
+            releaseType: "soundtrack",
+            secondaryTypes: ["Soundtrack", "Remix"],
+        },
+    ];
+    const expected = ["A", "C", "D", "E", "F", "J"];
+    expect(main(rows)).toEqual(expected);
+    const full = discography([...rows].reverse(), false);
+    expect(full).toHaveLength(rows.length);
+    expect(full.filter((r) => r.isMainAlbum).map((r) => r.title)).toEqual(
+        expected,
+    );
+    const renamed = rows.map((r, i) => ({
+        ...r,
+        title: "Title " + i,
         musicbrainzId: String(i),
-        firstReleaseDate:
-            i === 4 ? null : i === 1 ? "2021-06-08" : "2021-06-09",
-        editions: 1,
     }));
-    const titles = (list: DiscographyRow[]) =>
-        discography("artist", list, true).map((r) => r.title);
-    expect(titles(rows)).toEqual(["First", "Second"]);
-    expect(titles([rows[0]!])).toEqual(["First (Deluxe Edition)"]);
-    expect(titles([rows[4]!])).toEqual(["Third"]);
-    expect(discography("artist", rows, false).at(-1)?.title).toBe("Third");
+    expect(discography(renamed, true).map((r) => r.firstReleaseDate)).toEqual(
+        discography(rows, true).map((r) => r.firstReleaseDate),
+    );
 });
