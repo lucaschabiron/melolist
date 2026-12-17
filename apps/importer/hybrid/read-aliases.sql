@@ -8,6 +8,8 @@ CREATE UNLOGGED TABLE source_alias (id int, artist int, name text, locale text,
 \copy source_artist FROM 'mbdump/artist'
 \copy source_alias FROM 'mbdump/artist_alias'
 SET work_mem = '48MB';
+-- Keep the hash join and deduplication off the container's small /dev/shm.
+SET max_parallel_workers_per_gather = 0;
 ANALYZE source_artist;
 ANALYZE source_alias;
 CREATE UNLOGGED TABLE names AS

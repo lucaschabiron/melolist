@@ -4,6 +4,7 @@ BEGIN;
 SELECT pg_advisory_xact_lock(hashtext('melolist.catalog_import'));
 SET LOCAL maintenance_work_mem = '96MB';
 SET LOCAL max_parallel_maintenance_workers = 0;
+SET LOCAL max_parallel_workers_per_gather = 0;
 SET LOCAL work_mem = '24MB';
 SET LOCAL lock_timeout = '5s';
 SELECT max(export_id)=:'snapshot' AS valid_base FROM catalog_import
