@@ -1,4 +1,73 @@
-# Catalog import: from on-demand fetching to a local MusicBrainz copy
+# MusicBrainz catalog
+
+## Production on Railway
+
+The API searches a compact snapshot in `mb_catalog.artist` and
+`mb_catalog.album`. An album row represents a MusicBrainz release group of
+any type. Discographies use the first credited artist, with the full credit
+saved for display. Canonical albums are albums without secondary types.
+Dates with missing month or day default to January or the first day.
+
+Search uses accent-insensitive name and title prefixes, including an alternate
+artist search with a leading “the”. The main search falls back to the existing
+cache and remote lookup on a complete miss. Profile pins can resolve a
+release group directly from its MBID.
+
+Opening an album creates stable application IDs as needed. The worker
+requests editions and tracklists through the shared MusicBrainz rate limiter
+and saves them in the existing release, medium and track tables. The API
+prefers official editions with tracks. Opening an artist can enqueue profile
+image enrichment. It does not import every edition. Covers still use the
+Cover Art Archive.
+
+### Running an import
+
+Use the repository root as the build context and `apps/importer/Dockerfile`
+for the one-shot `mb-import` service. Keep restart policy `NEVER`, pin the
+source commit and use no public domain, persistent volume or cron schedule.
+The app and importer share the migrated Postgres database via Railway's
+private network. The importer requires the existing `immutable_unaccent`
+function and `catalog_import` table.
+
+1. Check available database storage and choose an export from
+   [MusicBrainz](https://data.metabrainz.org/pub/musicbrainz/data/fullexport/).
+   Set `MB_EXPORT` to its timestamp directory, e.g. `20261216-002810`, and
+   `DATABASE_URL` to the private Postgres service reference.
+2. Deploy the pinned commit once. Check runtime logs for both SHA-256
+   checks, raw counts and the estimated indexed size. A successful build
+   only means the job started.
+3. Check the completed row in `catalog_import`, read-only lookup timings
+   and the final container exit. Deploying the same snapshot again only
+   verifies it. Older timestamps are rejected.
+
+The container extracts eight input tables and joins them in disposable
+PostgreSQL storage. This requires temporary space for the archives, extracted
+files, database and sorts. Production receives only the compact output.
+The initial publish is atomic. The 3 GB preflight ceiling is sized for a
+5 GB database volume with room for WAL, sorts and cached details. It is an
+estimate, so check the volume metric as well as database size.
+
+### Future updates
+
+Each new timestamp still downloads and transforms a full export. The job
+compares that data with the published catalog on temporary disk and applies
+only added and changed metadata to production. It stops for deltas above
+250,000 rows or a stale base. Each successful update records source counts
+and change counts. There is no automatic schedule or live replication.
+
+Missing and merged IDs are retained pending redirect reconciliation.
+Deleting release groups would cascade into libraries, reviews and activity.
+A later merge implementation should migrate references, preserve ratings
+and resolve conflicts before retiring any ID. Updates preserve cached
+editions and do not automatically refresh their tracklists.
+
+### Offline integration test
+
+From the repository root run `bash apps/importer/test-hybrid.sh`. The test
+builds the image and runs the synthetic sample in two databases inside a
+network-isolated container. It checks rollback on a count mismatch, first
+publish, a metadata delta and preservation of a library rating and cache
+status.
 
 ## Local importer
 
@@ -23,179 +92,3 @@ transaction. The `catalog_import` log records source counts, including non-offic
 rows. Repeating an export checks for changes. Missing catalog entities are left
 alone. Only changed editions have their media and tracks rebuilt. The integration
 test shadows the migrated tables with temporary copies.
-
-The remaining design below describes the proposed production pipeline. Full
-exports, redirects, removals, scheduling and switching off remote fetching are
-still pending. Keep the existing worker in place.
-
-## Production proposal · Dec 2026
-
-## Why
-
-Today the catalog fills itself lazily. When a user opens an artist or album we
-don't have, the API enqueues a BullMQ job, the worker calls the MusicBrainz web
-service (1 req/s), and the web app polls `/jobs/:id` until the row is `ready`.
-That means:
-
-- every cold page depends on musicbrainz.org being up and fast;
-- the app carries a lot of state just for this (`profileSeedStatus`,
-  `discographySeedStatus`, `releasesStatus`, `*FetchedAt`, `musicbrainz_fetch_log`,
-  job polling, "seeding" UI states, hourly refresh jobs);
-- search has to fall back to the remote API for anything not seeded yet.
-
-## Decisions
-
-| Question | Decision |
-|---|---|
-| Source | MusicBrainz full export (`mbdump.tar.bz2` + `mbdump-derived.tar.bz2`, optionally `mbdump-cover-art-archive.tar.bz2`), published twice weekly. Core data is CC0. |
-| Updates | Re-import each new export and apply a diff. Keep the design compatible with adding hourly replication packets later. |
-| Scope | All artists and release groups. Releases, media and tracks for **official** releases only. |
-| Runtime fallback | None. If it's not in our DB, it doesn't exist until the next import. |
-
-## Design
-
-### 1. Staging schema `mb`
-
-A separate Postgres schema holding verbatim copies of only the MusicBrainz
-tables we need, loaded with `COPY` from the export's TSV files:
-
-```
-artist, artist_credit, artist_credit_name, area, iso_3166_1,
-release_group, release_group_primary_type, release_group_secondary_type,
-release_group_secondary_type_join, release_group_meta,
-release, release_status, release_country, medium, medium_format,
-track, recording,
-artist_gid_redirect, release_group_gid_redirect,
-release_gid_redirect, recording_gid_redirect
-```
-
-DDL comes from upstream `admin/sql/CreateTables.sql` (trimmed to these tables,
-no FKs, indexes added after load). Each import loads into fresh tables
-(`mb_next`), then swaps schemas. That way a failed import never leaves `mb`
-half-written.
-
-### 2. Transform: `mb` → our catalog tables
-
-One SQL script per entity, run in dependency order. Each script is an
-`INSERT … ON CONFLICT (musicbrainz_id) DO UPDATE … WHERE (row differs)`, so:
-
-- our internal UUIDs (`artist.id`, `release_group.id`, …) **never change**, and
-  user data keeps pointing at the right rows;
-- unchanged rows aren't rewritten (no WAL churn, no index bloat).
-
-Mapping notes (these match what the worker does now):
-
-| Ours | From MusicBrainz |
-|---|---|
-| `artist.country` | `artist.area` → `iso_3166_1.code` (only when the area is a country) |
-| `artist.founded_year` / `dissolved_year` | `begin_date_year` / `end_date_year` |
-| `release_group.artist_id` | first `artist_credit_name` (position 0) of its credit |
-| `release_group.primary_artist_credit` | concatenated `artist_credit_name.name + join_phrase` |
-| `release_group.release_type` | same rules as `mapReleaseType` (secondary types win over primary) |
-| `release_group.first_release_date` | `release_group_meta.first_release_date_*` (missing month/day → `01`) |
-| `release_group.cover_art_url` | built from the MBID (Cover Art Archive URL), as today |
-| `release` | only `release_status.name = 'Official'` |
-| `release.release_date` / `country` | earliest `release_country` row |
-| `release_track.recording_mbid` | `recording.gid` |
-
-Today only "canonical albums" (album + no secondary types) get releases seeded.
-The new import does **all** official releases, so EPs, singles, live albums and
-compilations get tracklists too.
-
-### 3. Merges and deletions (user data safety)
-
-`user_library_item`, `user_review` and `user_activity` reference
-`release_group.id` with `ON DELETE CASCADE`, and `user_track_rating` /
-`user_profile.pinned_release_group_ids` hold MBIDs and IDs. **The importer must
-never hard-delete a catalog row**, or user data silently disappears.
-
-- **Merged upstream:** if an MBID now appears in `*_gid_redirect`, point all
-  user rows at the surviving entity's row (handling unique-constraint
-  conflicts: keep the newer review/rating). Then mark the old row
-  `merged_into_id = <survivor>`. Old URLs redirect.
-- **Removed upstream** (not in the export, not redirected): set
-  `removed_at = now()`. Hide it from search and discographies, but keep it
-  readable for users who logged it.
-- **Releases, media and tracks** have no user data attached, so they can be
-  replaced wholesale per release group when anything in that group changed.
-
-New columns: `merged_into_id`, `removed_at`, and `mb_last_updated` (copied
-from upstream `last_updated`, so the diff can skip unchanged rows cheaply) on
-`artist`, `release_group` and `release`.
-
-### 4. Runner
-
-A new `apps/importer` (Bun) with a single entrypoint:
-
-```
-bun run import            # download latest export if newer than the last one imported, then load + transform
-bun run import --file …   # use a local archive (dev, CI)
-bun run import --sample   # small subset for local dev
-```
-
-- Reads `LATEST` from the export server, compares it with a new
-  `catalog_import` table (`export_id`, `started_at`, `finished_at`, `status`,
-  row counts per entity), and exits early if up to date.
-- Streams the `.tar.bz2` and extracts only the files listed above (no need to
-  keep the full ~7 GB archive on disk).
-- Runs on Railway as a cron service (twice a week, after the export lands).
-- Afterwards: `ANALYZE` and refresh search indexes (`0005_add_search_indexes`
-  trigram indexes stay as-is).
-
-For later hourly replication, the same `mb` schema can have replication
-packets applied to it, and the transform reruns on changed rows. Nothing in
-steps 2–3 assumes a full reload.
-
-### 5. Things still fetched from the internet
-
-- **Cover art:** Cover Art Archive URLs, loaded by the browser. No DB
-  dependency.
-- **Artist images (and maybe bios):** not in the export. Get the Wikidata QID
-  from `l_artist_url` / `url` in the export and resolve images in a separate,
-  occasional batch job (reusing `resolveArtistImageUrl`). Optional for v1.
-
-### 6. What gets deleted
-
-- `packages/queue` musicbrainz jobs, `apps/worker` fetch processors
-  (the worker may survive as the image-enrichment job, or be folded into the
-  importer)
-- `seed_status` enum and every `*SeedStatus` / `*FetchedAt` / `lastFetchedAt`
-  column, and `musicbrainz_fetch_log`
-- `/jobs/:id` endpoint, the remote fallback in `/search`, and polling/"seeding"
-  states in the artist and album views
-- most of `packages/musicbrainz` (keep the types if useful)
-
-## Plan
-
-1. **Schema migration:** add `merged_into_id`, `removed_at`, `mb_last_updated`
-   and the `catalog_import` table. Fix Drizzle snapshots 0006–0010 first, so
-   `drizzle-kit generate` produces a correct diff.
-2. **Importer, local first:** `mb` staging DDL, `COPY` loader, transform SQL.
-   Test against a sample dump in docker-compose Postgres.
-3. **Merge/removal handling,** with tests that create user rows on an entity,
-   then simulate a merge and a removal.
-4. **Full import dry run:** measure time and disk, then tune indexes and
-   batch sizes.
-5. **Cut over the API:** read only from local tables; remove job enqueueing,
-   status fields and the search fallback.
-6. **Cut over the web app:** remove polling and seeding states.
-7. **Delete the old pipeline,** then deploy the importer as a Railway cron.
-8. *(Later)* Wikidata image enrichment; hourly replication.
-
-## Open questions
-
-- **Disk on Railway:** the staging tables plus our catalog will likely need
-  tens of GB. Check the plan's volume limit before the first full import.
-  Fallback: load `mb` in a throwaway DB and copy only our tables across.
-- **First import on prod:** run the importer from a beefier one-off machine
-  against the prod DB, or let the Railway cron do it?
-
-## Verified against the 2026-12-16 export
-
-- `LATEST` → `20261216-002810`. Sizes: `mbdump.tar.bz2` 7 GB,
-  `mbdump-derived.tar.bz2` 513 MB, `mbdump-cover-art-archive.tar.bz2` 166 MB.
-  The 16 GB `mbdump-edit` archive isn't needed.
-- `release_group_meta` (first release date, rating) is in `mbdump-derived`.
-- **Bonus:** `mbdump-cover-art-archive` says which releases actually have a
-  front image. Use it to set `cover_art_url` only when art exists, instead of
-  building URLs that 404.

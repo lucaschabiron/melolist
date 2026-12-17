@@ -60,5 +60,3 @@ END $$;
 -- Approximate production's accent-folded keys without extensions in scratch.
 CREATE FUNCTION immutable_unaccent(text) RETURNS text LANGUAGE sql IMMUTABLE AS 'SELECT $1';
 \ir indexes.sql
-\copy mb_catalog.artist to 'artists.tsv'
-\copy mb_catalog.album to 'albums.tsv'

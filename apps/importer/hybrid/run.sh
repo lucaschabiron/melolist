@@ -14,9 +14,15 @@ cleanup() {
 trap cleanup EXIT
 target() { psql -d "$DATABASE_URL" -X -v ON_ERROR_STOP=1 "$@"; }
 scratch() { psql -X -v ON_ERROR_STOP=1 -h "$work" -U postgres -d postgres "$@"; }
-if [[ $(target -Atc "SELECT count(*) FROM catalog_import WHERE export_id='$snapshot' AND status='completed'") == 1 ]]; then
+previous=$(target -Atc "SELECT max(export_id) FROM catalog_import WHERE export_id LIKE 'hybrid-%' AND status='completed'")
+if [[ $previous == "$snapshot" ]]; then
     echo "$snapshot is already installed"
+    target -v snapshot="$snapshot" -f "$scripts/verify.sql"
     exit 0
+fi
+if [[ $previous > $snapshot ]]; then
+    echo "Refusing to downgrade $previous" >&2
+    exit 1
 fi
 target -c "SELECT public.immutable_unaccent('Mélolist'), pg_database_size(current_database())"
 base="https://data.metabrainz.org/pub/musicbrainz/data/fullexport/$MB_EXPORT"
@@ -51,9 +57,24 @@ bytes=$(scratch -Atc "SELECT pg_total_relation_size('mb_catalog.artist') + pg_to
 used=$(target -Atc 'SELECT pg_database_size(current_database())')
 echo "$snapshot has $artists artists, $albums release groups, $bytes bytes with indexes. Target currently $used bytes."
 # Leave room for WAL, temporary sorts, index size variation and the live cache.
-if (( artists < 2000000 || albums < 3000000 || used + bytes > 3000000000 )); then
+if (( artists < 2000000 || albums < 3000000 || bytes > 3000000000 ||
+      used > 3000000000 )) || [[ -z $previous && $((used+bytes)) -gt 3000000000 ]]; then
     echo 'Refusing incomplete or oversized import' >&2
     exit 1
 fi
-target -v snapshot="$snapshot" -v expected_artists="$artists" -v expected_albums="$albums" -f "$scripts/publish.sql"
+if [[ -z $previous ]]; then
+    scratch -f "$scripts/export.sql"
+    action=publish
+else
+    target -c "\copy mb_catalog.artist to 'previous-artists.tsv'"
+    target -c "\copy mb_catalog.album to 'previous-albums.tsv'"
+    scratch -f "$scripts/changes.sql"
+    if (( $(wc -l < artists.tsv) + $(wc -l < albums.tsv) > 250000 )); then
+        echo 'Unexpectedly large delta. Check source and storage before proceeding.' >&2
+        exit 1
+    fi
+    action=update
+fi
+target -v snapshot="$snapshot" -v previous="$previous" -v expected_artists="$artists" -v expected_albums="$albums" -f "$scripts/$action.sql"
+target -v snapshot="$snapshot" -f "$scripts/verify.sql"
 echo "Published $snapshot"
