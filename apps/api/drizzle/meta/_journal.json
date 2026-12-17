@@ -134,6 +134,13 @@
             "when": 1797541422490,
             "tag": "0018_catalog_identity",
             "breakpoints": true
+        },
+        {
+            "idx": 19,
+            "version": "7",
+            "when": 1797542559697,
+            "tag": "0019_personal_rankings",
+            "breakpoints": true
         }
     ]
 }

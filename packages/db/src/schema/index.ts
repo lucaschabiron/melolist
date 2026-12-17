@@ -7,3 +7,4 @@ export * from "./musicbrainz-fetch-log";
 export * from "./catalog";
 export * from "./recordings";
 export * from "./identifiers";
+export * from "./rankings";

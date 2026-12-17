@@ -33,7 +33,8 @@ Target at least 4.5:1 for normal text and 3:1 for interactive boundaries. Aim fo
 - **Home.** Put activity first and suggestions to the right on desktop. Use Following when friends have posted, Community otherwise. Keep the two paging controls in fixed positions independent of title length. Retain the feed filter and reading position on return.
 - **Library and search.** Use a square jacket with title, artist and score underneath. Preserve full titles in accessible names. Use six columns on wide screens, four on tablets and two on phones. Preserve jacket geometry when artwork is missing. Give search results an explicit category. Separate people, artists and releases.
 - **Albums, artists and reviews.** Lead with the cover or photo, title and artist. Give long reviews a comfortable reading measure. Keep the rating, favorite and collection independent. Preserve separate dated reviews for the same album. Use the same album tile and review actions as on Home.
-- **Navigation and overlays.** Keep Home, Library, Reviews, search and avatar in the same order. Return focus to the trigger when a dialog closes. Use Escape to dismiss. Keep labels visible or provide accessible names on compact controls.
+- **[Rankings](rankings.md).** Use two equal square covers, a short progress indicator and stable controls. Keep the current order alongside the duel on wide screens and below it on mobile. Show movement with signed arrows and accessible labels. Reuse the same rows on profiles.
+- **Navigation and overlays.** Keep Home, Library, Rankings, search and avatar in the same order. Return focus to the trigger when a dialog closes. Use Escape to dismiss. Keep labels visible or provide accessible names on compact controls.
 
 ## Review checklist
 

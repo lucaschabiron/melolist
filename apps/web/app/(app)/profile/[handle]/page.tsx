@@ -92,7 +92,7 @@ export default async function ProfileDetailPage({
     params,
     searchParams,
 }: {
-    searchParams: Promise<{ tab?: string }>;
+    searchParams: Promise<{ tab?: string; kind?: string }>;
     params: Promise<{ handle: string }>;
 }) {
     const { handle } = await params;
@@ -124,9 +124,12 @@ export default async function ProfileDetailPage({
     if (result === "unauthorized") redirect("/login");
     if (!result) notFound();
 
+    const query = await searchParams;
     return (
         <ProfileView
-            showStats={(await searchParams).tab === "stats"}
+            key={handleLower + (query.tab ?? "")}
+            initialTab={query.tab}
+            initialKind={query.kind === "tracks" ? "tracks" : "albums"}
             profile={result}
             summary={summary}
             activity={activity}

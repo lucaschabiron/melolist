@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { ProfileRankings } from "../../rankings/list";
 import { ProfileLinks } from "./connections";
 import { Common, Favorites, RecentReviews, Summary } from "./overview";
 import css from "./profile.module.css";
@@ -132,6 +133,7 @@ const TABS = [
     { id: "overview", label: "Overview" },
     { id: "albums", label: "Albums" },
     { id: "tracks", label: "Tracks" },
+    { id: "rankings", label: "Rankings" },
     { id: "stats", label: "Stats" },
     { id: "reviews", label: "Reviews" },
 ] as const;
@@ -374,9 +376,11 @@ export default function ProfileView({
     library,
     tracks,
     reviews,
-    showStats,
+    initialTab,
+    initialKind,
 }: {
-    showStats: boolean;
+    initialTab?: string;
+    initialKind: "albums" | "tracks";
     profile: ProfileData;
     summary: ProfileSummary | null;
     activity: ProfileActivityItem[];
@@ -384,10 +388,18 @@ export default function ProfileView({
     tracks: ProfileTrackItem[];
     reviews: ProfileReviewItem[];
 }) {
-    const [tab, setTab] = useState<TabId>(showStats ? "stats" : "overview");
+    const [tab, setTab] = useState<TabId>(
+        TABS.find((t) => t.id === initialTab)?.id ?? "overview",
+    );
     const [error, setError] = useState(false);
     function switchTab(next: TabId) {
         setTab(next);
+        window.history.replaceState(
+            null,
+            "",
+            window.location.pathname +
+                (next === "overview" ? "" : "?tab=" + next),
+        );
         document
             .getElementById("profile-tabs")
             ?.scrollIntoView({ block: "start" });
@@ -493,6 +505,14 @@ export default function ProfileView({
             )}
             {tab === "albums" && <AlbumListTab items={library} />}
             {tab === "tracks" && <TrackListTab items={tracks} />}
+            {tab === "rankings" && (
+                <ProfileRankings
+                    key={profile.handle}
+                    handle={profile.handle}
+                    own={profile.isOwnProfile}
+                    initialKind={initialKind}
+                />
+            )}
             {tab === "stats" && <StatsTab summary={summary} />}
             {tab === "reviews" && (
                 <ReviewsTab

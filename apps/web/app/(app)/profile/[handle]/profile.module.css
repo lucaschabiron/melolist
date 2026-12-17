@@ -634,3 +634,13 @@
         padding: 0 10px;
     }
 }
+@media (max-width: 590px) {
+    .tabs {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 0 12px;
+    }
+    .tabs button {
+        font-size: 14px;
+    }
+}

@@ -1,0 +1,225 @@
+"use client";
+import { useEffect, useState } from "react";
+import Link from "next/link";
+import type { Kind, SharedEntry, Row } from "@melolist/api/rankings";
+import { CoverArt, Icon } from "../_components/primitives";
+import { request } from "../release-groups/[mbid]/album-client";
+import css from "./rankings.module.css";
+
+export const label = (kind: Kind) => (kind === "albums" ? "Albums" : "Tracks");
+export function art(src: string | null) {
+    return (
+        src?.replace(
+            /^(https:\/\/coverartarchive\.org\/release-group\/[a-f0-9-]+\/front)$/i,
+            "$1-500",
+        ) ?? null
+    );
+}
+export function byline(item: SharedEntry, kind: Kind) {
+    return [item.artist, kind === "albums" ? item.year : item.album]
+        .filter(Boolean)
+        .join(" · ");
+}
+export function RowLink({
+    item,
+    kind,
+    position,
+}: {
+    item: SharedEntry;
+    kind: Kind;
+    position: number;
+}) {
+    return (
+        <Link
+            prefetch={false}
+            href={
+                (kind === "albums" ? "/release-groups/" : "/tracks/") + item.id
+            }
+            className={css.link}
+        >
+            <b>{position}</b>
+            <CoverArt
+                src={art(item.cover)}
+                title={item.title}
+                seed={item.id}
+                size={43}
+                radius={2}
+            />
+            <div>
+                <strong title={item.title}>{item.title}</strong>
+                <small>{byline(item, kind)}</small>
+            </div>
+        </Link>
+    );
+}
+export function Standing({
+    row,
+    kind,
+    move,
+    delta,
+    disabled,
+}: {
+    row: Row;
+    kind: Kind;
+    move: () => void;
+    delta: number;
+    disabled: boolean;
+}) {
+    return (
+        <li className={css.row} data-up={delta > 0}>
+            <RowLink item={row} kind={kind} position={row.rank} />
+            {delta !== 0 && (
+                <span
+                    className={css.delta}
+                    aria-label={(delta > 0 ? "Up " : "Down ") + Math.abs(delta)}
+                >
+                    {delta > 0 ? "↑" : "↓"}
+                    {Math.abs(delta)}
+                </span>
+            )}
+            <button
+                type="button"
+                className={css.move}
+                data-fixed={row.manual}
+                title={row.manual ? "Fixed position" : "Move to position"}
+                aria-label={"Move " + row.title + " from position " + row.rank}
+                onClick={move}
+                disabled={disabled}
+            >
+                {row.manual ? (
+                    <Icon name="pin" size={16} />
+                ) : (
+                    <svg
+                        width="16"
+                        height="18"
+                        viewBox="0 0 16 18"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="1.5"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        aria-hidden="true"
+                    >
+                        <path d="M5 15V3m-3 3 3-3 3 3M11 3v12m-3-3 3 3 3-3" />
+                    </svg>
+                )}
+            </button>
+        </li>
+    );
+}
+
+type Publication = Partial<Record<Kind, SharedEntry[]>>;
+export function ProfileRankings({
+    handle,
+    own,
+    initialKind,
+}: {
+    handle: string;
+    own: boolean;
+    initialKind: Kind;
+}) {
+    const [lists, setLists] = useState<Publication | null>(null);
+    const [kind, setKind] = useState(initialKind);
+    const [error, setError] = useState(false);
+    const [attempt, setAttempt] = useState(0);
+    useEffect(() => {
+        const ctl = new AbortController();
+        request<Publication>(
+            "users/" + encodeURIComponent(handle) + "/rankings",
+            "GET",
+            undefined,
+            ctl.signal,
+        )
+            .then((result) => {
+                if (ctl.signal.aborted) return;
+                setLists(result);
+                setKind(
+                    result[initialKind]
+                        ? initialKind
+                        : result.albums
+                          ? "albums"
+                          : "tracks",
+                );
+            })
+            .catch(() => {
+                if (!ctl.signal.aborted) setError(true);
+            });
+        return () => ctl.abort();
+    }, [handle, initialKind, attempt]);
+    const items = lists?.[kind];
+    return (
+        <section className={css.profile}>
+            <div className={css.line}>
+                <h2>Rankings</h2>
+                {own && (
+                    <Link className={css.text} href="/rankings">
+                        Manage rankings →
+                    </Link>
+                )}
+            </div>
+            {error ? (
+                <p role="alert">
+                    Couldn’t load rankings.{" "}
+                    <button
+                        className={css.text}
+                        onClick={() => {
+                            setError(false);
+                            setAttempt((n) => n + 1);
+                        }}
+                    >
+                        Retry
+                    </button>
+                </p>
+            ) : !lists ? (
+                <p role="status">Loading rankings…</p>
+            ) : !items ? (
+                <p>
+                    {own
+                        ? "Your rankings are private. Choose a top list to share from Rankings."
+                        : "No rankings shared yet."}
+                </p>
+            ) : (
+                <>
+                    <nav className={css.tabs} aria-label="Published rankings">
+                        {(["albums", "tracks"] as const).map(
+                            (k) =>
+                                lists[k] && (
+                                    <button
+                                        key={k}
+                                        aria-pressed={kind === k}
+                                        onClick={() => {
+                                            setKind(k);
+                                            window.history.replaceState(
+                                                null,
+                                                "",
+                                                window.location.pathname +
+                                                    "?tab=rankings&kind=" +
+                                                    k,
+                                            );
+                                        }}
+                                    >
+                                        {label(k)}
+                                    </button>
+                                ),
+                        )}
+                    </nav>
+                    {items.length ? (
+                        <ol>
+                            {items.map((item, i) => (
+                                <li className={css.row} key={item.id}>
+                                    <RowLink
+                                        item={item}
+                                        kind={kind}
+                                        position={i + 1}
+                                    />
+                                </li>
+                            ))}
+                        </ol>
+                    ) : (
+                        <p>No ranked {kind} yet.</p>
+                    )}
+                </>
+            )}
+        </section>
+    );
+}

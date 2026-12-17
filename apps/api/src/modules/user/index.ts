@@ -1,3 +1,4 @@
+import { getBoard, published, saveCommand } from "../rankings/store";
 import { resolveRecording, localArtist } from "../catalog/identity";
 import {
     saveEntry,
@@ -224,6 +225,10 @@ async function hydratePins(ids: string[]) {
     return ids.flatMap((id) => byId.get(id) ?? []);
 }
 
+const rankingParams = t.Object({
+    kind: t.Union([t.Literal("albums"), t.Literal("tracks")]),
+});
+const rankingId = t.String({ format: "uuid" });
 export const userController = new Elysia({
     name: "user",
     prefix: "/users",
@@ -232,6 +237,70 @@ export const userController = new Elysia({
     .onBeforeHandle(({ set }) => {
         set.headers["cache-control"] = "private, no-store";
     })
+    .get(
+        "/me/rankings/:kind",
+        ({ user, params }) => getBoard(user.id, params.kind),
+        { auth: true, params: rankingParams },
+    )
+    .post(
+        "/me/rankings/:kind",
+        async ({ user, params, body, status }) => {
+            const result = await saveCommand(
+                user.id,
+                params.kind,
+                body.revision,
+                body.command,
+            );
+            return (
+                result ??
+                status(409, {
+                    error: "The ranking or library changed. Refresh and try again.",
+                })
+            );
+        },
+        {
+            auth: true,
+            params: rankingParams,
+            body: t.Object({
+                revision: t.Integer({ minimum: 0 }),
+                command: t.Union([
+                    t.Object({
+                        action: t.Union([
+                            t.Literal("win"),
+                            t.Literal("tie"),
+                            t.Literal("skip"),
+                        ]),
+                        itemId: rankingId,
+                        otherId: rankingId,
+                    }),
+                    t.Object({
+                        action: t.Literal("move"),
+                        itemId: rankingId,
+                        position: t.Integer({ minimum: 1 }),
+                    }),
+                    t.Object({
+                        action: t.Literal("release"),
+                        itemId: rankingId,
+                    }),
+                    t.Object({ action: t.Literal("undo") }),
+                    t.Object({
+                        action: t.Literal("share"),
+                        limit: t.Integer({ minimum: 0, maximum: 500 }),
+                    }),
+                ]),
+            }),
+        },
+    )
+    .get(
+        "/:handle/rankings",
+        async ({ params, user, status }) => {
+            const target = await visibleUserByHandle(params.handle, user.id);
+            if (!target || target.privateProfile)
+                return status(404, { error: "Rankings unavailable" });
+            return published(target.user.id);
+        },
+        { auth: true, params: t.Object({ handle: t.String() }) },
+    )
     .put(
         "/activity/:id/like",
         async ({ params, user, status }) => {
