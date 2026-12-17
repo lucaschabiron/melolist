@@ -1,5 +1,10 @@
 "use client";
 
+import {
+    archiveFallback,
+    archivePreview,
+    responsiveArt,
+} from "../../lib/artwork";
 import { type CSSProperties, useState } from "react";
 import type { StatusId } from "../release-groups/[mbid]/album-data";
 
@@ -408,7 +413,9 @@ export function GenericCover({
 }
 
 export function CoverArt({
-    loading,
+    loading = "lazy",
+    priority = false,
+    sizes,
     src,
     title,
     seed,
@@ -418,6 +425,8 @@ export function CoverArt({
 }: {
     src: string | null | undefined;
     loading?: "eager" | "lazy";
+    priority?: boolean;
+    sizes?: string;
     title: string;
     seed: string;
     size?: number;
@@ -426,12 +435,10 @@ export function CoverArt({
 }) {
     const [failedSrc, setFailedSrc] = useState<string | null>(null);
     const [failedFallback, setFailedFallback] = useState<string | null>(null);
-    const cachedId = src?.match(/\/covers\/([0-9a-f-]{36})\.webp$/i)?.[1];
-    const fallback = cachedId
-        ? `https://coverartarchive.org/release-group/${cachedId}/front-500`
-        : null;
-    const displayed = src === failedSrc ? fallback : src;
-
+    const [failedThumbnail, setFailedThumbnail] = useState<string | null>(null);
+    const fallback = archiveFallback(src);
+    const primary = archivePreview(src);
+    const displayed = primary === failedSrc ? fallback : primary;
     if (!displayed || failedFallback === displayed) {
         return (
             <GenericCover
@@ -444,26 +451,51 @@ export function CoverArt({
         );
     }
 
-    const fail = () =>
-        displayed === src
-            ? setFailedSrc(displayed)
-            : setFailedFallback(displayed);
+    const responsive =
+        failedThumbnail === displayed
+            ? {}
+            : responsiveArt(
+                  displayed,
+                  sizes ??
+                      (size
+                          ? size + "px"
+                          : priority
+                            ? "(max-width: 690px) 40vw, 240px"
+                            : "auto, 175px"),
+              );
+    function fail(image: HTMLImageElement) {
+        if (!displayed) return;
+        if (
+            responsive.srcSet &&
+            image.currentSrc &&
+            image.currentSrc !== image.src
+        ) {
+            setFailedThumbnail(displayed);
+        } else if (displayed === primary) setFailedSrc(displayed);
+        else setFailedFallback(displayed);
+    }
     const sizeStyle: CSSProperties =
         size != null ? { width: size, height: size } : {};
 
     return (
         // eslint-disable-next-line @next/next/no-img-element
         <img
+            key={displayed + (responsive.srcSet ? "-responsive" : "-original")}
+            {...responsive}
             src={displayed}
-            loading={loading}
+            data-artwork=""
+            decoding="async"
+            fetchPriority={priority ? "high" : "auto"}
+            loading={priority ? "eager" : loading}
             alt={`${title} cover`}
             width={size}
             height={size}
             ref={(image) => {
                 // A failed request can finish before the server-rendered page hydrates.
-                if (image?.complete && !image.naturalWidth) fail();
+                if (image?.complete && !image.naturalWidth && image.currentSrc)
+                    fail(image);
             }}
-            onError={fail}
+            onError={(e) => fail(e.currentTarget)}
             className={`shrink-0 object-cover ${className}`}
             style={{ ...sizeStyle, borderRadius: radius }}
         />

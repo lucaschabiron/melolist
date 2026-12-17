@@ -102,3 +102,14 @@ textarea::placeholder {
 :root[data-theme="dark"] .brand-logo {
     filter: brightness(0) invert(1);
 }
+
+/* Paint a small record in the reserved slot before the artwork arrives. */
+img[data-artwork] {
+    background-color: var(--color-surface);
+    background-image: radial-gradient(
+        circle closest-side,
+        var(--color-action) 0 8%,
+        var(--color-edge) 9% 32%,
+        transparent 33%
+    );
+}

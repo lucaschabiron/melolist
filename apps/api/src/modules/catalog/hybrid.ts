@@ -33,7 +33,30 @@ type Album = {
     name: string;
 };
 
-export async function searchSnapshot(query: string) {
+// Cache only music candidates. Listener counts, profiles and visibility
+// checks stay live. Share identical in-flight requests, including across tabs.
+const snapshots = new Map<
+    string,
+    { until: number; result: ReturnType<typeof loadSnapshot> }
+>();
+export function searchSnapshot(query: string) {
+    if (localOnly()) return Promise.resolve(null);
+    const now = Date.now();
+    const hit = snapshots.get(query);
+    if (hit && hit.until > now) return hit.result;
+    snapshots.delete(query);
+    if (snapshots.size >= 128) snapshots.delete(snapshots.keys().next().value!);
+    const result = loadSnapshot(query);
+    snapshots.set(query, { until: now + 30000, result });
+    const remove = () => {
+        if (snapshots.get(query)?.result === result) snapshots.delete(query);
+    };
+    void result.then((value) => {
+        if (!value) remove();
+    }, remove);
+    return result;
+}
+async function loadSnapshot(query: string) {
     if (localOnly()) return null;
     const {
         rows: [state],

@@ -84,3 +84,36 @@ test.skipIf(!isolated)(
         }
     },
 );
+
+test.skipIf(!isolated)(
+    "Public discographies defer secondary releases and paginate without gaps",
+    async () => {
+        const id = crypto.randomUUID();
+        try {
+            await db.execute(
+                sql`INSERT INTO artist(id,name) VALUES(${id},'Large catalogue')`,
+            );
+            await db.execute(sql`INSERT INTO release_group (artist_id,title,primary_artist_credit,release_type)
+    SELECT ${id},'Single '||n,'Test','single' FROM generate_series(1,37) n`);
+            const page = (n: number) =>
+                publicPage("artist", id, n) as Promise<{
+                    other: { id: string }[];
+                    otherCount: number;
+                    albums: unknown[];
+                } | null>;
+            expect((await page(0))?.other.length).toBe(36);
+            await db.execute(
+                sql`INSERT INTO release_group (artist_id,title,primary_artist_credit,release_type) VALUES(${id},'Studio','Test','album')`,
+            );
+            const first = await page(0);
+            expect(first?.albums).toHaveLength(1);
+            expect(first?.other).toHaveLength(0);
+            expect(first?.otherCount).toBe(37);
+            const all = [...(await page(1))!.other, ...(await page(2))!.other];
+            expect(new Set(all.map((r) => r.id)).size).toBe(37);
+            expect(await page(3)).toBeNull();
+        } finally {
+            await db.execute(sql`DELETE FROM artist WHERE id=${id}`);
+        }
+    },
+);

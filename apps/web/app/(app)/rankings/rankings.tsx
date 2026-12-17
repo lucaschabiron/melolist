@@ -39,6 +39,8 @@ function Choice({
         >
             <CoverArt
                 key={row.id}
+                priority
+                sizes="(max-width:690px) 43vw, 300px"
                 src={art(row.cover)}
                 title={row.title}
                 seed={row.id}

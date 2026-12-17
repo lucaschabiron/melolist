@@ -63,6 +63,7 @@ export default function RootLayout({
     return (
         <html lang="en" suppressHydrationWarning>
             <head>
+                <link rel="preconnect" href="https://images.melolist.com" />
                 <script dangerouslySetInnerHTML={{ __html: initTheme }} />
             </head>
             <body className={`${geistSans.variable} ${instrument.variable}`}>

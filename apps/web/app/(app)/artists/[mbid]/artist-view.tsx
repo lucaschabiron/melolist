@@ -1,4 +1,5 @@
 "use client";
+import { responsiveArt } from "../../../lib/artwork";
 import { catalogKey } from "../../catalog-key";
 
 import Link from "next/link";
@@ -161,6 +162,15 @@ function Picture({
         // eslint-disable-next-line @next/next/no-img-element
         <img
             className={className}
+            data-artwork=""
+            decoding="async"
+            fetchPriority={lazy ? "auto" : className ? "high" : "low"}
+            {...(lazy || className
+                ? responsiveArt(
+                      src,
+                      lazy ? "auto, 180px" : "(max-width:690px) 55vw, 380px",
+                  )
+                : {})}
             src={src}
             alt={alt}
             loading={lazy ? "lazy" : "eager"}
@@ -338,6 +348,7 @@ function Hero({ artist, releases }: { artist: Artist; releases: Release[] }) {
     const profile = artist.profile;
     const [failed, setFailed] = useState<string | null>(null);
     const [copied, setCopied] = useState(false);
+    const [showFull, setShowFull] = useState(false);
     const [sharing, setSharing] = useState(false);
     const info = useRef<HTMLDialogElement>(null);
     const full = useRef<HTMLDialogElement>(null);
@@ -380,7 +391,10 @@ function Hero({ artist, releases }: { artist: Artist; releases: Release[] }) {
                 <button
                     type="button"
                     className={styles.portrait}
-                    onClick={() => full.current?.showModal()}
+                    onClick={() => {
+                        setShowFull(true);
+                        full.current?.showModal();
+                    }}
                     aria-label={`View full photo of ${artist.name}`}
                 >
                     <Picture
@@ -501,7 +515,7 @@ function Hero({ artist, releases }: { artist: Artist; releases: Release[] }) {
                     >
                         <Icon name="x" />
                     </button>
-                    <Picture src={image} alt={artist.name} />
+                    {showFull && <Picture src={image} alt={artist.name} />}
                     <Credit artist={artist} />
                 </dialog>
             )}

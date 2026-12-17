@@ -1,4 +1,5 @@
 "use client";
+import { responsiveArt } from "../lib/artwork";
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -104,6 +105,9 @@ function Picture({ item, large = false }: { item: Result; large?: boolean }) {
         // eslint-disable-next-line @next/next/no-img-element
         <img
             alt=""
+            {...responsiveArt(item.image, size + "px")}
+            data-artwork=""
+            decoding="async"
             src={item.image}
             width={size}
             height={size}

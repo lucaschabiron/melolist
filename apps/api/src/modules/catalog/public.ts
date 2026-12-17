@@ -24,17 +24,22 @@ const visibleReview = sql`${discoverable} AND ${live} AND item.archived IS NOT T
 const published = sql`${discoverable} AND x.published AND EXISTS (SELECT 1 FROM music_list_item i JOIN release_group g ON g.id=i.release_group_id
     JOIN artist a ON a.id=g.artist_id WHERE i.list_id=x.id AND ${live})`;
 
-function reviews(where = sql`true`, full = false) {
+function reviews(where = sql`true`, full = false, limit = 16) {
     return rows(sql`SELECT x.id AS "reviewId",u.username handle,${album},x.rating/10.0::float AS rating,
         ${full ? sql`x.body` : sql`left(x.body,350)`} AS body,x.created_at::date::text AS posted FROM ${reviewSource}
-        WHERE ${visibleReview} AND ${where} ORDER BY x.created_at DESC,x.id LIMIT 16`);
+        WHERE ${visibleReview} AND ${where} ORDER BY x.created_at DESC,x.id LIMIT ${limit}`);
 }
 function lists(where = sql`true`) {
     return rows(sql`SELECT x.id,x.name,u.username handle,(SELECT count(*)::int FROM music_list_item i WHERE i.list_id=x.id) AS count
         FROM music_list x ${person} WHERE ${published} AND ${where} ORDER BY x.created_at DESC,x.id LIMIT 24`);
 }
 const main = sql`g.release_type='album' AND coalesce(cardinality(g.secondary_types),0)=0`;
-async function charts(year?: number, decade?: number, genre?: string) {
+async function charts(
+    year?: number,
+    decade?: number,
+    genre?: string,
+    limit = 100,
+) {
     const from = year ?? decade;
     return rows(sql`WITH ratings AS (
         SELECT x.release_group_id,avg(x.rating) mean,count(*)::int votes
@@ -45,28 +50,30 @@ async function charts(year?: number, decade?: number, genre?: string) {
     WHERE ${live} AND ${main}
     ${from ? sql`AND g.first_release_date>=make_date(${from},1,1) AND g.first_release_date<make_date(${from + (year ? 1 : 10)},1,1)` : sql``}
     ${genre ? sql`AND EXISTS (SELECT 1 FROM jsonb_array_elements_text(a.profile->'genres') AS value WHERE lower(value)=${genre})` : sql``}
-    ORDER BY (v.mean*v.votes+prior.average*5)/(v.votes+5) DESC,v.votes DESC,g.title,g.id LIMIT 100`);
+    ORDER BY (v.mean*v.votes+prior.average*5)/(v.votes+5) DESC,v.votes DESC,g.title,g.id LIMIT ${limit}`);
 }
-function recent() {
+function recent(limit = 48) {
     return rows(sql`SELECT ${album} FROM ${music} WHERE ${live} AND ${main} AND g.first_release_date<=CURRENT_DATE
-        ORDER BY g.first_release_date DESC,g.title,g.id LIMIT 48`);
+        ORDER BY g.first_release_date DESC,g.title,g.id LIMIT ${limit}`);
 }
 async function filters() {
     const rated = sql`FROM ${music} JOIN user_library_item x ON x.release_group_id=g.id ${person}
         WHERE ${live} AND ${main} AND ${discoverable} AND NOT x.archived AND x.heard AND x.rating IS NOT NULL`;
-    const years = await rows(
-        sql`SELECT DISTINCT extract(year FROM g.first_release_date)::int AS year ${rated} AND g.first_release_date IS NOT NULL ORDER BY year DESC`,
-    );
-    const genres = await rows(
-        sql`SELECT DISTINCT lower(jsonb_array_elements_text(a.profile->'genres')) AS genre ${rated} ORDER BY genre`,
-    );
+    const [years, genres] = await Promise.all([
+        rows(
+            sql`SELECT DISTINCT extract(year FROM g.first_release_date)::int AS year ${rated} AND g.first_release_date IS NOT NULL ORDER BY year DESC`,
+        ),
+        rows(
+            sql`SELECT DISTINCT lower(jsonb_array_elements_text(a.profile->'genres')) AS genre ${rated} ORDER BY genre`,
+        ),
+    ]);
     return {
         years: years.map((v) => v.year),
         genres: genres.map((v) => v.genre),
     };
 }
 
-async function artistPage(id: string) {
+async function artistPage(id: string, page: number) {
     const local = await localArtist(id);
     if (local?.removedAt || local?.mergedIntoId) return null;
     const external = local ? local.musicbrainzId : id;
@@ -126,10 +133,21 @@ async function artistPage(id: string) {
         })),
         false,
     );
+    const primary = sorted.filter((r) => r.isMainAlbum);
+    const other = sorted.filter((r) => !r.isMainAlbum);
+    const perPage = 36;
+    const otherPages = Math.ceil(other.length / perPage);
+    if (page > otherPages) return null;
+    const otherPage = page || (!primary.length && other.length ? 1 : 0);
     return {
         artist,
-        albums: sorted.filter((r) => r.isMainAlbum),
-        other: sorted.filter((r) => !r.isMainAlbum),
+        albums: primary,
+        otherCount: other.length,
+        otherPage,
+        otherPages,
+        other: otherPage
+            ? other.slice((otherPage - 1) * perPage, otherPage * perPage)
+            : [],
         reviews: await reviews(sql`a.id=${artist.id}`),
     };
 }
@@ -192,14 +210,15 @@ async function trackPage(id: string) {
         : null;
 }
 
-export async function publicPage(kind: string, key: string) {
+export async function publicPage(kind: string, key: string, page = 0) {
     if (kind === "discover") {
         if (key) {
             if (key.length < 2 || key.length > 100) return null;
-            const data = await searchCatalog(key, false);
-            const people =
-                await rows(sql`SELECT u.username handle FROM "user" u LEFT JOIN user_profile p ON u.id=p."userId"
-                WHERE ${discoverable} AND starts_with(u.username,${key.replace(/^@/, "").toLowerCase()}) ORDER BY length(u.username),u.username LIMIT 10`);
+            const [data, people] = await Promise.all([
+                searchCatalog(key, false),
+                rows(sql`SELECT u.username handle FROM "user" u LEFT JOIN user_profile p ON u.id=p."userId"
+                WHERE ${discoverable} AND starts_with(u.username,${key.replace(/^@/, "").toLowerCase()}) ORDER BY length(u.username),u.username LIMIT 10`),
+            ]);
             return {
                 people,
                 artists: data.artists.map((a) => ({
@@ -219,24 +238,29 @@ export async function publicPage(kind: string, key: string) {
                 })),
             };
         }
-        const artists =
-            await rows(sql`SELECT a.id,a.name,a.country,a.image_url image FROM ${music} WHERE ${live} AND ${main}
-            GROUP BY a.id ORDER BY (a.image_url IS NOT NULL) DESC,count(*) DESC,a.name LIMIT 10`);
-        return {
-            artists,
-            albums: (await charts()).slice(0, 12),
-            recent: (await recent()).slice(0, 6),
-            reviews: (await reviews()).slice(0, 4),
-        };
+        const [artists, albums, latest, comments] = await Promise.all([
+            rows(sql`SELECT a.id,a.name,a.country,a.image_url image FROM ${music} WHERE ${live} AND ${main}
+            GROUP BY a.id ORDER BY (a.image_url IS NOT NULL) DESC,count(*) DESC,a.name LIMIT 10`),
+            charts(undefined, undefined, undefined, 12),
+            recent(6),
+            reviews(undefined, false, 4),
+        ]);
+        return { artists, albums, recent: latest, reviews: comments };
     }
     if (kind === "new-releases") return { albums: await recent() };
-    if (kind === "community")
-        return { reviews: await reviews(), lists: await lists() };
+    if (kind === "community") {
+        const [comments, shared] = await Promise.all([reviews(), lists()]);
+        return { reviews: comments, lists: shared };
+    }
     if (kind === "charts") {
+        if (!key) {
+            const [f, albums] = await Promise.all([filters(), charts()]);
+            return { ...f, albums };
+        }
         const f = await filters();
         const [type, ...parts] = key.split("/");
         const value = parts.join("/");
-        if (!key) return { ...f, albums: await charts() };
+
         if (!value) return null;
         if (
             type === "year" &&
@@ -272,7 +296,7 @@ export async function publicPage(kind: string, key: string) {
         };
     }
     if (!uuid.test(key)) return null;
-    if (kind === "artist") return artistPage(key);
+    if (kind === "artist") return artistPage(key, page);
     if (kind === "album") return albumPage(key);
     if (kind === "track") return trackPage(key);
     if (kind === "review") {
@@ -348,6 +372,14 @@ export const publicCatalog = new Elysia({
     .get(
         "/:kind",
         async ({ params, query, status }) =>
-            (await publicPage(params.kind, query.key ?? "")) ?? status(404),
-        { query: t.Object({ key: t.Optional(t.String({ maxLength: 150 })) }) },
+            (await publicPage(params.kind, query.key ?? "", query.page)) ??
+            status(404),
+        {
+            query: t.Object({
+                key: t.Optional(t.String({ maxLength: 150 })),
+                page: t.Optional(
+                    t.Numeric({ minimum: 0, maximum: 100, multipleOf: 1 }),
+                ),
+            }),
+        },
     );

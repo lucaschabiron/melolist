@@ -26,7 +26,7 @@ import css from "../../public.module.css";
 export const dynamic = "force-dynamic";
 type Props = {
     params: Promise<{ section: string; segments?: string[] }>;
-    searchParams: Promise<{ q?: string }>;
+    searchParams: Promise<{ q?: string; releases?: string }>;
 };
 async function load(props: Props) {
     const { section, segments = [] } = await props.params;
@@ -75,9 +75,18 @@ async function load(props: Props) {
         )
             key = q.trim().slice(0, 100);
     }
-    const data = await readPage(section, key);
+    const releases =
+        section === "artist" ? (await props.searchParams).releases : undefined;
+    if (
+        releases !== undefined &&
+        (typeof releases !== "string" || !/^([1-9]\d?|100)$/.test(releases))
+    )
+        notFound();
+    const data = await readPage(section, key, Number(releases ?? 0));
     if (!data) notFound();
-    return { section, key, data, raw, ...describe(section, key, data) };
+    const meta = describe(section, key, data);
+    if (releases) meta.indexable = false;
+    return { section, key, data, raw, ...meta };
 }
 export async function generateMetadata(props: Props): Promise<Metadata> {
     const { title, description, path, picture, indexable } = await load(props);
@@ -108,10 +117,19 @@ const thumb = (s?: string | null) =>
         /(coverartarchive\.org\/release-group\/[a-f0-9-]+\/front)$/i,
         "$1-500",
     );
-function Art({ item }: { item: Album }) {
+function Art({
+    item,
+    priority = false,
+    small = false,
+}: {
+    item: Album;
+    priority?: boolean;
+    small?: boolean;
+}) {
     return (
         <CoverArt
-            loading="lazy"
+            priority={priority}
+            sizes={small ? "58px" : undefined}
             src={thumb(item.image)}
             title={item.title}
             seed={item.id}
@@ -142,7 +160,7 @@ function Albums({
                                     {String(i + 1).padStart(2, "0")}
                                 </em>
                             )}
-                            <Art item={a} />
+                            <Art item={a} small={ranked} />
                             <div>
                                 <strong>{a.title}</strong>
                                 <small>
@@ -180,6 +198,7 @@ function Artists({ items = [] }: { items?: Artist[] }) {
                         prefetch={false}
                     >
                         <CoverArt
+                            sizes="58px"
                             src={a.image}
                             seed={a.id}
                             title={a.name}
@@ -205,7 +224,7 @@ function Reviews({ items = [] }: { items?: Review[] }) {
                 {items.map((r) => (
                     <article key={r.reviewId}>
                         <Link href={albumURL(r)} className={css.credit}>
-                            <Art item={r} />
+                            <Art item={r} small />
                             <div>
                                 <strong>{r.title}</strong>
                                 <small>{r.artist}</small>
@@ -318,7 +337,7 @@ export default async function Page(props: Props) {
         path !== "/" + section + "/" + raw &&
         (raw.includes("~") || list || review)
     )
-        redirect(path);
+        redirect(path + (data.otherPage ? "?releases=" + data.otherPage : ""));
     const guide =
         section === "guides" ? guides.find((g) => g.slug === key) : undefined;
     const release = album ?? review ?? (track ? albums[0] : undefined);
@@ -417,9 +436,10 @@ export default async function Page(props: Props) {
                     )}
                 </div>
                 {release ? (
-                    <Art item={release} />
+                    <Art item={release} priority />
                 ) : artist?.image ? (
                     <CoverArt
+                        priority
                         src={artist.image}
                         title={artist.name}
                         seed={artist.id}
@@ -520,14 +540,65 @@ export default async function Page(props: Props) {
                                       : "Listener favourites"
                 }
             />
-            {data.other?.length ? (
-                <details className={css.more} open={!albums.length}>
-                    <summary>Other releases ({data.other.length})</summary>
-                    <Albums
-                        title="More from the discography"
-                        items={data.other}
-                    />
-                </details>
+            {data.otherCount ? (
+                <div id="other" className={css.more}>
+                    {data.otherPage ? (
+                        <>
+                            <Albums
+                                title={
+                                    "Other releases (" + data.otherCount + ")"
+                                }
+                                items={data.other}
+                            />
+                            <nav
+                                className={css.line}
+                                aria-label="More releases"
+                            >
+                                {data.otherPage > 1 ? (
+                                    <Link
+                                        prefetch={false}
+                                        href={
+                                            path +
+                                            "?releases=" +
+                                            (data.otherPage - 1) +
+                                            "#other"
+                                        }
+                                    >
+                                        ← Previous
+                                    </Link>
+                                ) : albums.length ? (
+                                    <Link href={path + "#other"}>
+                                        Show less
+                                    </Link>
+                                ) : null}
+                                <span>
+                                    Page {data.otherPage} of {data.otherPages}
+                                </span>
+                                {data.otherPage < data.otherPages! && (
+                                    <Link
+                                        prefetch={false}
+                                        href={
+                                            path +
+                                            "?releases=" +
+                                            (data.otherPage + 1) +
+                                            "#other"
+                                        }
+                                    >
+                                        Next →
+                                    </Link>
+                                )}
+                            </nav>
+                        </>
+                    ) : (
+                        <Link
+                            className={css.line}
+                            prefetch={false}
+                            href={path + "?releases=1#other"}
+                        >
+                            Other releases ({data.otherCount}) →
+                        </Link>
+                    )}
+                </div>
             ) : null}
             <Albums title="New releases" items={data.recent} />
             {data.people?.length ? (
