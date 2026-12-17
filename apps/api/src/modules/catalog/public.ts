@@ -163,39 +163,42 @@ async function albumPage(id: string) {
             WHERE s.mbid=${id} AND a.removed_at IS NULL AND a.merged_into_id IS NULL`);
         if (!row) return null;
         const related =
-            await rows(sql`SELECT s.mbid id,s.title,coalesce(s.credit,b.name) artist,s.issued::text date,s.kind
+            await rows(sql`SELECT coalesce(g.id,s.mbid) id,s.mbid external,s.title,coalesce(s.credit,b.name) artist,s.issued::text date,s.kind,g.cover_art_url image
             FROM mb_catalog.album s JOIN mb_catalog.artist b ON b.mbid=s.artist_mbid
+            LEFT JOIN release_group g ON g.musicbrainz_id=s.mbid
             WHERE s.artist_mbid=(SELECT artist_mbid FROM mb_catalog.album WHERE mbid=${id}) AND s.kind='album' AND s.mbid<>${id}
+            AND g.merged_into_id IS NULL AND g.removed_at IS NULL
             ORDER BY s.editions DESC,s.mbid LIMIT 6`);
         return {
             snapshotOnly: true,
             album: { ...row, image: coverArtUrl(id) },
-            albums: related.map((r) => ({
+            albums: related.map(({ external, ...r }) => ({
                 ...r,
-                image: coverArtUrl(String(r.id)),
+                image: r.image ?? coverArtUrl(String(external)),
             })),
             tracks: [],
             reviews: [],
         };
     }
-    const detail = await first(
-        sql`SELECT ${album},a.profile->'genres' genres FROM ${music} WHERE ${live} AND g.id=${local.id}`,
-    );
-    if (!detail) return null;
-    const tracks =
-        await rows(sql`WITH choice AS (SELECT r.id FROM ${recordings} WHERE ${edition} AND g.id=${local.id} AND t.recording_id IS NOT NULL
+    const [detail, tracks, related, comments] = await Promise.all([
+        first(
+            sql`SELECT ${album},a.profile->'genres' genres FROM ${music} WHERE ${live} AND g.id=${local.id}`,
+        ),
+        rows(sql`WITH choice AS (SELECT r.id FROM ${recordings} WHERE ${edition} AND g.id=${local.id} AND t.recording_id IS NOT NULL
         GROUP BY r.id ORDER BY (r.status='official') DESC NULLS LAST,r.release_date,r.id LIMIT 1)
         SELECT t.recording_id id,t.title,t.length_ms AS ms FROM release_track t JOIN release_medium m ON m.id=t.medium_id
-        WHERE m.release_id=(SELECT id FROM choice) AND t.recording_id IS NOT NULL ORDER BY m.position,t.position LIMIT 500`);
-    const related =
-        await rows(sql`SELECT ${album} FROM ${music} WHERE ${live} AND g.id<>${local.id}
+        WHERE m.release_id=(SELECT id FROM choice) AND t.recording_id IS NOT NULL ORDER BY m.position,t.position LIMIT 500`),
+        rows(sql`SELECT ${album} FROM ${music} WHERE ${live} AND g.id<>${local.id}
         AND (a.id=${local.artistId} OR (a.profile->'genres') ?| ARRAY(SELECT jsonb_array_elements_text(profile->'genres') FROM artist WHERE id=${local.artistId}))
-        AND ${main} ORDER BY (a.id=${local.artistId}) DESC,abs(g.first_release_date-${local.firstReleaseDate}::date),g.id LIMIT 6`);
+        AND ${main} ORDER BY (a.id=${local.artistId}) DESC,abs(g.first_release_date-${local.firstReleaseDate}::date),g.id LIMIT 6`),
+        reviews(sql`g.id=${local.id}`),
+    ]);
+    if (!detail) return null;
     return {
         album: detail,
         albums: related,
         tracks,
-        reviews: await reviews(sql`g.id=${local.id}`),
+        reviews: comments,
     };
 }
 

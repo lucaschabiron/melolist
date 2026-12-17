@@ -22,7 +22,7 @@ export function enqueueImage(
     });
     const id = mbid.toLowerCase();
     const variant =
-        kind === "artists" && source
+        source && (kind === "artists" || source.endsWith(".webp"))
             ? "_" +
               createHash("sha256").update(source).digest("hex").slice(0, 16)
             : "";
