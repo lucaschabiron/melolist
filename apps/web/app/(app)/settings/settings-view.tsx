@@ -8,6 +8,7 @@ import { Avatar, CoverArt, Icon } from "../_components/primitives";
 import { Modal } from "../release-groups/[mbid]/album-primitives";
 import { Connections } from "../profile/[handle]/connections";
 import { request } from "../release-groups/[mbid]/album-client";
+import { Imports } from "./imports";
 import css from "./settings.module.css";
 
 type Pin = {
@@ -909,7 +910,7 @@ function Account({ me }: { me: MeResponse }) {
     );
 }
 
-const tabs = ["Profile", "Privacy", "Account"];
+const tabs = ["Profile", "Privacy", "Account", "Imports"];
 export default function SettingsView({ me }: { me: MeResponse }) {
     const search = useSearchParams();
     const tab = Math.max(
@@ -960,6 +961,7 @@ export default function SettingsView({ me }: { me: MeResponse }) {
                     <Privacy me={me} />
                 </div>
                 {tab === 2 && <Account me={me} />}
+                {tab === 3 && <Imports draftId={search.get("draft")} />}
             </div>
         </main>
     );

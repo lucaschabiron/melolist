@@ -11,6 +11,7 @@
     },
     "exports": {
         ".": "./src/index.ts",
+        "./imports": "./src/modules/imports/decisions.ts",
         "./rankings": "./src/modules/rankings/engine.ts"
     },
     "dependencies": {
@@ -19,9 +20,11 @@
         "@melolist/musicbrainz": "workspace:*",
         "@melolist/queue": "workspace:*",
         "@melolist/storage": "workspace:*",
+        "@modelcontextprotocol/sdk": "1.32.3",
         "better-auth": "^1.6.5",
         "drizzle-kit": "^0.31.10",
-        "elysia": "latest"
+        "elysia": "latest",
+        "zod": "^4"
     },
     "devDependencies": {
         "bun-types": "latest"

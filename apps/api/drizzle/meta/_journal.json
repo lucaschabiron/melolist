@@ -141,6 +141,13 @@
             "when": 1797542559697,
             "tag": "0019_personal_rankings",
             "breakpoints": true
+        },
+        {
+            "idx": 20,
+            "version": "7",
+            "when": 1797543710917,
+            "tag": "0020_album_imports",
+            "breakpoints": true
         }
     ]
 }

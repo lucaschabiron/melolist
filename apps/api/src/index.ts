@@ -1,3 +1,4 @@
+import { importController } from "./modules/imports";
 import { Elysia } from "elysia";
 import { db, sql } from "@melolist/db";
 import { readAvatar } from "@melolist/storage";
@@ -31,6 +32,7 @@ const app = new Elysia()
     .use(authController)
     .use(catalogController)
     .use(userController)
+    .use(importController)
     .listen(process.env.PORT ?? 3000);
 
 export type App = typeof app;

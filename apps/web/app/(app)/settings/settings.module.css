@@ -401,7 +401,7 @@
         display: none;
     }
     .nav {
-        gap: 24px;
+        gap: clamp(10px, 4vw, 24px);
     }
     .nav button {
         font-size: 14px;

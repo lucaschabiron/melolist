@@ -6,12 +6,17 @@ const nextConfig = {
         const internal = process.env.INTERNAL_API_URL;
         if (!internal) return [];
         const origin = new URL(internal).origin;
-        return ["/api/auth", "/catalog", "/users", "/avatars", "/health"].map(
-            (prefix) => ({
-                source: prefix + "/:path*",
-                destination: origin + prefix + "/:path*",
-            }),
-        );
+        return [
+            "/api/auth",
+            "/catalog",
+            "/users",
+            "/avatars",
+            "/health",
+            "/mcp",
+        ].map((prefix) => ({
+            source: prefix + "/:path*",
+            destination: origin + prefix + "/:path*",
+        }));
     },
 };
 

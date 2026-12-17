@@ -13,7 +13,7 @@ export const localOnly = () => process.env.CATALOG_LOCAL_ONLY === "true";
 
 // The importer publishes the entire schema in one transaction. Keep the
 // existing cache and remote path available on installations without a dump.
-async function hasCatalog() {
+export async function hasCatalog() {
     if (localOnly()) return false;
     const { rows } = await db.execute<{ ready: boolean }>(
         sql`SELECT to_regclass('mb_catalog.album') IS NOT NULL AS ready`,
@@ -175,21 +175,30 @@ export async function snapshotDiscography(
 export async function resolveAlbum(mbid: string) {
     const cached = await localAlbum(mbid);
     if (cached || !(await hasCatalog())) return cached;
+    await cacheSnapshotAlbums([mbid]);
+    return localAlbum(mbid);
+}
+
+export async function cacheSnapshotAlbums(ids: string[]) {
+    if (!ids.length) return;
+    const batch = sql.join(
+        ids.map((id) => sql`(${id}::uuid,${coverArtUrl(id)}::text)`),
+        sql`, `,
+    );
     await db.transaction(async (tx) => {
         await tx.execute(sql`
             INSERT INTO artist (musicbrainz_id,name,sort_name,disambiguation,country,founded_year,dissolved_year)
-            SELECT a.mbid,a.name,coalesce(a.sort_name,a.name),a.comment,a.country,a.founded,a.dissolved
+            SELECT DISTINCT a.mbid,a.name,coalesce(a.sort_name,a.name),a.comment,a.country,a.founded,a.dissolved
             FROM mb_catalog.artist a JOIN mb_catalog.album g ON g.artist_mbid=a.mbid
-            WHERE g.mbid=${mbid} ON CONFLICT (musicbrainz_id) DO NOTHING`);
+            JOIN (VALUES ${batch}) pick(id,cover) ON pick.id=g.mbid ORDER BY a.mbid ON CONFLICT (musicbrainz_id) DO NOTHING`);
         await tx.execute(sql`
             INSERT INTO release_group (musicbrainz_id,artist_id,primary_artist_credit,title,
                 release_type,secondary_types,first_release_date,cover_art_url,last_fetched_at,releases_status)
             SELECT g.mbid,a.id,coalesce(g.credit,a.name),g.title,g.kind::release_type,
-                coalesce(g.secondary,'{}'),g.issued,${coverArtUrl(mbid)},now(),'pending'
+                coalesce(g.secondary,'{}'),g.issued,pick.cover,now(),'pending'
             FROM mb_catalog.album g JOIN artist a ON a.musicbrainz_id=g.artist_mbid
-            WHERE g.mbid=${mbid} ON CONFLICT (musicbrainz_id) DO NOTHING`);
+            JOIN (VALUES ${batch}) pick(id,cover) ON pick.id=g.mbid ORDER BY g.mbid ON CONFLICT (musicbrainz_id) DO NOTHING`);
     });
-    return localAlbum(mbid);
 }
 
 export async function snapshotPicks(
