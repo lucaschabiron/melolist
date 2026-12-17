@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { Queue } from "bullmq";
 import { getQueueRedis } from "./redis";
 
@@ -5,7 +6,11 @@ export const IMAGE_QUEUE = "catalog-images";
 export type ImageJob = { kind: "covers" | "artists"; mbid: string };
 let queue: Queue<ImageJob> | undefined;
 
-export function enqueueImage(kind: ImageJob["kind"], mbid: string) {
+export function enqueueImage(
+    kind: ImageJob["kind"],
+    mbid: string,
+    source?: string,
+) {
     queue ??= new Queue<ImageJob>(IMAGE_QUEUE, {
         connection: getQueueRedis(),
         defaultJobOptions: {
@@ -16,5 +21,14 @@ export function enqueueImage(kind: ImageJob["kind"], mbid: string) {
         },
     });
     const id = mbid.toLowerCase();
-    return queue.add(kind, { kind, mbid: id }, { jobId: `${kind}_${id}` });
+    const variant =
+        kind === "artists" && source
+            ? "_" +
+              createHash("sha256").update(source).digest("hex").slice(0, 16)
+            : "";
+    return queue.add(
+        kind,
+        { kind, mbid: id },
+        { jobId: `${kind}_${id}${variant}` },
+    );
 }

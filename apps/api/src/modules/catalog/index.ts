@@ -42,9 +42,24 @@ function requestArtwork(
         )
     )
         return;
-    void enqueueImage(kind, mbid).catch(() =>
+    void enqueueImage(kind, mbid, url).catch(() =>
         console.warn("[images] queue unavailable"),
     );
+}
+
+// Refresh old profiles lazily. Reading an artist never waits for Wikimedia.
+function refreshProfile(
+    mbid: string,
+    row: { profile?: unknown; lastFetchedAt?: unknown; imageUrl?: unknown },
+) {
+    const age = row.lastFetchedAt
+        ? Date.now() - new Date(String(row.lastFetchedAt)).getTime()
+        : Infinity;
+    if (!row.profile || age > (row.imageUrl ? 30 : 1) * 86400000) {
+        void enqueueRefreshArtist(mbid).catch(() =>
+            console.warn("[artists] profile queue unavailable"),
+        );
+    }
 }
 
 function pollUrl(jobId: string): string {
@@ -186,7 +201,10 @@ export const catalogController = new Elysia({
             const imported = await snapshotArtist(mbid);
             if (imported) {
                 if (imported.profileSeedStatus !== "ready")
-                    await enqueueFetchArtist(mbid);
+                    void enqueueFetchArtist(mbid).catch(() =>
+                        console.warn("[artists] profile queue unavailable"),
+                    );
+                else refreshProfile(mbid, imported);
                 requestArtwork("artists", mbid, imported.imageUrl);
                 return { artist: imported };
             }
@@ -197,6 +215,7 @@ export const catalogController = new Elysia({
                 .limit(1);
 
             if (row && row.profileSeedStatus === "ready") {
+                refreshProfile(mbid, row);
                 requestArtwork("artists", mbid, row.imageUrl);
                 return { artist: row };
             }
@@ -215,7 +234,7 @@ export const catalogController = new Elysia({
 
     .get(
         "/artists/:mbid/release-groups",
-        async ({ params: { mbid }, query, status }) => {
+        async ({ params: { mbid }, query, status, user }) => {
             if (!UUID_RE.test(mbid))
                 return status(400, { error: "invalid mbid" });
 
@@ -223,7 +242,11 @@ export const catalogController = new Elysia({
             if (imported) {
                 return {
                     artist: imported,
-                    releaseGroups: await snapshotDiscography(mbid, query),
+                    releaseGroups: await snapshotDiscography(
+                        mbid,
+                        query,
+                        user.id,
+                    ),
                     discographyStatus: "ready",
                 };
             }

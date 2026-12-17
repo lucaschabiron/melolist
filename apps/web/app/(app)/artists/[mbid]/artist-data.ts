@@ -1,106 +1,90 @@
-import type { StatusId } from "../../release-groups/[mbid]/album-data";
-
-export type ArtistPersonalStats = {
-    albumsRated: number;
-    albumsInDiscography: number;
-    averageRating: number;
-    reviews: number;
-    firstListened: string;
-    owned: number;
-    statusMix: Array<{ id: StatusId; label: string; count: number }>;
-};
-
-export type RelatedArtist = {
+export type Artist = {
+    musicbrainzId: string;
     name: string;
+    country: string | null;
+    disambiguation: string | null;
     foundedYear: number | null;
-    origin: string | null;
-    palette: [string, string, string];
-    letter: string;
+    dissolvedYear: number | null;
+    imageUrl: string | null;
+    profileSeedStatus?: string | null;
+    bio: string | null;
+    profile: {
+        type: string | null;
+        genres: string[];
+        article: string | null;
+        photo: { file: string; author: string; license: string } | null;
+        connections: { mbid: string; name: string; former: boolean }[];
+    } | null;
 };
 
-export const PERSONAL_STATS: ArtistPersonalStats = {
-    albumsRated: 5,
-    albumsInDiscography: 9,
-    averageRating: 9.1,
-    reviews: 14,
-    firstListened: "First heard March 2008",
-    owned: 3,
-    statusMix: [
-        { id: "loved", label: "Loved", count: 2 },
-        { id: "listened", label: "Listened", count: 3 },
-        { id: "listening", label: "Listening", count: 1 },
-        { id: "backlog", label: "Backlog", count: 2 },
-        { id: "shelved", label: "Shelved", count: 1 },
-    ],
+export type Release = {
+    musicbrainzId: string;
+    title: string;
+    releaseType: string;
+    secondaryTypes: string[] | null;
+    firstReleaseDate: string | null;
+    coverArtUrl: string | null;
+    editions?: number;
+    credit?: string | null;
+    libraryStatus?: string | null;
+    myRating?: number | null;
 };
 
-export const COMMUNITY_RATING = {
-    score: 9.0,
-    ratings: 182_430,
-    followers: 48_291,
+export type Catalog = { artist?: Artist; releaseGroups?: Release[] };
+export const categories = {
+    album: "Albums",
+    ep: "EPs",
+    single: "Singles",
+    live: "Live",
+    compilation: "Compilations",
+    soundtrack: "Soundtracks",
+    mixtape: "Mixtapes",
+    other: "Other",
 };
-
-export const RELATED_ARTISTS: RelatedArtist[] = [
-    {
-        name: "Thom Yorke",
-        foundedYear: 1968,
-        origin: "UK",
-        palette: ["#1a140a", "#3a2e1e", "#6b4a2e"],
-        letter: "T",
-    },
-    {
-        name: "Atoms for Peace",
-        foundedYear: 2009,
-        origin: "UK · US",
-        palette: ["#0a1a1a", "#1e3a3a", "#2e5b5b"],
-        letter: "A",
-    },
-    {
-        name: "Portishead",
-        foundedYear: 1991,
-        origin: "UK",
-        palette: ["#14141a", "#2e2e4a", "#4a4a6b"],
-        letter: "P",
-    },
-    {
-        name: "Sigur Rós",
-        foundedYear: 1994,
-        origin: "IS",
-        palette: ["#0a1a2a", "#1e3a5b", "#3a6b8a"],
-        letter: "S",
-    },
-    {
-        name: "Björk",
-        foundedYear: 1965,
-        origin: "IS",
-        palette: ["#2a0a2a", "#5b1e5b", "#8a2e7a"],
-        letter: "B",
-    },
-    {
-        name: "Four Tet",
-        foundedYear: 1998,
-        origin: "UK",
-        palette: ["#14281a", "#2e5b3a", "#4a8a5b"],
-        letter: "F",
-    },
-];
-
-const PALETTES: Array<[string, string, string]> = [
-    ["#241106", "#5b3a1e", "#8a5a2e"],
-    ["#0a1a2a", "#1e4a6b", "#3a6b8a"],
-    ["#2a0a2a", "#5b1e5b", "#8a2e7a"],
-    ["#14281a", "#2e5b3a", "#4a8a5b"],
-    ["#2a140a", "#6b3a1e", "#a85a3e"],
-    ["#14141a", "#2e2e4a", "#4a4a6b"],
-    ["#0a1a0a", "#1e3a1e", "#2e5b2e"],
-    ["#1a1408", "#3a2e14", "#5b4a24"],
-    ["#08141a", "#14283a", "#1e3a5b"],
-];
-
-export function paletteFor(seed: string): [string, string, string] {
-    let hash = 0;
-    for (let i = 0; i < seed.length; i++) {
-        hash = (hash * 31 + seed.charCodeAt(i)) | 0;
-    }
-    return PALETTES[Math.abs(hash) % PALETTES.length]!;
+export function categoryOf(r: Release): keyof typeof categories {
+    if (r.releaseType === "album" && r.secondaryTypes?.length) return "other";
+    return Object.hasOwn(categories, r.releaseType)
+        ? (r.releaseType as keyof typeof categories)
+        : "other";
+}
+export function normalize(value: string) {
+    return value
+        .normalize("NFD")
+        .replace(/\p{M}/gu, "")
+        .toLowerCase()
+        .replace(/[\s\p{P}]/gu, "");
+}
+export function sortDiscography(items: Release[], order: string) {
+    const missingLast = (a: Release, b: Release) =>
+        Number(!a.firstReleaseDate) - Number(!b.firstReleaseDate);
+    return [...items].sort((a, b) => {
+        const alphabetical = a.title.localeCompare(b.title);
+        if (order === "title") return alphabetical;
+        const byDate =
+            missingLast(a, b) ||
+            (order === "oldest" ? 1 : -1) *
+                (a.firstReleaseDate ?? "").localeCompare(
+                    b.firstReleaseDate ?? "",
+                );
+        if (order === "rating")
+            return (
+                (b.myRating ?? -1) - (a.myRating ?? -1) ||
+                byDate ||
+                alphabetical
+            );
+        if (order === "editions")
+            return (
+                (b.editions ?? 0) - (a.editions ?? 0) || byDate || alphabetical
+            );
+        return byDate || alphabetical;
+    });
+}
+export function cover(r: Release) {
+    const url =
+        r.coverArtUrl ||
+        `https://coverartarchive.org/release-group/${r.musicbrainzId}/front`;
+    return url.replace(
+        /^(https:\/\/coverartarchive\.org\/release-group\/[a-f0-9-]+\/front)$/i,
+        "$1-500",
+    );
 }

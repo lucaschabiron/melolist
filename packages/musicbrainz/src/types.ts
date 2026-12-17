@@ -24,9 +24,12 @@ export type MbArtist = {
     type?: string | null;
     "life-span"?: MbLifeSpan;
     relations?: MbUrlRelation[];
+    genres?: { name: string; count: number }[];
 };
 
 export type MbUrlRelation = {
+    artist?: { id: string; name: string };
+    ended?: boolean;
     type?: string;
     url?: {
         resource?: string;

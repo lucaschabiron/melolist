@@ -45,8 +45,22 @@ BullMQ queue. The worker converts trusted source images to WebP and checks
 the public URL before replacing the original URL in Postgres. Search and
 discographies reuse these links. No bulk download runs on import.
 
+Artist profiles are refreshed on demand. The worker uses MusicBrainz
+memberships and genres and follows artist-linked Wikidata and Wikipedia
+pages for text and photos. It compares up to six Commons files, checks
+resolution and framing, and stores the file and attribution alongside the
+profile. The reviewed photos in `packages/musicbrainz/src/artist-images.ts`
+use MusicBrainz IDs and exact Commons filenames. Artist object keys include
+a source hash so a replacement can bypass a cached portrait. Album keys
+remain stable. An older profile is refreshed on its next visit. Subsequent
+visits can refresh after 30 days or one day when the photo is missing.
+
+The authenticated discography includes only the viewer's library flags
+and ratings. Do not share response caches between viewers. The default
+album order uses edition counts from the snapshot as a discovery aid.
+
 Set `CHECK_R2_ON_START=true` on the worker for a deployment to check a
-sample cover. Set `CHECK_MAILJET_ON_START=true` on the API to validate the
+sample cover and two MusicBrainz artist profiles. Set `CHECK_MAILJET_ON_START=true` on the API to validate the
 Mailjet request in sandbox mode without delivery. Switch these flags off
 after verification.
 

@@ -1,6 +1,7 @@
+import { createHash } from "node:crypto";
 import sharp from "sharp";
 import { db, eq, artist, releaseGroup, and } from "@melolist/db";
-import { coverArtUrl } from "@melolist/musicbrainz";
+import { artistProfile, coverArtUrl, getArtist } from "@melolist/musicbrainz";
 import type { ImageJob } from "@melolist/queue";
 
 const maxBytes = 10 * 1024 * 1024;
@@ -126,9 +127,10 @@ export async function thumbnail(source: string, kind: ImageJob["kind"]) {
             )
         )
             throw new Error("Unsupported image format");
+        const edge = kind === "artists" ? 1280 : 800;
         return input
             .rotate()
-            .resize(800, 800, { fit: "inside", withoutEnlargement: true })
+            .resize(edge, edge, { fit: "inside", withoutEnlargement: true })
             .webp({ quality: 84 })
             .toBuffer();
     }
@@ -138,7 +140,13 @@ export async function thumbnail(source: string, kind: ImageJob["kind"]) {
 type Store = NonNullable<ReturnType<typeof imageStore>>;
 export async function cacheImage(store: Store, job: ImageJob, source: string) {
     if (!mbidPattern.test(job.mbid)) throw new Error("Invalid image ID");
-    const path = `${job.kind}/${job.mbid.toLowerCase()}.webp`;
+    // A changed source must bypass existing objects and CDN responses.
+    const variant =
+        job.kind === "artists"
+            ? "-" +
+              createHash("sha256").update(source).digest("hex").slice(0, 16)
+            : "";
+    const path = `${job.kind}/${job.mbid.toLowerCase()}${variant}.webp`;
     const file = store.client.file(path);
     if (!(await file.exists())) {
         const image = await thumbnail(source, job.kind);
@@ -209,11 +217,28 @@ export async function verifyImages(store: Store) {
     );
     if (!url) throw new Error("Sample cover unavailable");
     console.info("[images] R2 cover verified", url);
-    const portrait = await cacheImage(
-        store,
-        { kind: "artists", mbid: "a74b1b7f-71a5-4011-9441-d0b5e4122711" },
-        "https://commons.wikimedia.org/wiki/Special:FilePath/RadioheadO2211125%20composite.jpg?width=800",
-    );
-    if (!portrait) throw new Error("Sample portrait unavailable");
-    console.info("[images] R2 portrait verified", portrait);
+    for (const id of [
+        "a74b1b7f-71a5-4011-9441-d0b5e4122711",
+        "87c2739b-0f38-47ee-ab91-2b89e8da7466",
+    ]) {
+        const artist = await getArtist(id);
+        const { imageUrl, profile, bio } = await artistProfile(artist);
+        if (!imageUrl) throw new Error("Sample portrait unavailable");
+        const portrait = await cacheImage(
+            store,
+            { kind: "artists", mbid: id },
+            imageUrl,
+        );
+        if (!portrait) throw new Error("Sample portrait unavailable");
+        console.info(
+            "[images] R2 portrait verified",
+            artist.name,
+            portrait,
+            JSON.stringify({
+                bio: !!bio,
+                genres: profile.genres.length,
+                connections: profile.connections.length,
+            }),
+        );
+    }
 }

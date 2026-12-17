@@ -106,7 +106,8 @@ export async function snapshotArtist(mbid: string) {
     const { rows } = await db.execute(sql`SELECT a.mbid AS "musicbrainzId",
         a.name, coalesce(a.sort_name,a.name) AS "sortName", a.comment AS disambiguation,
         a.country, a.founded AS "foundedYear", a.dissolved AS "dissolvedYear",
-        p.image_url AS "imageUrl", p.profile_seed_status AS "profileSeedStatus"
+        p.image_url AS "imageUrl", p.profile_seed_status AS "profileSeedStatus",
+        p.bio, p.profile, p.last_fetched_at AS "lastFetchedAt"
         FROM mb_catalog.artist a LEFT JOIN artist p ON p.musicbrainz_id=a.mbid
         WHERE a.mbid=${mbid}`);
     return rows[0] ?? null;
@@ -115,6 +116,7 @@ export async function snapshotArtist(mbid: string) {
 export async function snapshotDiscography(
     mbid: string,
     query: { canonical?: string; type?: string },
+    userId: string,
 ) {
     const filter =
         query.canonical === "true"
@@ -127,8 +129,11 @@ export async function snapshotDiscography(
         coverArtUrl: string | null;
     }>(sql`
         SELECT g.mbid AS "musicbrainzId", g.title, kind AS "releaseType", cached.cover_art_url AS "coverArtUrl",
-            secondary AS "secondaryTypes", issued::text AS "firstReleaseDate"
-        FROM mb_catalog.album g LEFT JOIN release_group cached ON cached.musicbrainz_id=g.mbid WHERE artist_mbid=${mbid} ${filter}
+            secondary AS "secondaryTypes", issued::text AS "firstReleaseDate", g.editions, g.credit,
+            item.status AS "libraryStatus",item.rating / 10.0::float AS "myRating"
+        FROM mb_catalog.album g LEFT JOIN release_group cached ON cached.musicbrainz_id=g.mbid
+        LEFT JOIN user_library_item item ON item.release_group_id=cached.id AND item.user_id=${userId}
+        WHERE artist_mbid=${mbid} ${filter}
         ORDER BY issued DESC NULLS LAST, g.title, g.mbid`);
     return rows.map((r) => ({
         ...r,

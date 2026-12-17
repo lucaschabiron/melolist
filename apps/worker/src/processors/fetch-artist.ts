@@ -11,7 +11,7 @@ import {
     browseReleaseGroupsByArtist,
     coverArtUrl,
     getArtist,
-    resolveArtistImageUrl,
+    artistProfile,
 } from "@melolist/musicbrainz";
 import type { Job } from "bullmq";
 import type { MusicbrainzJobData } from "@melolist/queue";
@@ -30,7 +30,7 @@ export async function processFetchArtist(
 
     try {
         const mb = await getArtist(mbid);
-        const imageUrl = await resolveArtistImageUrl(mb);
+        const { imageUrl, profile, bio } = await artistProfile(mb);
 
         const values = {
             musicbrainzId: mb.id,
@@ -39,6 +39,8 @@ export async function processFetchArtist(
             disambiguation: mb.disambiguation ?? null,
             country: mb.country ?? null,
             imageUrl,
+            profile,
+            bio,
             foundedYear: parseYear(mb["life-span"]?.begin),
             dissolvedYear: parseYear(mb["life-span"]?.end),
             profileSeedStatus: "ready" as const,
@@ -52,14 +54,27 @@ export async function processFetchArtist(
             .values(values)
             .onConflictDoUpdate({
                 target: artist.musicbrainzId,
-                set: values,
+                // Keep credited photos and bios through transient upstream outages.
+                set: {
+                    ...values,
+                    imageUrl:
+                        imageUrl ??
+                        sql`CASE WHEN artist.profile->>'photo' IS NOT NULL THEN artist.image_url END`,
+                    bio:
+                        bio ??
+                        sql`CASE WHEN artist.profile->>'article' IS NOT NULL THEN artist.bio END`,
+                    profile: sql`excluded.profile || jsonb_build_object(
+                        'photo', coalesce(nullif(excluded.profile->'photo','null'::jsonb),artist.profile->'photo'),
+                        'article',coalesce(nullif(excluded.profile->'article','null'::jsonb),artist.profile->'article')
+                    )`,
+                },
             })
             .returning({ id: artist.id });
 
         const artistId = row!.id;
         profileWritten = true;
         if (imageUrl && process.env.IMAGES_R2_BUCKET) {
-            void enqueueImage("artists", mb.id).catch(() =>
+            void enqueueImage("artists", mb.id, imageUrl).catch(() =>
                 console.warn("[images] portrait queue unavailable"),
             );
         }

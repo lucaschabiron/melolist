@@ -1,6 +1,7 @@
 import { catalogColumns } from "./catalog";
 import {
     integer,
+    jsonb,
     pgEnum,
     pgTable,
     text,
@@ -25,6 +26,13 @@ export const artist = pgTable("artist", {
     disambiguation: text("disambiguation"),
     country: varchar("country", { length: 2 }),
     bio: text("bio"),
+    profile: jsonb("profile").$type<{
+        type: string | null;
+        genres: string[];
+        article: string | null;
+        photo: { file: string; author: string; license: string } | null;
+        connections: { name: string; mbid: string; former: boolean }[];
+    }>(),
     imageUrl: text("image_url"),
     foundedYear: integer("founded_year"),
     dissolvedYear: integer("dissolved_year"),
