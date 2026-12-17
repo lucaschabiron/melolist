@@ -1,7 +1,12 @@
 import { createHash } from "node:crypto";
 import sharp from "sharp";
 import { db, eq, artist, releaseGroup, and } from "@melolist/db";
-import { artistProfile, coverArtUrl, getArtist } from "@melolist/musicbrainz";
+import {
+    artistProfile,
+    coverArtUrl,
+    getArtist,
+    MusicbrainzError,
+} from "@melolist/musicbrainz";
 import type { ImageJob } from "@melolist/queue";
 
 const maxBytes = 10 * 1024 * 1024;
@@ -207,6 +212,23 @@ export async function processImage(store: Store, job: ImageJob) {
     }
 }
 
+// Unlike normal artist jobs, the optional startup check runs outside BullMQ.
+async function sampleArtist(id: string) {
+    for (let attempt = 0; ; attempt++) {
+        try {
+            return await getArtist(id);
+        } catch (error) {
+            if (
+                !(error instanceof MusicbrainzError) ||
+                error.status !== 503 ||
+                attempt >= 3
+            )
+                throw error;
+            await Bun.sleep(4000 * 2 ** attempt);
+        }
+    }
+}
+
 // Check both image sources against a new bucket without creating catalog rows.
 export async function verifyImages(store: Store) {
     const mbid = "b1392450-e666-3926-a536-22c65f834433";
@@ -221,7 +243,7 @@ export async function verifyImages(store: Store) {
         "a74b1b7f-71a5-4011-9441-d0b5e4122711",
         "87c5dedd-371d-4a53-9f7f-80522fb7f3cb",
     ]) {
-        const artist = await getArtist(id);
+        const artist = await sampleArtist(id);
         const { imageUrl, profile, bio } = await artistProfile(artist);
         if (!imageUrl) throw new Error("Sample portrait unavailable");
         const portrait = await cacheImage(
