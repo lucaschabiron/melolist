@@ -37,7 +37,7 @@ function requestArtwork(
     if (process.env.CATALOG_IMAGE_CACHE !== "true" || typeof url !== "string")
         return;
     if (
-        !/^https:\/\/(coverartarchive\.org|commons\.wikimedia\.org|upload\.wikimedia\.org)\//.test(
+        !/^https:\/\/(coverartarchive\.org|commons\.wikimedia\.org|thumb\.wikimedia\.org|upload\.wikimedia\.org)\//.test(
             url,
         )
     )

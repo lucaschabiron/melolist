@@ -32,6 +32,14 @@ test("only permitted HTTPS image hosts and redirect targets", async () => {
             "artists",
         ),
     ).toBe(true);
+    expect(
+        allowedSource(
+            new URL(
+                "https://thumb.wikimedia.org/wikipedia/commons/thumb/a.jpg",
+            ),
+            "artists",
+        ),
+    ).toBe(true);
     for (const url of [
         "https://archive.org.example.com",
         "http://archive.org/file",

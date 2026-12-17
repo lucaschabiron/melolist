@@ -69,7 +69,9 @@ export function allowedSource(url: URL, kind: ImageJob["kind"]) {
         ? host === "coverartarchive.org" ||
               host === "archive.org" ||
               host.endsWith(".archive.org")
-        : host === "commons.wikimedia.org" || host === "upload.wikimedia.org";
+        : host === "commons.wikimedia.org" ||
+              host === "thumb.wikimedia.org" ||
+              host === "upload.wikimedia.org";
 }
 
 export async function thumbnail(source: string, kind: ImageJob["kind"]) {
@@ -197,7 +199,7 @@ export async function processImage(store: Store, job: ImageJob) {
     }
 }
 
-// Warm one real cover when testing a new bucket. No catalog rows are created.
+// Check both image sources against a new bucket without creating catalog rows.
 export async function verifyImages(store: Store) {
     const mbid = "b1392450-e666-3926-a536-22c65f834433";
     const url = await cacheImage(
@@ -207,4 +209,11 @@ export async function verifyImages(store: Store) {
     );
     if (!url) throw new Error("Sample cover unavailable");
     console.info("[images] R2 cover verified", url);
+    const portrait = await cacheImage(
+        store,
+        { kind: "artists", mbid: "a74b1b7f-71a5-4011-9441-d0b5e4122711" },
+        "https://commons.wikimedia.org/wiki/Special:FilePath/RadioheadO2211125%20composite.jpg?width=800",
+    );
+    if (!portrait) throw new Error("Sample portrait unavailable");
+    console.info("[images] R2 portrait verified", portrait);
 }
