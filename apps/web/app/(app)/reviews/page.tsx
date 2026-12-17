@@ -1,10 +1,15 @@
-export default function ReviewsPage() {
+import { myLibrary } from "../my-library";
+import { ReviewsTab } from "../profile/[handle]/profile-tabs";
+
+export default async function ReviewsPage() {
+    const library = await myLibrary();
     return (
-        <main className="max-w-150 mx-auto px-6 pt-16 pb-20">
-            <h1 className="text-[46px] font-medium text-paper tracking-[-0.02em] leading-[1.05] mb-4">
-                Reviews
-            </h1>
-            <p className="text-caption text-steel">Coming soon.</p>
+        <main className="max-w-3xl mx-auto px-4 sm:px-6 pt-4 pb-20">
+            <ReviewsTab
+                standalone
+                initialItems={await library.all("reviews")}
+                canManage
+            />
         </main>
     );
 }

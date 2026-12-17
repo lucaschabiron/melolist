@@ -96,7 +96,9 @@ async function fetchProfileTracks(handle: string, cookieHeader: string) {
 
 export default async function ProfileDetailPage({
     params,
+    searchParams,
 }: {
+    searchParams: Promise<{ tab?: string }>;
     params: Promise<{ handle: string }>;
 }) {
     const { handle } = await params;
@@ -122,6 +124,7 @@ export default async function ProfileDetailPage({
 
     return (
         <ProfileView
+            showStats={(await searchParams).tab === "stats"}
             profile={result}
             summary={summary}
             activity={activity}

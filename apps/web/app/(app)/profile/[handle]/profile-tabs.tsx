@@ -5,14 +5,8 @@ import { useMemo, useState } from "react";
 import { apiBaseUrl } from "../../../../lib/config";
 import { CoverArt, StatusGlyph } from "../../_components/primitives";
 import type { StatusId } from "../../release-groups/[mbid]/album-data";
-import {
-    MOCK_BY_DECADE,
-    MOCK_RATING_DISTRIBUTION,
-    MOCK_STATUS_BREAKDOWN,
-    MOCK_TOP_ARTISTS,
-    MOCK_TOP_GENRES,
-} from "./profile-data";
 import type {
+    ProfileSummary,
     ProfileLibraryItem,
     ProfileReviewItem,
     ProfileTrackItem,
@@ -23,6 +17,7 @@ type AlbumSortKey = "recent" | "rating" | "year" | "title";
 const STATUS_FILTERS: Array<{ id: StatusId | "all"; label: string }> = [
     { id: "all", label: "All" },
     { id: "loved", label: "Loved" },
+    { id: "listening", label: "Listening" },
     { id: "listened", label: "Listened" },
     { id: "backlog", label: "Backlog" },
     { id: "shelved", label: "Shelved" },
@@ -49,18 +44,6 @@ function compareAlbums(
     }
 }
 
-function MockBadge() {
-    return (
-        <span
-            className="inline-block text-micro uppercase text-steel"
-            style={{ letterSpacing: "0.16em" }}
-            title="Mock data — not yet wired to real library"
-        >
-            Mock
-        </span>
-    );
-}
-
 function LibraryCover({
     item,
     size = 40,
@@ -80,7 +63,14 @@ function LibraryCover({
     );
 }
 
-export function AlbumListTab({ items }: { items: ProfileLibraryItem[] }) {
+export function AlbumListTab({
+    items,
+    standalone = false,
+}: {
+    items: ProfileLibraryItem[];
+    standalone?: boolean;
+}) {
+    const Heading = standalone ? "h1" : "h2";
     const [statusFilter, setStatusFilter] = useState<StatusId | "all">("all");
     const [sort, setSort] = useState<AlbumSortKey>("recent");
 
@@ -97,12 +87,15 @@ export function AlbumListTab({ items }: { items: ProfileLibraryItem[] }) {
         <div className="mt-10 flex flex-col gap-8">
             <header className="flex flex-col gap-4 md:flex-row md:items-baseline md:justify-between md:gap-6">
                 <div className="flex items-baseline gap-4">
-                    <h2
-                        className="text-h3 font-medium"
-                        style={{ letterSpacing: "-0.005em" }}
+                    <Heading
+                        className={
+                            standalone
+                                ? "text-4xl font-medium tracking-tight"
+                                : "text-h3 font-medium"
+                        }
                     >
-                        Albums
-                    </h2>
+                        {standalone ? "Library" : "Albums"}
+                    </Heading>
                     <span
                         className="text-caption text-steel"
                         style={{ fontVariantNumeric: "tabular-nums" }}
@@ -139,7 +132,7 @@ export function AlbumListTab({ items }: { items: ProfileLibraryItem[] }) {
                         <option value="title">A to Z</option>
                     </select>
                 </div>
-                <div className="hidden md:flex items-center gap-4">
+                <div className="hidden md:flex flex-wrap items-center gap-4">
                     {STATUS_FILTERS.map((f) => {
                         const active = statusFilter === f.id;
                         return (
@@ -246,7 +239,8 @@ export function AlbumListTab({ items }: { items: ProfileLibraryItem[] }) {
                 ))}
                 {visible.length === 0 && (
                     <div className="px-4 py-8 text-center text-caption text-steel">
-                        No albums yet.
+                        {"No albums" +
+                            (items.length ? " with this status." : " yet.")}
                     </div>
                 )}
             </div>
@@ -391,25 +385,12 @@ function StatCard({
     );
 }
 
-function HorizontalBars({
-    items,
-    valueKey,
-    labelKey,
-    accentKey,
-}: {
-    items: Array<Record<string, string | number>>;
-    valueKey: string;
-    labelKey: string;
-    accentKey?: string;
-}) {
-    const max = Math.max(...items.map((i) => Number(i[valueKey])));
+function HorizontalBars({ items }: { items: ProfileSummary["topArtists"] }) {
+    const max = Math.max(1, ...items.map((item) => item.count));
     return (
         <div className="flex flex-col gap-2.5">
-            {items.map((item, i) => {
-                const value = Number(item[valueKey]);
-                const label = String(item[labelKey]);
-                const accent = accentKey ? String(item[accentKey]) : null;
-                const pct = (value / max) * 100;
+            {items.map(({ label, count }, i) => {
+                const pct = (count / max) * 100;
                 return (
                     <div key={i} className="flex items-center gap-3">
                         <div className="w-28 md:w-32 truncate text-caption text-paper">
@@ -431,8 +412,7 @@ function HorizontalBars({
                             className="w-14 text-right text-caption text-steel"
                             style={{ fontVariantNumeric: "tabular-nums" }}
                         >
-                            {value}
-                            {accent ? ` · ${accent}` : ""}
+                            {count}
                         </div>
                     </div>
                 );
@@ -441,19 +421,21 @@ function HorizontalBars({
     );
 }
 
-function RatingHistogramFull() {
-    const max = Math.max(...MOCK_RATING_DISTRIBUTION);
+function RatingHistogramFull({ ratings }: { ratings: number[] }) {
+    const max = Math.max(...ratings);
+    if (!max) return <p className="text-caption text-steel">No ratings yet.</p>;
     return (
         <div>
             <div className="flex items-end gap-1 h-32">
-                {MOCK_RATING_DISTRIBUTION.map((v, i) => {
+                {ratings.map((v, i) => {
                     const pct = (v / max) * 100;
                     return (
                         <div
                             key={i}
+                            title={`${i / 2} / 10 · ${v}`}
                             className="flex-1 bg-paper rounded-[1px]"
                             style={{
-                                height: `${Math.max(4, pct)}%`,
+                                height: `${v ? Math.max(4, pct) : 0}%`,
                                 opacity: 0.45 + (pct / 100) * 0.55,
                             }}
                         />
@@ -464,7 +446,7 @@ function RatingHistogramFull() {
                 className="mt-2 flex justify-between text-micro text-steel"
                 style={{ fontVariantNumeric: "tabular-nums" }}
             >
-                <span>0.5</span>
+                <span>0</span>
                 <span>5</span>
                 <span>10</span>
             </div>
@@ -472,8 +454,11 @@ function RatingHistogramFull() {
     );
 }
 
-function StatusBreakdownDonut() {
-    const total = MOCK_STATUS_BREAKDOWN.reduce((s, x) => s + x.count, 0);
+function StatusBreakdownDonut({ counts }: { counts: Record<string, number> }) {
+    const segments = STATUS_FILTERS.flatMap(({ id, label }) =>
+        id === "all" ? [] : [{ id, label, count: counts[id] ?? 0 }],
+    );
+    const total = segments.reduce((s, x) => s + x.count, 0);
     const radius = 56;
     const circumference = 2 * Math.PI * radius;
     let offset = 0;
@@ -492,7 +477,7 @@ function StatusBreakdownDonut() {
         }
     };
     return (
-        <div className="flex items-center gap-6">
+        <div className="flex flex-wrap items-center gap-6">
             <svg
                 width="148"
                 height="148"
@@ -507,7 +492,7 @@ function StatusBreakdownDonut() {
                     strokeWidth="14"
                     fill="none"
                 />
-                {MOCK_STATUS_BREAKDOWN.map((seg) => {
+                {segments.map((seg) => {
                     const length = (seg.count / total) * circumference;
                     const dashArray = `${length} ${circumference - length}`;
                     const dashOffset = -offset;
@@ -541,7 +526,7 @@ function StatusBreakdownDonut() {
                 </text>
             </svg>
             <div className="flex flex-col gap-2">
-                {MOCK_STATUS_BREAKDOWN.map((seg) => (
+                {segments.map((seg) => (
                     <div
                         key={seg.id}
                         className="flex items-center gap-2.5 text-caption"
@@ -566,58 +551,34 @@ function StatusBreakdownDonut() {
     );
 }
 
-export function StatsTab() {
+export function StatsTab({ summary }: { summary: ProfileSummary | null }) {
+    if (!summary || !summary.libraryItems) {
+        return (
+            <p className="mt-10 text-caption text-steel">
+                {summary
+                    ? "Stats will appear once there are albums in this library."
+                    : "Stats are unavailable right now."}
+            </p>
+        );
+    }
     return (
         <div className="mt-10 flex flex-col gap-8">
-            <header className="flex items-baseline justify-between">
-                <h2
-                    className="text-h3 font-medium"
-                    style={{ letterSpacing: "-0.005em" }}
-                >
-                    Stats
-                </h2>
-                <MockBadge />
-            </header>
+            <h2 className="text-h3 font-medium">Stats</h2>
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
                 <StatCard title="Rating distribution">
-                    <RatingHistogramFull />
+                    <RatingHistogramFull ratings={summary.ratingDistribution} />
                 </StatCard>
                 <StatCard title="By status">
-                    <StatusBreakdownDonut />
+                    <StatusBreakdownDonut counts={summary.statusBreakdown} />
                 </StatCard>
                 <StatCard title="Top artists">
-                    <HorizontalBars
-                        items={
-                            MOCK_TOP_ARTISTS as unknown as Array<
-                                Record<string, string | number>
-                            >
-                        }
-                        labelKey="name"
-                        valueKey="count"
-                        accentKey="avg"
-                    />
+                    <HorizontalBars items={summary.topArtists} />
                 </StatCard>
                 <StatCard title="By decade">
-                    <HorizontalBars
-                        items={
-                            MOCK_BY_DECADE as unknown as Array<
-                                Record<string, string | number>
-                            >
-                        }
-                        labelKey="decade"
-                        valueKey="count"
-                    />
+                    <HorizontalBars items={summary.byDecade} />
                 </StatCard>
-                <StatCard title="Top genres">
-                    <HorizontalBars
-                        items={
-                            MOCK_TOP_GENRES as unknown as Array<
-                                Record<string, string | number>
-                            >
-                        }
-                        labelKey="name"
-                        valueKey="count"
-                    />
+                <StatCard title="By release type">
+                    <HorizontalBars items={summary.byType} />
                 </StatCard>
             </div>
         </div>
@@ -634,7 +595,8 @@ type ReviewSortKey = (typeof REVIEW_SORTS)[number]["id"];
 function parseRatingDraft(value: string): number | null {
     const rating = Number(value.trim().replace(",", "."));
     if (!Number.isFinite(rating)) return null;
-    return Math.max(0, Math.min(10, Math.round(rating * 10) / 10));
+    if (rating < 0 || rating > 10) return null;
+    return Math.round(rating * 10) / 10;
 }
 
 async function updateReview(
@@ -669,17 +631,21 @@ async function deleteReview(id: string) {
 
 export function ReviewsTab({
     initialItems,
+    standalone = false,
     canManage,
 }: {
+    standalone?: boolean;
     initialItems: ProfileReviewItem[];
     canManage: boolean;
 }) {
+    const Heading = standalone ? "h1" : "h2";
     const [sort, setSort] = useState<ReviewSortKey>("recent");
     const [items, setItems] = useState(initialItems);
     const [editingId, setEditingId] = useState<string | null>(null);
     const [draftRating, setDraftRating] = useState("");
     const [draftBody, setDraftBody] = useState("");
     const [draftTags, setDraftTags] = useState("");
+    const [error, setError] = useState<string | null>(null);
     const [savingId, setSavingId] = useState<string | null>(null);
 
     const sorted = useMemo(() => {
@@ -704,6 +670,7 @@ export function ReviewsTab({
     }, [items, sort]);
 
     function startEdit(review: ProfileReviewItem) {
+        setError(null);
         setEditingId(review.id);
         setDraftRating(review.rating.toFixed(1));
         setDraftBody(review.body);
@@ -712,7 +679,12 @@ export function ReviewsTab({
 
     function saveEdit(review: ProfileReviewItem) {
         const rating = parseRatingDraft(draftRating);
-        if (rating === null || savingId) return;
+        if (savingId) return;
+        if (rating === null || !draftRating.trim()) {
+            setError("Enter a rating between 0 and 10.");
+            return;
+        }
+        setError(null);
         setSavingId(review.id);
         void updateReview(review.id, {
             rating,
@@ -730,26 +702,41 @@ export function ReviewsTab({
                 );
                 setEditingId(null);
             })
-            .catch(() => {})
+            .catch(() =>
+                setError("Couldn’t save your review. Please try again."),
+            )
             .finally(() => setSavingId(null));
     }
 
     function removeReview(review: ProfileReviewItem) {
-        const previous = items;
-        setItems((current) => current.filter((item) => item.id !== review.id));
-        void deleteReview(review.id).catch(() => setItems(previous));
+        if (savingId || !window.confirm("Delete this review?")) return;
+        setError(null);
+        setSavingId(review.id);
+        void deleteReview(review.id)
+            .then(() =>
+                setItems((current) =>
+                    current.filter((item) => item.id !== review.id),
+                ),
+            )
+            .catch(() =>
+                setError("Couldn’t delete your review. Please try again."),
+            )
+            .finally(() => setSavingId(null));
     }
 
     return (
         <div className="mt-10 flex flex-col gap-8">
             <header className="flex flex-col gap-4 md:flex-row md:items-baseline md:justify-between md:gap-6">
                 <div className="flex items-baseline gap-4">
-                    <h2
-                        className="text-h3 font-medium"
-                        style={{ letterSpacing: "-0.005em" }}
+                    <Heading
+                        className={
+                            standalone
+                                ? "text-4xl font-medium tracking-tight"
+                                : "text-h3 font-medium"
+                        }
                     >
                         Reviews
-                    </h2>
+                    </Heading>
                     <span
                         className="text-caption text-steel"
                         style={{ fontVariantNumeric: "tabular-nums" }}
@@ -780,10 +767,16 @@ export function ReviewsTab({
             </header>
 
             <div className="flex flex-col gap-6">
+                {error && (
+                    <p role="alert" className="text-caption text-paper">
+                        {error}
+                    </p>
+                )}
                 {sorted.map((review) => (
                     <article
                         key={review.id}
-                        className="rounded-md border-[0.5px] border-(--hairline) bg-surface p-5 md:p-6"
+                        id={`review-${review.id}`}
+                        className="scroll-mt-24 rounded-md border-[0.5px] border-(--hairline) bg-surface p-5 md:p-6"
                     >
                         <div className="flex items-start gap-4">
                             <CoverArt
@@ -881,6 +874,7 @@ export function ReviewsTab({
                             <div className="mt-5 flex flex-col gap-4">
                                 <div className="flex items-center gap-2">
                                     <input
+                                        aria-label="Review rating"
                                         value={draftRating}
                                         onChange={(event) =>
                                             setDraftRating(event.target.value)
@@ -895,6 +889,7 @@ export function ReviewsTab({
                                 </div>
                                 <textarea
                                     rows={7}
+                                    aria-label="Review text"
                                     value={draftBody}
                                     onChange={(event) =>
                                         setDraftBody(event.target.value)
@@ -903,6 +898,7 @@ export function ReviewsTab({
                                     style={{ lineHeight: 1.6 }}
                                 />
                                 <input
+                                    aria-label="Review tags"
                                     value={draftTags}
                                     onChange={(event) =>
                                         setDraftTags(event.target.value)
@@ -935,7 +931,7 @@ export function ReviewsTab({
                             <>
                                 {review.body.trim() && (
                                     <p
-                                        className="mt-4 font-serif text-[16px] text-paper whitespace-pre-line"
+                                        className="mt-4 font-serif text-[16px] text-paper whitespace-pre-line break-words"
                                         style={{ lineHeight: 1.6 }}
                                     >
                                         {review.body}
@@ -946,7 +942,7 @@ export function ReviewsTab({
                                         {review.tags.map((tag) => (
                                             <span
                                                 key={tag}
-                                                className="inline-block px-2.5 py-1 text-[12px] rounded-sm text-paper"
+                                                className="inline-block max-w-full break-words px-2.5 py-1 text-[12px] rounded-sm text-paper"
                                                 style={{
                                                     background: "#262626",
                                                 }}

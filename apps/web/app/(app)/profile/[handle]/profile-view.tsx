@@ -33,7 +33,16 @@ export type ProfileData = {
     pinnedReleaseGroups: PinnedReleaseGroup[];
 };
 
+type StatBar = { label: string; count: number };
+
 export type ProfileSummary = {
+    tracksRated: number;
+    recentAdditions: number;
+    recentReviews: number;
+    ratingDistribution: number[];
+    topArtists: StatBar[];
+    byDecade: StatBar[];
+    byType: StatBar[];
     libraryItems: number;
     albumsRated: number;
     reviews: number;
@@ -669,7 +678,9 @@ export default function ProfileView({
     library,
     tracks,
     reviews,
+    showStats,
 }: {
+    showStats: boolean;
     profile: ProfileData;
     summary: ProfileSummary | null;
     activity: ProfileActivityItem[];
@@ -677,7 +688,7 @@ export default function ProfileView({
     tracks: ProfileTrackItem[];
     reviews: ProfileReviewItem[];
 }) {
-    const [tab, setTab] = useState<TabId>("overview");
+    const [tab, setTab] = useState<TabId>(showStats ? "stats" : "overview");
     const [following, setFollowing] = useState(false);
     const [activityItems, setActivityItems] = useState(activity);
 
@@ -710,7 +721,7 @@ export default function ProfileView({
             )}
             {tab === "albums" && <AlbumListTab items={library} />}
             {tab === "tracks" && <TrackListTab items={tracks} />}
-            {tab === "stats" && <StatsTab />}
+            {tab === "stats" && <StatsTab summary={summary} />}
             {tab === "reviews" && (
                 <ReviewsTab
                     initialItems={reviews}

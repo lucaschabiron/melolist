@@ -1,10 +1,11 @@
-export default function LibraryPage() {
+import { myLibrary } from "../my-library";
+import { AlbumListTab } from "../profile/[handle]/profile-tabs";
+
+export default async function LibraryPage() {
+    const library = await myLibrary();
     return (
-        <main className="max-w-150 mx-auto px-6 pt-16 pb-20">
-            <h1 className="text-[46px] font-medium text-paper tracking-[-0.02em] leading-[1.05] mb-4">
-                Library
-            </h1>
-            <p className="text-caption text-steel">Coming soon.</p>
+        <main className="max-w-6xl mx-auto px-4 sm:px-6 pt-4 pb-20">
+            <AlbumListTab standalone items={await library.all("library")} />
         </main>
     );
 }

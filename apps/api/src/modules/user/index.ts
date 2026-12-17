@@ -30,6 +30,7 @@ import {
     putObject,
 } from "@melolist/storage";
 import { authPlugin } from "../../lib/auth-plugin";
+import { libraryStats } from "./stats";
 
 const MAX_PINNED_ALBUMS = 4;
 
@@ -346,24 +347,37 @@ export const userController = new Elysia({
                 };
             }
 
-            const [items, reviewCountRows] = await Promise.all([
+            const weekAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
+            const [items, reviewCountRows, trackCountRows] = await Promise.all([
                 db
                     .select({
                         rating: userLibraryItem.rating,
                         status: userLibraryItem.status,
                         owned: userLibraryItem.owned,
                         artistId: releaseGroup.artistId,
+                        artistName: artist.name,
+                        addedAt: userLibraryItem.createdAt,
+                        firstReleaseDate: releaseGroup.firstReleaseDate,
+                        releaseType: releaseGroup.releaseType,
                     })
                     .from(userLibraryItem)
                     .innerJoin(
                         releaseGroup,
                         eq(userLibraryItem.releaseGroupId, releaseGroup.id),
                     )
+                    .innerJoin(artist, eq(releaseGroup.artistId, artist.id))
                     .where(eq(userLibraryItem.userId, target.user.id)),
                 db
-                    .select({ value: count() })
+                    .select({
+                        value: count(),
+                        recent: sql<number>`count(*) filter (where ${userReview.createdAt} >= ${weekAgo.toISOString()})::int`,
+                    })
                     .from(userReview)
                     .where(eq(userReview.userId, target.user.id)),
+                db
+                    .select({ value: count() })
+                    .from(userTrackRating)
+                    .where(eq(userTrackRating.userId, target.user.id)),
             ]);
 
             const ratedItems = items.filter((item) => item.rating !== null);
@@ -382,6 +396,12 @@ export const userController = new Elysia({
             return {
                 privateProfile: false,
                 summary: {
+                    ...libraryStats(items),
+                    recentAdditions: items.filter(
+                        (item) => item.addedAt >= weekAgo,
+                    ).length,
+                    recentReviews: reviewCountRows[0]?.recent ?? 0,
+                    tracksRated: trackCountRows[0]?.value ?? 0,
                     libraryItems: items.length,
                     albumsRated: ratedItems.length,
                     reviews: reviewCountRows[0]?.value ?? 0,
@@ -500,8 +520,18 @@ export const userController = new Elysia({
                     eq(userLibraryItem.releaseGroupId, releaseGroup.id),
                 )
                 .innerJoin(artist, eq(releaseGroup.artistId, artist.id))
-                .where(eq(userLibraryItem.userId, target.user.id))
-                .orderBy(desc(userLibraryItem.updatedAt))
+                .where(
+                    and(
+                        eq(userLibraryItem.userId, target.user.id),
+                        query.status
+                            ? eq(userLibraryItem.status, query.status)
+                            : undefined,
+                    ),
+                )
+                .orderBy(
+                    desc(userLibraryItem.updatedAt),
+                    desc(userLibraryItem.id),
+                )
                 .limit(limit)
                 .offset(offset);
 
@@ -527,6 +557,9 @@ export const userController = new Elysia({
             auth: true,
             params: t.Object({ handle: t.String() }),
             query: t.Object({
+                status: t.Optional(
+                    t.Union(LIBRARY_STATUSES.map((value) => t.Literal(value))),
+                ),
                 limit: t.Optional(t.String()),
                 offset: t.Optional(t.String()),
             }),
@@ -565,7 +598,7 @@ export const userController = new Elysia({
                 )
                 .innerJoin(artist, eq(releaseGroup.artistId, artist.id))
                 .where(eq(userReview.userId, target.user.id))
-                .orderBy(desc(userReview.createdAt))
+                .orderBy(desc(userReview.createdAt), desc(userReview.id))
                 .limit(limit)
                 .offset(offset);
 

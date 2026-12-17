@@ -1,6 +1,6 @@
 "use client";
 
-import { type CSSProperties, useEffect, useState } from "react";
+import { type CSSProperties, useState } from "react";
 import type { StatusId } from "../release-groups/[mbid]/album-data";
 
 type IconName =
@@ -429,13 +429,9 @@ export function CoverArt({
     radius?: number;
     className?: string;
 }) {
-    const [failed, setFailed] = useState(false);
+    const [failedSrc, setFailedSrc] = useState<string | null>(null);
 
-    useEffect(() => {
-        setFailed(false);
-    }, [src]);
-
-    if (!src || failed) {
+    if (!src || failedSrc === src) {
         return (
             <GenericCover
                 size={size}
@@ -457,7 +453,11 @@ export function CoverArt({
             alt={`${title} cover`}
             width={size}
             height={size}
-            onError={() => setFailed(true)}
+            ref={(image) => {
+                // A failed request can finish before the server-rendered page hydrates.
+                if (image?.complete && !image.naturalWidth) setFailedSrc(src);
+            }}
+            onError={() => setFailedSrc(src)}
             className={`shrink-0 object-cover ${className}`}
             style={{ ...sizeStyle, borderRadius: radius }}
         />
