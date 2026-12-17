@@ -1,4 +1,4 @@
-import { rankedSearch } from "./ranked-search";
+import { searchCatalog } from "./search";
 
 // Use only fixed public catalog examples. Never record user searches.
 export async function verifySearch() {
@@ -32,7 +32,7 @@ export async function verifySearch() {
         "radiohaed",
     ]) {
         const start = performance.now();
-        const results = await rankedSearch(q);
+        const results = await searchCatalog(q);
         const artist = results.artists[0];
         const album = results.releaseGroups[0];
         console.log(

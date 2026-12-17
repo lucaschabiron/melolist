@@ -1,3 +1,4 @@
+import { mergeCatalog } from "./relevance";
 import { localOnly, searchSnapshot } from "./hybrid";
 import { escapePattern } from "./ranking";
 import { artist, asc, db, desc, eq, releaseGroup, sql } from "@melolist/db";
@@ -107,10 +108,13 @@ async function searchLocalReleaseGroups(
     const releaseGroupTitle = sql<string>`immutable_unaccent(lower(${releaseGroup.title}))`;
     const releaseGroupArtistCredit = sql<string>`immutable_unaccent(lower(${releaseGroup.primaryArtistCredit}))`;
     const artistName = sql<string>`immutable_unaccent(lower(${artist.name}))`;
+    const combined = sql`(${releaseGroupArtistCredit} || ' ' || ${releaseGroupTitle})`;
+    const reverse = sql`(${releaseGroupTitle} || ' ' || ${releaseGroupArtistCredit})`;
 
     const searchScore = sql<number>`
         GREATEST(
             ${exactMatchBoost(releaseGroupTitle, normalizedQuery)},
+            ${exactMatchBoost(combined, normalizedQuery)},${exactMatchBoost(reverse, normalizedQuery)},
             similarity(${releaseGroupTitle}, ${normalizedQuery}),
             word_similarity(${releaseGroupTitle}, ${normalizedQuery}),
             similarity(${releaseGroupArtistCredit}, ${normalizedQuery}) * 0.8,
@@ -145,6 +149,7 @@ async function searchLocalReleaseGroups(
                 ${nativeOnly ? sql`${releaseGroup.musicbrainzId} IS NULL AND` : sql``} ${releaseGroup.removedAt} IS NULL AND ${releaseGroup.mergedIntoId} IS NULL
                 AND (
                     ${searchMatchFilter(releaseGroupTitle, normalizedQuery)}
+                    ${normalizedQuery.includes(" ") ? sql`OR ${combined} % ${normalizedQuery} OR ${reverse} % ${normalizedQuery}` : sql``}
                     OR ${searchMatchFilter(releaseGroupArtistCredit, normalizedQuery)}
                     OR ${searchMatchFilter(artistName, normalizedQuery)}
                 )
@@ -221,11 +226,29 @@ async function getCachedRemoteReleaseGroups(
     return results;
 }
 
+// A failed cache or a slow upstream should not hang the search dialog.
+async function fallback<T>(source: Promise<T[]>): Promise<T[]> {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    try {
+        return await Promise.race([
+            source.catch(() => []),
+            new Promise<T[]>((resolve) => {
+                timer = setTimeout(() => resolve([]), 2400);
+            }),
+        ]);
+    } finally {
+        clearTimeout(timer);
+    }
+}
+
 export async function searchCatalog(
     query: string,
 ): Promise<CatalogSearchResponse> {
     const trimmedQuery = query.trim();
-    const normalizedQuery = normalizeSearchQuery(trimmedQuery);
+    const normalizedQuery = normalizeSearchQuery(trimmedQuery)
+        .normalize("NFD")
+        .replace(/(?<=\p{Script=Latin})\p{M}+/gu, "")
+        .normalize("NFC");
 
     const snapshot = await searchSnapshot(normalizedQuery);
     const hit =
@@ -234,31 +257,29 @@ export async function searchCatalog(
         searchLocalArtists(normalizedQuery, !!hit),
         searchLocalReleaseGroups(normalizedQuery, !!hit),
     ]);
-    const localArtists = dedupeAndLimitByMbid(
+    const {
+        artists: localArtists,
+        releaseGroups: localReleaseGroups,
+        releasesFirst,
+    } = await mergeCatalog(
+        normalizedQuery,
         nativeArtists,
-        snapshot?.artists ?? [],
-    );
-    const localReleaseGroups = dedupeAndLimitByMbid(
         nativeAlbums,
-        snapshot?.releaseGroups ?? [],
+        snapshot,
     );
-
     // A native hit must not wait on a remote provider or its cache.
     const remote =
         !localOnly() && !localArtists.length && !localReleaseGroups.length;
     const [remoteArtists, remoteReleaseGroups] = await Promise.all([
         remote
-            ? getCachedRemoteArtists(trimmedQuery, normalizedQuery).catch(
-                  () => [],
-              )
-            : Promise.resolve([]),
+            ? fallback(getCachedRemoteArtists(trimmedQuery, normalizedQuery))
+            : [],
         remote
-            ? getCachedRemoteReleaseGroups(trimmedQuery, normalizedQuery).catch(
-                  () => [],
+            ? fallback(
+                  getCachedRemoteReleaseGroups(trimmedQuery, normalizedQuery),
               )
-            : Promise.resolve([]),
+            : [],
     ]);
-
     const artists = dedupeAndLimitByMbid(localArtists, remoteArtists);
     const releaseGroups = dedupeAndLimitByMbid(
         localReleaseGroups,
@@ -269,7 +290,10 @@ export async function searchCatalog(
         query: trimmedQuery,
         artists,
         releaseGroups,
-        releasesFirst: hit ? snapshot.releasesFirst : !artists.length,
+        releasesFirst:
+            localArtists.length || localReleaseGroups.length
+                ? releasesFirst
+                : !artists.length,
         meta: {
             artists: {
                 localCount: localArtists.length,
@@ -287,17 +311,21 @@ export async function searchCatalog(
 
 export async function searchCatalogReleaseGroups(query: string) {
     const trimmedQuery = query.trim();
-    const normalizedQuery = normalizeSearchQuery(trimmedQuery);
+    const normalizedQuery = normalizeSearchQuery(trimmedQuery)
+        .normalize("NFD")
+        .replace(/(?<=\p{Script=Latin})\p{M}+/gu, "")
+        .normalize("NFC");
 
     const snapshot = await searchSnapshot(normalizedQuery);
-    const localReleaseGroups = dedupeAndLimitByMbid(
+    const { releaseGroups: localReleaseGroups } = await mergeCatalog(
+        normalizedQuery,
+        [],
         await searchLocalReleaseGroups(
             normalizedQuery,
             !!snapshot?.releaseGroups.length,
         ),
-        snapshot?.releaseGroups ?? [],
+        snapshot,
     );
-
     return {
         query: trimmedQuery,
         releaseGroups: localReleaseGroups.map((r) => ({

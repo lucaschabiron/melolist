@@ -48,7 +48,7 @@ export function edits(left: string, right: string, limit: number) {
 export function scoreMatch(c: Candidate, term: string) {
     if (!term) return 0;
     const k = c.k;
-    const popularity = Math.min(26, 4 * Math.log2(1 + c.weight));
+    const popularity = Math.min(26, 2.2 * Math.log2(1 + c.weight));
     const boost = popularity - (c.source === "alias" ? 6 : 0);
     if (k === term) return 100 + boost;
     if (k === "the" + term && /^the\s/i.test(c.label)) return 98 + boost;

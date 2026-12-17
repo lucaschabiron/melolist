@@ -123,7 +123,7 @@ async function approximate(term: string) {
 // Try exact artist names at either end of the input. Look up only their
 // discographies through the artist_mbid index, never a full catalog join.
 async function combined(raw: string) {
-    const words = raw.split(" ");
+    const words = raw.replace(/\s+[-–—:/]\s+/g, " ").split(" ");
     if (words.length < 2 || words.length > 14) return [];
     const splits = [];
     for (let i = 1; i < words.length; i++) {
@@ -157,12 +157,29 @@ async function combined(raw: string) {
                  WHERE k=mb_catalog.fold(p.name) ORDER BY popularity DESC LIMIT 3)
             ) x ORDER BY x.popularity DESC LIMIT 16
         )
-        SELECT g.mbid,a.mbid AS artist,mb_catalog.fold(g.title)=a.title AS exact
+        , by_artist AS (
+        SELECT g.mbid,a.mbid AS artist,mb_catalog.fold(g.title)=a.title AS exact,
+            g.editions,a.popularity
         FROM artists a CROSS JOIN LATERAL (
             SELECT mbid,title,editions FROM mb_catalog.album
-            WHERE artist_mbid=a.mbid AND a.title<>'' AND starts_with(mb_catalog.fold(title),a.title)
+            WHERE artist_mbid=a.mbid AND a.title<>'' AND (
+                starts_with(mb_catalog.fold(title),a.title)
+                OR (length(a.title)>=4 AND (strpos(mb_catalog.fold(title),a.title)>0
+                     OR similarity(mb_catalog.fold(title),a.title)>=0.43)))
             ORDER BY (mb_catalog.fold(title)=a.title) DESC, editions DESC LIMIT 8
-        ) g ORDER BY exact DESC,g.editions DESC,a.popularity DESC LIMIT 16`)
+        ) g),
+        -- The other direction catches a typo in the artist with an exact title.
+        by_title AS (
+            SELECT g.mbid,a.mbid AS artist,false AS exact,g.editions,a.popularity
+            FROM parts p CROSS JOIN LATERAL (
+                SELECT mbid,artist_mbid,editions FROM mb_catalog.album
+                WHERE left(immutable_unaccent(lower(title)),128) COLLATE "C"=p.title
+                ORDER BY editions DESC LIMIT 12
+            ) g JOIN mb_catalog.artist a ON a.mbid=g.artist_mbid
+            WHERE length(p.name)>=4 AND similarity(mb_catalog.fold(a.name),mb_catalog.fold(p.name))>=0.45
+        )
+        SELECT * FROM (SELECT * FROM by_artist UNION ALL SELECT * FROM by_title) candidates
+        ORDER BY exact DESC,editions DESC,popularity DESC LIMIT 24`)
     ).rows;
 }
 
@@ -172,7 +189,7 @@ async function artistDetails(ids: string[], matches: Match[]) {
         SELECT p.id,a.mbid,a.name,coalesce(a.sort_name,a.name) AS "sortName",a.comment AS disambiguation,
             a.country, p.image_url AS "imageUrl", 'local' AS source,true AS seeded
         FROM mb_catalog.artist a LEFT JOIN artist p ON p.musicbrainz_id=a.mbid
-        WHERE a.mbid IN (${list(ids)})`);
+        WHERE a.mbid IN (${list(ids)}) AND p.removed_at IS NULL AND p.merged_into_id IS NULL`);
     return rows
         .sort((a, b) => ids.indexOf(a.mbid) - ids.indexOf(b.mbid))
         .map((row) => {
@@ -200,6 +217,7 @@ async function albumDetails(
     titles: Match[],
     artists: Match[],
     pairs: Awaited<ReturnType<typeof combined>>,
+    weights: Map<string, number>,
 ) {
     const ids = [
         ...new Set([
@@ -222,46 +240,23 @@ async function albumDetails(
         SELECT DISTINCT ON (g.mbid) p.id,g.mbid,g.artist_mbid,a.name,g.credit,g.title,g.kind,g.secondary,
             g.issued::text,p.cover_art_url,g.editions FROM candidates g
         JOIN mb_catalog.artist a ON a.mbid=g.artist_mbid
-        LEFT JOIN release_group p ON p.musicbrainz_id=g.mbid`);
-    const score = (r: AlbumRow) => {
-        const pair = pairs.find((p) => p.mbid === r.mbid);
-        const title = titles.find((m) => m.mbid === r.mbid);
-        const artist = related.find((m) => m.mbid === r.artist_mbid);
-        const relevance = artist
-            ? artist.score * (artist === related[0] ? 0.88 : 0.62) +
-              Math.min(16, 3 * Math.log2(1 + r.editions))
-            : 0;
-        return (
-            Math.max(
-                pair ? (pair.exact ? 150 : 130) : 0,
-                title?.score ?? 0,
-                relevance,
-            ) + (r.kind === "album" ? 4 : 0)
-        );
-    };
-    return rows
-        .sort(
-            (a, b) =>
-                score(b) - score(a) ||
-                b.editions - a.editions ||
-                a.mbid.localeCompare(b.mbid),
-        )
-        .slice(0, limit)
-        .map(
-            (r): CatalogSearchReleaseGroupResult => ({
-                id: r.id,
-                mbid: r.mbid,
-                title: r.title,
-                artistCredit: r.credit ?? r.name,
-                artist: { mbid: r.artist_mbid, name: r.name },
-                releaseType: r.kind,
-                secondaryTypes: r.secondary ?? [],
-                firstReleaseDate: r.issued,
-                coverArtUrl: r.cover_art_url ?? coverArtUrl(r.mbid),
-                source: "local",
-                seeded: true,
-            }),
-        );
+        LEFT JOIN release_group p ON p.musicbrainz_id=g.mbid WHERE p.removed_at IS NULL AND p.merged_into_id IS NULL`);
+    for (const row of rows) weights.set(row.mbid, row.editions);
+    return rows.map(
+        (r): CatalogSearchReleaseGroupResult => ({
+            id: r.id,
+            mbid: r.mbid,
+            title: r.title,
+            artistCredit: r.credit ?? r.name,
+            artist: { mbid: r.artist_mbid, name: r.name },
+            releaseType: r.kind,
+            secondaryTypes: r.secondary ?? [],
+            firstReleaseDate: r.issued,
+            coverArtUrl: r.cover_art_url ?? coverArtUrl(r.mbid),
+            source: "local",
+            seeded: true,
+        }),
+    );
 }
 
 export async function rankedSearch(query: string) {
@@ -304,15 +299,23 @@ export async function rankedSearch(query: string) {
             ...pairs.map((p) => p.artist),
             ...artists.map((m) => m.mbid),
         ]),
-    ].slice(0, limit);
+    ].slice(0, limit * 2);
+    const albumWeights = new Map<string, number>();
     const [details, releaseGroups] = await Promise.all([
         artistDetails(ids, artists),
-        albumDetails(albums, artists, pairs),
+        albumDetails(albums, artists, pairs, albumWeights),
     ]);
     const releasesFirst =
         releaseGroups.length > 0 &&
         (pairs.length > 0 ||
             !details.length ||
             (albums[0]?.score ?? 0) > (artists[0]?.score ?? 0));
-    return { artists: details, releaseGroups, releasesFirst };
+    return {
+        artists: details,
+        releaseGroups,
+        releasesFirst,
+        artistWeights: new Map(artists.map((a) => [a.mbid, a.weight])),
+        albumWeights,
+        pairs: new Set(pairs.map((p) => p.mbid)),
+    };
 }
