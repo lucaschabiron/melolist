@@ -38,6 +38,9 @@ test "$(wc -l < artists.tsv)" = 1
 test "$(wc -l < albums.tsv)" = 1
 target -v snapshot=hybrid-2 -v previous=hybrid-1 -v expected_artists=2 -v expected_albums=1 -f /import/update.sql
 test "$(target -Atc "SELECT rating,title,name,releases_status FROM user_library_item i JOIN release_group g ON i.release_group_id=g.id JOIN artist a ON g.artist_id=a.id")" = '85|Revised|Updated|ready'
+scratch -f /import/read-aliases.sql
+target -v snapshot=hybrid-2 -v expected=1 -f /import/search.sql
+test "$(target -Atc "SELECT label FROM mb_catalog.alias WHERE k=mb_catalog.fold('kites demo')")" = "Kites Demo"
 target -v snapshot=hybrid-2 -f /import/verify.sql
 echo 'Hybrid import, rollback, metadata delta and saved library checks passed.'
 TEST

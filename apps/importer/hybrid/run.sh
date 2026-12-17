@@ -15,7 +15,8 @@ trap cleanup EXIT
 target() { psql -d "$DATABASE_URL" -X -v ON_ERROR_STOP=1 "$@"; }
 scratch() { psql -X -v ON_ERROR_STOP=1 -h "$work" -U postgres -d postgres "$@"; }
 previous=$(target -Atc "SELECT max(export_id) FROM catalog_import WHERE export_id LIKE 'hybrid-%' AND status='completed'")
-if [[ $previous == "$snapshot" ]]; then
+has_search=$(target -Atc "SELECT count(*) FROM catalog_import WHERE export_id='search-$snapshot' AND status='completed'")
+if [[ $previous == "$snapshot" && $has_search -gt 0 ]]; then
     echo "$snapshot is already installed"
     target -v snapshot="$snapshot" -f "$scripts/verify.sql"
     exit 0
@@ -41,40 +42,59 @@ download() {
     grep -F "*$1" SHA256SUMS | sha256sum -c -
 }
 curl -fsSL --retry 4 "$base/SHA256SUMS" -o SHA256SUMS
-download mbdump-derived.tar.bz2
-tar -I 'lbzip2 -n 4' -xf mbdump-derived.tar.bz2 --no-same-owner mbdump/release_group_meta
+if [[ $previous != "$snapshot" ]]; then
+    download mbdump-derived.tar.bz2
+    tar -I 'lbzip2 -n 4' -xf mbdump-derived.tar.bz2 --no-same-owner mbdump/release_group_meta
+    extra=(mbdump/{artist_credit_name,iso_3166_1,release_group_primary_type,release_group_secondary_type,release_group,release_group_secondary_type_join})
+else
+    extra=()
+fi
 download mbdump.tar.bz2
 echo 'Extracting selected core tables'
 tar -I 'lbzip2 -n 4' -xf mbdump.tar.bz2 --no-same-owner --occurrence=1 \
-    mbdump/{artist,artist_credit_name,iso_3166_1,release_group_primary_type,release_group_secondary_type,release_group,release_group_secondary_type_join}
+    mbdump/{artist,artist_alias} "${extra[@]}"
 echo 'Preparing temporary database'
 initdb -D data --no-sync --auth=trust --encoding=UTF8 --locale=C.UTF-8 -U postgres > init.log
 pg_ctl -D data -l "$work/pg.log" -o "-h '' -k $work -F -c shared_buffers=128MB -c jit=off" start
-scratch -f "$scripts/prepare.sql"
-artists=$(scratch -Atc 'SELECT count(*) FROM mb_catalog.artist')
-albums=$(scratch -Atc 'SELECT count(*) FROM mb_catalog.album')
-bytes=$(scratch -Atc "SELECT pg_total_relation_size('mb_catalog.artist') + pg_total_relation_size('mb_catalog.album')")
-used=$(target -Atc 'SELECT pg_database_size(current_database())')
-echo "$snapshot has $artists artists, $albums release groups, $bytes bytes with indexes. Target currently $used bytes."
-# Leave room for WAL, temporary sorts, index size variation and the live cache.
-if (( artists < 2000000 || albums < 3000000 || bytes > 3000000000 ||
-      used > 3000000000 )) || [[ -z $previous && $((used+bytes)) -gt 3000000000 ]]; then
-    echo 'Refusing incomplete or oversized import' >&2
-    exit 1
-fi
-if [[ -z $previous ]]; then
-    scratch -f "$scripts/export.sql"
-    action=publish
-else
-    target -c "\copy mb_catalog.artist to 'previous-artists.tsv'"
-    target -c "\copy mb_catalog.album to 'previous-albums.tsv'"
-    scratch -f "$scripts/changes.sql"
-    if (( $(wc -l < artists.tsv) + $(wc -l < albums.tsv) > 250000 )); then
-        echo 'Unexpectedly large delta. Check source and storage before proceeding.' >&2
+publish_search() {
+    scratch -f "$scripts/read-aliases.sql"
+    names=$(scratch -Atc 'SELECT count(*) FROM names')
+    size=$(target -Atc 'SELECT pg_database_size(current_database())')
+    echo "Preparing search for $names alternate names. Current database $size bytes"
+    if (( names < 100000 || names > 5000000 || size > 2700000000 )); then
+        echo 'Unexpected alias count or insufficient space' >&2
         exit 1
     fi
-    action=update
+    target -v snapshot="$snapshot" -v expected="$names" -f "$scripts/search.sql"
+}
+if [[ $previous != "$snapshot" ]]; then
+    scratch -f "$scripts/prepare.sql"
+    artists=$(scratch -Atc 'SELECT count(*) FROM mb_catalog.artist')
+    albums=$(scratch -Atc 'SELECT count(*) FROM mb_catalog.album')
+    bytes=$(scratch -Atc "SELECT pg_total_relation_size('mb_catalog.artist') + pg_total_relation_size('mb_catalog.album')")
+    used=$(target -Atc 'SELECT pg_database_size(current_database())')
+    echo "$snapshot has $artists artists, $albums release groups, $bytes bytes with indexes. Target currently $used bytes."
+    # Leave room for WAL, temporary sorts, index size variation and the live cache.
+    if (( artists < 2000000 || albums < 3000000 || bytes > 3000000000 ||
+          used > 3000000000 )) || [[ -z $previous && $((used+bytes)) -gt 3000000000 ]]; then
+        echo 'Refusing incomplete or oversized import' >&2
+        exit 1
+    fi
+    if [[ -z $previous ]]; then
+        scratch -f "$scripts/export.sql"
+        action=publish
+    else
+        target -c "\copy mb_catalog.artist to 'previous-artists.tsv'"
+        target -c "\copy mb_catalog.album to 'previous-albums.tsv'"
+        scratch -f "$scripts/changes.sql"
+        if (( $(wc -l < artists.tsv) + $(wc -l < albums.tsv) > 250000 )); then
+            echo 'Unexpectedly large delta. Check source and storage before proceeding.' >&2
+            exit 1
+        fi
+        action=update
+    fi
+    target -v snapshot="$snapshot" -v previous="$previous" -v expected_artists="$artists" -v expected_albums="$albums" -f "$scripts/$action.sql"
 fi
-target -v snapshot="$snapshot" -v previous="$previous" -v expected_artists="$artists" -v expected_albums="$albums" -f "$scripts/$action.sql"
+publish_search
 target -v snapshot="$snapshot" -f "$scripts/verify.sql"
 echo "Published $snapshot"
