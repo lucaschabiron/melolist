@@ -1,26 +1,24 @@
 # MeloList design system
 
-Draft for design review. The common rules below apply across the web app. The three visual directions are alternatives awaiting a choice. The [candidate variables](design-tokens.css) are isolated from production.
+Liner Notes is the selected direction. The typography, layout and palette are in review. [Candidate variables](design-tokens.css) are isolated from production. Keep the existing monochrome Accord lockup. Omit the decorative red disc and blue lines from the original study.
 
-## Visual directions
+## Liner Notes studies
 
-| | A · Face B | B · Liner Notes | C · FM |
+| | B1 · Revue | B2 · Index | B3 · Livret |
 |---|---|---|---|
-| Character | Independent record shop | Printed music review | Late-night radio |
-| Canvas and type | Plum and cream | Paper and brown ink | Navy and ice |
-| Action / rating / favorite | Lilac / apricot / rose | Brick / blue / brick | Lime / cyan / pink |
-| Display | Bricolage Grotesque 800, 44–68 px | Instrument Serif Italic 400, 58–88 px | Anton 400, uppercase, 45–76 px |
-| Signature | Underlined title and illustrated vinyl with headphones | Blue staff lines crossing a red record | Cyan and lime waveform |
-| Settings on desktop | Left navigation, profile and pins together | Profile at left, pins at right | Pins at left, profile at right |
+| Headings | Instrument Serif with an italic accent | Geist with Instrument Serif Italic for artist names and selected words | Newsreader Italic |
+| Reviews | Instrument Serif lead and Geist body | Italic quote and Geist body | Newsreader for continuous reading |
+| Layout | Double rules and a jacket with a visible record on album pages | Flat color across the heading, compact navigation and clear section labels | Aligned artwork and text columns with generous leading |
+| Starting palette | Griotte | Tilleul | Minuit |
 
-**Recommendation: A.** The warm mark carries through from the current identity. Lilac distinguishes actions from ratings. Reserve the illustrated record for the welcome screen, empty states and occasional headers. The prototype repeats it to compare scale across pages. For dense views, a short underline is enough.
+The three layouts and five palettes can be evaluated independently. Apply one value each for `data-layout` and `data-palette` in the study. Use the same records across trials. Compare Griotte, Tilleul, Minuit, Azur and Safran on settings, an album, a long review, the feed and a populated library. An accent serif should add emphasis without competing with album art. Keep numbers, navigation, field labels and controls in Geist across all trials.
 
 ## Shared foundations
 
 - Keep the Accord lockup proportions and the transparent system-aware favicon. Keep photos and jackets in their original colors.
-- Use Geist at 15–16 px for controls and body copy, 13–14 px for metadata and 17–18 px for reviews. Aim for 55–70 characters per text line. Use the display family for the page title. Use sentence case for actions, artist names as credited and tabular digits for scores.
+- Use Geist at 15–16 px for controls and body copy, 13–14 px for metadata and 17–18 px for Geist reviews or 19–22 px for Newsreader reviews. Aim for 55–70 characters per text line. Use the chosen heading treatment consistently. Use sentence case for actions, artist names as credited and tabular digits for scores.
 - Start on a 4 px grid. Use 8 px between related inline items, 12–16 px between controls, 24–32 px between sections and up to 48 px above a page heading. Limit the main reading layout to 1120 px with about 5% side margins. Use whitespace and one rule between sections. Reserve filled surfaces for inputs, overlays and selections.
-- Keep a single illustration near the page title or in an empty state. Hide decorative SVGs from assistive technology. Scale them down or omit them before squeezing labels. Leave photos, album grids and reading areas free of glows, gradients and overlaid decoration.
+- Keep headers typographic. Reserve the optional vinyl treatment for album art and hide the decorative disc from assistive technology. Leave photos, album grids and reading areas free of glows, gradients and overlaid decoration.
 - Keep the existing English interface copy consistent across screens. Use short verbs on buttons. Describe what happened and how to recover on errors.
 
 ## Color and state contract
