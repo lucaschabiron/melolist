@@ -9,6 +9,24 @@ const geistSans = localFont({
 
 export const metadata: Metadata = {
     metadataBase: new URL("https://melolist.com"),
+    // Distinct URLs keep Chrome from reusing a cached bitmap after a theme change.
+    icons: {
+        apple: { url: "/apple-icon.png", sizes: "180x180", type: "image/png" },
+        icon: [
+            {
+                url: "/icon.svg?accord-light",
+                type: "image/svg+xml",
+                sizes: "any",
+                media: "(prefers-color-scheme: light)",
+            },
+            {
+                url: "/icon-dark.svg",
+                type: "image/svg+xml",
+                sizes: "any",
+                media: "(prefers-color-scheme: dark)",
+            },
+        ],
+    },
     title: "MeloList",
     description: "Your music, catalogued.",
 };
