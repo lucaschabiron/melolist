@@ -1,4 +1,5 @@
 "use client";
+import { catalogKey } from "../../catalog-key";
 import { AlbumActions, type Action } from "../../library/actions";
 import { RemovalDialog } from "../../_components/removal-dialog";
 
@@ -95,7 +96,11 @@ function useAlbum(id: string, initial: AlbumData | null) {
         const ctl = new AbortController();
         switching.current = ctl;
         const result = await getAlbum(id, next, ctl.signal);
-        if (!result || result.selectedRelease?.musicbrainzId !== next)
+        if (
+            !result ||
+            !result.selectedRelease ||
+            catalogKey(result.selectedRelease) !== next
+        )
             throw new Error("Missing edition");
         setEdition(next);
         setData(result);
@@ -305,7 +310,7 @@ function More({
     id: string;
 }) {
     const [albums, setAlbums] = useState<Release[]>([]);
-    const artistId = artist.musicbrainzId;
+    const artistId = catalogKey(artist);
     useEffect(() => {
         if (!artistId) return;
         const ctl = new AbortController();
@@ -315,7 +320,7 @@ function More({
                     setAlbums(
                         sortDiscography(
                             r.releaseGroups.filter(
-                                (a) => a.musicbrainzId !== id,
+                                (a) => a.musicbrainzId !== id && a.id !== id,
                             ),
                             "editions",
                         ).slice(0, 5),
@@ -338,14 +343,14 @@ function More({
             <div className={css.shelves}>
                 {albums.map((a) => (
                     <Link
-                        key={a.musicbrainzId}
+                        key={catalogKey(a)}
                         prefetch={false}
-                        href={`/release-groups/${a.musicbrainzId}`}
+                        href={`/release-groups/${catalogKey(a)}`}
                     >
                         <CoverArt
                             title={a.title}
                             src={cover(a)}
-                            seed={a.musicbrainzId}
+                            seed={catalogKey(a)}
                             className="w-full aspect-square"
                         />
                         <strong>{a.title}</strong>
@@ -442,11 +447,11 @@ export default function AlbumView({
                     >
                         {album.title}
                     </h1>
-                    {artist?.musicbrainzId ? (
+                    {artist ? (
                         <Link
                             prefetch={false}
                             className={css.artist}
-                            href={`/artists/${artist.musicbrainzId}`}
+                            href={`/artists/${catalogKey(artist)}`}
                         >
                             {credit}
                         </Link>
@@ -672,18 +677,21 @@ export default function AlbumView({
                             </div>
                         </section>
                     ))}
-                    <a
-                        className={css.source}
-                        target="_blank"
-                        rel="noreferrer"
-                        href={`https://musicbrainz.org/release-group/${mbid}`}
-                    >
-                        View on MusicBrainz <Icon name="external" size={13} />
-                    </a>
+                    {album.musicbrainzId && (
+                        <a
+                            className={css.source}
+                            target="_blank"
+                            rel="noreferrer"
+                            href={`https://musicbrainz.org/release-group/${album.musicbrainzId}`}
+                        >
+                            View on MusicBrainz{" "}
+                            <Icon name="external" size={13} />
+                        </a>
+                    )}
                 </aside>
             </div>
             <Reviews id={mbid} onScores={setScores} />
-            {artist?.musicbrainzId && <More artist={artist} id={mbid} />}
+            {artist && <More artist={artist} id={mbid} />}
             {modal === "library" && (
                 <AlbumActions
                     initial={action}

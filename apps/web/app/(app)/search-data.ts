@@ -8,6 +8,7 @@ export type Scope = keyof typeof scopes;
 export type Kind = Exclude<Scope, "all">;
 
 type Artist = {
+    id?: string | null;
     mbid: string;
     name: string;
     matchedAlias?: string;
@@ -16,6 +17,7 @@ type Artist = {
     imageUrl?: string | null;
 };
 type Release = {
+    id?: string | null;
     mbid: string;
     title: string;
     artistCredit: string;
@@ -98,7 +100,7 @@ export function arrange(
 ) {
     const artists: Result[] = (catalog?.artists ?? []).map((a) => ({
         kind: "artists",
-        href: "/artists/" + a.mbid,
+        href: "/artists/" + (a.id ?? a.mbid),
         title: a.name,
         image: a.imageUrl ?? null,
         label: "Artist",
@@ -121,7 +123,7 @@ export function arrange(
         );
         return {
             kind: "releases",
-            href: "/release-groups/" + r.mbid,
+            href: "/release-groups/" + (r.id ?? r.mbid),
             title: r.title,
             image: artwork(r.coverArtUrl),
             label: type,

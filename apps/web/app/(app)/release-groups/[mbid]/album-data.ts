@@ -9,6 +9,7 @@ export type StatusId = (typeof STATUSES)[number]["id"];
 
 export type AlbumTrack = {
     id: string;
+    recordingId?: string;
     recordingMbid: string | null;
     number: string | null;
     position: number;
@@ -23,7 +24,8 @@ export type Medium = {
     tracks: AlbumTrack[];
 };
 export type Edition = {
-    musicbrainzId: string;
+    id?: string | null;
+    musicbrainzId: string | null;
     title: string;
     status: string | null;
     country: string | null;
@@ -32,7 +34,8 @@ export type Edition = {
     trackCount: number;
 };
 export type Album = {
-    musicbrainzId: string;
+    id?: string | null;
+    musicbrainzId: string | null;
     title: string;
     primaryArtistCredit: string;
     releaseType: string;
@@ -44,6 +47,7 @@ export type AlbumData = {
     releaseGroup: Album;
     artist: {
         name: string;
+        id?: string;
         musicbrainzId: string | null;
         imageUrl: string | null;
     } | null;
@@ -161,6 +165,10 @@ export function editionDetails(e: Edition) {
     );
 }
 export function coverOptions(album: Album) {
+    if (!album.musicbrainzId) {
+        const src = album.coverArtUrl ?? "";
+        return { preview: src, backup: src, full: src };
+    }
     const archive = `https://coverartarchive.org/release-group/${album.musicbrainzId}/front`;
     const cached = album.coverArtUrl;
     const preview = archive + "-500";

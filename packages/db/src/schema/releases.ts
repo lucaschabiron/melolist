@@ -1,3 +1,4 @@
+import { recording } from "./recordings";
 import { catalogColumns } from "./catalog";
 import { relations } from "drizzle-orm";
 import {
@@ -24,7 +25,7 @@ export const release = pgTable(
     "release",
     {
         id: uuid("id").primaryKey().defaultRandom(),
-        musicbrainzId: uuid("musicbrainz_id").notNull().unique(),
+        musicbrainzId: uuid("musicbrainz_id").unique(),
         ...catalogColumns(),
         releaseGroupId: uuid("release_group_id")
             .notNull()
@@ -73,6 +74,9 @@ export const releaseTrack = pgTable(
             .notNull()
             .references(() => releaseMedium.id, { onDelete: "cascade" }),
         musicbrainzId: uuid("musicbrainz_id"),
+        recordingId: uuid("recording_id")
+            .notNull()
+            .references(() => recording.id),
         recordingMbid: uuid("recording_mbid"),
         position: integer("position").notNull(),
         number: text("number"),
@@ -80,6 +84,7 @@ export const releaseTrack = pgTable(
         lengthMs: integer("length_ms"),
     },
     (table) => [
+        index("release_track_recording_idx").on(table.recordingId),
         index("release_track_medium_id_idx").on(table.mediumId),
         index("release_track_medium_position_idx").on(
             table.mediumId,

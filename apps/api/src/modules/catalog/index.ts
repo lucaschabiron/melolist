@@ -1,5 +1,11 @@
+import { resolveRecording, localArtist } from "./identity";
 import { discography } from "./discography";
-import { resolveAlbum, snapshotArtist, snapshotDiscography } from "./hybrid";
+import {
+    localOnly,
+    resolveAlbum,
+    snapshotArtist,
+    snapshotDiscography,
+} from "./hybrid";
 import { Elysia, t } from "elysia";
 import {
     db,
@@ -93,10 +99,7 @@ function sortReleaseCandidates(a: ReleaseRow, b: ReleaseRow) {
     const dateDelta = aDate.localeCompare(bDate);
     if (dateDelta !== 0) return dateDelta;
 
-    return (
-        a.title.localeCompare(b.title) ||
-        a.musicbrainzId.localeCompare(b.musicbrainzId)
-    );
+    return a.title.localeCompare(b.title) || a.id.localeCompare(b.id);
 }
 
 // A release group can have hundreds of editions. Fetch summary metadata
@@ -162,6 +165,7 @@ async function releaseTracklist(selected: ReleaseRow) {
 }
 
 function serializeReleaseGroup(row: {
+    id: string;
     musicbrainzId: string | null;
     title: string;
     primaryArtistCredit: string;
@@ -170,7 +174,8 @@ function serializeReleaseGroup(row: {
     artistMbid?: string | null;
 }) {
     return {
-        mbid: row.musicbrainzId,
+        id: row.id,
+        mbid: row.id,
         title: row.title,
         primaryArtistCredit: row.primaryArtistCredit,
         artistMbid: row.artistMbid ?? null,
@@ -193,28 +198,23 @@ export const catalogController = new Elysia({
             if (!UUID_RE.test(mbid))
                 return status(400, { error: "invalid mbid" });
 
-            const imported = await snapshotArtist(mbid);
-            if (imported) {
-                if (imported.profileSeedStatus !== "ready")
-                    void enqueueFetchArtist(mbid).catch(() =>
-                        console.warn("[artists] profile queue unavailable"),
-                    );
-                else refreshProfile(mbid, imported);
-                requestArtwork("artists", mbid, imported.imageUrl);
-                return { artist: imported };
-            }
-            const [row] = await db
-                .select()
-                .from(artist)
-                .where(eq(artist.musicbrainzId, mbid))
-                .limit(1);
-
-            if (row && row.profileSeedStatus === "ready") {
-                refreshProfile(mbid, row);
-                requestArtwork("artists", mbid, row.imageUrl);
+            const local = await localArtist(mbid);
+            if (!local && localOnly())
+                return status(404, { error: "artist not found" });
+            const sourceId = local ? local.musicbrainzId : mbid;
+            const imported = sourceId ? await snapshotArtist(sourceId) : null;
+            const row = local ?? imported;
+            if (row) {
+                if (sourceId && !localOnly()) {
+                    if (row.profileSeedStatus !== "ready")
+                        void enqueueFetchArtist(sourceId).catch(() =>
+                            console.warn("[artists] profile queue unavailable"),
+                        );
+                    else refreshProfile(sourceId, row);
+                    requestArtwork("artists", sourceId, row.imageUrl);
+                }
                 return { artist: row };
             }
-
             const job = await enqueueFetchArtist(mbid);
             return status(202, {
                 jobId: job.id!,
@@ -233,39 +233,41 @@ export const catalogController = new Elysia({
             if (!UUID_RE.test(mbid))
                 return status(400, { error: "invalid mbid" });
 
-            const imported = await snapshotArtist(mbid);
-            if (imported) {
+            const local = await localArtist(mbid);
+            if (!local && localOnly())
+                return status(404, { error: "artist not found" });
+            const sourceId = local ? local.musicbrainzId : mbid;
+            const imported = sourceId ? await snapshotArtist(sourceId) : null;
+            if (imported && sourceId) {
                 return {
-                    artist: imported,
+                    artist: local ?? imported,
                     releaseGroups: await snapshotDiscography(
-                        mbid,
+                        sourceId,
                         query,
                         user.id,
                     ),
                     discographyStatus: "ready",
                 };
             }
-            const [artistRow] = await db
-                .select()
-                .from(artist)
-                .where(eq(artist.musicbrainzId, mbid))
-                .limit(1);
-
-            if (!artistRow || artistRow.discographySeedStatus !== "ready") {
+            const artistRow = local;
+            if (!artistRow) {
                 const job = await enqueueFetchArtist(mbid);
                 return status(202, {
                     jobId: job.id!,
                     pollUrl: pollUrl(job.id!),
                 });
             }
-
-            const discographyIsStale = isOlderThan(
-                artistRow.discographyFetchedAt,
-                ARTIST_DISCOGRAPHY_TTL_MS,
-            );
-            if (discographyIsStale) {
-                await enqueueRefreshArtist(mbid);
-            }
+            const discographyIsStale =
+                !localOnly() &&
+                !!sourceId &&
+                isOlderThan(
+                    artistRow.discographyFetchedAt,
+                    ARTIST_DISCOGRAPHY_TTL_MS,
+                );
+            if (discographyIsStale && sourceId)
+                void enqueueRefreshArtist(sourceId).catch(() =>
+                    console.warn("[artists] queue unavailable"),
+                );
 
             const filters = [eq(releaseGroup.artistId, artistRow.id)];
             const canonical = query.canonical === "true";
@@ -290,9 +292,7 @@ export const catalogController = new Elysia({
             return {
                 artist: artistRow,
                 releaseGroups: discography(rgs, canonical),
-                discographyStatus: discographyIsStale
-                    ? "refreshing"
-                    : artistRow.discographySeedStatus,
+                discographyStatus: discographyIsStale ? "refreshing" : "ready",
             };
         },
         {
@@ -311,10 +311,12 @@ export const catalogController = new Elysia({
             if (!UUID_RE.test(mbid))
                 return status(400, { error: "invalid mbid" });
 
+            const entity = await resolveRecording(mbid);
+            if (!entity) return status(404, { error: "recording not found" });
             const rows = await db
                 .select({
                     trackId: releaseTrack.id,
-                    recordingMbid: releaseTrack.recordingMbid,
+                    recordingId: releaseTrack.recordingId,
                     trackTitle: releaseTrack.title,
                     trackNumber: releaseTrack.number,
                     trackPosition: releaseTrack.position,
@@ -323,13 +325,14 @@ export const catalogController = new Elysia({
                     mediumTitle: releaseMedium.title,
                     mediumFormat: releaseMedium.format,
                     release: {
-                        mbid: release.musicbrainzId,
+                        id: release.id,
+                        mbid: release.id,
                         title: release.title,
                         status: release.status,
                         releaseDate: release.releaseDate,
                         country: release.country,
                     },
-                    artistMbid: artist.musicbrainzId,
+                    artistMbid: artist.id,
                     releaseGroup,
                 })
                 .from(releaseTrack)
@@ -343,23 +346,26 @@ export const catalogController = new Elysia({
                     eq(release.releaseGroupId, releaseGroup.id),
                 )
                 .innerJoin(artist, eq(releaseGroup.artistId, artist.id))
-                .where(eq(releaseTrack.recordingMbid, mbid))
+                .where(eq(releaseTrack.recordingId, entity.id))
                 .orderBy(
                     asc(release.releaseDate),
                     asc(releaseMedium.position),
                     asc(releaseTrack.position),
                 );
 
-            if (rows.length === 0)
-                return status(404, { error: "recording not found" });
-
-            const first = rows[0]!;
+            const first = rows[0];
             return {
                 recording: {
+                    id: entity.id,
+                    songId: entity.songId,
                     mbid,
-                    title: first.trackTitle,
-                    primaryArtistCredit: first.releaseGroup.primaryArtistCredit,
-                    lengthMs: first.lengthMs,
+                    title:
+                        entity.title ??
+                        first?.trackTitle ??
+                        "Unknown recording",
+                    primaryArtistCredit:
+                        first?.releaseGroup.primaryArtistCredit ?? "",
+                    lengthMs: entity.lengthMs ?? first?.lengthMs ?? null,
                 },
                 appearances: rows.map((row) => ({
                     trackId: row.trackId,
@@ -394,8 +400,10 @@ export const catalogController = new Elysia({
 
             const rg = await resolveAlbum(mbid);
 
-            if (rg && rg.lastFetchedAt) {
-                requestArtwork("covers", mbid, rg.coverArtUrl);
+            if (rg) {
+                const sourceId = localOnly() ? null : rg.musicbrainzId;
+                if (sourceId)
+                    requestArtwork("covers", sourceId, rg.coverArtUrl);
                 const [artistRow] = await db
                     .select()
                     .from(artist)
@@ -404,7 +412,11 @@ export const catalogController = new Elysia({
 
                 const editions = await releaseEditions(rg.id);
                 const choice = query.edition
-                    ? editions.find((e) => e.musicbrainzId === query.edition)
+                    ? editions.find(
+                          (e) =>
+                              e.id === query.edition ||
+                              e.musicbrainzId === query.edition,
+                      )
                     : (editions.find((e) => e.trackCount > 0) ?? editions[0]);
                 if (query.edition && !choice)
                     return status(404, {
@@ -413,21 +425,24 @@ export const catalogController = new Elysia({
                 const tracklist = choice
                     ? await releaseTracklist(choice)
                     : null;
-                let tracksStatus = rg.releasesStatus ?? "pending";
+                let tracksStatus = sourceId
+                    ? (rg.releasesStatus ?? "pending")
+                    : "ready";
                 const staleEmpty =
                     tracksStatus === "ready" &&
                     !editions.some((e) => e.trackCount) &&
                     isOlderThan(rg.releasesFetchedAt, 7 * 24 * 60 * 60 * 1000);
                 if (
-                    tracksStatus === "pending" ||
-                    tracksStatus === "failed" ||
-                    staleEmpty
+                    sourceId &&
+                    (tracksStatus === "pending" ||
+                        tracksStatus === "failed" ||
+                        staleEmpty)
                 ) {
                     try {
                         const job =
                             tracksStatus === "pending"
-                                ? await enqueueFetchReleases(mbid)
-                                : await enqueueRefreshReleases(mbid);
+                                ? await enqueueFetchReleases(sourceId)
+                                : await enqueueRefreshReleases(sourceId);
                         if (tracksStatus !== "pending") {
                             const state = await job.getState();
                             if (
@@ -452,6 +467,7 @@ export const catalogController = new Elysia({
                 };
             }
 
+            if (localOnly()) return status(404, { error: "album not found" });
             const job = await enqueueFetchReleaseGroup(mbid);
             return status(202, {
                 jobId: job.id!,

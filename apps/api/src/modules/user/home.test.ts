@@ -64,45 +64,37 @@ test.skipIf(!isolated)(
         }));
         const first = groups[0]!;
         try {
-            await db
-                .insert(user)
-                .values(
-                    users.map((id) => ({
-                        id,
-                        username: id,
-                        email: id + "@example.test",
-                        name: "Test listener",
-                        emailVerified: true,
-                    })),
-                );
+            await db.insert(user).values(
+                users.map((id) => ({
+                    id,
+                    username: id,
+                    email: id + "@example.test",
+                    name: "Test listener",
+                    emailVerified: true,
+                })),
+            );
             await db.insert(artist).values({ id: artistId, name: seed });
             await db.insert(releaseGroup).values(groups);
             await updateProfile(listener, { isPrivate: true });
-            await db
-                .insert(userFollow)
-                .values({
-                    followerId: viewer,
-                    followingId: listener,
-                    pending: true,
-                });
-            await db
-                .insert(userLibraryItem)
-                .values({
-                    userId: listener,
-                    releaseGroupId: first.id,
-                    status: "loved",
-                });
+            await db.insert(userFollow).values({
+                followerId: viewer,
+                followingId: listener,
+                pending: true,
+            });
+            await db.insert(userLibraryItem).values({
+                userId: listener,
+                releaseGroupId: first.id,
+                status: "loved",
+            });
             const createdAt = new Date();
-            await db
-                .insert(userActivity)
-                .values(
-                    groups.map((g) => ({
-                        type: "listened" as const,
-                        createdAt,
-                        userId: listener,
-                        releaseGroupId: g.id,
-                    })),
-                );
+            await db.insert(userActivity).values(
+                groups.map((g) => ({
+                    type: "listened" as const,
+                    createdAt,
+                    userId: listener,
+                    releaseGroupId: g.id,
+                })),
+            );
             const [review] = await db
                 .insert(userReview)
                 .values({
@@ -112,16 +104,14 @@ test.skipIf(!isolated)(
                     body: "Edited review",
                 })
                 .returning();
-            await db
-                .insert(userActivity)
-                .values({
-                    userId: listener,
-                    releaseGroupId: first.id,
-                    reviewId: review!.id,
-                    type: "reviewed",
-                    rating: 80,
-                    createdAt,
-                });
+            await db.insert(userActivity).values({
+                userId: listener,
+                releaseGroupId: first.id,
+                reviewId: review!.id,
+                type: "reviewed",
+                rating: 80,
+                createdAt,
+            });
             expect((await feed(viewer, "auto")).scope).toBe("community");
             expect((await feed(viewer, "following")).items).toHaveLength(0);
             await db
@@ -156,9 +146,7 @@ test.skipIf(!isolated)(
             ).toBe(false);
             const visible = await discover(viewer);
             expect(
-                visible.charts.some((c) =>
-                    groups.some((g) => g.musicbrainzId === c.mbid),
-                ),
+                visible.charts.some((c) => groups.some((g) => g.id === c.mbid)),
             ).toBe(false);
             expect(visible.people.some((p) => p.handle === listener)).toBe(
                 false,

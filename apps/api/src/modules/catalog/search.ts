@@ -1,4 +1,4 @@
-import { searchSnapshot } from "./hybrid";
+import { localOnly, searchSnapshot } from "./hybrid";
 import { escapePattern } from "./ranking";
 import { artist, asc, db, desc, eq, releaseGroup, sql } from "@melolist/db";
 import {
@@ -10,7 +10,6 @@ import {
     mapMusicbrainzReleaseGroupSearch,
     normalizeSearchQuery,
     SEARCH_SECTION_LIMIT,
-    shouldUseRemoteFallback,
 } from "@melolist/musicbrainz";
 import {
     getRedis,
@@ -47,6 +46,7 @@ function searchMatchFilter(
 
 async function searchLocalArtists(
     normalizedQuery: string,
+    nativeOnly = false,
 ): Promise<CatalogSearchArtistResult[]> {
     const artistName = sql<string>`immutable_unaccent(lower(${artist.name}))`;
     const artistSortName = sql<string>`immutable_unaccent(lower(coalesce(${artist.sortName}, '')))`;
@@ -78,7 +78,7 @@ async function searchLocalArtists(
         .from(artist)
         .where(
             sql<boolean>`
-                ${artist.musicbrainzId} IS NOT NULL
+                ${nativeOnly ? sql`${artist.musicbrainzId} IS NULL AND` : sql``} ${artist.removedAt} IS NULL AND ${artist.mergedIntoId} IS NULL
                 AND (
                     ${searchMatchFilter(artistName, normalizedQuery)}
                     OR ${searchMatchFilter(artistSortName, normalizedQuery)}
@@ -90,7 +90,7 @@ async function searchLocalArtists(
 
     return rows.map((row) => ({
         id: row.id,
-        mbid: row.mbid!,
+        mbid: row.mbid ?? row.id,
         name: row.name,
         sortName: row.sortName ?? null,
         disambiguation: row.disambiguation ?? null,
@@ -102,6 +102,7 @@ async function searchLocalArtists(
 
 async function searchLocalReleaseGroups(
     normalizedQuery: string,
+    nativeOnly = false,
 ): Promise<CatalogSearchReleaseGroupResult[]> {
     const releaseGroupTitle = sql<string>`immutable_unaccent(lower(${releaseGroup.title}))`;
     const releaseGroupArtistCredit = sql<string>`immutable_unaccent(lower(${releaseGroup.primaryArtistCredit}))`;
@@ -133,7 +134,7 @@ async function searchLocalReleaseGroups(
             firstReleaseDate: releaseGroup.firstReleaseDate,
             coverArtUrl: releaseGroup.coverArtUrl,
             seeded: sql<boolean>`${releaseGroup.lastFetchedAt} IS NOT NULL`,
-            artistMbid: artist.musicbrainzId,
+            artistMbid: sql<string>`coalesce(${artist.musicbrainzId},${artist.id})`,
             artistName: artist.name,
             searchScore,
         })
@@ -141,7 +142,7 @@ async function searchLocalReleaseGroups(
         .innerJoin(artist, eq(releaseGroup.artistId, artist.id))
         .where(
             sql<boolean>`
-                ${releaseGroup.musicbrainzId} IS NOT NULL
+                ${nativeOnly ? sql`${releaseGroup.musicbrainzId} IS NULL AND` : sql``} ${releaseGroup.removedAt} IS NULL AND ${releaseGroup.mergedIntoId} IS NULL
                 AND (
                     ${searchMatchFilter(releaseGroupTitle, normalizedQuery)}
                     OR ${searchMatchFilter(releaseGroupArtistCredit, normalizedQuery)}
@@ -154,7 +155,7 @@ async function searchLocalReleaseGroups(
 
     return rows.map((row) => ({
         id: row.id,
-        mbid: row.mbid!,
+        mbid: row.mbid ?? row.id,
         title: row.title,
         artistCredit: row.artistCredit,
         artist: {
@@ -229,20 +230,29 @@ export async function searchCatalog(
     const snapshot = await searchSnapshot(normalizedQuery);
     const hit =
         snapshot && (snapshot.artists.length || snapshot.releaseGroups.length);
-    const [localArtists, localReleaseGroups] = hit
-        ? [snapshot.artists, snapshot.releaseGroups]
-        : await Promise.all([
-              searchLocalArtists(normalizedQuery),
-              searchLocalReleaseGroups(normalizedQuery),
-          ]);
+    const [nativeArtists, nativeAlbums] = await Promise.all([
+        searchLocalArtists(normalizedQuery, !!hit),
+        searchLocalReleaseGroups(normalizedQuery, !!hit),
+    ]);
+    const localArtists = dedupeAndLimitByMbid(
+        nativeArtists,
+        snapshot?.artists ?? [],
+    );
+    const localReleaseGroups = dedupeAndLimitByMbid(
+        nativeAlbums,
+        snapshot?.releaseGroups ?? [],
+    );
 
+    // A native hit must not wait on a remote provider or its cache.
+    const remote =
+        !localOnly() && !localArtists.length && !localReleaseGroups.length;
     const [remoteArtists, remoteReleaseGroups] = await Promise.all([
-        !hit && shouldUseRemoteFallback(localArtists.length)
+        remote
             ? getCachedRemoteArtists(trimmedQuery, normalizedQuery).catch(
                   () => [],
               )
             : Promise.resolve([]),
-        !hit && shouldUseRemoteFallback(localReleaseGroups.length)
+        remote
             ? getCachedRemoteReleaseGroups(trimmedQuery, normalizedQuery).catch(
                   () => [],
               )
@@ -280,13 +290,20 @@ export async function searchCatalogReleaseGroups(query: string) {
     const normalizedQuery = normalizeSearchQuery(trimmedQuery);
 
     const snapshot = await searchSnapshot(normalizedQuery);
-    const localReleaseGroups = snapshot?.releaseGroups.length
-        ? snapshot.releaseGroups
-        : await searchLocalReleaseGroups(normalizedQuery);
+    const localReleaseGroups = dedupeAndLimitByMbid(
+        await searchLocalReleaseGroups(
+            normalizedQuery,
+            !!snapshot?.releaseGroups.length,
+        ),
+        snapshot?.releaseGroups ?? [],
+    );
 
     return {
         query: trimmedQuery,
-        releaseGroups: localReleaseGroups,
+        releaseGroups: localReleaseGroups.map((r) => ({
+            ...r,
+            mbid: r.id ?? r.mbid,
+        })),
         meta: {
             localCount: localReleaseGroups.length,
             returnedCount: localReleaseGroups.length,

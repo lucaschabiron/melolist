@@ -1,6 +1,7 @@
+import { localAlbum } from "./identity";
 import { discography, type DiscographyRow } from "./discography";
 import { rankedSearch } from "./ranked-search";
-import { db, sql, eq, releaseGroup } from "@melolist/db";
+import { db, sql, eq, artist, releaseGroup } from "@melolist/db";
 import {
     coverArtUrl,
     SEARCH_SECTION_LIMIT,
@@ -8,9 +9,12 @@ import {
     type CatalogSearchReleaseGroupResult,
 } from "@melolist/musicbrainz";
 
+export const localOnly = () => process.env.CATALOG_LOCAL_ONLY === "true";
+
 // The importer publishes the entire schema in one transaction. Keep the
 // existing cache and remote path available on installations without a dump.
 async function hasCatalog() {
+    if (localOnly()) return false;
     const { rows } = await db.execute<{ ready: boolean }>(
         sql`SELECT to_regclass('mb_catalog.album') IS NOT NULL AS ready`,
     );
@@ -30,6 +34,7 @@ type Album = {
 };
 
 export async function searchSnapshot(query: string) {
+    if (localOnly()) return null;
     const {
         rows: [state],
     } = await db.execute<{ ready: boolean; installed: boolean }>(
@@ -104,7 +109,8 @@ export async function searchSnapshot(query: string) {
 
 export async function snapshotArtist(mbid: string) {
     if (!(await hasCatalog())) return null;
-    const { rows } = await db.execute(sql`SELECT a.mbid AS "musicbrainzId",
+    const { rows } =
+        await db.execute(sql`SELECT p.id, a.mbid AS "musicbrainzId",
         a.name, coalesce(a.sort_name,a.name) AS "sortName", a.comment AS disambiguation,
         a.country, a.founded AS "foundedYear", a.dissolved AS "dissolvedYear",
         p.image_url AS "imageUrl", p.profile_seed_status AS "profileSeedStatus",
@@ -131,30 +137,43 @@ export async function snapshotDiscography(
             coverArtUrl: string | null;
         }
     >(sql`
-        SELECT g.mbid AS "musicbrainzId", g.title, kind AS "releaseType", cached.cover_art_url AS "coverArtUrl",
+        SELECT cached.id, g.mbid AS "musicbrainzId", g.title, kind AS "releaseType", cached.cover_art_url AS "coverArtUrl",
             secondary AS "secondaryTypes", issued::text AS "firstReleaseDate", g.editions, g.credit,
             CASE WHEN item.heard THEN 'Listened' WHEN item.wanted THEN 'Want to listen' WHEN item.favorite THEN 'Favorite' WHEN item.owned THEN 'Owned' END AS "libraryStatus",item.rating / 10.0::float AS "myRating"
         FROM mb_catalog.album g LEFT JOIN release_group cached ON cached.musicbrainz_id=g.mbid
         LEFT JOIN user_library_item item ON item.release_group_id=cached.id AND item.user_id=${userId} AND NOT item.archived
         WHERE artist_mbid=${mbid} ${filter}`);
-    return discography(rows, canonical).map((r) => ({
-        ...r,
-        coverArtUrl: r.coverArtUrl ?? coverArtUrl(r.musicbrainzId),
-    }));
+    const native = await db
+        .select()
+        .from(releaseGroup)
+        .innerJoin(artist, eq(releaseGroup.artistId, artist.id))
+        .where(
+            sql`${artist.musicbrainzId}=${mbid} AND ${releaseGroup.removedAt} IS NULL AND ${releaseGroup.mergedIntoId} IS NULL`,
+        );
+    const included = new Set(rows.map((r) => r.musicbrainzId));
+    const extra = native
+        .map((r) => r.release_group)
+        .filter(
+            (r) =>
+                (!r.musicbrainzId || !included.has(r.musicbrainzId)) &&
+                (canonical || !query.type || r.releaseType === query.type),
+        );
+    return discography(
+        [
+            ...rows.map((r) => ({
+                ...r,
+                coverArtUrl: r.coverArtUrl ?? coverArtUrl(r.musicbrainzId),
+            })),
+            ...extra,
+        ],
+        canonical,
+    );
 }
 
 // Allocate app IDs only for selected albums. Never replace existing cache
 // rows, user references or an edition fetch already in progress.
 export async function resolveAlbum(mbid: string) {
-    const lookup = async () =>
-        (
-            await db
-                .select()
-                .from(releaseGroup)
-                .where(eq(releaseGroup.musicbrainzId, mbid))
-                .limit(1)
-        )[0];
-    const cached = await lookup();
+    const cached = await localAlbum(mbid);
     if (cached || !(await hasCatalog())) return cached;
     await db.transaction(async (tx) => {
         await tx.execute(sql`
@@ -170,5 +189,48 @@ export async function resolveAlbum(mbid: string) {
             FROM mb_catalog.album g JOIN artist a ON a.musicbrainz_id=g.artist_mbid
             WHERE g.mbid=${mbid} ON CONFLICT (musicbrainz_id) DO NOTHING`);
     });
-    return lookup();
+    return localAlbum(mbid);
+}
+
+export async function snapshotPicks(
+    viewer: string,
+    favorites: ReturnType<typeof sql>,
+) {
+    if (localOnly()) return [];
+    const {
+        rows: [state],
+    } = await db.execute<{ pages: number }>(
+        sql`SELECT relpages AS pages FROM pg_class WHERE oid=to_regclass('mb_catalog.album')`,
+    );
+    if (!state) return [];
+    // Sample a few hundred pages daily instead of sorting the entire MB dump.
+    // The per-artist selections use the snapshot's discography index.
+    const percent = state.pages > 0 ? Math.min(100, 40000 / state.pages) : 0.4;
+    const day = Math.floor(Date.now() / 86400000);
+    const studio = sql`m.kind='album' AND coalesce(cardinality(m.secondary),0)=0 AND m.issued<=current_date`;
+    const { rows } = await db.execute<{
+        mbid: string;
+        title: string;
+        artist: string;
+        image: string | null;
+        year: number | null;
+        familiar: boolean;
+    }>(sql`
+        WITH favorites AS (SELECT a.musicbrainz_id AS artist_mbid FROM (${favorites}) f JOIN artist a ON a.id=f.artist_id), candidates AS (
+            SELECT x.*,true AS familiar FROM favorites f CROSS JOIN LATERAL (
+                SELECT m.* FROM mb_catalog.album m WHERE m.artist_mbid=f.artist_mbid AND ${studio}
+                ORDER BY m.editions DESC,m.mbid LIMIT 16
+            ) x
+            UNION ALL
+            (SELECT m.*,false AS familiar FROM mb_catalog.album m TABLESAMPLE SYSTEM (${percent}) REPEATABLE (${day})
+             WHERE ${studio} AND m.editions>=5 ORDER BY m.editions DESC,m.mbid LIMIT 100)
+        )
+        SELECT coalesce(g.id,c.mbid) AS mbid,c.title,coalesce(c.credit,a.name) AS artist,coalesce(g.cover_art_url,'https://coverartarchive.org/release-group/'||c.mbid||'/front') AS image,
+            extract(year from c.issued)::int AS year,c.familiar
+        FROM candidates c JOIN mb_catalog.artist a ON a.mbid=c.artist_mbid
+        LEFT JOIN release_group g ON g.musicbrainz_id=c.mbid
+        WHERE g.removed_at IS NULL AND g.merged_into_id IS NULL
+          AND NOT EXISTS(SELECT 1 FROM user_library_item l WHERE l.user_id=${viewer} AND l.release_group_id=g.id AND (l.heard OR l.wanted OR l.archived OR l.owned OR l.favorite))
+        ORDER BY c.familiar DESC,c.editions DESC,c.mbid`);
+    return rows;
 }

@@ -1,6 +1,61 @@
-# MusicBrainz catalog
+# MeloList catalog
 
-## Production on Railway
+## Identity and ingestion
+
+The application owns the UUIDs of artists, albums (`release_group`), editions
+(`release`), recordings and compositions (`song`). An appearance
+(`release_track`) belongs to a medium of an edition. A new tracklist may
+replace every appearance. Use `recording.id` for durable recording data and
+`release_group.id` for album data. Track ratings are unique per user and
+recording. Existing reviews, diary entries, lists and library records retain
+their album IDs.
+
+For each source, store the opaque key in `catalog_identifier` under a
+provider and kind. It references exactly one entity by foreign key. Multiple
+aliases can point to the same entity. In a transaction, resolve a known key
+before creating a new entity. If a key already points elsewhere, reconcile
+the conflict using the source evidence before making a change. A native
+artist, album, edition or recording requires no external key. For an
+appearance imported from another source, supply its resolved `recording_id`.
+
+A studio recording and a live performance have separate identities. Reuse
+the recording for a verified remaster of the same performance. The migration
+uses the existing recording key as evidence. Different source keys stay
+separate until equivalence is established. Song assignment is optional.
+Matching titles alone are insufficient evidence to merge recordings or
+infer compositions.
+
+The compatibility boundary accepts both native UUIDs and previous MBIDs.
+Native IDs win on collisions. Some existing payloads retain the historical
+field names `mbid` and `artistMbid` as navigation keys. Use the explicit
+`musicbrainzId` for external links, and `id` or `recordingId` for local links.
+An unopened snapshot result can still use its external key for first access.
+
+## Migration 0018
+
+Drizzle applies the migration in one transaction. It creates mappings for
+materialized catalog rows, backfills track and rating references, and
+projects ordered profile pins to internal album IDs. Original source columns
+remain available to earlier API versions and import jobs. Triggers bridge
+legacy writes. For a missing recording key, a stable source track key can
+identify the appearance. Without either key, supply a recording ID to reuse
+an existing performance. Ratings without cached tracks retain a recording
+that can be reattached on the next import.
+
+The transaction checks rating IDs, users, scores, timestamps and recording
+keys, verifies track references and checks pin counts. On failure, inspect
+the cause and retry the migration. After commit, a code rollback can keep
+the additive schema. New source-free rows require a compatible client. On
+Railway, the API reports aggregate counts in `[catalog] identity check`.
+Both missing recordings and incomplete profiles should be zero.
+
+Set `CATALOG_LOCAL_ONLY=true` on the API to serve materialized data only.
+In this mode, native search, discographies, tracklists, ratings and library
+actions work without snapshot queries or remote lookups. The setting does
+not stop workers already processing provider jobs. The default configuration
+keeps hybrid discovery and enrichment enabled.
+
+## MusicBrainz adapter on Railway
 
 The API searches a compact snapshot in `mb_catalog.artist` and
 `mb_catalog.album`. An album row represents a MusicBrainz release group of

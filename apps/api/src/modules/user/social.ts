@@ -161,12 +161,12 @@ export async function sharedRatings(id: string, viewer: string) {
         mine: number;
         theirs: number;
         total: number;
-    }>(sql`SELECT g.musicbrainz_id AS mbid, g.title, g.primary_artist_credit AS artist,
+    }>(sql`SELECT g.id AS mbid, g.title, g.primary_artist_credit AS artist,
         g.cover_art_url AS image, a.rating/10.0::float AS mine, b.rating/10.0::float AS theirs,
         count(*) OVER()::int AS total
         FROM user_library_item a JOIN user_library_item b USING (release_group_id)
         JOIN release_group g ON g.id=a.release_group_id
-        WHERE a.user_id=${viewer} AND b.user_id=${id} AND g.musicbrainz_id IS NOT NULL
+        WHERE a.user_id=${viewer} AND b.user_id=${id}
             AND NOT a.archived AND NOT b.archived AND a.rating IS NOT NULL AND b.rating IS NOT NULL
         ORDER BY least(a.rating,b.rating) DESC, a.rating+b.rating DESC, g.id
         LIMIT 5`);

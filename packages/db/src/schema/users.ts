@@ -1,3 +1,4 @@
+import { recording } from "./recordings";
 import { relations, sql } from "drizzle-orm";
 import {
     boolean,
@@ -24,6 +25,7 @@ export const userProfileTable = pgTable("user_profile", {
     bio: text(),
     location: text(),
     isPrivate: boolean().notNull().default(false),
+    pinnedAlbumIds: uuid("pinned_album_ids").array().notNull().default([]),
     pinnedReleaseGroupIds: uuid().array().notNull().default([]),
 });
 
@@ -161,7 +163,10 @@ export const userTrackRating = pgTable(
         userId: text("user_id")
             .notNull()
             .references(() => user.id, { onDelete: "cascade" }),
-        recordingMbid: uuid("recording_mbid").notNull(),
+        recordingId: uuid("recording_id")
+            .notNull()
+            .references(() => recording.id),
+        recordingMbid: uuid("recording_mbid"),
         rating: integer("rating").notNull(),
         createdAt: timestamp("created_at", { withTimezone: true })
             .defaultNow()
@@ -172,6 +177,10 @@ export const userTrackRating = pgTable(
             .notNull(),
     },
     (table) => [
+        uniqueIndex("rating_user_recording_id_unique").on(
+            table.userId,
+            table.recordingId,
+        ),
         uniqueIndex("user_track_rating_user_recording_unique").on(
             table.userId,
             table.recordingMbid,

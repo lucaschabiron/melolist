@@ -65,12 +65,13 @@ export const getCommunity = (
         signal,
     );
 export const getRatings = (id: string, signal: AbortSignal) =>
-    request<{ ratings: { recordingMbid: string; rating: number }[] }>(
-        `users/me/track-ratings/release-groups/${id}`,
-        "GET",
-        undefined,
-        signal,
-    );
+    request<{
+        ratings: {
+            recordingId?: string;
+            recordingMbid: string;
+            rating: number;
+        }[];
+    }>(`users/me/track-ratings/release-groups/${id}`, "GET", undefined, signal);
 export const updateTrack = (id: string, rating: number | null) =>
     request(
         `users/me/track-ratings/${id}`,

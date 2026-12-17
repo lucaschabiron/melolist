@@ -24,6 +24,8 @@ test.skipIf(!process.env.TEST_DATABASE_URL)(
             // Shadow the migrated tables for this connection, including across importer commits.
             for (const name of [
                 "catalog_import",
+                "recording",
+                "catalog_identifier",
                 "artist",
                 "release_group",
                 "release",
@@ -37,6 +39,10 @@ test.skipIf(!process.env.TEST_DATABASE_URL)(
                 );
             }
             await client.query(`
+            -- LIKE does not copy triggers. Exercise the real ingestion bridge
+            -- against this connection's isolated recording and identifier tables.
+            CREATE TRIGGER track_identity BEFORE INSERT ON release_track FOR EACH ROW EXECUTE FUNCTION catalog_track_identity();
+            CREATE TRIGGER rating_identity BEFORE INSERT ON user_track_rating FOR EACH ROW EXECUTE FUNCTION catalog_rating_identity();
             ALTER TABLE release_track ADD FOREIGN KEY (medium_id) REFERENCES release_medium ON DELETE CASCADE;
             ALTER TABLE user_library_item ADD FOREIGN KEY (release_group_id) REFERENCES release_group ON DELETE CASCADE;
         `);
@@ -61,7 +67,7 @@ test.skipIf(!process.env.TEST_DATABASE_URL)(
               SELECT 'a', recording_mbid, 90 FROM release_track WHERE position=1;
         `);
             const snapshot = () =>
-                read(`SELECT a.id AS artist, g.id AS album, r.id AS edition, m.id AS disc, t.id, t.title
+                read(`SELECT a.id AS artist, g.id AS album, r.id AS edition, m.id AS disc, t.id, t.title, t.recording_id
             FROM artist a JOIN release_group g ON g.artist_id=a.id JOIN release r ON r.release_group_id=g.id
             JOIN release_medium m ON m.release_id=r.id JOIN release_track t ON t.medium_id=m.id ORDER BY t.position`);
             const initial = await snapshot();
@@ -79,11 +85,12 @@ test.skipIf(!process.env.TEST_DATABASE_URL)(
             await importCatalog(client, dir, "edited");
             const edited = await snapshot();
             expect(edited[0].title).toBe("Revised");
+            expect(edited[0].recording_id).toBe(initial[0].recording_id);
             expect(edited[0].edition).toBe(initial[0].edition);
             expect(
                 await read(`SELECT l.rating, u.rating AS track FROM user_library_item l
             JOIN release r ON r.release_group_id=l.release_group_id JOIN release_medium m ON m.release_id=r.id
-            JOIN release_track t ON t.medium_id=m.id JOIN user_track_rating u ON u.recording_mbid=t.recording_mbid`),
+            JOIN release_track t ON t.medium_id=m.id JOIN user_track_rating u ON u.recording_id=t.recording_id`),
             ).toEqual([{ rating: 85, track: 90 }]);
 
             await Bun.write(tracks, "");

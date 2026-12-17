@@ -117,6 +117,7 @@ export type ProfileReviewItem = {
 
 export type ProfileTrackItem = {
     id: string;
+    recordingId?: string;
     recordingMbid: string;
     title: string;
     number: string | null;

@@ -1,3 +1,4 @@
+import { resolveRecording, localArtist } from "../catalog/identity";
 import {
     saveEntry,
     editListen,
@@ -16,7 +17,6 @@ import {
     desc,
     eq,
     inArray,
-    or,
     release,
     releaseGroup,
     releaseMedium,
@@ -32,6 +32,7 @@ import {
     userProfileTable,
     userReview,
     userTrackRating,
+    recording,
     user as userTable,
 } from "@melolist/db";
 import {
@@ -94,7 +95,8 @@ function ratingFromDb(value: number | null) {
 }
 
 function serializeReleaseGroup(row: {
-    musicbrainzId: string | null;
+    id: string;
+
     title: string;
     primaryArtistCredit: string;
     firstReleaseDate: string | null;
@@ -102,7 +104,8 @@ function serializeReleaseGroup(row: {
     artistMbid?: string | null;
 }) {
     return {
-        mbid: row.musicbrainzId,
+        id: row.id,
+        mbid: row.id,
         title: row.title,
         primaryArtistCredit: row.primaryArtistCredit,
         artistMbid: row.artistMbid ?? null,
@@ -144,18 +147,20 @@ async function visibleUserByHandle(handle: string, currentUserId: string) {
     };
 }
 
-async function releaseGroupByMbid(mbid: string) {
+async function albumByRef(mbid: string) {
     if (!UUID_RE.test(mbid)) return null;
     return (await resolveAlbum(mbid)) ?? null;
 }
 
 function serializeTrackRating(row: {
-    recordingMbid: string;
+    recordingId: string;
+    recordingMbid: string | null;
     rating: number;
     updatedAt: Date;
 }) {
     return {
-        recordingMbid: row.recordingMbid,
+        recordingId: row.recordingId,
+        recordingMbid: row.recordingMbid ?? row.recordingId,
         rating: ratingFromDb(row.rating)!,
         updatedAt: row.updatedAt.toISOString(),
     };
@@ -175,7 +180,7 @@ async function visibleActivityRows(
             reviewId: userActivity.reviewId,
             releaseGroupId: userActivity.releaseGroupId,
             createdAt: userActivity.createdAt,
-            artistMbid: artist.musicbrainzId,
+            artistMbid: artist.id,
             releaseGroup,
         })
         .from(userActivity)
@@ -203,59 +208,20 @@ async function visibleActivityRows(
 }
 
 async function hydratePins(ids: string[]) {
-    if (ids.length === 0) return [];
+    if (!ids.length) return [];
     const rows = await db
         .select({
             id: releaseGroup.id,
-            mbid: releaseGroup.musicbrainzId,
+            mbid: releaseGroup.id,
             title: releaseGroup.title,
             primaryArtistCredit: releaseGroup.primaryArtistCredit,
             firstReleaseDate: releaseGroup.firstReleaseDate,
             coverArtUrl: releaseGroup.coverArtUrl,
         })
         .from(releaseGroup)
-        .where(
-            or(
-                inArray(releaseGroup.id, ids),
-                inArray(releaseGroup.musicbrainzId, ids),
-            ),
-        );
-
-    const byId = new Map(
-        rows.flatMap((r) => [[r.id, r] as const, [r.mbid, r] as const]),
-    );
-    return ids
-        .map((id) => byId.get(id))
-        .filter((r): r is NonNullable<typeof r> => r != null && r.mbid != null)
-        .map((r) => ({
-            mbid: r.mbid!,
-            title: r.title,
-            primaryArtistCredit: r.primaryArtistCredit,
-            firstReleaseDate: r.firstReleaseDate,
-            coverArtUrl: r.coverArtUrl,
-        }));
-}
-
-async function pinnedReleaseGroupsExist(ids: string[]) {
-    if (ids.length === 0) return true;
-    const rows = await db
-        .select({
-            id: releaseGroup.id,
-            mbid: releaseGroup.musicbrainzId,
-        })
-        .from(releaseGroup)
-        .where(
-            or(
-                inArray(releaseGroup.id, ids),
-                inArray(releaseGroup.musicbrainzId, ids),
-            ),
-        );
-
-    const found = new Set(rows.flatMap((r) => [r.id, r.mbid]));
-    for (const id of ids) {
-        if (!found.has(id) && !(await resolveAlbum(id))) return false;
-    }
-    return true;
+        .where(inArray(releaseGroup.id, ids));
+    const byId = new Map(rows.map((row) => [row.id, row]));
+    return ids.flatMap((id) => byId.get(id) ?? []);
 }
 
 export const userController = new Elysia({
@@ -372,7 +338,7 @@ export const userController = new Elysia({
     .put(
         "/me/backlog/:mbid",
         async ({ user, params, status }) => {
-            const album = await releaseGroupByMbid(params.mbid);
+            const album = await albumByRef(params.mbid);
             if (!album) return status(404, { error: "Release not found" });
             // An older suggestion must never overwrite a rating or a newer status.
             const saved = await db
@@ -449,8 +415,8 @@ export const userController = new Elysia({
                 bio: profile?.bio ?? null,
                 location: profile?.location ?? null,
                 isPrivate: profile?.isPrivate ?? false,
-                pinnedReleaseGroupIds: profile?.pinnedReleaseGroupIds ?? [],
-                pins: await hydratePins(profile?.pinnedReleaseGroupIds ?? []),
+                pinnedReleaseGroupIds: profile?.pinnedAlbumIds ?? [],
+                pins: await hydratePins(profile?.pinnedAlbumIds ?? []),
                 requests: await requestCount(user.id),
             };
         },
@@ -561,7 +527,7 @@ export const userController = new Elysia({
                 await Promise.all([
                     hidePrivateFields
                         ? []
-                        : hydratePins(profile?.pinnedReleaseGroupIds ?? []),
+                        : hydratePins(profile?.pinnedAlbumIds ?? []),
                     hidePrivateFields
                         ? null
                         : socialSummary(targetUser.id, currentUser.id),
@@ -723,7 +689,7 @@ export const userController = new Elysia({
                     owned: userLibraryItem.owned,
                     listenedAt: userLibraryItem.listenedAt,
                     updatedAt: userLibraryItem.updatedAt,
-                    artistMbid: artist.musicbrainzId,
+                    artistMbid: artist.id,
                     releaseGroup,
                 })
                 .from(userLibraryItem)
@@ -795,7 +761,7 @@ export const userController = new Elysia({
                     owned: userLibraryItem.owned,
                     listenedAt: userLibraryItem.listenedAt,
                     updatedAt: userLibraryItem.updatedAt,
-                    artistMbid: artist.musicbrainzId,
+                    artistMbid: artist.id,
                     releaseGroup,
                 })
                 .from(userLibraryItem)
@@ -881,7 +847,7 @@ export const userController = new Elysia({
                     isMain: userReview.isMain,
                     createdAt: userReview.createdAt,
                     updatedAt: userReview.updatedAt,
-                    artistMbid: artist.musicbrainzId,
+                    artistMbid: artist.id,
                     releaseGroup,
                 })
                 .from(userReview)
@@ -940,11 +906,18 @@ export const userController = new Elysia({
             const ratingRows = await db
                 .select({
                     id: userTrackRating.id,
+                    title: recording.title,
+                    lengthMs: recording.lengthMs,
+                    recordingId: userTrackRating.recordingId,
                     recordingMbid: userTrackRating.recordingMbid,
                     rating: userTrackRating.rating,
                     updatedAt: userTrackRating.updatedAt,
                 })
                 .from(userTrackRating)
+                .innerJoin(
+                    recording,
+                    eq(recording.id, userTrackRating.recordingId),
+                )
                 .where(eq(userTrackRating.userId, target.user.id))
                 .orderBy(
                     desc(userTrackRating.rating),
@@ -953,17 +926,17 @@ export const userController = new Elysia({
                 .limit(limit)
                 .offset(offset);
 
-            const recordingMbids = ratingRows.map((row) => row.recordingMbid);
+            const recordingIds = ratingRows.map((row) => row.recordingId);
             const appearanceRows =
-                recordingMbids.length > 0
+                recordingIds.length > 0
                     ? await db
                           .select({
-                              recordingMbid: releaseTrack.recordingMbid,
+                              recordingId: releaseTrack.recordingId,
                               trackTitle: releaseTrack.title,
                               trackNumber: releaseTrack.number,
                               trackPosition: releaseTrack.position,
                               lengthMs: releaseTrack.lengthMs,
-                              artistMbid: artist.musicbrainzId,
+                              artistMbid: artist.id,
                               releaseGroup,
                           })
                           .from(releaseTrack)
@@ -984,37 +957,48 @@ export const userController = new Elysia({
                               eq(releaseGroup.artistId, artist.id),
                           )
                           .where(
-                              inArray(
-                                  releaseTrack.recordingMbid,
-                                  recordingMbids,
-                              ),
+                              inArray(releaseTrack.recordingId, recordingIds),
                           )
                     : [];
 
             const appearancesByRecording = new Map(
-                appearanceRows.map((row) => [row.recordingMbid, row]),
+                appearanceRows.map((row) => [row.recordingId, row]),
             );
 
             return {
                 privateProfile: false,
-                items: ratingRows.flatMap((row) => {
+                items: ratingRows.map((row) => {
                     const appearance = appearancesByRecording.get(
-                        row.recordingMbid,
+                        row.recordingId,
                     );
-                    if (!appearance) return [];
+
                     return {
                         id: row.id,
-                        recordingMbid: row.recordingMbid,
-                        title: appearance.trackTitle,
-                        number: appearance.trackNumber,
-                        position: appearance.trackPosition,
-                        lengthMs: appearance.lengthMs,
+                        recordingId: row.recordingId,
+                        recordingMbid: row.recordingMbid ?? row.recordingId,
+                        title:
+                            appearance?.trackTitle ??
+                            row.title ??
+                            "Unknown recording",
+                        number: appearance?.trackNumber ?? null,
+                        position: appearance?.trackPosition ?? null,
+                        lengthMs: appearance?.lengthMs ?? row.lengthMs,
                         rating: ratingFromDb(row.rating)!,
                         updatedAt: row.updatedAt.toISOString(),
-                        releaseGroup: serializeReleaseGroup({
-                            ...appearance.releaseGroup,
-                            artistMbid: appearance.artistMbid,
-                        }),
+                        releaseGroup: appearance
+                            ? serializeReleaseGroup({
+                                  ...appearance.releaseGroup,
+                                  artistMbid: appearance.artistMbid,
+                              })
+                            : {
+                                  id: null,
+                                  mbid: null,
+                                  title: "—",
+                                  primaryArtistCredit: "",
+                                  year: null,
+                                  artistMbid: null,
+                                  coverArtUrl: null,
+                              },
                     };
                 }),
                 limit,
@@ -1154,7 +1138,7 @@ export const userController = new Elysia({
     .get(
         "/release-groups/:mbid/community",
         async ({ params: { mbid }, user, status, query }) => {
-            const rg = await releaseGroupByMbid(mbid);
+            const rg = await albumByRef(mbid);
             if (!rg) return status(404, { error: "release group not found" });
             const { limit, offset } = parseLimitOffset(query);
             // Match profile visibility. Do not expose private ratings via the
@@ -1225,10 +1209,7 @@ export const userController = new Elysia({
         async ({ params, user, status, body }) => {
             if (!UUID_RE.test(params.id))
                 return status(400, { error: "Invalid id" });
-            const [row] = await db
-                .select({ id: artist.id })
-                .from(artist)
-                .where(eq(artist.musicbrainzId, params.id));
+            const row = await localArtist(params.id);
             if (!row) return status(404, { error: "Unknown artist" });
             if (body.favorite)
                 await db
@@ -1252,7 +1233,7 @@ export const userController = new Elysia({
         "/me/lists",
         async ({ user }) => {
             const { rows } = await db.execute(sql`
- SELECT l.id,l.name,coalesce(json_agg(json_build_object('mbid',g.musicbrainz_id,'title',g.title,'artist',g.primary_artist_credit,'artistMbid',a.musicbrainz_id,'cover',g.cover_art_url) ORDER BY i.added DESC,g.id) FILTER(WHERE g.id IS NOT NULL),'[]') AS items
+ SELECT l.id,l.name,coalesce(json_agg(json_build_object('mbid',g.id,'title',g.title,'artist',g.primary_artist_credit,'artistMbid',a.id,'cover',g.cover_art_url) ORDER BY i.added DESC,g.id) FILTER(WHERE g.id IS NOT NULL),'[]') AS items
  FROM music_list l LEFT JOIN music_list_item i ON i.list_id=l.id LEFT JOIN release_group g ON g.id=i.release_group_id LEFT JOIN artist a ON a.id=g.artist_id
  WHERE l.user_id=${user.id} GROUP BY l.id ORDER BY l.created_at DESC`);
             return { lists: rows };
@@ -1290,7 +1271,7 @@ export const userController = new Elysia({
             }
             if (!body.mbid || !UUID_RE.test(body.mbid))
                 return status(400, { error: "Invalid album" });
-            const rg = await releaseGroupByMbid(body.mbid);
+            const rg = await albumByRef(body.mbid);
             if (!rg) return status(404, { error: "Unknown album" });
             if (body.include)
                 await db
@@ -1338,10 +1319,10 @@ export const userController = new Elysia({
             const items = await db
                 .select({
                     id: userLibraryItem.id,
-                    mbid: releaseGroup.musicbrainzId,
+                    mbid: releaseGroup.id,
                     title: releaseGroup.title,
                     artist: releaseGroup.primaryArtistCredit,
-                    artistMbid: artist.musicbrainzId,
+                    artistMbid: artist.id,
                     cover: releaseGroup.coverArtUrl,
                     type: releaseGroup.releaseType,
                     released: releaseGroup.firstReleaseDate,
@@ -1388,10 +1369,10 @@ export const userController = new Elysia({
                 .select({
                     id: diaryEntry.id,
                     at: diaryEntry.at,
-                    mbid: releaseGroup.musicbrainzId,
+                    mbid: releaseGroup.id,
                     title: releaseGroup.title,
                     artist: releaseGroup.primaryArtistCredit,
-                    artistMbid: artist.musicbrainzId,
+                    artistMbid: artist.id,
                     cover: releaseGroup.coverArtUrl,
                 })
                 .from(diaryEntry)
@@ -1425,7 +1406,7 @@ export const userController = new Elysia({
     .get(
         "/me/library/release-groups/:mbid",
         async ({ params: { mbid }, user, status }) => {
-            const rg = await releaseGroupByMbid(mbid);
+            const rg = await albumByRef(mbid);
             if (!rg) return status(404, { error: "release group not found" });
 
             const [libraryItem] = await db
@@ -1503,52 +1484,27 @@ export const userController = new Elysia({
     .get(
         "/me/track-ratings/release-groups/:mbid",
         async ({ params: { mbid }, user, status }) => {
-            const rg = await releaseGroupByMbid(mbid);
+            const rg = await albumByRef(mbid);
             if (!rg) return status(404, { error: "release group not found" });
 
-            const recordingRows = await db
-                .select({ recordingMbid: releaseTrack.recordingMbid })
+            const appearances = db
+                .select({ id: releaseTrack.recordingId })
                 .from(releaseTrack)
                 .innerJoin(
                     releaseMedium,
                     eq(releaseTrack.mediumId, releaseMedium.id),
                 )
                 .innerJoin(release, eq(releaseMedium.releaseId, release.id))
+                .where(eq(release.releaseGroupId, rg.id));
+            const rows = await db
+                .select()
+                .from(userTrackRating)
                 .where(
                     and(
-                        eq(release.releaseGroupId, rg.id),
-                        sql`${releaseTrack.recordingMbid} IS NOT NULL`,
+                        eq(userTrackRating.userId, user.id),
+                        inArray(userTrackRating.recordingId, appearances),
                     ),
                 );
-
-            const recordingMbids = [
-                ...new Set(
-                    recordingRows.flatMap((row) =>
-                        row.recordingMbid ? [row.recordingMbid] : [],
-                    ),
-                ),
-            ];
-
-            const rows =
-                recordingMbids.length > 0
-                    ? await db
-                          .select({
-                              recordingMbid: userTrackRating.recordingMbid,
-                              rating: userTrackRating.rating,
-                              updatedAt: userTrackRating.updatedAt,
-                          })
-                          .from(userTrackRating)
-                          .where(
-                              and(
-                                  eq(userTrackRating.userId, user.id),
-                                  inArray(
-                                      userTrackRating.recordingMbid,
-                                      recordingMbids,
-                                  ),
-                              ),
-                          )
-                    : [];
-
             return { ratings: rows.map(serializeTrackRating) };
         },
         {
@@ -1564,13 +1520,7 @@ export const userController = new Elysia({
                 return status(400, { error: "invalid recording mbid" });
             }
 
-            const [track] = await db
-                .select({
-                    recordingMbid: releaseTrack.recordingMbid,
-                })
-                .from(releaseTrack)
-                .where(eq(releaseTrack.recordingMbid, recordingMbid))
-                .limit(1);
+            const track = await resolveRecording(recordingMbid);
             if (!track) return status(404, { error: "recording not found" });
 
             const rating = ratingToDb(body.rating);
@@ -1585,18 +1535,19 @@ export const userController = new Elysia({
                 .insert(userTrackRating)
                 .values({
                     userId: user.id,
-                    recordingMbid,
+                    recordingId: track.id,
                     rating,
                     updatedAt: now,
                 })
                 .onConflictDoUpdate({
                     target: [
                         userTrackRating.userId,
-                        userTrackRating.recordingMbid,
+                        userTrackRating.recordingId,
                     ],
                     set: { rating, updatedAt: now },
                 })
                 .returning({
+                    recordingId: userTrackRating.recordingId,
                     recordingMbid: userTrackRating.recordingMbid,
                     rating: userTrackRating.rating,
                     updatedAt: userTrackRating.updatedAt,
@@ -1620,12 +1571,14 @@ export const userController = new Elysia({
             if (!UUID_RE.test(recordingMbid))
                 return status(400, { error: "invalid recording mbid" });
 
+            const track = await resolveRecording(recordingMbid);
+            if (!track) return status(404, { error: "recording not found" });
             await db
                 .delete(userTrackRating)
                 .where(
                     and(
                         eq(userTrackRating.userId, user.id),
-                        eq(userTrackRating.recordingMbid, recordingMbid),
+                        eq(userTrackRating.recordingId, track.id),
                     ),
                 );
 
@@ -1698,7 +1651,7 @@ export const userController = new Elysia({
     .put(
         "/me/library/release-groups/:mbid",
         async ({ params: { mbid }, body, user, status }) => {
-            const rg = await releaseGroupByMbid(mbid);
+            const rg = await albumByRef(mbid);
             if (!rg) return status(404, { error: "release group not found" });
 
             const rating =
@@ -1788,7 +1741,7 @@ export const userController = new Elysia({
     .post(
         "/me/reviews/release-groups/:mbid",
         async ({ params: { mbid }, body, user, status }) => {
-            const rg = await releaseGroupByMbid(mbid);
+            const rg = await albumByRef(mbid);
             if (!rg) return status(404, { error: "release group not found" });
 
             const rating = ratingToDb(body.rating);
@@ -1878,7 +1831,7 @@ export const userController = new Elysia({
                 .select({
                     review: userReview,
                     releaseGroup,
-                    artistMbid: artist.musicbrainzId,
+                    artistMbid: artist.id,
                 })
                 .from(userReview)
                 .innerJoin(
@@ -1990,15 +1943,17 @@ export const userController = new Elysia({
                         });
                     }
                 }
-                if (
-                    !(await pinnedReleaseGroupsExist(
-                        body.pinnedReleaseGroupIds,
-                    ))
-                ) {
+                const albums = await Promise.all(
+                    body.pinnedReleaseGroupIds.map(resolveAlbum),
+                );
+                if (albums.some((a) => !a))
                     return status(400, {
                         error: "pinned albums must exist in the catalog",
                     });
-                }
+                const ids = albums.map((a) => a!.id);
+                if (new Set(ids).size !== ids.length)
+                    return status(400, { error: "Duplicate pins" });
+                body.pinnedReleaseGroupIds = ids;
             }
 
             const updates: Partial<typeof userProfileTable.$inferInsert> = {};

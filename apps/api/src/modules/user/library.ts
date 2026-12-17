@@ -1,3 +1,4 @@
+import { localArtist } from "../catalog/identity";
 import {
     db,
     sql,
@@ -196,6 +197,8 @@ export async function editListen(
 }
 
 export async function artistsFor(userId: string, mbid?: string) {
+    const id = mbid ? (await localArtist(mbid))?.id : null;
+    if (mbid && !id) return [];
     const { rows } = await db.execute<{
         mbid: string;
         name: string;
@@ -204,12 +207,12 @@ export async function artistsFor(userId: string, mbid?: string) {
         average: number | null;
         rated: number;
     }>(sql`
- SELECT a.musicbrainz_id AS mbid,a.name,a.image_url AS image,f.user_id IS NOT NULL AS favorite,
+ SELECT a.id AS mbid,a.name,a.image_url AS image,f.user_id IS NOT NULL AS favorite,
  (round(avg(l.rating)/10,1))::float AS average,count(l.rating)::int AS rated
  FROM artist a LEFT JOIN favorite_artist f ON f.artist_id=a.id AND f.user_id=${userId}
  LEFT JOIN release_group g ON g.artist_id=a.id AND g.release_type='album'
  LEFT JOIN user_library_item l ON l.release_group_id=g.id AND l.user_id=${userId} AND l.heard AND NOT l.archived
- WHERE ${mbid ? sql`a.musicbrainz_id=${mbid}` : sql`f.user_id IS NOT NULL`}
+ WHERE ${id ? sql`a.id=${id}` : sql`f.user_id IS NOT NULL`}
  GROUP BY a.id,f.user_id ORDER BY a.name`);
     return rows;
 }

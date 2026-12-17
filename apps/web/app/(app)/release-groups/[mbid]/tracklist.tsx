@@ -1,4 +1,5 @@
 "use client";
+import { catalogKey } from "../../catalog-key";
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
@@ -33,7 +34,7 @@ function EditionPicker({
     const counts = new Map<string, number>();
     for (const e of editions) counts.set(key(e), (counts.get(key(e)) ?? 0) + 1);
     const list = editions.filter((e) =>
-        [editionDetails(e), e.country, e.title, e.musicbrainzId]
+        [editionDetails(e), e.country, e.title, catalogKey(e)]
             .join(" ")
             .toLowerCase()
             .includes(query.trim().toLowerCase()),
@@ -59,17 +60,17 @@ function EditionPicker({
                 {list.map((e) => (
                     <button
                         type="button"
-                        key={e.musicbrainzId}
+                        key={catalogKey(e)}
                         disabled={busy || !e.trackCount}
-                        aria-pressed={e.musicbrainzId === selected}
+                        aria-pressed={catalogKey(e) === selected}
                         onClick={async () => {
-                            if (selected === e.musicbrainzId) {
+                            if (selected === catalogKey(e)) {
                                 close();
                                 return;
                             }
                             setBusy(true);
                             try {
-                                await change(e.musicbrainzId);
+                                await change(catalogKey(e));
                                 close();
                             } catch {
                                 setError(true);
@@ -85,10 +86,10 @@ function EditionPicker({
                                     ? `${e.trackCount} ${e.trackCount === 1 ? "track" : "tracks"}`
                                     : "No tracks"}
                                 {(counts.get(key(e)) ?? 0) > 1 &&
-                                    " · " + e.musicbrainzId.slice(0, 8)}
+                                    " · " + catalogKey(e).slice(0, 8)}
                             </small>
                         </span>
-                        {e.musicbrainzId === selected ? (
+                        {catalogKey(e) === selected ? (
                             <Glyph name="check" />
                         ) : (
                             <Icon name="chev-right" size={15} />
@@ -118,10 +119,10 @@ export function Tracklist({
     const [broken, setBroken] = useState(false);
     const [retry, setRetry] = useState(0);
     const { media, selectedRelease: edition, editions, tracksStatus } = data;
-    const id = data.releaseGroup.musicbrainzId;
+    const id = catalogKey(data.releaseGroup);
     const hasTracks = media.some((m) => m.tracks.length > 0);
     const waiting = tracksStatus === "pending" || tracksStatus === "seeding";
-    const version = edition?.musicbrainzId;
+    const version = edition ? catalogKey(edition) : undefined;
     useEffect(() => {
         if (!hasTracks) return;
         const ctl = new AbortController();
@@ -133,7 +134,7 @@ export function Tracklist({
                     setRatings(
                         Object.fromEntries(
                             result.ratings.map((r) => [
-                                r.recordingMbid,
+                                r.recordingId ?? r.recordingMbid,
                                 r.rating,
                             ]),
                         ),
@@ -161,14 +162,18 @@ export function Tracklist({
             </div>
             {edition && (
                 <div className={css.edition}>
-                    <a
-                        href={`https://musicbrainz.org/release/${edition.musicbrainzId}`}
-                        rel="noreferrer"
-                        target="_blank"
-                    >
-                        {editionDetails(edition)}{" "}
-                        <Icon name="external" size={12} />
-                    </a>
+                    {edition.musicbrainzId ? (
+                        <a
+                            href={`https://musicbrainz.org/release/${edition.musicbrainzId}`}
+                            rel="noreferrer"
+                            target="_blank"
+                        >
+                            {editionDetails(edition)}{" "}
+                            <Icon name="external" size={12} />
+                        </a>
+                    ) : (
+                        <span>{editionDetails(edition)}</span>
+                    )}
                     {hasTracks && tracksStatus === "seeding" && !paused && (
                         <span>Checking other editions…</span>
                     )}
@@ -219,18 +224,20 @@ export function Tracklist({
                                     </h3>
                                 )}
                                 {m.tracks.map((t) => {
-                                    const rating = t.recordingMbid
-                                        ? ratings?.[t.recordingMbid]
+                                    const recordingId =
+                                        t.recordingId ?? t.recordingMbid;
+                                    const rating = recordingId
+                                        ? ratings?.[recordingId]
                                         : undefined;
                                     return (
                                         <div key={t.id} className={css.track}>
                                             <span className={css.number}>
                                                 {t.number ?? t.position}
                                             </span>
-                                            {t.recordingMbid ? (
+                                            {recordingId ? (
                                                 <Link
                                                     prefetch={false}
-                                                    href={`/tracks/${t.recordingMbid}`}
+                                                    href={`/tracks/${recordingId}`}
                                                 >
                                                     {t.title}
                                                 </Link>
@@ -241,17 +248,17 @@ export function Tracklist({
                                                 aria-label={`Rate track ${t.title}${rating != null ? ", rated " + rating : ""}`}
                                                 className={css.trackRating}
                                                 disabled={
-                                                    !t.recordingMbid || !ratings
+                                                    !recordingId || !ratings
                                                 }
                                                 title={
-                                                    !t.recordingMbid
+                                                    !recordingId
                                                         ? "Recording unavailable"
                                                         : "Rate track"
                                                 }
                                                 data-rated={rating != null}
                                                 onClick={() => setEditing(t)}
                                             >
-                                                {t.recordingMbid ? (
+                                                {recordingId ? (
                                                     <>
                                                         <Glyph
                                                             name="star"
@@ -284,13 +291,18 @@ export function Tracklist({
                     close={() => setChoosing(false)}
                 />
             )}
-            {editing?.recordingMbid && (
+            {editing && (editing.recordingId ?? editing.recordingMbid) && (
                 <RatingEditor
                     title={editing.title}
-                    initial={ratings?.[editing.recordingMbid] ?? null}
+                    initial={
+                        ratings?.[
+                            editing.recordingId ?? editing.recordingMbid!
+                        ] ?? null
+                    }
                     close={() => setEditing(null)}
                     save={async (rating) => {
-                        const key = editing.recordingMbid!;
+                        const key =
+                            editing.recordingId ?? editing.recordingMbid!;
                         await updateTrack(key, rating);
                         setRatings((prev) => {
                             const next = { ...prev };

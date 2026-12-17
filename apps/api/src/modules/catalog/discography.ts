@@ -1,5 +1,6 @@
 export type DiscographyRow = {
-    musicbrainzId: string | null;
+    id?: string | null;
+    musicbrainzId?: string | null;
     title: string;
     releaseType: string;
     secondaryTypes: string[] | null;
@@ -131,6 +132,8 @@ export function discography<T extends DiscographyRow>(
                 b.firstReleaseDate ?? "9999-12-31",
             ) ||
             a.title.localeCompare(b.title) ||
-            (a.musicbrainzId ?? "").localeCompare(b.musicbrainzId ?? ""),
+            (a.id ?? a.musicbrainzId ?? "").localeCompare(
+                b.id ?? b.musicbrainzId ?? "",
+            ),
     );
 }

@@ -1,4 +1,5 @@
 "use client";
+import { catalogKey } from "../../catalog-key";
 
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -27,7 +28,7 @@ function useCatalog(
     const [releases, setReleases] = useState(initialReleases);
     const [retry, setRetry] = useState(0);
     const [expired, setExpired] = useState(false);
-    const needArtist = !artist?.profile;
+    const needArtist = !artist || (!!artist.musicbrainzId && !artist.profile);
     const needReleases = !releases;
     useEffect(() => {
         if (!needArtist && !needReleases) return;
@@ -174,12 +175,14 @@ function Picture({
 function Sleeve({ release }: { release: Release }) {
     const [failed, setFailed] = useState<string | null>(null);
     const src = cover(release);
-    const fallback = `https://coverartarchive.org/release-group/${release.musicbrainzId}/front-500`;
+    const fallback = !release.musicbrainzId
+        ? ""
+        : `https://coverartarchive.org/release-group/${release.musicbrainzId}/front-500`;
     const url = failed === src ? fallback : src;
     return (
         <span className={styles.sleeve} aria-hidden="true">
             <span className={styles.record} />
-            {failed !== fallback && (
+            {url && failed !== fallback && (
                 <Picture src={url} lazy onFail={() => setFailed(url)} />
             )}
         </span>
@@ -244,13 +247,15 @@ function About({ artist }: { artist: Artist }) {
                 </>
             ) : null}
             <div className={styles.sources}>
-                <a
-                    href={`https://musicbrainz.org/artist/${artist.musicbrainzId}`}
-                    target="_blank"
-                    rel="noreferrer"
-                >
-                    MusicBrainz <Icon name="external" size={12} />
-                </a>
+                {artist.musicbrainzId && (
+                    <a
+                        href={`https://musicbrainz.org/artist/${artist.musicbrainzId}`}
+                        target="_blank"
+                        rel="noreferrer"
+                    >
+                        MusicBrainz <Icon name="external" size={12} />
+                    </a>
+                )}
                 <Credit artist={artist} />
             </div>
         </>
@@ -392,7 +397,7 @@ function Hero({ artist, releases }: { artist: Artist; releases: Release[] }) {
                 <div className={styles.artStack} aria-hidden="true">
                     <div className={styles.vinyl} />
                     {suggestions.map((r) => (
-                        <Sleeve key={r.musicbrainzId} release={r} />
+                        <Sleeve key={catalogKey(r)} release={r} />
                     ))}
                 </div>
             )}
@@ -446,8 +451,8 @@ function Hero({ artist, releases }: { artist: Artist; releases: Release[] }) {
                         )}
                     </button>
                     <FavoriteArtist
-                        key={artist.musicbrainzId}
-                        id={artist.musicbrainzId}
+                        key={catalogKey(artist)}
+                        id={catalogKey(artist)}
                     />
                     <span role="status">{copied ? "Link copied" : ""}</span>
                 </div>
@@ -652,9 +657,9 @@ function Discography({ items }: { items: Release[] }) {
                 <div className={grid ? styles.grid : styles.list}>
                     {filtered.slice(0, count).map((r) => (
                         <Link
-                            key={r.musicbrainzId}
+                            key={catalogKey(r)}
                             prefetch={false}
-                            href={`/release-groups/${r.musicbrainzId}`}
+                            href={`/release-groups/${catalogKey(r)}`}
                             className={styles.release}
                         >
                             <Sleeve release={r} />

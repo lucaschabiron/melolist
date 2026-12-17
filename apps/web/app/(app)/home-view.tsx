@@ -24,10 +24,8 @@ function search(users = false) {
     );
 }
 function art(item: { image: string | null; mbid: string }) {
-    const url =
-        item.image ??
-        "https://coverartarchive.org/release-group/" + item.mbid + "/front";
-    return url.replace(
+    if (!item.image) return null;
+    return item.image.replace(
         /^(https:\/\/coverartarchive\.org\/release-group\/[a-f0-9-]+\/front)$/i,
         "$1-500",
     );

@@ -333,7 +333,7 @@ export function TrackListTab({ items }: { items: ProfileTrackItem[] }) {
                         </div>
                         <div className="min-w-0">
                             <Link
-                                href={`/tracks/${track.recordingMbid}`}
+                                href={`/tracks/${track.recordingId ?? track.recordingMbid}`}
                                 className="block truncate text-body font-medium text-ink no-underline hover:underline"
                             >
                                 {track.title}

@@ -71,10 +71,7 @@ export function art(item: RecordInfo) {
         item.cover?.replace(
             /^(https:\/\/coverartarchive\.org\/release-group\/[a-f0-9-]+\/front)$/i,
             "$1-500",
-        ) ??
-        (item.mbid
-            ? `https://coverartarchive.org/release-group/${item.mbid}/front-500`
-            : null)
+        ) ?? null
     );
 }
 function fold(s: string) {

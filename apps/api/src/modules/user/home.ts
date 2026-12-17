@@ -1,3 +1,4 @@
+import { snapshotPicks } from "../catalog/hybrid";
 import { db, sql } from "@melolist/db";
 import {
     visibleActivity,
@@ -9,8 +10,8 @@ import { discoverable } from "./social";
 
 type Scope = "following" | "community" | "mine";
 const pageSize = 12;
-const eligible = sql`g.musicbrainz_id IS NOT NULL AND g.removed_at IS NULL AND g.merged_into_id IS NULL`;
-const album = sql`g.musicbrainz_id AS mbid,g.title,g.primary_artist_credit AS artist,
+const eligible = sql`g.removed_at IS NULL AND g.merged_into_id IS NULL`;
+const album = sql`g.id AS mbid,g.title,g.primary_artist_credit AS artist,
     g.cover_art_url AS image,extract(year from g.first_release_date)::int AS year`;
 type Album = {
     mbid: string;
@@ -81,7 +82,7 @@ async function activity(
         SELECT s.id,u.username AS handle,u.image AS avatar,
             to_char(s.created_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS at,
             s.type AS kind,coalesce(r.rating,s.rating)/10.0::float AS rating,
-            r.body,ar.musicbrainz_id AS "artistId",${album},${reactionFields(viewer)}
+            r.body,ar.id AS "artistId",${album},${reactionFields(viewer)}
         FROM stories s JOIN "user" u ON u.id=s.user_id
         JOIN release_group g ON g.id=s.release_group_id
         JOIN artist ar ON ar.id=g.artist_id
@@ -170,52 +171,22 @@ export function mixPicks(candidates: Pick[]) {
 }
 
 async function recommendations(viewer: string) {
-    const {
-        rows: [state],
-    } = await db.execute<{ pages: number }>(
-        sql`SELECT relpages AS pages FROM pg_class WHERE oid=to_regclass('mb_catalog.album')`,
-    );
     const favorites = sql`
-        SELECT picks.artist_id,ar.musicbrainz_id AS artist_mbid FROM (
+        SELECT picks.artist_id FROM (
  SELECT g.artist_id,0 AS priority,l.updated_at AS updated FROM user_library_item l JOIN release_group g ON g.id=l.release_group_id
  WHERE l.user_id=${viewer} AND NOT l.archived AND (l.favorite OR l.rating>=70)
  UNION ALL SELECT f.artist_id,1,NULL FROM favorite_artist f WHERE f.user_id=${viewer}
- ) picks JOIN artist ar ON ar.id=picks.artist_id
- GROUP BY picks.artist_id,ar.musicbrainz_id
+ ) picks
+ GROUP BY picks.artist_id
  ORDER BY max(priority) DESC,count(*) DESC,max(updated) DESC,picks.artist_id LIMIT 8`;
-    if (!state) {
-        const { rows } =
-            await db.execute<Pick>(sql`WITH favorites AS (${favorites})
+    const imported = await snapshotPicks(viewer, favorites);
+    const { rows } = await db.execute<Pick>(sql`WITH favorites AS (${favorites})
             SELECT ${album}, f.artist_id IS NOT NULL AS familiar
             FROM release_group g LEFT JOIN favorites f ON f.artist_id=g.artist_id
             WHERE ${eligible} AND g.release_type='album' AND coalesce(cardinality(g.secondary_types),0)=0
             AND NOT EXISTS(SELECT 1 FROM user_library_item l WHERE l.user_id=${viewer} AND l.release_group_id=g.id AND (l.heard OR l.wanted OR l.archived OR l.owned OR l.favorite))
             ORDER BY familiar DESC,g.cover_art_url IS NOT NULL DESC,g.id LIMIT 48`);
-        return mixPicks(rows);
-    }
-    // Sample a few hundred pages daily instead of sorting the entire MB dump.
-    // The per-artist selections use the snapshot's discography index.
-    const percent = state.pages > 0 ? Math.min(100, 40000 / state.pages) : 0.4;
-    const day = Math.floor(Date.now() / 86400000);
-    const studio = sql`m.kind='album' AND coalesce(cardinality(m.secondary),0)=0 AND m.issued<=current_date`;
-    const { rows } = await db.execute<Pick>(sql`
-        WITH favorites AS (${favorites}), candidates AS (
-            SELECT x.*,true AS familiar FROM favorites f CROSS JOIN LATERAL (
-                SELECT m.* FROM mb_catalog.album m WHERE m.artist_mbid=f.artist_mbid AND ${studio}
-                ORDER BY m.editions DESC,m.mbid LIMIT 16
-            ) x
-            UNION ALL
-            (SELECT m.*,false AS familiar FROM mb_catalog.album m TABLESAMPLE SYSTEM (${percent}) REPEATABLE (${day})
-             WHERE ${studio} AND m.editions>=5 ORDER BY m.editions DESC,m.mbid LIMIT 100)
-        )
-        SELECT c.mbid,c.title,coalesce(c.credit,a.name) AS artist,g.cover_art_url AS image,
-            extract(year from c.issued)::int AS year,c.familiar
-        FROM candidates c JOIN mb_catalog.artist a ON a.mbid=c.artist_mbid
-        LEFT JOIN release_group g ON g.musicbrainz_id=c.mbid
-        WHERE g.removed_at IS NULL AND g.merged_into_id IS NULL
-          AND NOT EXISTS(SELECT 1 FROM user_library_item l WHERE l.user_id=${viewer} AND l.release_group_id=g.id AND (l.heard OR l.wanted OR l.archived OR l.owned OR l.favorite))
-        ORDER BY c.familiar DESC,c.editions DESC,c.mbid`);
-    return mixPicks(rows);
+    return mixPicks([...rows.filter((r) => r.familiar), ...imported, ...rows]);
 }
 
 export async function discover(viewer: string) {

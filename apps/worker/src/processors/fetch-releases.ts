@@ -1,5 +1,6 @@
 import {
     db,
+    sql,
     eq,
     musicbrainzFetchLog,
     release,
@@ -94,6 +95,8 @@ export async function processFetchReleases(
                             await tx.insert(releaseTrack).values(
                                 medium.tracks.map((track) => ({
                                     mediumId: mediumRow!.id,
+                                    // Ingestion trigger resolves or creates a permanent recording.
+                                    recordingId: sql`default`,
                                     musicbrainzId: mbidOrNull(track.id),
                                     recordingMbid: mbidOrNull(
                                         track.recording?.id,

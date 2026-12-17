@@ -51,7 +51,7 @@ async function access(
         JOIN release_group g ON g.id=a.release_group_id
         LEFT JOIN user_profile p ON p."userId"=u.id
         WHERE a.id=${id} AND ${visibleActivity()}
-        AND g.musicbrainz_id IS NOT NULL AND g.removed_at IS NULL AND g.merged_into_id IS NULL
+        AND g.removed_at IS NULL AND g.merged_into_id IS NULL
         AND u.email_verified AND u.username IS NOT NULL
         AND EXISTS(SELECT 1 FROM "user" me WHERE me.id=${viewer} AND me.email_verified AND me.username IS NOT NULL)
         AND (a.user_id=${viewer} OR p."isPrivate" IS NOT TRUE

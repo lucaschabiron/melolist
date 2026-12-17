@@ -1,5 +1,6 @@
 export type Artist = {
-    musicbrainzId: string;
+    id?: string | null;
+    musicbrainzId: string | null;
     name: string;
     country: string | null;
     disambiguation: string | null;
@@ -18,7 +19,8 @@ export type Artist = {
 };
 
 export type Release = {
-    musicbrainzId: string;
+    id?: string | null;
+    musicbrainzId: string | null;
     title: string;
     releaseType: string;
     secondaryTypes: string[] | null;
@@ -84,6 +86,7 @@ export function sortDiscography(items: Release[], order: string) {
     });
 }
 export function cover(r: Release) {
+    if (!r.musicbrainzId) return r.coverArtUrl ?? "";
     const url =
         r.coverArtUrl ||
         `https://coverartarchive.org/release-group/${r.musicbrainzId}/front`;
