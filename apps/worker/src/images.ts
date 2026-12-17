@@ -6,6 +6,35 @@ import type { ImageJob } from "@melolist/queue";
 const maxBytes = 10 * 1024 * 1024;
 const mbidPattern = /^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i;
 
+function setting(value: string) {
+    return value
+        .trim()
+        .replace(/^"(.*)"$|^'(.*)'$/, "$1$2")
+        .trim();
+}
+
+// Cloudflare displays both the account ID and an S3 endpoint. Only ever
+// send signed requests to the Cloudflare storage domain.
+export function storageEndpoint(value: string) {
+    const match = setting(value).match(
+        /^(?:https:\/\/)?([a-f0-9]{32})(?:(\.(?:eu|fedramp))?\.r2\.cloudflarestorage\.com(?:\/[a-z0-9.-]*)?)?$/i,
+    );
+    if (!match) throw new Error("Invalid IMAGES_R2_ACCOUNT_ID");
+    return `https://${match[1]}${match[2] ?? ""}.r2.cloudflarestorage.com`;
+}
+
+export function publicBase(value: string) {
+    const host = setting(value)
+        .replace(/^https?:\/\//i, "")
+        .replace(/\/+$/, "");
+    if (
+        !/^(?:[a-z0-9-]+\.)+[a-z]{2,}$/i.test(host) ||
+        host.endsWith(".cloudflarestorage.com")
+    )
+        throw new Error("Invalid IMAGES_R2_PUBLIC_BASE_URL");
+    return "https://" + host;
+}
+
 export function imageStore() {
     const {
         IMAGES_R2_ACCOUNT_ID: account,
@@ -16,19 +45,18 @@ export function imageStore() {
     } = process.env;
     if (!account || !bucket || !accessKeyId || !secretAccessKey || !base)
         return null;
-    if (
-        !/^[\da-f]{32}$/i.test(account) ||
-        !/^https:\/\/[a-z0-9.-]+\/?$/i.test(base)
-    )
-        throw new Error("Invalid R2 account ID or public URL");
+    const endpoint = storageEndpoint(account);
+    const origin = publicBase(base);
+    if (!/^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$/.test(setting(bucket)))
+        throw new Error("Invalid IMAGES_R2_BUCKET");
     return {
-        base: base.replace(/\/$/, ""),
+        base: origin,
         client: new Bun.S3Client({
-            endpoint: `https://${account}.r2.cloudflarestorage.com`,
-            bucket,
+            endpoint,
+            bucket: setting(bucket),
             region: "auto",
-            accessKeyId,
-            secretAccessKey,
+            accessKeyId: setting(accessKeyId),
+            secretAccessKey: setting(secretAccessKey),
         }),
     };
 }

@@ -68,8 +68,13 @@ worker.on("failed", (job, err) => {
 function configuredImages() {
     try {
         return imageStore();
-    } catch {
-        console.error("[images] invalid R2 settings");
+    } catch (error) {
+        const diagnostic =
+            error instanceof Error &&
+            /^Invalid IMAGES_R2_[A-Z_]+$/.test(error.message)
+                ? error.message
+                : "invalid R2 settings";
+        console.error("[images]", diagnostic);
         return null;
     }
 }

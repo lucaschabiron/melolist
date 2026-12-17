@@ -1,6 +1,12 @@
 import { test, expect, afterEach } from "bun:test";
 import sharp from "sharp";
-import { allowedSource, cacheImage, thumbnail } from "./images";
+import {
+    allowedSource,
+    cacheImage,
+    thumbnail,
+    publicBase,
+    storageEndpoint,
+} from "./images";
 
 const original = globalThis.fetch;
 afterEach(() => {
@@ -100,4 +106,18 @@ test("cache once and return the R2 URL only after a public check", async () => {
         `${store.base}/covers/${job.mbid}.webp`,
     );
     expect(writes).toBe(1);
+});
+
+test("normalize R2 dashboard fields and refuse other signing endpoints", () => {
+    const id = "a".repeat(32);
+    const endpoint = `https://${id}.r2.cloudflarestorage.com`;
+    expect(storageEndpoint(id)).toBe(endpoint);
+    expect(storageEndpoint(endpoint + "/melolist-images")).toBe(endpoint);
+    expect(() => storageEndpoint(endpoint + ".example.com")).toThrow(
+        "IMAGES_R2_ACCOUNT_ID",
+    );
+    expect(publicBase(' "images.melolist.com/" ')).toBe(
+        "https://images.melolist.com",
+    );
+    expect(() => publicBase(endpoint)).toThrow("IMAGES_R2_PUBLIC_BASE_URL");
 });
