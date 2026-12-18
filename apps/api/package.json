@@ -12,6 +12,7 @@
     "exports": {
         ".": "./src/index.ts",
         "./imports": "./src/modules/imports/decisions.ts",
+        "./stats": "./src/modules/user/stats.ts",
         "./reviews": "./src/modules/user/review.ts",
         "./rankings": "./src/modules/rankings/engine.ts"
     },

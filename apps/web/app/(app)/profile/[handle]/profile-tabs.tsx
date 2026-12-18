@@ -1,4 +1,5 @@
 "use client";
+import { RatingDistribution } from "../../library/rating-distribution";
 import { RemovalDialog } from "../../_components/removal-dialog";
 
 import { useRouter } from "next/navigation";
@@ -376,10 +377,7 @@ function StatCard({
 }) {
     return (
         <section className="rounded-md border-[0.5px] border-(--hairline) bg-surface p-5 md:p-6">
-            <h3
-                className="text-micro font-medium uppercase text-muted mb-4"
-                style={{ letterSpacing: "0.08em" }}
-            >
+            <h3 className="text-[24px] font-semibold tracking-tight mb-4">
                 {title}
             </h3>
             {children}
@@ -419,39 +417,6 @@ function HorizontalBars({ items }: { items: ProfileSummary["topArtists"] }) {
                     </div>
                 );
             })}
-        </div>
-    );
-}
-
-function RatingHistogramFull({ ratings }: { ratings: number[] }) {
-    const max = Math.max(...ratings);
-    if (!max) return <p className="text-caption text-muted">No ratings yet.</p>;
-    return (
-        <div>
-            <div className="flex items-end gap-1 h-32">
-                {ratings.map((v, i) => {
-                    const pct = (v / max) * 100;
-                    return (
-                        <div
-                            key={i}
-                            title={`${i / 2} / 10 · ${v}`}
-                            className="flex-1 bg-ink rounded-[1px]"
-                            style={{
-                                height: `${v ? Math.max(4, pct) : 0}%`,
-                                opacity: 0.45 + (pct / 100) * 0.55,
-                            }}
-                        />
-                    );
-                })}
-            </div>
-            <div
-                className="mt-2 flex justify-between text-micro text-muted"
-                style={{ fontVariantNumeric: "tabular-nums" }}
-            >
-                <span>0</span>
-                <span>5</span>
-                <span>10</span>
-            </div>
         </div>
     );
 }
@@ -568,7 +533,10 @@ export function StatsTab({ summary }: { summary: ProfileSummary | null }) {
             <h2 className="text-h3 font-medium">Stats</h2>
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
                 <StatCard title="Rating distribution">
-                    <RatingHistogramFull ratings={summary.ratingDistribution} />
+                    <RatingDistribution
+                        bins={summary.ratingDistribution}
+                        average={summary.averageRating}
+                    />
                 </StatCard>
                 <StatCard title="By status">
                     <StatusBreakdownDonut counts={summary.statusBreakdown} />

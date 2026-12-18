@@ -12,6 +12,7 @@ import {
 } from "react";
 import { Avatar, CoverArt, Icon, StatusGlyph } from "../_components/primitives";
 import { Glyph, Modal, today } from "../albums/[mbid]/album-primitives";
+import { RatingDistribution } from "./rating-distribution";
 import { AlbumActions, Lists, formats, copiesText } from "./actions";
 import { request, updateLibrary } from "../albums/[mbid]/album-client";
 import {
@@ -22,7 +23,7 @@ import {
     initial,
     sorts,
     ratingBins,
-    ratingInterval as interval,
+    copyCounts,
     stats,
     type Filters,
     type Item,
@@ -483,14 +484,24 @@ function ArtistShelf() {
         </section>
     );
 }
+function CollectionSummary({ items }: { items: Item[] }) {
+    const { releases, physical, digital, other } = copyCounts(items);
+    return (
+        <p className="mt-4 text-body text-muted">
+            {releases} distinct {releases === 1 ? "release" : "releases"} ·{" "}
+            {physical} physical {physical === 1 ? "copy" : "copies"} · {digital}{" "}
+            digital {digital === 1 ? "copy" : "copies"}
+            {other > 0 && ` · ${other} other or unspecified`}
+        </p>
+    );
+}
+
 function Insights({ items }: { items: Item[] }) {
-    const [range, setRange] = useState<number | null>(null);
     const active = subset(items, "albums");
     const plays = items
         .filter((i) => i.plays)
         .sort((a, b) => b.plays! - a.plays!);
-    const scores = active.filter((i) => i.rating !== null);
-    const bins = ratingBins(scores);
+    const owned = subset(items, "collection");
     const artists = new Map<string, number>();
     active.forEach((i) =>
         artists.set(i.artist, (artists.get(i.artist) ?? 0) + 1),
@@ -499,57 +510,10 @@ function Insights({ items }: { items: Item[] }) {
         <div className={css.insights}>
             <section>
                 <h2>Rating distribution</h2>
-                <p>
-                    {scores.length} rated releases ·{" "}
-                    {stats(active).average ?? "—"} average
-                </p>
-                <div className={css.histogram}>
-                    {bins.map((n, i) => (
-                        <button
-                            key={i}
-                            title={interval(i)}
-                            aria-label={interval(i) + ", " + n + " releases"}
-                            aria-pressed={i === range}
-                            onFocus={() => setRange(i)}
-                            onClick={() => setRange(i)}
-                        >
-                            <small>{n}</small>
-                            <span
-                                style={{
-                                    height: Math.max(
-                                        2,
-                                        (104 * n) / Math.max(1, ...bins),
-                                    ),
-                                }}
-                            />
-                            <small>{i === 9 ? "9–10" : i}</small>
-                        </button>
-                    ))}
-                </div>
-                <p role="status">
-                    {range === null
-                        ? "Select a bar to see its rating range."
-                        : interval(range) + " · " + bins[range] + " releases"}
-                </p>
-                <details className={css.distribution}>
-                    <summary>View rating table</summary>
-                    <table>
-                        <thead>
-                            <tr>
-                                <th>Rating</th>
-                                <th>Releases</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            {bins.map((n, i) => (
-                                <tr key={i}>
-                                    <th scope="row">{interval(i)}</th>
-                                    <td>{n}</td>
-                                </tr>
-                            ))}
-                        </tbody>
-                    </table>
-                </details>
+                <RatingDistribution
+                    bins={ratingBins(active)}
+                    average={stats(active).average}
+                />
             </section>
             <section>
                 <h2>Most logged</h2>
@@ -597,12 +561,12 @@ function Insights({ items }: { items: Item[] }) {
             </section>
             <section>
                 <h2>Collection by format</h2>
-                <p>All copies, including repeated purchases</p>
+                <CollectionSummary items={owned} />
                 {Object.entries(formats).map(([key, title]) => (
                     <p key={key}>
                         {title}
                         <b>
-                            {subset(items, "collection").reduce(
+                            {owned.reduce(
                                 (n, i) => n + (i.copies?.[key] ?? 0),
                                 0,
                             )}
@@ -766,10 +730,7 @@ export default function Library({ items: all }: { items: Item[] }) {
                     <h1 className="index-title">Your library</h1>
                     {heard.length > 0 && (
                         <div className={css.summary}>
-                            <span>
-                                {heard.length}{" "}
-                                {heard.length === 1 ? "release" : "releases"}
-                            </span>
+                            <span>Albums heard · {heard.length}</span>
                             <span>
                                 {totals.artists}{" "}
                                 {totals.artists === 1 ? "artist" : "artists"}
@@ -890,27 +851,31 @@ export default function Library({ items: all }: { items: Item[] }) {
                         <h2 className={css.archTitle}>Archive</h2>
                     )}
                     {view === "collection" && (
-                        <div className={css.formats}>
-                            {Object.entries(formats).map(([k, label]) => {
-                                const n = items.reduce(
-                                    (s, i) => s + (i.copies?.[k] ?? 0),
-                                    0,
-                                );
-                                return (
-                                    <button
-                                        key={k}
-                                        aria-pressed={format === k}
-                                        onClick={() =>
-                                            navigate({
-                                                format: k === format ? "" : k,
-                                            })
-                                        }
-                                    >
-                                        {label} <strong>{n}</strong>
-                                    </button>
-                                );
-                            })}
-                        </div>
+                        <>
+                            <CollectionSummary items={items} />
+                            <div className={css.formats}>
+                                {Object.entries(formats).map(([k, label]) => {
+                                    const n = items.reduce(
+                                        (s, i) => s + (i.copies?.[k] ?? 0),
+                                        0,
+                                    );
+                                    return (
+                                        <button
+                                            key={k}
+                                            aria-pressed={format === k}
+                                            onClick={() =>
+                                                navigate({
+                                                    format:
+                                                        k === format ? "" : k,
+                                                })
+                                            }
+                                        >
+                                            {label} <strong>{n}</strong>
+                                        </button>
+                                    );
+                                })}
+                            </div>
+                        </>
                     )}
                     {!items.length ? (
                         <div className={css.empty}>

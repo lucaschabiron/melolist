@@ -171,12 +171,17 @@ export function stats(items: Item[]) {
 export function ratingInterval(i: number) {
     return i === 9 ? "9–10" : i + "–" + i + ".9";
 }
-export function ratingBins(items: Pick<Item, "rating">[]) {
-    const bins: number[] = Array(10).fill(0);
-    for (const { rating } of items) {
-        if (rating === null) continue;
-        const i = Math.min(9, Math.floor(rating));
-        bins[i] = (bins[i] ?? 0) + 1;
+export { ratingBins } from "@melolist/api/stats";
+
+export function copyCounts(items: Pick<Item, "copies">[]) {
+    let physical = 0,
+        digital = 0,
+        other = 0;
+    for (const { copies = {} } of items) {
+        physical +=
+            (copies.vinyl ?? 0) + (copies.cd ?? 0) + (copies.cassette ?? 0);
+        digital += copies.digital ?? 0;
+        other += copies.other ?? 0;
     }
-    return bins;
+    return { releases: items.length, physical, digital, other };
 }
