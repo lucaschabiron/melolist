@@ -1,7 +1,7 @@
 import { test, expect } from "bun:test";
 import { albumImport, db, sql } from "@melolist/db";
 import { input, convert } from "./mcp";
-import { preview, applyImport } from "./store";
+import { preview, applyImport, appliedBatch } from "./store";
 
 const base = { artist: "Artist", title: "Album" };
 test("only explicit scores are converted, using the supplied scale", () => {
@@ -145,6 +145,22 @@ test.skipIf(!isolated)(
                 ).rows,
             ).toEqual([]);
             expect(await preview(id, key)).toBeNull();
+            expect((await appliedBatch(id, key))?.map((m) => m.id)).toEqual([
+                id,
+                other,
+            ]);
+            expect(await appliedBatch(other, key)).toBeNull();
+            expect(
+                (
+                    await db.execute(
+                        sql`select id from diary_entry where user_id=${id}`,
+                    )
+                ).rows,
+            ).toEqual([]);
+            await db.execute(
+                sql`update album_import set expires_at=now() where id=${key}`,
+            );
+            expect(await appliedBatch(id, key)).toBeNull();
             expect(
                 (
                     await db.execute(

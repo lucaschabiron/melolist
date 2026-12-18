@@ -15,7 +15,8 @@ import { albumImport, importGrant, db, eq, sql, and, desc } from "@melolist/db";
 import { authPlugin } from "../../lib/auth-plugin";
 import { resolveAlbum } from "../catalog/hybrid";
 import { handleMcp, purgeExpired } from "./mcp";
-import { applyImport, matches, owned, preview } from "./store";
+import { albumDuelStatus } from "../rankings/store";
+import { appliedBatch, applyImport, matches, owned, preview } from "./store";
 
 // Limit unauthenticated registration writes per process.
 let windowStart = Date.now(),
@@ -112,6 +113,7 @@ export const importController = new Elysia({ name: "imports" })
                             source: albumImport.source,
                             count: albumImport.count,
                             imported: albumImport.imported,
+                            hasBatch: sql<boolean>`cardinality(${albumImport.albumIds}) > 0`,
                             skipSummary: albumImport.skipSummary,
                             expiresAt: albumImport.expiresAt,
                         })
@@ -181,6 +183,16 @@ export const importController = new Elysia({ name: "imports" })
                         )
                         .returning({ id: importGrant.id });
                     return removed.length ? { revoked: true } : status(404);
+                },
+                { auth: true, params },
+            )
+            .get(
+                "/:id/batch",
+                async ({ user, params, status }) => {
+                    const albums = await appliedBatch(user.id, params.id);
+                    if (!albums) return status(404);
+                    const { eligible } = await albumDuelStatus(user.id);
+                    return { albums, eligible };
                 },
                 { auth: true, params },
             )

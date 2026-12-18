@@ -70,7 +70,7 @@ Only the originating connection can reconcile an open draft. Older drafts and dr
 - Existing ratings require explicit selection to replace. Archived albums stay archived. Only one row per album can be applied. Changes use the local release group ID and preserve favorites, physical copies, dated listens and reviews.
 - Import selected applies one transaction. Skipped rows are discarded. No feed posts or diary entries are created. Listened albums and ratings follow normal profile and ranking visibility.
 - Before confirming, download skipped rows as JSON if needed. The browser builds the file locally using scores out of ten. It includes the source row number and one reason per skipped row. The server validates the number and allowed labels supplied by the review screen. These labels are informational and never control library writes.
-- After confirmation, the server clears the submitted rows and retains the source label and counts until expiry. An expired draft cannot be used. The API purges expired records at startup and hourly.
+- After confirmation, the server clears the submitted rows and retains the source label, counts and accepted local album IDs until expiry. The signed-in owner can reopen this batch in Settings, pin favorites or compare eligible albums. Connected apps do not receive the batch contents. An expired draft cannot be used. The API purges expired records at startup and hourly.
 
 ## OAuth lifecycle
 

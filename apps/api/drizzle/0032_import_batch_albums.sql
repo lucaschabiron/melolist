@@ -1,0 +1,1 @@
+ALTER TABLE "album_import" ADD COLUMN "album_ids" uuid[] DEFAULT '{}' NOT NULL;
