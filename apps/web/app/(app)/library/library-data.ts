@@ -25,6 +25,13 @@ export type Item = RecordInfo & {
     updated: string;
     listened: string | null;
 };
+export function diaryLink(album?: string | null) {
+    return (
+        "/library?view=diary" +
+        (album ? "&album=" + encodeURIComponent(album) : "")
+    );
+}
+
 export type Listen = RecordInfo & {
     id: string;
 

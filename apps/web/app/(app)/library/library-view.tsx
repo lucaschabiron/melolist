@@ -17,6 +17,7 @@ import { request, updateLibrary } from "../albums/[mbid]/album-client";
 import {
     art,
     collection,
+    diaryLink,
     formatType,
     initial,
     sorts,
@@ -568,10 +569,7 @@ function Insights({ items }: { items: Item[] }) {
                                 " diary entries for " +
                                 i.title
                             }
-                            href={
-                                "/library?view=diary&album=" +
-                                encodeURIComponent(i.mbid ?? "")
-                            }
+                            href={diaryLink(i.mbid)}
                         >
                             {i.plays} →
                         </Link>

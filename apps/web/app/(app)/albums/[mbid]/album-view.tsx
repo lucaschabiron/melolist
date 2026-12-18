@@ -2,6 +2,7 @@
 import { Listen } from "../../../streaming/listen";
 import { trackAction } from "../../../lib/umami";
 import { catalogKey } from "../../catalog-key";
+import { diaryLink } from "../../library/library-data";
 import { AlbumActions, type Action } from "../../library/actions";
 import { ratingSummary } from "../../../../lib/ratings";
 import { RemovalDialog } from "../../_components/removal-dialog";
@@ -689,7 +690,7 @@ export default function AlbumView({
                         <Link href="/library">View albums →</Link>
                     )}
                     {message === "Listen logged" && (
-                        <Link href="/library?view=diary">View diary →</Link>
+                        <Link href={diaryLink(album.id)}>View diary →</Link>
                     )}
                     {message === "Saved to Want to listen" && (
                         <Link href="/library?view=want">View queue →</Link>
@@ -776,7 +777,7 @@ export default function AlbumView({
                         </div>
                         {item?.listenedAt && (
                             <p className={css.listened}>
-                                <Link href="/library?view=diary">
+                                <Link href={diaryLink(album.id)}>
                                     {state?.history?.length}{" "}
                                     {state?.history?.length === 1
                                         ? "listen"

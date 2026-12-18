@@ -3,6 +3,7 @@ import {
     ratingBins,
     ratingInterval,
     collection,
+    diaryLink,
     initial,
     stats,
     art,
@@ -133,4 +134,9 @@ test("the accessible table and chart share precise ranges including the upper en
     ).toEqual([1, 0, 0, 0, 0, 0, 0, 0, 2, 2]);
     expect(ratingInterval(8)).toBe("8–8.9");
     expect(ratingInterval(9)).toBe("9–10");
+});
+
+test("album diary links filter by the local group and allow returning to all entries", () => {
+    expect(diaryLink("local-id")).toBe("/library?view=diary&album=local-id");
+    expect(diaryLink()).toBe("/library?view=diary");
 });
