@@ -119,9 +119,7 @@ export function Apps() {
     return (
         <div className={css.wrap}>
             <section className={ui.section}>
-                <h2>
-                    Connected <em className="editorial">apps</em>
-                </h2>
+                <h2>Connected apps</h2>
                 <p>
                     These apps can prepare drafts, suggest album matches and
                     check import status. Only you can save albums to your
@@ -179,9 +177,7 @@ export function Apps() {
                 </Link>
             </section>
             <section className={ui.section}>
-                <h2>
-                    Connect <em className="editorial">an app</em>
-                </h2>
+                <h2>Connect an app</h2>
                 <p>
                     Add this address as a remote MCP server in your app. Choose
                     OAuth, then sign in to MeloList and approve access.

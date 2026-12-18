@@ -671,13 +671,10 @@ export function HomeView({
     const [, startTransition] = useTransition();
     return (
         <main className={css.page}>
-            <h1 className={css.title + " index-title index-band page-heading"}>
-                Recent <em>activity</em>
+            <h1 className={css.title + " index-title page-heading"}>
+                Recent activity
             </h1>
-            <nav
-                aria-label="Home sections"
-                className={css.mobile + " index-band"}
-            >
+            <nav aria-label="Home sections" className={css.mobile}>
                 <button
                     aria-pressed={!explore}
                     onClick={() => setExplore(false)}

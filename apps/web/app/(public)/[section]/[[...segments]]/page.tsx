@@ -239,9 +239,9 @@ function Albums({
                     <li key={a.id}>
                         <Link href={albumURL(a)} prefetch={false}>
                             {ranked && (
-                                <em className="editorial">
+                                <span className={css.rank}>
                                     {String(a.rank).padStart(2, "0")}
-                                </em>
+                                </span>
                             )}
                             <Art item={a} small={ranked} />
                             <div>
@@ -500,7 +500,7 @@ function Results({
                 <div>
                     <Link href="/discover">← Discover</Link>
                     <h1>
-                        Results for <em className="editorial">{query}</em>
+                        Results for <span>{query}</span>
                     </h1>
                 </div>
                 <Search query={query} />
@@ -670,8 +670,7 @@ export default async function Page(props: Props) {
         track?.title ??
         list?.name ??
         (data.directory ? directories[data.directory.kind] + " A–Z" : title);
-    const words = heading.split(" ");
-    const accent = words.pop();
+    const identity = !!(artist || release);
     const isChart = section === "charts";
     const ranked = isChart && albums[0]?.rank != null;
     return (
@@ -688,65 +687,66 @@ export default async function Page(props: Props) {
                     <Search query={key} />
                 </div>
             ) : (
-                <div className={"index-band " + css.hero}>
+                <div
+                    className={
+                        identity
+                            ? css.hero + " index-band " + css.identity
+                            : css.hero
+                    }
+                >
                     <div className={css.heroText}>
-                        <span className={css.kicker}>
-                            {guide ? (
-                                <Link href="/guides">Listening guides</Link>
-                            ) : release ? (
-                                <>
+                        {(guide || identity) && (
+                            <span className={css.kicker}>
+                                {guide ? (
+                                    <Link href="/guides">Listening guides</Link>
+                                ) : release ? (
+                                    <>
+                                        <Link
+                                            prefetch={false}
+                                            href={directoryPath(
+                                                track ? "track" : "album",
+                                            )}
+                                        >
+                                            {track ? "Track" : release.kind}
+                                        </Link>
+                                        {" · "}
+                                        {year(release) ?? "MeloList"}
+                                        {track?.ms
+                                            ? " · " + duration(track.ms)
+                                            : ""}
+                                        {album && !!tracks?.length && (
+                                            <>
+                                                {" "}
+                                                · {tracks.length}{" "}
+                                                {tracks.length === 1
+                                                    ? "track"
+                                                    : "tracks"}
+                                                {tracks.every(
+                                                    (t) => t.ms != null,
+                                                ) &&
+                                                    " · " +
+                                                        duration(
+                                                            tracks.reduce(
+                                                                (total, t) =>
+                                                                    total +
+                                                                    t.ms!,
+                                                                0,
+                                                            ),
+                                                        )}
+                                            </>
+                                        )}
+                                    </>
+                                ) : artist ? (
                                     <Link
                                         prefetch={false}
-                                        href={directoryPath(
-                                            track ? "track" : "album",
-                                        )}
+                                        href={directoryPath("artist")}
                                     >
-                                        {track ? "Track" : release.kind}
+                                        Artist
                                     </Link>
-                                    {" · "}
-                                    {year(release) ?? "MeloList"}
-                                    {track?.ms
-                                        ? " · " + duration(track.ms)
-                                        : ""}
-                                    {album && !!tracks?.length && (
-                                        <>
-                                            {" "}
-                                            · {tracks.length}{" "}
-                                            {tracks.length === 1
-                                                ? "track"
-                                                : "tracks"}
-                                            {tracks.every(
-                                                (t) => t.ms != null,
-                                            ) &&
-                                                " · " +
-                                                    duration(
-                                                        tracks.reduce(
-                                                            (total, t) =>
-                                                                total + t.ms!,
-                                                            0,
-                                                        ),
-                                                    )}
-                                        </>
-                                    )}
-                                </>
-                            ) : artist ? (
-                                <Link
-                                    prefetch={false}
-                                    href={directoryPath("artist")}
-                                >
-                                    Artist
-                                </Link>
-                            ) : section === "listener" ? (
-                                "Listener"
-                            ) : (
-                                section.replace("-", " ")
-                            )}
-                        </span>
-                        <h1 className="index-title">
-                            {words.join(" ")}
-                            {words.length ? " " : ""}
-                            <em>{accent}</em>
-                        </h1>
+                                ) : null}
+                            </span>
+                        )}
+                        <h1 className="index-title">{heading}</h1>
                         {release && (
                             <p>
                                 <Link
@@ -756,7 +756,10 @@ export default async function Page(props: Props) {
                                         release.artist,
                                     )}
                                 >
-                                    {release.artist} →
+                                    <em className="editorial">
+                                        {release.artist}
+                                    </em>{" "}
+                                    →
                                 </Link>
                             </p>
                         )}

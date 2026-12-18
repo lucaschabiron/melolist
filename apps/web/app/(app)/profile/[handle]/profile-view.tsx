@@ -141,7 +141,7 @@ type TabId = (typeof TABS)[number]["id"];
 
 function IdentityBar({ profile }: { profile: ProfileData }) {
     return (
-        <section className={css.identity + " index-band"}>
+        <section className={css.identity}>
             <div className={css.photo}>
                 <Avatar
                     imageUrl={profile.imageUrl}

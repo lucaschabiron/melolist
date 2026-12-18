@@ -998,11 +998,9 @@ export default function SettingsView({ me }: { me: MeResponse }) {
     );
     return (
         <main className={css.page}>
-            <header className="index-band">
+            <header>
                 <div className={css.title}>
-                    <h1 className="index-title">
-                        Your <em>settings</em>
-                    </h1>
+                    <h1 className="index-title">Your settings</h1>
                     {me.handle && (
                         <Link
                             className={css.pill}

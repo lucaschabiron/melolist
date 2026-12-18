@@ -55,8 +55,8 @@
     position: relative;
     isolation: isolate;
     justify-content: space-between;
-    padding: 48px 0 42px;
-    min-height: 260px;
+    padding: 30px 0;
+    min-height: 222px;
 }
 .summary {
     color: var(--color-muted);
@@ -84,9 +84,9 @@
     gap: 7px;
     background: var(--color-action);
     color: var(--color-on-action);
-    font-size: 14px;
+    font-size: 15px;
     font-weight: 650;
-    height: 44px;
+    min-height: 44px;
     padding: 0 18px;
     border-radius: var(--radius-control);
 }
@@ -98,7 +98,7 @@
     z-index: -1;
     right: 5%;
     top: 50%;
-    width: clamp(130px, 14vw, 176px);
+    width: clamp(120px, 12vw, 148px);
     aspect-ratio: 1;
     transform: translateY(-46%);
     pointer-events: none;
@@ -682,13 +682,6 @@
         padding: 35px 0 25px;
         min-height: 0;
     }
-    .hero h1 {
-        font-size: 42px;
-    }
-    .primary {
-        height: 37px;
-        font-size: 13px;
-    }
     .summary {
         margin: 13px 0 20px;
     }
@@ -697,9 +690,6 @@
     .grid {
         grid-template-columns: repeat(2, minmax(0, 1fr));
         column-gap: 15px;
-    }
-    .hero h1 {
-        font-size: clamp(32px, 8.9vw, 42px);
     }
     .stack {
         width: 16vw;
@@ -825,7 +815,7 @@
     gap: 22px;
 }
 .heroActions button[aria-pressed] {
-    font-size: 14px;
+    font-size: 15px;
     color: var(--color-muted);
 }
 .heroActions button:hover,
@@ -1065,7 +1055,7 @@
     }
     .hero[data-compact="true"] h1 {
         max-width: calc(100% - 112px);
-        font-size: clamp(28px, 8.2vw, 36px);
+        font-size: clamp(32px, 8.2vw, 36px);
         line-height: 1.28;
     }
     .hero[data-compact="true"] .summary {

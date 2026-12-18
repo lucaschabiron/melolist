@@ -676,7 +676,7 @@ export function ReviewsTab({
             <header
                 className={
                     standalone
-                        ? "index-band page-heading flex flex-col gap-5"
+                        ? "page-heading flex flex-col gap-5"
                         : "flex flex-col gap-4 md:flex-row md:items-baseline md:justify-between md:gap-6"
                 }
             >
@@ -686,13 +686,7 @@ export function ReviewsTab({
                             standalone ? "index-title" : "text-h3 font-medium"
                         }
                     >
-                        {standalone ? (
-                            <>
-                                Your <em>reviews</em>
-                            </>
-                        ) : (
-                            "Reviews"
-                        )}
+                        {standalone ? "Your reviews" : "Reviews"}
                     </Heading>
                     <span
                         className="text-caption text-muted"

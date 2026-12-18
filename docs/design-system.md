@@ -5,7 +5,7 @@
 ## Shared foundations
 
 - Keep the monochrome Accord lockup proportions and the transparent system-aware favicon. Keep photos and jackets in their original colors.
-- Use a single flat `.index-band` for the main heading. Align its contents with the page below. Use `.index-title` for a Geist heading with a single word in `em`. Instrument Serif Italic also accents artist credits and short review excerpts. Use the locally loaded fonts from the root layout.
+- Reserve the large saffron band for Welcome and music identity pages. Keep titles and names intact in Geist. Use `.index-title` for 32–40 px working page headings and 24–28 px for section titles. Use Instrument Serif Italic for the authored Welcome headline, artist credits and short review excerpts. Use the locally loaded fonts from the root layout.
 - Set Geist at 15–16 px for controls and body copy, 13–14 px for metadata and 16–18 px for full reviews. Aim for 55–70 characters per text line. Use sentence case for actions, artist names as credited and tabular digits for scores.
 - Start on a 4 px grid. Use 8 px between related inline items, 12–16 px between controls, 24–32 px between sections and up to 48 px above a page heading. Limit the main reading layout to 1120 px with about 5% side margins. Use whitespace and one rule between sections. Reserve filled surfaces for inputs, overlays and selections.
 - Keep headers typographic. Reserve the optional vinyl treatment for album art and hide the decorative disc from assistive technology. Leave photos, album grids and reading areas free of glows, gradients and overlaid decoration.
@@ -20,7 +20,7 @@ System follows the device by default. Settings → Account stores a light or dar
 | Role | Use |
 |---|---|
 | `canvas`, `surface` | Page background and raised controls |
-| `saffron`, `tint` | Page heading and subtle highlighted areas |
+| `saffron`, `tint` | Music identity and subtle highlighted areas |
 | `ink`, `muted` | Primary text and supporting copy |
 | `action`, `action-hover`, `on-action` | Primary button, hover state and its foreground. Use action on canvas and surface backgrounds for active links, keyboard focus and ratings |
 | `track`, `love` | Unfilled score segments and active favorite hearts |

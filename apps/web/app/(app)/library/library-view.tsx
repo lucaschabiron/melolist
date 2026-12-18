@@ -761,14 +761,9 @@ export default function Library({ items: all }: { items: Item[] }) {
     }
     return (
         <main className={css.page}>
-            <header
-                className={css.hero + " index-band"}
-                data-compact={heard.length > 0}
-            >
+            <header className={css.hero} data-compact={heard.length > 0}>
                 <div>
-                    <h1 className="index-title">
-                        Your <em>library</em>
-                    </h1>
+                    <h1 className="index-title">Your library</h1>
                     {heard.length > 0 && (
                         <div className={css.summary}>
                             <span>

@@ -85,9 +85,7 @@ function orderedDrafts(drafts: Draft[]) {
 function Instructions() {
     return (
         <section className={ui.section}>
-            <h2>
-                Import from <em className="editorial">an app</em>
-            </h2>
+            <h2>Import from an app</h2>
             <p>
                 Connect an MCP app to send album lists and ratings here for
                 review.
@@ -639,9 +637,7 @@ export function Imports({ draftId }: { draftId: string | null }) {
     return (
         <div className={css.wrap}>
             <section className={ui.section}>
-                <h2>
-                    Album <em className="editorial">imports</em>
-                </h2>
+                <h2>Album imports</h2>
                 <p>
                     Review lists and ratings before adding them to your library.
                     Drafts expire after seven days.

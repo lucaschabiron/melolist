@@ -58,15 +58,18 @@
     font-size: 14px;
 }
 .hero {
-    padding: 42px 0;
-    margin-bottom: 32px;
+    padding: 28px 0 8px;
     gap: 5%;
+}
+.identity {
+    padding-block: 36px;
+    margin-bottom: 24px;
 }
 .heroText {
     flex: 1;
     min-width: 0;
 }
-.hero h1 {
+.identity h1 {
     font-size: clamp(44px, 5.6vw, 80px);
     text-wrap: balance;
 }
@@ -90,10 +93,8 @@
 .kicker {
     display: block;
     color: var(--color-muted);
-    font-size: 12px;
-    font-weight: 620;
-    letter-spacing: 0.13em;
-    text-transform: uppercase;
+    font-size: 15px;
+    font-weight: 550;
     margin-bottom: 12px;
 }
 .site .cta {
@@ -141,7 +142,7 @@
     margin-top: 24px;
 }
 .main h2 {
-    font-size: clamp(24px, 3vw, 34px);
+    font-size: clamp(24px, 3vw, 28px);
     line-height: 1.14;
     font-weight: 620;
     letter-spacing: -0.04em;
@@ -247,7 +248,9 @@
     border-bottom: 1px solid var(--color-line);
     padding: 12px 0;
 }
-.chart em {
+.chart .rank {
+    color: var(--color-action);
+    font-weight: 550;
     font-size: 30px;
     min-width: 2ch;
 }
@@ -328,7 +331,6 @@
     }
     .site .cta {
         padding: 10px 13px;
-        font-size: 14px;
     }
     .hero {
         padding: 26px 0;
@@ -343,7 +345,7 @@
     .heroText {
         width: 100%;
     }
-    .hero h1 {
+    .identity h1 {
         font-size: clamp(38px, 10.5vw, 58px);
     }
     .hero p {
@@ -479,12 +481,12 @@
     padding: 22px 0 14px;
 }
 .resultsBar h1 {
-    font-size: clamp(28px, 4vw, 48px);
+    font-size: clamp(32px, 4vw, 40px);
     font-weight: 620;
     letter-spacing: -0.045em;
     line-height: 1.15;
 }
-.resultsBar em {
+.resultsBar h1 span {
     color: var(--color-action);
 }
 .resultsBar form {

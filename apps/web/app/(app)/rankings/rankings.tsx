@@ -257,10 +257,8 @@ export function Rankings({ initial }: { initial: Board }) {
     );
     return (
         <main className={css.page}>
-            <header className={css.hero + " index-band"}>
-                <h1 className="index-title">
-                    Your <em>rankings</em>
-                </h1>
+            <header className={css.hero}>
+                <h1 className="index-title">Your rankings</h1>
                 <nav className={css.tabs} aria-label="Ranking type">
                     {(["albums", "tracks"] as const).map((k) => (
                         <button
@@ -298,10 +296,7 @@ export function Rankings({ initial }: { initial: Board }) {
                     {pair && !finished ? (
                         <>
                             <div className={css.line}>
-                                <h2>
-                                    Which do you{" "}
-                                    <em className="editorial">prefer?</em>
-                                </h2>
+                                <h2>Which do you prefer?</h2>
                                 <span>
                                     Duel {progress + 1} / {sessionSize}
                                 </span>
@@ -364,9 +359,7 @@ export function Rankings({ initial }: { initial: Board }) {
                                 radius={2}
                                 size={172}
                             />
-                            <h2>
-                                Round <em className="editorial">complete.</em>
-                            </h2>
+                            <h2>Round complete.</h2>
                             <p>
                                 <strong>{rows[0].title}</strong> by{" "}
                                 {rows[0].artist} is your current #1.
