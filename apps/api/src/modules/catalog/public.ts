@@ -53,9 +53,18 @@ async function charts(
     ${genre ? sql`AND EXISTS (SELECT 1 FROM jsonb_array_elements_text(a.profile->'genres') AS value WHERE lower(value)=${genre})` : sql``}
     ORDER BY (v.mean*v.votes+prior.average*5)/(v.votes+5) DESC,v.votes DESC,g.title,g.id LIMIT ${limit}`);
 }
+// Keep the last successful selections during provider outages. A release
+// expires after four weeks even if the worker has been offline throughout.
 function recent(limit = 48) {
-    return rows(sql`SELECT ${album} FROM ${music} WHERE ${live} AND ${main} AND g.first_release_date<=CURRENT_DATE
-        ORDER BY g.first_release_date DESC,g.title,g.id LIMIT ${limit}`);
+    return rows(sql`WITH picks AS (
+        SELECT DISTINCT ON (g.artist_id) ${album},
+            n.artist_listeners * power(0.5, (CURRENT_DATE - g.first_release_date) / 3.0) AS score
+        FROM ${music} JOIN catalog_new_release n ON n.release_group_id=g.id
+        WHERE ${live} AND ${main} AND g.first_release_date BETWEEN CURRENT_DATE-27 AND CURRENT_DATE
+            AND g.cover_art_url IS NOT NULL
+        ORDER BY g.artist_id, g.first_release_date DESC, score DESC, g.id
+    ) SELECT id,title,artist,"artistId",image,date,kind FROM picks
+        ORDER BY score DESC, date DESC, id LIMIT ${limit}`);
 }
 async function filters() {
     const rated = sql`FROM ${music} JOIN user_library_item x ON x.release_group_id=g.id ${person}

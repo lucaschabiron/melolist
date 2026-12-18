@@ -225,7 +225,7 @@ export function describe(section: string, key: string, data: Data) {
         charts: ["Top albums" + chart, chartMethod],
         "new-releases": [
             "New releases",
-            "Explore the latest dated studio albums in the MeloList catalogue.",
+            "A daily selection of new albums, ranked by release date and artist reach on ListenBrainz.",
         ],
         guides: [
             guide?.title ?? "Listening guides",

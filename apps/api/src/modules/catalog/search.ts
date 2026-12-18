@@ -80,7 +80,7 @@ async function searchLocalArtists(
         .from(artist)
         .where(
             sql<boolean>`
-                ${nativeOnly ? sql`${artist.musicbrainzId} IS NULL AND` : sql``} ${artist.removedAt} IS NULL AND ${artist.mergedIntoId} IS NULL
+                ${nativeOnly ? sql`(${artist.musicbrainzId} IS NULL OR NOT EXISTS (SELECT 1 FROM mb_catalog.artist snapshot WHERE snapshot.mbid=${artist.musicbrainzId})) AND` : sql``} ${artist.removedAt} IS NULL AND ${artist.mergedIntoId} IS NULL
                 AND (
                     ${searchMatchFilter(artistName, normalizedQuery)}
                     OR ${searchMatchFilter(artistSortName, normalizedQuery)}
@@ -148,7 +148,7 @@ async function searchLocalReleaseGroups(
         .innerJoin(artist, eq(releaseGroup.artistId, artist.id))
         .where(
             sql<boolean>`
-                ${nativeOnly ? sql`${releaseGroup.musicbrainzId} IS NULL AND` : sql``} ${releaseGroup.removedAt} IS NULL AND ${releaseGroup.mergedIntoId} IS NULL
+                ${nativeOnly ? sql`(${releaseGroup.musicbrainzId} IS NULL OR NOT EXISTS (SELECT 1 FROM mb_catalog.album snapshot WHERE snapshot.mbid=${releaseGroup.musicbrainzId})) AND` : sql``} ${releaseGroup.removedAt} IS NULL AND ${releaseGroup.mergedIntoId} IS NULL
                 AND (
                     ${searchMatchFilter(releaseGroupTitle, normalizedQuery)}
                     ${normalizedQuery.includes(" ") ? sql`OR ${combined} % ${normalizedQuery} OR ${reverse} % ${normalizedQuery}` : sql``}

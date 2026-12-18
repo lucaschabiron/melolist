@@ -7,6 +7,7 @@ import {
 } from "@melolist/musicbrainz";
 import { measureSongs, refreshAudience, refreshSongs } from "./audience";
 import { cacheImage, type imageStore } from "./images";
+import { refreshNewReleases } from "./new-releases";
 import { parseDate } from "./mappers";
 import { insertTracks } from "./processors/fetch-releases";
 
@@ -174,12 +175,23 @@ export function startEnrichment(store: Store) {
         if (
             !(
                 await db.execute(
-                    sql`SELECT to_regclass('chart_recording') present`,
+                    sql`SELECT to_regclass('catalog_new_release') present`,
                 )
             ).rows[0]?.present
         ) {
             delay = 60000;
             return;
+        }
+        const today = new Date().toISOString().slice(0, 10);
+        const fresh = "catalog:new-releases";
+        if (!(await redis.exists(fresh))) {
+            try {
+                await refreshNewReleases(today);
+                await redis.set(fresh, "1", "EX", 12 * 3600);
+            } catch (e) {
+                console.warn("[new-releases] deferred", diagnostic(e));
+                await redis.set(fresh, "retry", "EX", 1800);
+            }
         }
         const charts = "catalog:enrich:charts";
         if (!(await redis.exists(charts))) {

@@ -155,3 +155,44 @@ test.skipIf(!isolated)(
         }
     },
 );
+
+test.skipIf(!isolated)(
+    "Discover and New releases share recent picks and exclude repeats, removed records and unselected albums",
+    async () => {
+        const artist = crypto.randomUUID();
+        try {
+            await db.execute(
+                sql`INSERT INTO artist(id,name) VALUES(${artist},'Fresh')`,
+            );
+            await db.execute(sql`WITH albums AS (
+            INSERT INTO release_group(artist_id,title,primary_artist_credit,release_type,first_release_date,cover_art_url,removed_at)
+            SELECT ${artist},title,'Fresh','album',current_date-age,'cover',CASE WHEN title='Removed' THEN now() END FROM
+            (VALUES('Unselected',0),('Removed',0),('Future',-1),('Pick',1),('Repeat',2),('Expired',28)) AS test(title, age)
+            RETURNING id,title
+        ) INSERT INTO catalog_new_release SELECT id,100000000 FROM albums WHERE title<>'Unselected'`);
+            for (const kind of ["discover", "new-releases"]) {
+                const data = await publicPage(kind, "");
+                const rows =
+                    data &&
+                    ("recent" in data
+                        ? data.recent
+                        : "albums" in data
+                          ? data.albums
+                          : []);
+                expect(
+                    rows
+                        ?.filter((r) => r.artistId === artist)
+                        .map((r) => ("title" in r ? r.title : undefined)),
+                ).toEqual(["Pick"]);
+            }
+            await db.execute(
+                sql`UPDATE release_group SET removed_at=now() WHERE artist_id=${artist} AND title IN ('Pick','Repeat')`,
+            );
+            expect(
+                JSON.stringify(await publicPage("new-releases", "")),
+            ).not.toContain(artist);
+        } finally {
+            await db.execute(sql`DELETE FROM artist WHERE id=${artist}`);
+        }
+    },
+);

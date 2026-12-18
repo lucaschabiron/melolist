@@ -187,19 +187,41 @@ function Art({
         />
     );
 }
+const releaseDate = new Intl.DateTimeFormat("en-US", {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+    timeZone: "UTC",
+});
 function Albums({
     title,
     items = [],
     ranked = false,
+    recent = false,
+    viewAll,
 }: {
     title: string;
     items?: Album[];
     ranked?: boolean;
+    recent?: boolean;
+    viewAll?: string;
 }) {
     if (!items.length) return null;
     return (
         <section>
-            <h2>{title}</h2>
+            {viewAll ? (
+                <div className={css.range}>
+                    <h2>{title}</h2>
+                    <Link
+                        href={viewAll}
+                        aria-label={"View all " + title.toLowerCase()}
+                    >
+                        <b>View all →</b>
+                    </Link>
+                </div>
+            ) : (
+                <h2>{title}</h2>
+            )}
             <ol className={ranked ? css.chart : css.grid}>
                 {items.map((a, i) => (
                     <li key={a.id}>
@@ -213,10 +235,21 @@ function Albums({
                             <div>
                                 <strong>{a.title}</strong>
                                 <small>
-                                    {[a.artist, year(a)]
-                                        .filter(Boolean)
-                                        .join(" · ")}
+                                    {recent
+                                        ? a.artist
+                                        : [a.artist, year(a)]
+                                              .filter(Boolean)
+                                              .join(" · ")}
                                 </small>
+                                {recent && a.date && (
+                                    <small>
+                                        <time dateTime={a.date}>
+                                            {releaseDate.format(
+                                                new Date(a.date),
+                                            )}
+                                        </time>
+                                    </small>
+                                )}
                             </div>
                             {ranked && (
                                 <div>
@@ -811,6 +844,7 @@ export default async function Page(props: Props) {
             <Albums
                 items={albums}
                 ranked={isChart}
+                recent={section === "new-releases"}
                 title={
                     isChart
                         ? "Community ranking"
@@ -891,7 +925,18 @@ export default async function Page(props: Props) {
                     )}
                 </div>
             ) : null}
-            <Albums title="New releases" items={data.recent} />
+            {section === "new-releases" && !albums.length && (
+                <p>
+                    No recent albums are available right now.{" "}
+                    <Link href="/discover">Explore the catalogue →</Link>
+                </p>
+            )}
+            <Albums
+                title="New releases"
+                items={data.recent}
+                recent
+                viewAll="/new-releases"
+            />
             <Lists items={lists} />
             <Reviews items={reviews} />
             {section === "community" && !reviews?.length && !lists?.length && (

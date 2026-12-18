@@ -3,6 +3,7 @@ import { relations } from "drizzle-orm";
 import {
     date,
     index,
+    integer,
     pgEnum,
     pgTable,
     text,
@@ -59,3 +60,10 @@ export const releaseGroupRelations = relations(releaseGroup, ({ one }) => ({
         references: [artist.id],
     }),
 }));
+
+export const catalogNewRelease = pgTable("catalog_new_release", {
+    releaseGroupId: uuid("release_group_id")
+        .primaryKey()
+        .references(() => releaseGroup.id, { onDelete: "cascade" }),
+    artistListeners: integer("artist_listeners").notNull(),
+});

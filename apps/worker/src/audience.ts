@@ -32,7 +32,7 @@ export function popularity(users: number, plays: number, trending = false) {
     );
 }
 let lastCall = 0;
-async function listen<T>(path: string, body?: object): Promise<T> {
+export async function listen<T>(path: string, body?: object): Promise<T> {
     await Bun.sleep(Math.max(0, lastCall + 1100 - Date.now()));
     lastCall = Date.now();
     const res = await fetch("https://api.listenbrainz.org/1/" + path, {
