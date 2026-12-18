@@ -189,14 +189,16 @@
     font-size: 15px;
 }
 .actions {
+    flex-wrap: wrap;
     margin: 22px 0 12px;
     border-top: 1px solid var(--color-line);
     padding-top: 16px;
 }
 .actions button,
+.actions a,
 .empty button,
 .form button {
-    font-size: 14px;
+    font-size: 15px;
     font-weight: 540;
     gap: 6px;
     min-height: 44px;
@@ -358,7 +360,7 @@
 }
 .end h2 {
     margin-top: 20px;
-    font-size: 38px;
+    font-size: 28px;
 }
 .form {
     display: grid;
@@ -410,7 +412,7 @@
         gap: 8px;
     }
     .page h2 {
-        font-size: 23px;
+        font-size: 24px;
     }
 }
 @media (max-width: 750px) {
@@ -455,12 +457,11 @@
         padding: 9px 13px;
     }
     .actions button {
-        font-size: 13px;
         gap: 4px;
     }
     .page h2,
     .profile h2 {
-        font-size: 22px;
+        font-size: 24px;
     }
     .standings {
         margin-top: 22px;
@@ -488,9 +489,6 @@
     }
     .actions .tie {
         padding-inline: 9px;
-    }
-    .page h2 {
-        font-size: 20px;
     }
     .tools select {
         padding-inline: 4px;

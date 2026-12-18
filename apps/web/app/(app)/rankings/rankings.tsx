@@ -1,5 +1,5 @@
 "use client";
-import { roundChanges } from "./round-changes";
+import { roundChanges, headlineMove } from "./round-changes";
 import { trackAction } from "../../lib/umami";
 
 import { type KeyboardEvent, useMemo, useRef, useState } from "react";
@@ -106,6 +106,8 @@ export function Rankings({ initial }: { initial: Board }) {
             finished ? roundChanges(entries, history, rows, sessionSize) : [],
         [finished, entries, history, rows, sessionSize],
     );
+    const move = headlineMove(changes);
+    const feature = move ? rows[move.to - 1] : rows[0];
     const term = query.trim().toLowerCase();
     const results = term
         ? rows.filter((r) =>
@@ -176,9 +178,13 @@ export function Rankings({ initial }: { initial: Board }) {
             }
             const before = new Map(rows.map((r) => [r.id, r.rank]));
             setPrevious(before);
-            setFinished(
-                "otherId" in command && (rounds.length + 1) % sessionSize === 0,
-            );
+            const complete =
+                "otherId" in command && (rounds.length + 1) % sessionSize === 0;
+            setFinished(complete);
+            if (complete) {
+                setMessage("");
+                return;
+            }
             if (command.action === "win" || command.action === "move") {
                 const winner = rank(entries, next.history).find(
                     (r) => r.id === command.itemId,
@@ -301,6 +307,9 @@ export function Rankings({ initial }: { initial: Board }) {
                                     Duel {progress + 1} / {sessionSize}
                                 </span>
                             </div>
+                            <p className={css.meta}>
+                                Choose a cover. Your ratings stay the same.
+                            </p>
                             <div className={css.meter} aria-hidden>
                                 {Array.from({ length: sessionSize }, (_, i) => (
                                     <i key={i} data-done={i < progress} />
@@ -350,21 +359,38 @@ export function Rankings({ initial }: { initial: Board }) {
                                 </button>
                             </div>
                         </>
-                    ) : finished && rows[0] ? (
-                        <section className={css.end}>
+                    ) : finished && feature ? (
+                        <section className={css.end} aria-live="polite">
                             <CoverArt
-                                src={art(rows[0].cover)}
-                                title={rows[0].title}
-                                seed={rows[0].id}
+                                src={art(feature.cover)}
+                                title={feature.title}
+                                alt=""
+                                seed={feature.id}
                                 radius={2}
-                                size={172}
+                                size={148}
                             />
-                            <h2>Round complete.</h2>
+                            <h2>
+                                {!move
+                                    ? "Your order stayed the same"
+                                    : move.from > 10 && move.to <= 10
+                                      ? "New in your top ten"
+                                      : move.to === 1
+                                        ? "Your new number one"
+                                        : "Your biggest move"}
+                            </h2>
                             <p>
-                                <strong>{rows[0].title}</strong> by{" "}
-                                {rows[0].artist} is your current #1.
+                                <strong>{feature.title}</strong> by{" "}
+                                {feature.artist}
+                                {move ? (
+                                    <>
+                                        {" "}
+                                        · #{move.from} → #{move.to}
+                                    </>
+                                ) : (
+                                    " is still your #1."
+                                )}
                             </p>
-                            {changes.length ? (
+                            {changes.length > 0 && (
                                 <details className={css.changes}>
                                     <summary>
                                         View changes ({changes.length})
@@ -381,22 +407,22 @@ export function Rankings({ initial }: { initial: Board }) {
                                         ))}
                                     </ul>
                                 </details>
-                            ) : (
-                                <p>No positions changed this round.</p>
                             )}
                             <div className={css.actions}>
+                                <Link href="/library" className={css.primary}>
+                                    Done
+                                </Link>
+                                {undo}
                                 <button
-                                    className={css.primary}
+                                    disabled={blocked}
                                     onClick={() => {
                                         setFinished(false);
                                         setMessage("");
                                     }}
                                 >
-                                    {sessionSize === 1
-                                        ? "Compare again"
-                                        : "Another " + sessionSize + " duels"}
+                                    Continue{" "}
+                                    <Icon name="chev-right" size={15} />
                                 </button>
-                                {undo}
                             </div>
                         </section>
                     ) : (
@@ -432,10 +458,7 @@ export function Rankings({ initial }: { initial: Board }) {
                         </section>
                     )}
                     <p className={css.feedback} role="status">
-                        {message ||
-                            (pair
-                                ? "Choose a cover. Your ratings stay the same."
-                                : "")}
+                        {message}
                     </p>
                     {board.pending > 0 && (
                         <p className={css.pending}>

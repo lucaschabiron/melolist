@@ -24,3 +24,15 @@ export function roundChanges(
             : [];
     });
 }
+
+export function headlineMove(changes: ReturnType<typeof roundChanges>) {
+    return (
+        changes.find((m) => m.from > 10 && m.to <= 10) ??
+        changes.find((m) => m.to === 1) ??
+        changes.reduce<(typeof changes)[number] | undefined>(
+            (best, m) =>
+                !best || m.from - m.to > best.from - best.to ? m : best,
+            undefined,
+        )
+    );
+}
