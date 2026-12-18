@@ -24,12 +24,34 @@ const boardKey = (id: string, kind: Kind) =>
 const eventsKey = (id: string, kind: Kind) =>
     and(eq(rankingEvent.userId, id), eq(rankingEvent.kind, kind));
 
-async function candidates(tx: Tx, id: string, kind: Kind) {
-    const heard = sql`SELECT g.id, g.title, g.primary_artist_credit AS artist, g.cover_art_url AS cover,
+const eligibleAlbums = (
+    id: string,
+) => sql`SELECT g.id, g.title, g.primary_artist_credit AS artist, g.cover_art_url AS cover,
             extract(year from g.first_release_date)::int AS year,l.rating
         FROM user_library_item l JOIN release_group g ON g.id=l.release_group_id
         WHERE l.user_id=${id} AND l.heard AND NOT l.archived
           AND g.removed_at IS NULL AND g.merged_into_id IS NULL`;
+
+export async function albumDuelStatus(id: string) {
+    const {
+        rows: [status],
+    } = await db.execute<{ eligible: boolean; first: boolean }>(sql`
+        WITH events AS (SELECT * FROM ranking_event WHERE user_id=${id} AND kind='albums'),
+        placements AS (
+            SELECT DISTINCT ON(item_id) item_id,action FROM events
+            WHERE action IN ('move','release') ORDER BY item_id,revision DESC
+        )
+        SELECT EXISTS (
+            SELECT 1 FROM (${eligibleAlbums(id)}) h
+            WHERE NOT EXISTS (SELECT 1 FROM placements p WHERE p.item_id=h.id AND p.action='move')
+            OFFSET 1
+        ) AS eligible,
+        NOT EXISTS (SELECT 1 FROM events WHERE action IN ('win','tie')) AS first`);
+    return status!;
+}
+
+async function candidates(tx: Tx, id: string, kind: Kind) {
+    const heard = eligibleAlbums(id);
     if (kind === "albums") {
         const { rows } = await tx.execute<Entry>(
             sql`SELECT h.*,h.title AS album FROM (${heard}) h ORDER BY h.id`,

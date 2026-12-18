@@ -1,6 +1,6 @@
 import { test, expect } from "bun:test";
 import { db, sql } from "@melolist/db";
-import { getBoard, published, saveCommand } from "./store";
+import { albumDuelStatus, getBoard, published, saveCommand } from "./store";
 
 const url = process.env.TEST_DATABASE_URL;
 const isolated =
@@ -47,6 +47,31 @@ test.skipIf(!isolated)(
                     .map((e) => e.title)
                     .sort(),
             ).toEqual(["Album", "No tracks"]);
+            expect(await albumDuelStatus(id)).toEqual({
+                eligible: true,
+                first: true,
+            });
+            await saveCommand(id, "albums", 0, {
+                action: "move",
+                itemId: id,
+                position: 1,
+            });
+            expect((await albumDuelStatus(id)).eligible).toBeFalse();
+            await saveCommand(id, "albums", 1, {
+                action: "release",
+                itemId: id,
+            });
+            await saveCommand(id, "albums", 2, {
+                action: "win",
+                itemId: id,
+                otherId: extra,
+            });
+            expect(await albumDuelStatus(id)).toEqual({
+                eligible: true,
+                first: false,
+            });
+            await saveCommand(id, "albums", 3, { action: "undo" });
+            expect((await albumDuelStatus(id)).first).toBeTrue();
             const tracks = await getBoard(id, "tracks");
             expect(tracks.pending).toBe(1);
             expect(tracks.entries.map((e) => e.title).sort()).toEqual([

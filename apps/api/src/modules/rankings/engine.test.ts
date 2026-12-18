@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { rank, nextPair, type Event, type Entry } from "./engine";
+import { rank, nextPair, closePair, type Event, type Entry } from "./engine";
 
 function entry(id: string, rating: number | null = null): Entry {
     return {
@@ -67,4 +67,33 @@ test("a large library gets fresh duels and undo replays the previous pair", () =
     expect(nextPair(rank(tracks, events), events, 500)![0].id).toBe(
         last.itemId,
     );
+});
+
+test("quick comparisons prefer close imports, respect fixed positions and distinguish zero from unrated", () => {
+    const entries = [
+        entry("a", 90),
+        entry("b", 90),
+        entry("c", 89),
+        entry("d", 85),
+        entry("e", 0),
+        entry("f", null),
+    ];
+    const rows = rank(entries, []);
+    const pair = (ids: string[]) => closePair(rows, ids)?.map((r) => r.id);
+    expect(pair([])).toEqual(["a", "b"]);
+    expect(pair(["c", "d"])).toEqual(["c", "d"]);
+    expect(pair(["c"])).toContain("c");
+    expect(closePair(rows.slice(4), [])).toBeNull();
+    expect(
+        closePair(
+            rank(entries, [{ action: "move", itemId: "a", position: 1 }]),
+            [],
+        )?.map((r) => r.id),
+    ).toEqual(["b", "c"]);
+    expect(
+        closePair(rank([entry("a", 0), entry("b", 0)], []), [])?.[0].rating,
+    ).toBe(0);
+    expect(
+        closePair(rank([entry("a", 85), entry("b", 65)], []), []),
+    ).toBeNull();
 });

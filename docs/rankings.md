@@ -17,6 +17,10 @@ The engine fits a regularized Bradley–Terry model over all eligible comparison
 
 Rounds last up to ten prompts, capped by the number of unique pairs. Left and right arrow keys choose a side. Z or Undo removes the most recent duel or manual placement action. Manual positions reserve a slot and exclude the entry from duels until released. The newest placement takes precedence on collisions. Search includes entries outside the displayed top. Changing the display limit never changes publication settings.
 
+Library offers a first comparison when two albums can be compared and the listener has no saved album win or tie. The quick comparison uses the same revision and Undo rules as the full board. It prefers two ratings within half a point and falls back to the regular selector when no such pair exists.
+
+A completed round highlights an entry into the top ten, a new leader or the largest rise. If no positions changed, it names the current leader. Changes compare the order with and without this round’s comparisons and keep manual placements.
+
 ## Persistence and visibility
 
 Migration 0019 adds a board and an event log per user and kind. Authenticated reads and writes go through `/users/me/rankings/:kind`. A write includes the board revision and a command. A row lock serializes changes. Stale revisions or ineligible entries return 409 and require a reload. No command updates library ratings.

@@ -1,0 +1,245 @@
+"use client";
+import { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import {
+    closePair,
+    nextPair,
+    rank,
+    type Board,
+    type Command,
+    type Kind,
+    type Row,
+} from "@melolist/api/rankings";
+import { trackAction } from "../../lib/umami";
+import { CoverArt } from "../_components/primitives";
+import { request } from "../albums/[mbid]/album-client";
+import { Modal } from "../albums/[mbid]/album-primitives";
+import { art, byline } from "./list";
+import css from "./rankings.module.css";
+
+export function Choice({
+    row,
+    kind,
+    pick,
+    disabled,
+}: {
+    row: Row;
+    kind: Kind;
+    pick: () => void;
+    disabled: boolean;
+}) {
+    return (
+        <button
+            className={css.choice}
+            onClick={pick}
+            aria-disabled={disabled}
+            aria-label={"Choose " + row.title + " by " + row.artist}
+        >
+            <CoverArt
+                key={row.id}
+                priority
+                sizes="(max-width:690px) 43vw, 300px"
+                src={art(row.cover)}
+                title={row.title}
+                seed={row.id}
+                radius={2}
+                className={css.jacket}
+            />
+            <strong title={row.title}>{row.title}</strong>
+            <small title={byline(row, kind)}>{byline(row, kind)}</small>
+        </button>
+    );
+}
+export async function saveRanking(
+    board: Board,
+    command: Command,
+): Promise<Board> {
+    const { revision } = await request<{ revision: number }>(
+        "users/me/rankings/" + board.kind,
+        "POST",
+        { revision: board.revision, command },
+    );
+    if (command.action === "win" || command.action === "tie")
+        trackAction("duel-voted");
+    if (command.action === "share")
+        return { ...board, shareLimit: command.limit, revision };
+    const history =
+        command.action === "undo"
+            ? board.history.slice(0, -1)
+            : [...board.history, command];
+    return { ...board, revision, history };
+}
+
+export function QuickDuel({ batch }: { batch?: string[] }) {
+    const [open, setOpen] = useState(false);
+    return (
+        <>
+            <button className={css.text} onClick={() => setOpen(true)}>
+                {batch ? "Compare two albums" : "Try your first album duel"}
+            </button>
+            {open && <Duel batch={batch} close={() => setOpen(false)} />}
+        </>
+    );
+}
+
+// Load the private board only after an explicit request to compare.
+function Duel({ batch, close }: { batch?: string[]; close: () => void }) {
+    const router = useRouter();
+    const [board, setBoard] = useState<Board>();
+    const [result, setResult] = useState<Board>();
+    const [busy, setBusy] = useState(false);
+    const [error, setError] = useState("");
+    useEffect(() => {
+        const controller = new AbortController();
+        request<Board>(
+            "users/me/rankings/albums",
+            "GET",
+            undefined,
+            controller.signal,
+        )
+            .then((data) => {
+                if (!controller.signal.aborted) setBoard(data);
+            })
+            .catch(() => {
+                if (!controller.signal.aborted)
+                    setError(
+                        "Couldn’t load your ranking. Close and try again.",
+                    );
+            });
+        return () => controller.abort();
+    }, []);
+    const pair = useMemo(() => {
+        if (!board) return null;
+        const rows = rank(board.entries, board.history);
+        return (
+            closePair(rows, batch ?? []) ?? nextPair(rows, board.history, 100)
+        );
+    }, [board, batch]);
+    async function choose(index?: number) {
+        if (!board || !pair || busy) return;
+        setBusy(true);
+        try {
+            if (result) {
+                setBoard(await saveRanking(result, { action: "undo" }));
+                setResult(undefined);
+            } else if (index !== undefined) {
+                setResult(
+                    await saveRanking(board, {
+                        action: "win",
+                        itemId: pair[index]!.id,
+                        otherId: pair[1 - index]!.id,
+                    }),
+                );
+            }
+        } catch {
+            setError(
+                "Couldn’t confirm the change. Open Rankings to check your latest order.",
+            );
+        } finally {
+            setBusy(false);
+        }
+    }
+    const positions = useMemo(
+        () =>
+            result
+                ? new Map(
+                      rank(result.entries, result.history).map((r) => [
+                          r.id,
+                          r.rank,
+                      ]),
+                  )
+                : null,
+        [result],
+    );
+    const finish = () => {
+        close();
+        if (result || error) router.refresh();
+    };
+    return (
+        <Modal label="Album duel" close={finish} busy={busy}>
+            <div className={css.quick}>
+                {error ? (
+                    <p role="alert">{error}</p>
+                ) : !board ? (
+                    <p role="status">Loading your albums…</p>
+                ) : !pair ? (
+                    <p>You need two listened albums without fixed positions.</p>
+                ) : result ? (
+                    <div role="status">
+                        <h2>Your ranking</h2>
+                        {pair
+                            .slice()
+                            .sort(
+                                (a, b) =>
+                                    b.rank -
+                                    positions!.get(b.id)! -
+                                    (a.rank - positions!.get(a.id)!),
+                            )
+                            .map((r) => {
+                                const to = positions!.get(r.id);
+                                return (
+                                    <p key={r.id}>
+                                        <strong>{r.title}</strong> ·{" "}
+                                        {to === r.rank
+                                            ? `Still #${to}`
+                                            : `#${r.rank} → #${to}`}
+                                    </p>
+                                );
+                            })}
+                        <p>Your ratings stayed the same.</p>
+                    </div>
+                ) : (
+                    <>
+                        <h2>Which would you keep?</h2>
+                        {pair[0].rating !== null &&
+                            pair[0].rating === pair[1].rating && (
+                                <p>
+                                    You rated both records{" "}
+                                    {(pair[0].rating / 10).toFixed(1)}.
+                                </p>
+                            )}
+                        <p>
+                            Your ratings stay the same.{" "}
+                            {board.shareLimit
+                                ? "This can change your shared top " +
+                                  board.shareLimit +
+                                  "."
+                                : "Your ranking is private."}
+                        </p>
+                        <div className={css.pair}>
+                            <Choice
+                                row={pair[0]}
+                                kind="albums"
+                                disabled={busy}
+                                pick={() => choose(0)}
+                            />
+                            <em className="editorial">vs</em>
+                            <Choice
+                                row={pair[1]}
+                                kind="albums"
+                                disabled={busy}
+                                pick={() => choose(1)}
+                            />
+                        </div>
+                    </>
+                )}
+                <div className={css.actions}>
+                    <button disabled={busy} onClick={finish}>
+                        {result ? "Done" : "Close duel"}
+                    </button>
+                    {result && !error && (
+                        <button disabled={busy} onClick={() => choose()}>
+                            Undo
+                        </button>
+                    )}
+                    {!busy && (
+                        <Link href="/rankings" className={css.text}>
+                            {result ? "Continue in Rankings" : "Open Rankings"}
+                        </Link>
+                    )}
+                </div>
+            </div>
+        </Modal>
+    );
+}

@@ -13,6 +13,7 @@ import {
 } from "react";
 import { Avatar, CoverArt, Icon, StatusGlyph } from "../_components/primitives";
 import { Glyph, Modal, today } from "../albums/[mbid]/album-primitives";
+import { QuickDuel } from "../rankings/duel";
 import { RatingDistribution } from "./rating-distribution";
 import { AlbumActions, Lists, formats, copiesText } from "./actions";
 import { request, updateLibrary } from "../albums/[mbid]/album-client";
@@ -579,7 +580,13 @@ function Insights({ items }: { items: Item[] }) {
     );
 }
 
-export default function Library({ items: all }: { items: Item[] }) {
+export default function Library({
+    items: all,
+    firstDuel,
+}: {
+    items: Item[];
+    firstDuel: boolean;
+}) {
     const router = useRouter();
     const params = useSearchParams();
     const current = params.get("view") ?? "albums";
@@ -866,6 +873,14 @@ export default function Library({ items: all }: { items: Item[] }) {
                     </div>
                 </nav>
             </div>
+            {firstDuel && view === "albums" && (
+                <div className="flex items-center flex-wrap gap-x-3 mt-3 text-body">
+                    <QuickDuel />
+                    <span className="text-muted">
+                        Your ratings stay the same.
+                    </span>
+                </div>
+            )}
             {view === "favorites" && <ArtistShelf />}
             {view === "diary" ? (
                 <History key={album} album={album} />

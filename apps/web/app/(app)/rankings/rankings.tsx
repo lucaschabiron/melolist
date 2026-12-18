@@ -1,6 +1,6 @@
 "use client";
 import { roundChanges, headlineMove } from "./round-changes";
-import { trackAction } from "../../lib/umami";
+import { Choice, saveRanking } from "./duel";
 
 import { type KeyboardEvent, useMemo, useRef, useState } from "react";
 import Link from "next/link";
@@ -18,51 +18,8 @@ import {
 import { CoverArt, Icon } from "../_components/primitives";
 import { request } from "../albums/[mbid]/album-client";
 import { Modal } from "../albums/[mbid]/album-primitives";
-import { art, byline, Standing, label } from "./list";
+import { art, Standing, label } from "./list";
 import css from "./rankings.module.css";
-
-function Choice({
-    row,
-    kind,
-    pick,
-    disabled,
-}: {
-    row: Row;
-    kind: Kind;
-    pick: () => void;
-    disabled: boolean;
-}) {
-    return (
-        <button
-            className={css.choice}
-            onClick={pick}
-            aria-disabled={disabled}
-            aria-label={"Choose " + row.title + " by " + row.artist}
-        >
-            <CoverArt
-                key={row.id}
-                priority
-                sizes="(max-width:690px) 43vw, 300px"
-                src={art(row.cover)}
-                title={row.title}
-                seed={row.id}
-                radius={2}
-                className={css.jacket}
-            />
-            <strong title={row.title}>{row.title}</strong>
-            <small title={byline(row, kind)}>{byline(row, kind)}</small>
-        </button>
-    );
-}
-function updated(board: Board, command: Command, revision: number): Board {
-    if (command.action === "share")
-        return { ...board, shareLimit: command.limit, revision };
-    const history =
-        command.action === "undo"
-            ? board.history.slice(0, -1)
-            : [...board.history, command];
-    return { ...board, revision, history };
-}
 
 export function Rankings({ initial }: { initial: Board }) {
     const { data: session } = useSession();
@@ -154,14 +111,7 @@ export function Rankings({ initial }: { initial: Board }) {
         lock.current = true;
         setBusy(true);
         try {
-            const result = await request<{ revision: number }>(
-                "users/me/rankings/" + kind,
-                "POST",
-                { revision: board.revision, command },
-            );
-            if (command.action === "win" || command.action === "tie")
-                trackAction("duel-voted");
-            const next = updated(board, command, result.revision);
+            const next = await saveRanking(board, command);
             setBoard(next);
             close();
             if (command.action === "share") {

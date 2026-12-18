@@ -1,5 +1,10 @@
 import { reviewFields } from "./review";
-import { getBoard, published, saveCommand } from "../rankings/store";
+import {
+    albumDuelStatus,
+    getBoard,
+    published,
+    saveCommand,
+} from "../rankings/store";
 import { resolveRecording, localArtist } from "../catalog/identity";
 import {
     saveEntry,
@@ -1439,7 +1444,10 @@ export const userController = new Elysia({
                     desc(userLibraryItem.updatedAt),
                     desc(userLibraryItem.id),
                 );
+            const duel =
+                items.length >= 2 ? await albumDuelStatus(user.id) : null;
             return {
+                firstDuel: !!(duel?.eligible && duel.first),
                 items: items.map((r) => ({
                     ...r,
                     rating: ratingFromDb(r.rating),

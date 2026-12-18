@@ -14,6 +14,7 @@ export default async function LibraryPage() {
     });
     if (response.status === 401) redirect("/login");
     if (!response.ok) throw new Error("Couldn’t load your library.");
-    const { items }: { items: Item[] } = await response.json();
-    return <Library items={items} />;
+    const { items, firstDuel }: { items: Item[]; firstDuel: boolean } =
+        await response.json();
+    return <Library items={items} firstDuel={firstDuel} />;
 }

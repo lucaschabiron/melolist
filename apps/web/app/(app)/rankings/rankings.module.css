@@ -521,3 +521,28 @@
     padding: 8px 0;
     border-bottom: 1px solid var(--color-line);
 }
+
+.quick {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+.quick p {
+    margin: 12px 0;
+    font-size: 15px;
+    color: var(--color-muted);
+}
+.quick .pair {
+    grid-template-columns: minmax(0, 1fr) 32px minmax(0, 1fr);
+    margin-top: 20px;
+}
+.quick button {
+    cursor: pointer;
+}
+.quick .choice small {
+    display: block;
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+.quick .actions {
+    margin-bottom: 0;
+}
