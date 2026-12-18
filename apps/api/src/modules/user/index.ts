@@ -67,6 +67,7 @@ import {
     socialSummary,
     listConnections,
     sharedRatings,
+    shelfPicks,
 } from "./social";
 import { setLike, comments, postComment, deleteComment } from "./interactions";
 import { feed, parseCursor, discover } from "./home";
@@ -627,7 +628,11 @@ export const userController = new Elysia({
                         : socialSummary(targetUser.id, currentUser.id),
                     hidePrivateFields || isOwnProfile
                         ? null
-                        : sharedRatings(targetUser.id, currentUser.id),
+                        : sharedRatings(
+                              targetUser.id,
+                              currentUser.id,
+                              "furthest",
+                          ),
                     isOwnProfile && isPrivate ? requestCount(targetUser.id) : 0,
                 ]);
             return {
@@ -645,6 +650,10 @@ export const userController = new Elysia({
                 pinnedReleaseGroups,
                 social,
                 shared,
+                shelf:
+                    shared?.total && !isPrivate
+                        ? await shelfPicks(targetUser.id, currentUser.id)
+                        : [],
                 requested: target.pending === true,
                 requests,
             };

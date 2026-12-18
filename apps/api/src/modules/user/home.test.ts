@@ -49,7 +49,8 @@ test.skipIf(!isolated)(
             inArray,
         } = await import("@melolist/db");
         const { feed, discover } = await import("./home");
-        const { updateProfile, sharedRatings } = await import("./social");
+        const { updateProfile, sharedRatings, shelfPicks } =
+            await import("./social");
         const seed = crypto.randomUUID().slice(0, 8);
         const viewer = "home_" + seed,
             listener = "friend_" + seed;
@@ -204,6 +205,38 @@ test.skipIf(!isolated)(
                 sort: "closest",
             });
             expect(common.items[0]).toMatchObject({ mine: 9, theirs: 9 });
+            const pick = groups[9]!.id;
+            await db.insert(userLibraryItem).values([
+                {
+                    userId: listener,
+                    releaseGroupId: pick,
+                    heard: true,
+                    rating: 98,
+                },
+                {
+                    userId: listener,
+                    releaseGroupId: groups[10]!.id,
+                    heard: true,
+                    rating: 100,
+                },
+                {
+                    userId: viewer,
+                    releaseGroupId: groups[10]!.id,
+                    wanted: true,
+                },
+                {
+                    userId: listener,
+                    releaseGroupId: groups[11]!.id,
+                    heard: true,
+                    rating: 100,
+                    archived: true,
+                },
+            ]);
+            expect(await shelfPicks(listener, viewer)).toMatchObject([
+                { mbid: pick, rating: 9.8 },
+            ]);
+            await updateProfile(listener, { isPrivate: true });
+            expect(await shelfPicks(listener, viewer)).toEqual([]);
             const secondPage = await sharedRatings(
                 listener,
                 viewer,

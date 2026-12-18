@@ -208,3 +208,25 @@ export async function sharedRatings(
         })),
     };
 }
+
+export async function shelfPicks(id: string, viewer: string) {
+    const { rows } = await db.execute<{
+        mbid: string;
+        title: string;
+        artist: string;
+        image: string | null;
+        rating: number;
+    }>(sql`SELECT g.id AS mbid, g.title, g.primary_artist_credit AS artist,
+            g.cover_art_url AS image, l.rating/10.0::float AS rating
+        FROM user_library_item l JOIN release_group g ON g.id=l.release_group_id
+        JOIN "user" u ON u.id=l.user_id LEFT JOIN user_profile p ON p."userId"=u.id
+        WHERE l.user_id=${id} AND ${discoverable}
+            AND l.heard AND NOT l.archived AND l.rating IS NOT NULL
+            AND g.removed_at IS NULL AND g.merged_into_id IS NULL
+            AND NOT EXISTS (SELECT 1 FROM user_library_item mine
+                WHERE mine.user_id=${viewer} AND mine.release_group_id=g.id
+                    AND (mine.heard OR mine.archived OR mine.wanted))
+        ORDER BY l.rating DESC, l.favorite DESC, g.id
+        LIMIT 3`);
+    return rows;
+}

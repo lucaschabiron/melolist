@@ -46,6 +46,13 @@ export type ProfileData = {
         isFollowing: boolean;
         followsYou: boolean;
     } | null;
+    shelf: {
+        mbid: string;
+        title: string;
+        artist: string;
+        image: string | null;
+        rating: number;
+    }[];
     shared: {
         sort: "closest" | "furthest";
         page: number;
