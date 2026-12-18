@@ -1,5 +1,10 @@
 import { test, expect } from "bun:test";
-import { candidates, verified, saveNewReleases } from "./new-releases";
+import {
+    candidates,
+    verified,
+    verifyBatches,
+    saveNewReleases,
+} from "./new-releases";
 import { db, sql } from "@melolist/db";
 
 const artist = crypto.randomUUID();
@@ -90,3 +95,28 @@ test.skipIf(
         }
     },
 );
+
+test("an unavailable first batch does not hide verified results or retry successful batches", async () => {
+    const other = Array.from({ length: 25 }, () => ({
+        id: crypto.randomUUID(),
+        date: today,
+        artist,
+        listeners: 50,
+    }));
+    const calls: string[] = [];
+    const result = await verifyBatches(
+        [...other, { id, date: today, artist, listeners: 1 }],
+        today,
+        async (query) => {
+            calls.push(query);
+            if (!query.includes(id))
+                throw Object.assign(new Error("Busy"), { status: 503 });
+            return { count: 1, offset: 0, "release-groups": [group] };
+        },
+        async () => {},
+    );
+    expect(result.incomplete).toBe(true);
+    expect(result.picks.map((p) => p.id)).toEqual([id]);
+    expect(calls.filter((q) => q.includes(id))).toHaveLength(1);
+    expect(calls).toHaveLength(4);
+});

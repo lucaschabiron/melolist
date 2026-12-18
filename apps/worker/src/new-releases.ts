@@ -92,19 +92,7 @@ export function verified(
     });
 }
 
-async function lookup(query: string) {
-    for (let attempt = 0; ; attempt++) {
-        try {
-            return await searchReleaseGroups(query, 25);
-        } catch (e) {
-            if (attempt >= 3 || (e as { status?: number }).status !== 503)
-                throw e;
-            await Bun.sleep(4000 * 2 ** attempt);
-        }
-    }
-}
-
-export async function selection(today: string, search = lookup) {
+async function selection(today: string) {
     const feed = await listen<{ payload: { releases: Fresh[] } }>(
         "explore/fresh-releases?days=14",
     );
@@ -122,6 +110,17 @@ export async function selection(today: string, search = lookup) {
         }
     }
     for (const p of albums) p.listeners = counts.get(p.artist) ?? 0;
+    return verifyBatches(albums, today);
+}
+
+// Check all batches before retrying busy ones. Never discard an entire
+// refresh just because one search timed out or the first batch was busy.
+export async function verifyBatches(
+    albums: Pick[],
+    today: string,
+    search = searchReleaseGroups,
+    pause = Bun.sleep,
+) {
     const order = (a: Pick, b: Pick) =>
         score(b, today) - score(a, today) || a.id.localeCompare(b.id);
     const ranked = albums
@@ -129,25 +128,33 @@ export async function selection(today: string, search = lookup) {
         .sort(order)
         .slice(0, 100);
     const results: ReturnType<typeof verified> = [];
-    for (let i = 0; i < ranked.length; i += 25) {
-        const batch = ranked.slice(i, i + 25);
-        const query =
-            "rgid:(" +
-            batch.map((p) => p.id).join(" OR ") +
-            ") AND primarytype:album AND status:official";
-        try {
-            const matches = await search(query);
-            results.push(...verified(batch, matches["release-groups"], today));
-        } catch (error) {
-            if (results.length < 6) throw error;
-            console.warn(
-                "[new-releases] incomplete metadata, keeping verified albums",
-            );
-            break;
+    const pending: Pick[][] = [];
+    for (let i = 0; i < ranked.length; i += 25)
+        pending.push(ranked.slice(i, i + 25));
+    let failure: unknown;
+    for (let round = 0; round < 3 && pending.length; round++) {
+        if (round) await pause(round * 5000);
+        for (const batch of pending.splice(0)) {
+            const query =
+                "rgid:(" +
+                batch.map((p) => p.id).join(" OR ") +
+                ") AND primarytype:album AND status:official";
+            try {
+                const matches = await search(query, 25);
+                results.push(
+                    ...verified(batch, matches["release-groups"], today),
+                );
+            } catch (error) {
+                const status = (error as { status?: number }).status;
+                if (status && status < 500) throw error;
+                failure = error;
+                pending.push(batch);
+            }
         }
     }
+    if (pending.length && !results.length) throw failure;
     const seen = new Set<string>();
-    return results
+    const picks = results
         .sort(order)
         .filter((p) => {
             if (seen.has(p.artist)) return false;
@@ -155,6 +162,7 @@ export async function selection(today: string, search = lookup) {
             return true;
         })
         .slice(0, 36);
+    return { picks, incomplete: pending.length > 0 };
 }
 
 export async function saveNewReleases(picks: ReturnType<typeof verified>) {
@@ -185,7 +193,7 @@ export async function saveNewReleases(picks: ReturnType<typeof verified>) {
 }
 
 export async function refreshNewReleases(today: string) {
-    const picks = await selection(today);
+    const { picks, incomplete } = await selection(today);
     await saveNewReleases(picks);
     const jobs = await Promise.allSettled(
         picks.flatMap((p) => [
@@ -196,7 +204,9 @@ export async function refreshNewReleases(today: string) {
     console.info(
         "[new-releases] verified",
         picks.length,
+        incomplete ? "partial" : "complete",
         "images deferred",
         jobs.filter((j) => j.status === "rejected").length,
     );
+    return incomplete;
 }

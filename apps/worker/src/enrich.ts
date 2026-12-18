@@ -183,14 +183,24 @@ export function startEnrichment(store: Store) {
             return;
         }
         const today = new Date().toISOString().slice(0, 10);
-        const fresh = "catalog:new-releases";
+        const fresh = "catalog:new-releases:v2";
         if (!(await redis.exists(fresh))) {
             try {
-                await refreshNewReleases(today);
-                await redis.set(fresh, "1", "EX", 12 * 3600);
+                const incomplete = await refreshNewReleases(today);
+                await redis.set(
+                    fresh,
+                    "1",
+                    "EX",
+                    incomplete ? 1800 : 12 * 3600,
+                );
             } catch (e) {
                 console.warn("[new-releases] deferred", diagnostic(e));
-                await redis.set(fresh, "retry", "EX", 1800);
+                const { rows } = await db.execute(
+                    sql`SELECT 1 FROM catalog_new_release n JOIN release_group g ON g.id=n.release_group_id WHERE g.first_release_date BETWEEN current_date-27 AND current_date LIMIT 1`,
+                );
+                const retry = rows.length ? 1800 : 120;
+                await redis.set(fresh, "retry", "EX", retry);
+                delay = Math.min(delay, retry * 1000);
             }
         }
         const charts = "catalog:enrich:charts";
@@ -214,7 +224,7 @@ export function startEnrichment(store: Store) {
             target - state.ready,
         );
         if (count > 0) {
-            delay = state.today < 20 ? 60000 : 12 * 60000;
+            delay = Math.min(delay, state.today < 20 ? 60000 : 12 * 60000);
             const picks = await shortlist(store.base, count);
             for (const p of picks) {
                 if (stopped || (await redis.get(lock)) !== token) return;
