@@ -1,5 +1,6 @@
 import { ratingSummary } from "../../../../lib/ratings";
 import { Listen } from "../../../streaming/listen";
+import { authReturn } from "../../../(auth)/return-path";
 import { featuredMatch } from "../../../welcome/featured";
 import { CatalogLink as Link } from "../../member";
 import Form from "next/form";
@@ -44,6 +45,7 @@ type Props = {
         releases?: string;
         preview?: string;
         featured?: string;
+        start?: string;
     }>;
 };
 async function load(props: Props) {
@@ -128,9 +130,13 @@ async function load(props: Props) {
     }
     if (!data) notFound();
     if (section === "discover" && data.albums) {
-        const { featured } = await props.searchParams;
+        const { featured, start } = await props.searchParams;
         if (typeof featured === "string") {
             const match = featuredMatch(data.albums, featured, key);
+            if (match && (start === "signup" || start === "login")) {
+                const next = "/albums/" + match.id;
+                redirect(authReturn(new URLSearchParams({ next }))[start]);
+            }
             if (match) redirect(albumURL(match));
         }
     }

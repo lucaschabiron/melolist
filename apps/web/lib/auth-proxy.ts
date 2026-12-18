@@ -77,6 +77,13 @@ export async function proxy(request: NextRequest) {
     const query = request.nextUrl.searchParams;
     const kind = rankingKind(query.get("tab"), query.get("kind"));
     function guest() {
+        const error = query.get("error");
+        if (error === "TOKEN_EXPIRED" || error === "INVALID_TOKEN") {
+            login.searchParams.set("verification", "expired");
+            if (publicAlias && !handle)
+                login.searchParams.set("next", pathname);
+            if (!handle || !kind) return NextResponse.redirect(login);
+        }
         if (pathname === "/") return welcome(request);
         // Never send a member board to the public listener page. Visibility
         // and publication are checked for the viewer after authentication.

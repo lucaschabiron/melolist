@@ -1,12 +1,58 @@
 "use client";
 
 import Image from "next/image";
-import { useRef, useState, type ReactNode } from "react";
+import {
+    createContext,
+    useContext,
+    useRef,
+    useState,
+    type ReactNode,
+} from "react";
 import css from "./welcome.module.css";
 
 import Link from "next/link";
-import { records, featuredQuery } from "./featured";
+import { records, featuredPath } from "./featured";
 type Album = (typeof records)[number];
+const Selection = createContext<{
+    index: number | null;
+    select: (index: number) => void;
+}>({ index: null, select: () => {} });
+
+export function FeaturedSelection({ children }: { children: ReactNode }) {
+    const [index, select] = useState<number | null>(null);
+    return (
+        <Selection.Provider value={{ index, select }}>
+            {children}
+        </Selection.Provider>
+    );
+}
+
+export function EntryLink({
+    start,
+    className,
+    children,
+    primary,
+}: {
+    start: "login" | "signup";
+    className?: string;
+    children: ReactNode;
+    primary?: boolean;
+}) {
+    const { index } = useContext(Selection);
+    const album = index === null ? null : records[index];
+    return (
+        <Link
+            className={className}
+            prefetch={false}
+            href={album ? featuredPath(album, start) : "/" + start}
+        >
+            {primary &&
+                (album ? "Start with " + album.title : "Start your library")}
+            {children}
+        </Link>
+    );
+}
+
 function Cover({ album, large = false }: { album: Album; large?: boolean }) {
     return (
         <Image
@@ -150,7 +196,8 @@ function Preview({ selection }: { selection: number }) {
 }
 
 export function RecordShelf({ children }: { children: ReactNode }) {
-    const [selection, setSelection] = useState(0);
+    const { index, select: setSelection } = useContext(Selection);
+    const selection = index ?? 0;
     const swipe = useRef<{ x: number; y: number } | null>(null);
     const rail = useRef<HTMLDivElement>(null);
     const album = records[selection]!;
@@ -188,8 +235,8 @@ export function RecordShelf({ children }: { children: ReactNode }) {
                             in <em>albums.</em>
                         </h1>
                         <p>
-                            Keep a listening diary, rate and review albums, and
-                            discover music through friends.
+                            Keep a listening diary. See how your favorite
+                            records change over time.
                         </p>
                         <div className={css.startActions}>
                             {children}
@@ -201,14 +248,7 @@ export function RecordShelf({ children }: { children: ReactNode }) {
                                     " by " +
                                     album.artist
                                 }
-                                href={{
-                                    pathname: "/discover",
-                                    query: {
-                                        q: featuredQuery(album),
-                                        type: "albums",
-                                        featured: album.slug,
-                                    },
-                                }}
+                                href={featuredPath(album)}
                             >
                                 Explore this album →
                             </Link>

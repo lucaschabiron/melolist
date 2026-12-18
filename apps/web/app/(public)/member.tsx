@@ -2,6 +2,7 @@
 import { createContext, useContext, type ComponentProps } from "react";
 import { usePathname, useSearchParams } from "next/navigation";
 import { Header } from "../(app)/header";
+import { authReturn } from "../(auth)/return-path";
 import { memberPath } from "../../lib/catalog-links";
 import Link from "next/link";
 import { useSession } from "../lib/auth-client";
@@ -16,6 +17,10 @@ export function Member({
 }) {
     const { data } = useSession();
     const preview = useContext(VisitorPreview);
+    const path = memberPath(usePathname());
+    const links = authReturn(
+        new URLSearchParams(path.startsWith("/albums/") ? { next: path } : {}),
+    );
     if (!target)
         return data?.user && !preview ? (
             <Link className={css.cta} href="/">
@@ -23,8 +28,8 @@ export function Member({
             </Link>
         ) : (
             <div className={css.member}>
-                <Link href="/login">Sign in</Link>
-                <Link href="/signup" className={css.cta}>
+                <Link href={links.login}>Sign in</Link>
+                <Link href={links.signup} className={css.cta}>
                     Join free
                 </Link>
             </div>

@@ -25,7 +25,9 @@ export default function LoginPage() {
     const isEmail = trimmedIdentifier.includes("@");
     const verificationEmail = isEmail ? trimmedIdentifier : null;
 
-    const { destination, signup } = authReturn(useSearchParams());
+    const params = useSearchParams();
+    const expired = params.get("verification") === "expired";
+    const { destination, signup } = authReturn(params);
     const callbackURL =
         typeof window === "undefined"
             ? undefined
@@ -174,7 +176,16 @@ export default function LoginPage() {
                             {errors.form}
                         </div>
                     )}
-                    {needsVerification && verificationEmail && (
+                    {expired && (
+                        <p
+                            role="alert"
+                            className="text-caption text-muted mb-3"
+                        >
+                            This verification link has expired or is invalid.
+                            Enter your email to request a new link.
+                        </p>
+                    )}
+                    {(needsVerification || expired) && verificationEmail && (
                         <div className="mb-3">
                             <button
                                 type="button"

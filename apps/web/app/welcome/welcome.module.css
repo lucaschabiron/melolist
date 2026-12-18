@@ -116,7 +116,9 @@
 .cta {
     width: fit-content;
     background: var(--color-action);
-    height: 56px;
+    min-height: 56px;
+    max-width: 100%;
+    overflow-wrap: anywhere;
     gap: 21px;
     padding: 0 25px;
     color: var(--color-on-action);
@@ -581,7 +583,7 @@
         font-size: 16px;
     }
     .cta {
-        height: 49px;
+        min-height: 49px;
         font-size: 16px;
         margin: auto;
         gap: 16px;
