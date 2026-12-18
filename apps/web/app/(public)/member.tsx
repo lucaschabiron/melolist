@@ -1,5 +1,11 @@
 "use client";
-import { createContext, useContext, type ComponentProps } from "react";
+import {
+    createContext,
+    useContext,
+    useEffect,
+    useRef,
+    type ComponentProps,
+} from "react";
 import { usePathname, useSearchParams } from "next/navigation";
 import { Header } from "../(app)/header";
 import { authReturn } from "../(auth)/return-path";
@@ -65,6 +71,85 @@ export function Member({
     );
 }
 
+const moreLinks = [
+    ["/charts", "Charts"],
+    ["/community", "Community"],
+    ["/guides", "Guides"],
+] as const;
+
+export function Explore({ member = false }: { member?: boolean }) {
+    const path = usePathname();
+    const menu = useRef<HTMLDetailsElement>(null);
+    const current = (href: string) =>
+        path === href || path.startsWith(href + "/") ? "page" : undefined;
+    const active = moreLinks.find(([href]) => current(href));
+    useEffect(() => {
+        const node = menu.current!;
+        node.open = false;
+        function outside(event: Event) {
+            if (!node.contains(event.target as Node)) node.open = false;
+        }
+        document.addEventListener("pointerdown", outside);
+        document.addEventListener("focusin", outside);
+        return () => {
+            document.removeEventListener("pointerdown", outside);
+            document.removeEventListener("focusin", outside);
+        };
+    }, [path]);
+    return (
+        <nav className={css.explore} aria-label="Explore">
+            <Link href="/discover" aria-current={current("/discover")}>
+                {member ? "Overview" : "Discover"}
+            </Link>
+            <Link href="/new-releases" aria-current={current("/new-releases")}>
+                New releases
+            </Link>
+            <details
+                ref={menu}
+                onKeyDown={(e) => {
+                    if (e.key === "Escape" && e.currentTarget.open) {
+                        e.preventDefault();
+                        e.currentTarget.open = false;
+                        e.currentTarget.querySelector("summary")?.focus();
+                    }
+                }}
+            >
+                <summary data-active={!!active}>
+                    More
+                    {active && (
+                        <span className="sr-only">, {active[1]} selected</span>
+                    )}
+                    <svg
+                        aria-hidden
+                        width="14"
+                        height="14"
+                        viewBox="0 0 16 16"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="1.7"
+                    >
+                        <path d="m3 6 5 5 5-5" />
+                    </svg>
+                </summary>
+                <div>
+                    {moreLinks.map(([href, label]) => (
+                        <Link
+                            key={href}
+                            href={href}
+                            aria-current={current(href)}
+                            onClick={() => {
+                                menu.current!.open = false;
+                            }}
+                        >
+                            {label}
+                        </Link>
+                    ))}
+                </div>
+            </details>
+        </nav>
+    );
+}
+
 const SignedIn = createContext(false);
 const VisitorPreview = createContext(false);
 export function Catalogue({
@@ -97,35 +182,7 @@ export function Catalogue({
                     <>
                         <Header />
                         <div className={css.site}>
-                            <nav className={css.explore} aria-label="Explore">
-                                {[
-                                    "Discover",
-                                    "Charts",
-                                    "New releases",
-                                    "Community",
-                                    "Guides",
-                                ].map((label) => {
-                                    const href =
-                                        "/" +
-                                        label.toLowerCase().replace(" ", "-");
-                                    return (
-                                        <Link
-                                            key={href}
-                                            href={href}
-                                            aria-current={
-                                                pathname === href ||
-                                                pathname.startsWith(href + "/")
-                                                    ? "page"
-                                                    : undefined
-                                            }
-                                        >
-                                            {label === "Discover"
-                                                ? "Overview"
-                                                : label}
-                                        </Link>
-                                    );
-                                })}
-                            </nav>
+                            <Explore member />
                         </div>
                     </>
                 ) : (

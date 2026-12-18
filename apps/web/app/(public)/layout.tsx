@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { BrandLogo } from "../brand-logo";
-import { Catalogue, Member } from "./member";
+import { Catalogue, Explore, Member } from "./member";
 import css from "./public.module.css";
 
 export default function Layout({ children }: { children: React.ReactNode }) {
@@ -11,12 +11,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
                     <Link href="/" aria-label="MeloList home">
                         <BrandLogo width={129} />
                     </Link>
-                    <nav aria-label="Explore">
-                        <Link href="/discover">Discover</Link>
-                        <Link href="/charts">Charts</Link>
-                        <Link href="/new-releases">New releases</Link>
-                        <Link href="/guides">Guides</Link>
-                    </nav>
+                    <Explore />
                     <Member />
                 </header>
             }
