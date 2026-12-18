@@ -1,8 +1,10 @@
+import { reviewFields } from "./review";
 import { getBoard, published, saveCommand } from "../rankings/store";
 import { resolveRecording, localArtist } from "../catalog/identity";
 import {
     saveEntry,
     createReview,
+    editReview,
     editListen,
     publicAlbums,
     artistsFor,
@@ -1839,18 +1841,12 @@ export const userController = new Elysia({
             const rg = await albumByRef(mbid);
             if (!rg) return status(404, { error: "release group not found" });
 
-            const rating = ratingToDb(body.rating);
-            if (rating === null) {
-                return status(400, {
-                    error: "rating must be between 0.0 and 10.0",
-                });
-            }
-
-            const trimmedBody = body.body.trim();
-            const tags = (body.tags ?? [])
-                .map((tag) => tag.trim())
-                .filter((tag) => tag.length > 0)
-                .slice(0, 12);
+            const fields = reviewFields(
+                body.rating,
+                body.body,
+                body.tags ?? [],
+            );
+            if ("error" in fields) return status(400, fields);
             const date = body.listenedAt
                 ? diaryDate(body.listenedAt)
                 : undefined;
@@ -1858,10 +1854,10 @@ export const userController = new Elysia({
                 return status(400, { error: "Invalid listen date" });
             const review = await createReview(user.id, rg.id, {
                 requestId: body.requestId,
-                rating,
+                rating: fields.rating * 10,
                 date,
-                body: trimmedBody,
-                tags,
+                body: fields.body,
+                tags: fields.tags,
             });
             if (!review)
                 return status(409, {
@@ -1915,63 +1911,26 @@ export const userController = new Elysia({
 
             if (!existing) return status(404, { error: "review not found" });
 
-            const rating =
-                body.rating === undefined
-                    ? existing.review.rating
-                    : ratingToDb(body.rating);
-            if (rating === null) {
-                return status(400, {
-                    error: "rating must be between 0.0 and 10.0",
-                });
-            }
-
-            const tags =
-                body.tags === undefined
-                    ? existing.review.tags
-                    : body.tags
-                          .map((tag) => tag.trim())
-                          .filter((tag) => tag.length > 0)
-                          .slice(0, 12);
-            const reviewBody =
-                body.body === undefined
-                    ? existing.review.body
-                    : body.body.trim();
-            const now = new Date();
-
-            const [updated] = await db
-                .update(userReview)
-                .set({
-                    rating,
-                    body: reviewBody,
-                    tags,
-                    updatedAt: now,
-                })
-                .where(eq(userReview.id, id))
-                .returning();
-
-            if (updated?.isMain) {
-                await db
-                    .update(userLibraryItem)
-                    .set({ rating, heard: true, wanted: false, updatedAt: now })
-                    .where(
-                        and(
-                            eq(userLibraryItem.userId, user.id),
-                            eq(
-                                userLibraryItem.releaseGroupId,
-                                updated.releaseGroupId,
-                            ),
-                        ),
-                    );
-            }
+            const fields = reviewFields(
+                body.rating ?? existing.review.rating / 10,
+                body.body ?? existing.review.body,
+                body.tags ?? existing.review.tags,
+            );
+            if ("error" in fields) return status(400, fields);
+            const updated = await editReview(user.id, existing.review, {
+                ...fields,
+                rating: fields.rating * 10,
+            });
+            if (!updated) return status(404, { error: "review not found" });
 
             return {
-                id: updated!.id,
-                rating: ratingFromDb(updated!.rating)!,
-                body: updated!.body,
-                tags: updated!.tags,
-                isMain: updated!.isMain,
-                createdAt: updated!.createdAt.toISOString(),
-                updatedAt: updated!.updatedAt.toISOString(),
+                id: updated.id,
+                rating: ratingFromDb(updated.rating)!,
+                body: updated.body,
+                tags: updated.tags,
+                isMain: updated.isMain,
+                createdAt: updated.createdAt.toISOString(),
+                updatedAt: updated.updatedAt.toISOString(),
                 releaseGroup: serializeReleaseGroup({
                     ...existing.releaseGroup,
                     artistMbid: existing.artistMbid,

@@ -4,7 +4,8 @@ import { RemovalDialog } from "../../_components/removal-dialog";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { useMemo, useState } from "react";
-import { apiBaseUrl } from "../../../../lib/config";
+import { ReviewEditor } from "../../albums/[mbid]/album-primitives";
+import { request } from "../../albums/[mbid]/album-client";
 import { CoverArt, StatusGlyph } from "../../_components/primitives";
 import type { StatusId } from "../../albums/[mbid]/album-data";
 import type {
@@ -593,31 +594,6 @@ const REVIEW_SORTS = [
 ] as const;
 type ReviewSortKey = (typeof REVIEW_SORTS)[number]["id"];
 
-function parseRatingDraft(value: string): number | null {
-    const rating = Number(value.trim().replace(",", "."));
-    if (!Number.isFinite(rating)) return null;
-    if (rating < 0 || rating > 10) return null;
-    return Math.round(rating * 10) / 10;
-}
-
-async function updateReview(
-    id: string,
-    body: { rating: number; body: string; tags: string[] },
-) {
-    const response = await fetch(
-        new URL(`users/me/reviews/${id}`, apiBaseUrl),
-        {
-            method: "PATCH",
-            credentials: "include",
-            headers: { "content-type": "application/json" },
-            body: JSON.stringify(body),
-        },
-    );
-    if (!response.ok)
-        throw new Error(`review update failed (${response.status})`);
-    return (await response.json()) as ProfileReviewItem;
-}
-
 export function ReviewsTab({
     initialItems,
     standalone = false,
@@ -631,12 +607,7 @@ export function ReviewsTab({
     const Heading = standalone ? "h1" : "h2";
     const [sort, setSort] = useState<ReviewSortKey>("recent");
     const [items, setItems] = useState(initialItems);
-    const [editingId, setEditingId] = useState<string | null>(null);
-    const [draftRating, setDraftRating] = useState("");
-    const [draftBody, setDraftBody] = useState("");
-    const [draftTags, setDraftTags] = useState("");
-    const [error, setError] = useState<string | null>(null);
-    const [savingId, setSavingId] = useState<string | null>(null);
+    const [editing, setEditing] = useState<ProfileReviewItem | null>(null);
 
     const sorted = useMemo(() => {
         const list = [...items];
@@ -659,46 +630,6 @@ export function ReviewsTab({
         return list;
     }, [items, sort]);
 
-    function startEdit(review: ProfileReviewItem) {
-        setError(null);
-        setEditingId(review.id);
-        setDraftRating(review.rating.toFixed(1));
-        setDraftBody(review.body);
-        setDraftTags(review.tags.join(", "));
-    }
-
-    function saveEdit(review: ProfileReviewItem) {
-        const rating = parseRatingDraft(draftRating);
-        if (savingId) return;
-        if (rating === null || !draftRating.trim()) {
-            setError("Enter a rating between 0 and 10.");
-            return;
-        }
-        setError(null);
-        setSavingId(review.id);
-        void updateReview(review.id, {
-            rating,
-            body: draftBody.trim(),
-            tags: draftTags
-                .split(",")
-                .map((tag) => tag.trim())
-                .filter(Boolean),
-        })
-            .then((updated) => {
-                setItems((current) =>
-                    current.map((item) =>
-                        item.id === updated.id ? updated : item,
-                    ),
-                );
-                setEditingId(null);
-                router.refresh();
-            })
-            .catch(() =>
-                setError("Couldn’t save your review. Please try again."),
-            )
-            .finally(() => setSavingId(null));
-    }
-
     const [deleting, setDeleting] = useState<ProfileReviewItem | null>(null);
     return (
         <div
@@ -706,6 +637,28 @@ export function ReviewsTab({
                 standalone ? "flex flex-col gap-2" : "mt-10 flex flex-col gap-8"
             }
         >
+            {editing && (
+                <ReviewEditor
+                    key={editing.id}
+                    album={editing.releaseGroup}
+                    review={editing}
+                    initial={editing.rating}
+                    close={() => setEditing(null)}
+                    save={async (draft) => {
+                        const updated = await request<ProfileReviewItem>(
+                            "users/me/reviews/" + editing.id,
+                            "PATCH",
+                            draft,
+                        );
+                        setItems((current) =>
+                            current.map((item) =>
+                                item.id === editing.id ? updated : item,
+                            ),
+                        );
+                        router.refresh();
+                    }}
+                />
+            )}
             {deleting && (
                 <RemovalDialog
                     kind="reviews"
@@ -717,7 +670,6 @@ export function ReviewsTab({
                             current.filter((item) => item.id !== deleting.id),
                         );
                         setDeleting(null);
-                        setError(null);
                     }}
                 />
             )}
@@ -774,11 +726,6 @@ export function ReviewsTab({
             </header>
 
             <div className="flex flex-col gap-6">
-                {error && (
-                    <p role="alert" className="text-caption text-ink">
-                        {error}
-                    </p>
-                )}
                 {sorted.map((review) => (
                     <article
                         key={review.id}
@@ -858,7 +805,7 @@ export function ReviewsTab({
                                         <div className="flex items-center gap-3 text-caption">
                                             <button
                                                 onClick={() =>
-                                                    startEdit(review)
+                                                    setEditing(review)
                                                 }
                                                 className="bg-transparent border-0 p-0 text-muted cursor-pointer hover:text-ink"
                                             >
@@ -866,7 +813,6 @@ export function ReviewsTab({
                                             </button>
                                             <button
                                                 onClick={() =>
-                                                    !savingId &&
                                                     setDeleting(review)
                                                 }
                                                 className="bg-transparent border-0 p-0 text-muted cursor-pointer hover:text-ink"
@@ -878,90 +824,28 @@ export function ReviewsTab({
                                 </div>
                             </div>
                         </div>
-                        {editingId === review.id ? (
-                            <div className="mt-5 flex flex-col gap-4">
-                                <div className="flex items-center gap-2">
-                                    <input
-                                        aria-label="Review rating"
-                                        value={draftRating}
-                                        onChange={(event) =>
-                                            setDraftRating(event.target.value)
-                                        }
-                                        type="text"
-                                        inputMode="decimal"
-                                        className="w-24 rounded-sm border border-edge bg-canvas px-3 py-2 text-caption text-ink"
-                                    />
-                                    <span className="text-caption text-muted">
-                                        /10
-                                    </span>
-                                </div>
-                                <textarea
-                                    rows={7}
-                                    aria-label="Review text"
-                                    value={draftBody}
-                                    onChange={(event) =>
-                                        setDraftBody(event.target.value)
-                                    }
-                                    className="w-full rounded-sm border border-edge bg-canvas p-3 text-[16px] text-ink"
-                                    style={{ lineHeight: 1.6 }}
-                                />
-                                <input
-                                    aria-label="Review tags"
-                                    value={draftTags}
-                                    onChange={(event) =>
-                                        setDraftTags(event.target.value)
-                                    }
-                                    placeholder="Tags"
-                                    className="w-full rounded-sm border border-edge bg-canvas px-3 py-2 text-caption text-ink"
-                                />
-                                <div className="flex justify-end gap-2">
-                                    <button
-                                        onClick={() => setEditingId(null)}
-                                        className="px-4 py-2 rounded-sm bg-transparent text-caption text-ink cursor-pointer"
+                        {review.body.trim() && (
+                            <p
+                                className="mt-4 text-[16px] text-ink whitespace-pre-line break-words"
+                                style={{ lineHeight: 1.6 }}
+                            >
+                                {review.body}
+                            </p>
+                        )}
+                        {review.tags.length > 0 && (
+                            <div className="mt-4 flex flex-wrap gap-2">
+                                {review.tags.map((tag) => (
+                                    <span
+                                        key={tag}
+                                        className="inline-block max-w-full break-words px-2.5 py-1 text-[12px] rounded-sm text-ink"
                                         style={{
-                                            border: "0.5px solid var(--color-edge)",
+                                            background: "var(--color-tint)",
                                         }}
                                     >
-                                        Cancel
-                                    </button>
-                                    <button
-                                        onClick={() => saveEdit(review)}
-                                        disabled={savingId === review.id}
-                                        className="px-4 py-2 rounded-sm bg-action border-0 text-caption font-medium text-on-action cursor-pointer disabled:opacity-50"
-                                    >
-                                        {savingId === review.id
-                                            ? "Saving..."
-                                            : "Save"}
-                                    </button>
-                                </div>
+                                        {tag}
+                                    </span>
+                                ))}
                             </div>
-                        ) : (
-                            <>
-                                {review.body.trim() && (
-                                    <p
-                                        className="mt-4 text-[16px] text-ink whitespace-pre-line break-words"
-                                        style={{ lineHeight: 1.6 }}
-                                    >
-                                        {review.body}
-                                    </p>
-                                )}
-                                {review.tags.length > 0 && (
-                                    <div className="mt-4 flex flex-wrap gap-2">
-                                        {review.tags.map((tag) => (
-                                            <span
-                                                key={tag}
-                                                className="inline-block max-w-full break-words px-2.5 py-1 text-[12px] rounded-sm text-ink"
-                                                style={{
-                                                    background:
-                                                        "var(--color-tint)",
-                                                }}
-                                            >
-                                                {tag}
-                                            </span>
-                                        ))}
-                                    </div>
-                                )}
-                            </>
                         )}
                     </article>
                 ))}

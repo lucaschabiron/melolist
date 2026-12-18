@@ -300,3 +300,45 @@ export function createReview(
         return created!;
     });
 }
+
+export function editReview(
+    userId: string,
+    review: { id: string; releaseGroupId: string },
+    fields: { rating: number; body: string; tags: string[] },
+) {
+    return db.transaction(async (tx) => {
+        await lock(tx, userId, review.releaseGroupId);
+        const updatedAt = new Date();
+        const [updated] = await tx
+            .update(userReview)
+            .set({ ...fields, updatedAt })
+            .where(
+                and(
+                    eq(userReview.id, review.id),
+                    eq(userReview.userId, userId),
+                ),
+            )
+            .returning();
+        // Another review can become the main one while the editor is open.
+        if (updated?.isMain) {
+            await tx
+                .update(userLibraryItem)
+                .set({
+                    rating: fields.rating,
+                    heard: true,
+                    wanted: false,
+                    updatedAt,
+                })
+                .where(
+                    and(
+                        eq(userLibraryItem.userId, userId),
+                        eq(
+                            userLibraryItem.releaseGroupId,
+                            updated.releaseGroupId,
+                        ),
+                    ),
+                );
+        }
+        return updated;
+    });
+}

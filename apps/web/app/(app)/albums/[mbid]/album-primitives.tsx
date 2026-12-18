@@ -1,5 +1,6 @@
 "use client";
 
+import { reviewFields } from "@melolist/api/reviews";
 import { request } from "./album-client";
 import {
     useLayoutEffect,
@@ -525,7 +526,7 @@ export function ReviewEditor({
     save,
     close,
 }: {
-    album: Album;
+    album: Pick<Album, "title" | "primaryArtistCredit">;
     review: Review | null;
     initial: number | null;
     save: (draft: ReviewDraft) => Promise<void>;
@@ -540,14 +541,7 @@ export function ReviewEditor({
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState("");
     const rating = parseRating(draft);
-    const labels = Array.from(
-        new Set(
-            tags
-                .split(",")
-                .map((t) => t.trim())
-                .filter(Boolean),
-        ),
-    );
+    const fields = reviewFields(rating, body, tags.split(","));
     const label = review ? "Edit review" : "Write a review";
     const [requestId] = useState(() => crypto.randomUUID());
     const [confirmDiscard, setConfirmDiscard] = useState(false);
@@ -603,9 +597,27 @@ export function ReviewEditor({
             e.preventDefault();
             e.returnValue = true;
         }
+        // Browser Back within the app does not fire beforeunload. Keep the
+        // current route underneath the dialog until the draft is resolved.
+        function guard() {
+            history.pushState(
+                { ...history.state, reviewEditor: requestId },
+                "",
+            );
+        }
+        function back() {
+            guard();
+            setConfirmDiscard(true);
+        }
+        guard();
+        window.addEventListener("popstate", back);
         window.addEventListener("beforeunload", warn);
-        return () => window.removeEventListener("beforeunload", warn);
-    }, [dirty]);
+        return () => {
+            window.removeEventListener("popstate", back);
+            window.removeEventListener("beforeunload", warn);
+            if (history.state?.reviewEditor === requestId) history.back();
+        };
+    }, [dirty, requestId]);
     function dismiss() {
         if (busy) return;
         if (dirty) setConfirmDiscard(true);
@@ -617,22 +629,14 @@ export function ReviewEditor({
                 className={css.reviewForm}
                 onSubmit={async (e) => {
                     e.preventDefault();
-                    if (
-                        busy ||
-                        !ready ||
-                        confirmDiscard ||
-                        rating === null ||
-                        !body.trim() ||
-                        labels.length > 12
-                    )
+                    if (busy || !ready || confirmDiscard || "error" in fields)
                         return;
+                    setError("");
                     setBusy(true);
                     try {
                         await save({
                             ...(!review ? { requestId } : {}),
-                            body: body.trim(),
-                            rating,
-                            tags: labels,
+                            ...fields,
                             ...(date ? { listenedAt: date } : {}),
                         });
                         close();
@@ -646,7 +650,7 @@ export function ReviewEditor({
                     }
                 }}
             >
-                <div className={css.reviewFields}>
+                <fieldset disabled={busy} className={css.reviewFields}>
                     <h2>{label}</h2>
                     <p>
                         {album.title} · {album.primaryArtistCredit}
@@ -670,11 +674,11 @@ export function ReviewEditor({
                             onChange={(e) => setTags(e.target.value)}
                         />
                     </label>
-                    {labels.length > 12 && (
-                        <p role="alert">Use up to 12 tags.</p>
+                    {"error" in fields && rating !== null && (body || tags) && (
+                        <p role="alert">{fields.error}</p>
                     )}
                     {!review && <DiaryChoice date={date} change={setDate} />}
-                </div>
+                </fieldset>
                 <div className={css.reviewFooter}>
                     <p role="status">
                         {ready ? (
@@ -717,9 +721,7 @@ export function ReviewEditor({
                                 busy ||
                                 !ready ||
                                 confirmDiscard ||
-                                rating === null ||
-                                !body.trim() ||
-                                labels.length > 12
+                                "error" in fields
                             }
                         >
                             {busy
@@ -731,12 +733,12 @@ export function ReviewEditor({
                     </div>
                 </div>
             </form>
-            {confirmDiscard && (
+            {confirmDiscard && !busy && (
                 <Modal
                     label="Discard draft?"
                     close={() => setConfirmDiscard(false)}
                 >
-                    <h2>Discard draft?</h2>
+                    <h2>Keep editing your review of {album.title}?</h2>
                     <p>Your unsaved changes will be lost.</p>
                     <div className={css.formButtons}>
                         <button
@@ -747,7 +749,7 @@ export function ReviewEditor({
                             Keep writing
                         </button>
                         <button className={css.quiet} onClick={close}>
-                            Discard draft
+                            Discard changes
                         </button>
                     </div>
                 </Modal>

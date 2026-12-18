@@ -13,6 +13,7 @@ import {
     artistsFor,
     saveEntry,
     createReview,
+    editReview,
     editListen,
     diaryDate,
     type EntryChange,
@@ -162,6 +163,16 @@ test.skipIf(!isolated)(
                 ...draft,
                 requestId: crypto.randomUUID(),
             });
+            expect(await events()).toHaveLength(3);
+            const changes = { body: "Reconsidered", tags: [], rating: 78 };
+            expect(
+                await editReview("another-user", retries[0]!, changes),
+            ).toBeUndefined();
+            expect(await editReview(id, retries[0]!, changes)).toMatchObject({
+                ...changes,
+                isMain: false,
+            });
+            expect((await save({}))?.rating).toBe(85);
             expect(await events()).toHaveLength(3);
         } finally {
             await db.delete(user).where(eq(user.id, id));
