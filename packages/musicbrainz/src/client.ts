@@ -30,6 +30,7 @@ async function mbFetch<T>(path: string): Promise<T> {
 
     const url = `${BASE_URL}${path}${path.includes("?") ? "&" : "?"}fmt=json`;
     const res = await fetch(url, {
+        signal: AbortSignal.timeout(30000),
         headers: {
             "User-Agent": userAgent,
             Accept: "application/json",
@@ -120,4 +121,13 @@ export async function* releasePages(
 
 export function coverArtUrl(releaseGroupMbid: string): string {
     return `https://coverartarchive.org/release-group/${releaseGroupMbid}/front`;
+}
+
+// A background preview never paginates through every pressing of an album.
+export async function sampleEditions(group: string) {
+    return (
+        await mbFetch<MbBrowseReleases>(
+            `/release?release-group=${group}&status=official&limit=5&inc=media+recordings`,
+        )
+    ).releases;
 }

@@ -47,21 +47,21 @@ export async function fillPortrait(store: Store, mbid: string) {
         ? result.imageUrl
         : await cacheImage(store, { kind: "artists", mbid }, result.imageUrl);
     if (!url) return "missing";
-    // Only the photo is patched on existing artists. Keep curated bios,
+    // Fill missing bios when a source is available. Keep curated bios,
     // manual selections and profile refreshes that won the race.
     const patch = JSON.stringify({ photo });
     const base = JSON.stringify({
         type: result.profile.type,
         genres: [],
         connections: [],
-        article: null,
+        article: result.profile.article,
         partial: true,
     });
     const changed = await db.execute(sql`
-        INSERT INTO artist(musicbrainz_id,name,sort_name,image_url,profile)
-        VALUES(${mbid},${name},${name},${url},${base}::jsonb||${patch}::jsonb)
+        INSERT INTO artist(musicbrainz_id,name,sort_name,image_url,profile,bio)
+        VALUES(${mbid},${name},${name},${url},${base}::jsonb||${patch}::jsonb,${result.profile.article ? result.bio : null})
         ON CONFLICT(musicbrainz_id) DO UPDATE SET image_url=excluded.image_url,
-            profile=coalesce(artist.profile,${base}::jsonb)||${patch}::jsonb
+            bio=coalesce(artist.bio,excluded.bio),profile=coalesce(artist.profile,${base}::jsonb)||${patch}::jsonb|| CASE WHEN artist.bio IS NULL AND excluded.bio IS NOT NULL THEN jsonb_build_object('article',excluded.profile->'article') ELSE '{}'::jsonb END
         WHERE artist.image_url IS NULL AND artist.removed_at IS NULL AND artist.merged_into_id IS NULL`);
     return !changed.rowCount
         ? "skipped"

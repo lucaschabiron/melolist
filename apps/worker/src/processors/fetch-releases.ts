@@ -8,7 +8,7 @@ import {
     releaseGroup,
     releaseTrack,
 } from "@melolist/db";
-import { releasePages } from "@melolist/musicbrainz";
+import { releasePages, type MbRelease } from "@melolist/musicbrainz";
 import type { Job } from "bullmq";
 import type { MusicbrainzJobData } from "@melolist/queue";
 import { mapReleaseStatus, parseDate } from "../mappers";
@@ -79,39 +79,7 @@ export async function processFetchReleases(
                         .delete(releaseMedium)
                         .where(eq(releaseMedium.releaseId, releaseRow!.id));
 
-                    for (const medium of r.media ?? []) {
-                        const [mediumRow] = await tx
-                            .insert(releaseMedium)
-                            .values({
-                                releaseId: releaseRow!.id,
-                                position: medium.position,
-                                format: medium.format ?? null,
-                                title: medium.title ?? null,
-                                trackCount: medium["track-count"] ?? null,
-                            })
-                            .returning({ id: releaseMedium.id });
-
-                        if (medium.tracks?.length) {
-                            await tx.insert(releaseTrack).values(
-                                medium.tracks.map((track) => ({
-                                    mediumId: mediumRow!.id,
-                                    // Ingestion trigger resolves or creates a permanent recording.
-                                    recordingId: sql`default`,
-                                    musicbrainzId: mbidOrNull(track.id),
-                                    recordingMbid: mbidOrNull(
-                                        track.recording?.id,
-                                    ),
-                                    position: track.position,
-                                    number: track.number ?? null,
-                                    title: track.title,
-                                    lengthMs:
-                                        track.length ??
-                                        track.recording?.length ??
-                                        null,
-                                })),
-                            );
-                        }
-                    }
+                    await insertTracks(tx, releaseRow!.id, r);
                 }
             });
             count += releases.length;
@@ -152,5 +120,40 @@ export async function processFetchReleases(
             error: message,
         });
         throw err;
+    }
+}
+
+export async function insertTracks(
+    tx: Parameters<Parameters<typeof db.transaction>[0]>[0],
+    releaseId: string,
+    r: MbRelease,
+) {
+    for (const medium of r.media ?? []) {
+        const [mediumRow] = await tx
+            .insert(releaseMedium)
+            .values({
+                releaseId: releaseId,
+                position: medium.position,
+                format: medium.format ?? null,
+                title: medium.title ?? null,
+                trackCount: medium["track-count"] ?? null,
+            })
+            .returning({ id: releaseMedium.id });
+
+        if (medium.tracks?.length) {
+            await tx.insert(releaseTrack).values(
+                medium.tracks.map((track) => ({
+                    mediumId: mediumRow!.id,
+                    // Ingestion trigger resolves or creates a permanent recording.
+                    recordingId: sql`default`,
+                    musicbrainzId: mbidOrNull(track.id),
+                    recordingMbid: mbidOrNull(track.recording?.id),
+                    position: track.position,
+                    number: track.number ?? null,
+                    title: track.title,
+                    lengthMs: track.length ?? track.recording?.length ?? null,
+                })),
+            );
+        }
     }
 }

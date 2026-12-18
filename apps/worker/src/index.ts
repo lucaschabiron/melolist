@@ -1,3 +1,4 @@
+import { startEnrichment } from "./enrich";
 import { startPortraits } from "./portraits";
 import { startImageBackfill } from "./image-backfill";
 import { imageStore, processImage, verifyImages } from "./images";
@@ -96,6 +97,10 @@ const stopPortraits =
     store && process.env.CATALOG_LOCAL_ONLY !== "true"
         ? startPortraits(store)
         : null;
+const stopEnrichment =
+    store && process.env.CATALOG_LOCAL_ONLY !== "true"
+        ? startEnrichment(store)
+        : null;
 const stopBackfill = store ? startImageBackfill(store.base) : null;
 images?.on("ready", () => console.info("[images] R2 worker ready"));
 images?.on("failed", (job, err) =>
@@ -124,6 +129,7 @@ if (process.env.CHECK_R2_ON_START === "true") {
 async function shutdown(signal: string) {
     console.log(`[worker] ${signal} received, closing...`);
     stopBackfill?.();
+    stopEnrichment?.();
     await Promise.all([worker.close(), images?.close(), stopPortraits?.()]);
     process.exit(0);
 }

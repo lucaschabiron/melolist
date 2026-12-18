@@ -216,3 +216,30 @@ transaction. The `catalog_import` log records source counts, including non-offic
 rows. Repeating an export checks for changes. Missing catalog entities are left
 alone. Only changed editions have their media and tracks rebuilt. The integration
 test shadows the migrated tables with temporary copies.
+
+## Background album enrichment
+
+Run the API migrations first. On the existing worker with the hybrid snapshot,
+Redis, MusicBrainz user agent and R2 configured, set `CATALOG_ENRICH_DAILY=200`.
+Unset or zero disables this job. The maximum is 250 attempts per database day.
+Failure or a missing cover consumes an attempt. A Redis lease prevents parallel
+workers from spending the same budget. Search only reads PostgreSQL.
+
+Every week the worker expands ListenBrainz monthly and lifetime album charts
+with up to 25 studio albums per charting artist and existing albums. Each
+candidate gets its own audience measurement in batches of 1,000. The score is
+80% log2(1 + distinct listeners) plus 20% log2(1 + listens capped at 35 per
+listener), with 0.5 extra for the monthly chart. ListenBrainz represents its
+contributors and has genre and regional biases. Import requires 150 listeners.
+Priority favors finishing existing pages, especially those with cached covers.
+Recording popularity is measured separately and refreshed after 30 days.
+
+The worker samples five official editions, saves one complete track list
+(up to 40 tracks) and checks the public cover before publishing a new album.
+The ordinary on-demand edition fetch stays available. Portraits use the
+existing queue. Missing artwork or editions can be retried after seven days.
+The job stops adding albums at 10,000 active studio albums with R2 artwork and
+tracks. It pauses at 3.65 GB of database data. This guard excludes WAL and
+other volume contents. Monitor Railway volume usage and R2 separately.
+Filter worker logs on `[enrich]` for measured candidates, ready albums,
+deferred imports, database bytes and daily attempts.
