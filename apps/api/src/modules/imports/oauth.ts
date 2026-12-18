@@ -7,12 +7,22 @@ import {
     scope,
 } from "./clients";
 export { digest, register, scope } from "./clients";
-import { and, db, eq, importGrant, or, sql, usedRefresh } from "@melolist/db";
+import {
+    preview,
+    and,
+    db,
+    eq,
+    importGrant,
+    or,
+    sql,
+    usedRefresh,
+} from "@melolist/db";
 
 // One public resource, one permission. Never derive the issuer from Host or
 // forwarded headers, including when Next forwards requests to the private API.
-export const issuer = new URL(process.env.APP_URL ?? "http://localhost:3001")
-    .origin;
+export const issuer = new URL(
+    preview ?? process.env.APP_URL ?? "http://localhost:3001",
+).origin;
 export const resource = issuer + "/mcp";
 
 export const metadataUrl = issuer + "/.well-known/oauth-protected-resource/mcp";

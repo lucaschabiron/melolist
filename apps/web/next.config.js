@@ -1,7 +1,24 @@
 import process from "node:process";
 
+// Build browser calls against the PR itself, even when Railway copies
+// NEXT_PUBLIC_API_URL from production. SSR uses the private API service.
+const pr = process.env.RAILWAY_ENVIRONMENT_NAME?.match(
+    /^melolist-pr-([1-9]\d*)$/,
+)?.[1];
+if (pr) {
+    process.env.NEXT_PUBLIC_API_URL =
+        "https://web-melolist-pr-" + pr + ".up.railway.app";
+    if (
+        !process.env.INTERNAL_API_URL ||
+        new URL(process.env.INTERNAL_API_URL).hostname !==
+            "api.railway.internal"
+    )
+        throw new Error("Preview requires Railway's private API");
+}
+
 /** @type {import('next').NextConfig} */
 const nextConfig = {
+    env: { NEXT_PUBLIC_PREVIEW_PR: pr ?? "" },
     async redirects() {
         return [
             {
@@ -13,6 +30,19 @@ const nextConfig = {
     },
     async headers() {
         return [
+            ...(pr
+                ? [
+                      {
+                          source: "/:path*",
+                          headers: [
+                              {
+                                  key: "X-Robots-Tag",
+                                  value: "noindex, nofollow",
+                              },
+                          ],
+                      },
+                  ]
+                : []),
             {
                 source: "/connect/:path*",
                 headers: [

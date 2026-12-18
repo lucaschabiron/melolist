@@ -1,3 +1,4 @@
+import { PreviewBanner } from "./preview";
 import { Analytics } from "./analytics";
 import { Vitals } from "./vitals";
 import { ThemeSync } from "./appearance";
@@ -71,7 +72,13 @@ export default function RootLayout({
             <body className={`${geistSans.variable} ${instrument.variable}`}>
                 <ThemeSync />
                 <Vitals />
-                <Analytics />
+                {process.env.NEXT_PUBLIC_PREVIEW_PR ? (
+                    <PreviewBanner
+                        number={process.env.NEXT_PUBLIC_PREVIEW_PR}
+                    />
+                ) : (
+                    <Analytics />
+                )}
                 {children}
             </body>
         </html>

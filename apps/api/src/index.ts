@@ -1,17 +1,25 @@
 import { publicCatalog } from "./modules/catalog/public";
 import { importController } from "./modules/imports";
 import { Elysia } from "elysia";
-import { db, sql } from "@melolist/db";
+import { db, preview, sql } from "@melolist/db";
 import { readAvatar } from "@melolist/storage";
 import { cors } from "@elysiajs/cors";
 import { authController } from "./modules/auth";
 import { catalogController } from "./modules/catalog";
 import { userController } from "./modules/user";
 
+if (preview) {
+    // No writes to the production avatar bucket or image queue from a PR.
+    process.env.R2_ACCESS_KEY_ID = "";
+    process.env.R2_SECRET_ACCESS_KEY = "";
+    process.env.CATALOG_IMAGE_CACHE = "false";
+    console.info("[preview] demo enabled", preview);
+}
+
 const app = new Elysia()
     .use(
         cors({
-            origin: Bun.env.APP_URL,
+            origin: preview ?? Bun.env.APP_URL,
             methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
             credentials: true,
             allowedHeaders: ["Content-Type", "Authorization"],
@@ -42,7 +50,7 @@ console.log(
     `🦊 Elysia is running at ${app.server?.hostname}:${app.server?.port}`,
 );
 
-if (process.env.CHECK_SEARCH_ON_START === "true") {
+if (!preview && process.env.CHECK_SEARCH_ON_START === "true") {
     void import("./modules/catalog/verify-search")
         .then(({ verifySearch }) => verifySearch())
         .catch(() => console.warn("[search] Catalog check failed"));
