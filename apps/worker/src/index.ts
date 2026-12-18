@@ -1,3 +1,4 @@
+import { preview } from "@melolist/db";
 import { startHealth } from "./catalog-health";
 import { startTracklists } from "./tracklists";
 import { startEnrichment, budgets, byteLimit } from "./enrich";
@@ -83,7 +84,10 @@ function configuredImages() {
         return null;
     }
 }
-const store = configuredImages();
+// Keep interactive lookups but never run background imports or write to R2 in a PR.
+const store = preview ? null : configuredImages();
+if (preview)
+    console.info("[preview] background imports and image writes disabled");
 const images = store
     ? new Worker<ImageJob>(
           IMAGE_QUEUE,
@@ -104,7 +108,7 @@ const { albums, backfill } = budgets(
     process.env.CATALOG_IMPORT_DAILY,
 );
 const stopTracklists =
-    process.env.CATALOG_LOCAL_ONLY !== "true"
+    !preview && process.env.CATALOG_LOCAL_ONLY !== "true"
         ? startTracklists(backfill, byteLimit)
         : null;
 const stopEnrichment =
@@ -128,7 +132,7 @@ images?.on("failed", (job, err) =>
             : err.name,
     ),
 );
-if (process.env.CHECK_R2_ON_START === "true") {
+if (!preview && process.env.CHECK_R2_ON_START === "true") {
     if (!store) console.error("[images] missing configuration");
     else
         void verifyImages(store).catch((error) =>

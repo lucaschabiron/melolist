@@ -1,3 +1,5 @@
+import { createHmac } from "node:crypto";
+import { demoPlugin } from "./demo";
 import { accountEmail } from "./account-email";
 import { z } from "zod";
 import { betterAuth } from "better-auth";
@@ -7,13 +9,13 @@ import {
 } from "better-auth/api";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { username } from "better-auth/plugins";
-import { db, userProfileTable } from "@melolist/db";
+import { db, preview, userProfileTable } from "@melolist/db";
 import { deleteObject, keyFromPublicUrl } from "@melolist/storage";
 
 const UNVERIFIED_ACCOUNT_TTL_MS = 1000 * 60 * 60 * 24 * 7;
 const normalizeUsername = (value: string) => value.toLowerCase();
 const usernamePlugin = username({ usernameNormalization: normalizeUsername });
-const cookieDomain = process.env.COOKIE_DOMAIN?.trim();
+const cookieDomain = preview ? undefined : process.env.COOKIE_DOMAIN?.trim();
 const normalizedCookieDomain = cookieDomain?.replace(/^\./, "").toLowerCase();
 const invalidCookieDomain =
     normalizedCookieDomain === "railway.app" ||
@@ -64,6 +66,7 @@ async function sendEmail(
     html: string,
     sandbox = false,
 ) {
+    if (preview) return;
     const key = process.env.MAILJET_API_KEY;
     const secret = process.env.MAILJET_SECRET_KEY;
     if (!key || !secret) {
@@ -101,7 +104,7 @@ async function sendEmail(
 }
 
 // Mailjet validates credentials and message format without delivering mail.
-if (process.env.CHECK_MAILJET_ON_START === "true") {
+if (!preview && process.env.CHECK_MAILJET_ON_START === "true") {
     void sendEmail(
         "verification-test@example.com",
         "Verify your MeloList account",
@@ -182,9 +185,33 @@ async function resendVerificationEmail(
 }
 
 export const auth = betterAuth({
+    ...(preview
+        ? {
+              baseURL: preview,
+              secret: createHmac("sha256", process.env.BETTER_AUTH_SECRET!)
+                  .update("demo:" + process.env.RAILWAY_ENVIRONMENT_ID)
+                  .digest("hex"),
+              session: { expiresIn: 86400, disableSessionRefresh: true },
+              disabledPaths: [
+                  "/sign-in/username",
+                  "/sign-in/email",
+                  "/sign-up/email",
+                  "/request-password-reset",
+                  "/reset-password",
+                  "/send-verification-email",
+                  "/change-email",
+                  "/set-password",
+                  "/change-password",
+              ],
+              rateLimit: {
+                  enabled: true,
+                  customRules: { "/demo": { window: 60, max: 5 } },
+              },
+          }
+        : {}),
     database: drizzleAdapter(db, { provider: "pg" }),
     emailAndPassword: {
-        enabled: true,
+        enabled: !preview,
         requireEmailVerification: true,
         resetPasswordTokenExpiresIn: 30 * 60,
         revokeSessionsOnPasswordReset: true,
@@ -218,8 +245,8 @@ export const auth = betterAuth({
             );
         },
     },
-    plugins: [usernamePlugin],
-    trustedOrigins: [process.env.APP_URL ?? "http://localhost:3001"],
+    plugins: [usernamePlugin, ...(preview ? [demoPlugin] : [])],
+    trustedOrigins: [preview ?? process.env.APP_URL ?? "http://localhost:3001"],
     advanced:
         cookieDomain && !invalidCookieDomain
             ? {

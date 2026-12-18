@@ -15,3 +15,4 @@ export {
 } from "drizzle-orm";
 
 export const db = drizzle(process.env.DATABASE_URL!, { schema });
+export { preview } from "./preview";
