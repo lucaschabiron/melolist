@@ -6,6 +6,7 @@ import {
     Fragment,
     useRef,
     useEffect,
+    useLayoutEffect,
     useMemo,
     useState,
     useTransition,
@@ -662,6 +663,7 @@ export default function Library({ items: all }: { items: Item[] }) {
     }
 
     const [list, setList] = useState(false);
+    const records = useRef<HTMLElement>(null);
     const [editing, setEditing] = useState<Item | null>(null);
     const [notice, setNotice] = useState("");
     const [saving, startTransition] = useTransition();
@@ -670,12 +672,38 @@ export default function Library({ items: all }: { items: Item[] }) {
         const timer = window.setTimeout(() => setNotice(""), 8000);
         return () => window.clearTimeout(timer);
     }, [notice]);
-    useEffect(() => {
-        try {
-            setList(localStorage.getItem("melolist-library-view") === "list");
-        } catch {
-            /* Storage can be disabled. Keep the grid for this visit. */
+    useLayoutEffect(() => {
+        const saved = history.state?.libraryReturn;
+        if (saved) setList(saved.list);
+        else {
+            try {
+                setList(
+                    localStorage.getItem("melolist-library-view") === "list",
+                );
+            } catch {
+                /* Storage can be disabled. Keep the grid for this visit. */
+            }
+            return;
         }
+        // Wait for the saved layout and the URL's expanded batch to render.
+        const frame = requestAnimationFrame(() => {
+            const link = Array.from(
+                records.current?.querySelectorAll<HTMLAnchorElement>(
+                    "a[href]",
+                ) ?? [],
+            ).find((a) => a.tabIndex >= 0 && a.pathname === saved.path);
+            if (link) {
+                link.focus({ preventScroll: true });
+                window.scrollBy(
+                    0,
+                    link.getBoundingClientRect().top - saved.top,
+                );
+            }
+            const next = { ...history.state };
+            delete next.libraryReturn;
+            history.replaceState(next, "");
+        });
+        return () => cancelAnimationFrame(frame);
     }, []);
     const summary = useMemo(() => stats(items), [items]);
     const stack = useMemo(
@@ -1126,6 +1154,41 @@ export default function Library({ items: all }: { items: Item[] }) {
                             ) : (
                                 <section
                                     className={list ? css.list : css.grid}
+                                    ref={records}
+                                    onClickCapture={(e) => {
+                                        if (
+                                            e.metaKey ||
+                                            e.ctrlKey ||
+                                            e.shiftKey ||
+                                            e.altKey ||
+                                            !(e.target instanceof Element)
+                                        )
+                                            return;
+                                        const link =
+                                            e.target.closest<HTMLAnchorElement>(
+                                                "a[href^='/albums/']",
+                                            );
+                                        if (!link) return;
+                                        const title = link
+                                            .closest("article")
+                                            ?.querySelector(
+                                                "a[href^='/albums/']:not([aria-hidden])",
+                                            );
+                                        history.replaceState(
+                                            {
+                                                ...history.state,
+                                                libraryReturn: {
+                                                    list,
+                                                    path: link.pathname,
+                                                    top: (
+                                                        title ?? link
+                                                    ).getBoundingClientRect()
+                                                        .top,
+                                                },
+                                            },
+                                            "",
+                                        );
+                                    }}
                                     aria-label="Saved releases"
                                     aria-busy={saving}
                                 >
