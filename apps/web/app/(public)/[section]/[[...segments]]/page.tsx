@@ -981,8 +981,27 @@ export default async function Page(props: Props) {
             />
             <Lists items={lists} />
             <Reviews items={reviews} />
+            {section === "discover" && !data.directory && (
+                <Link className={css.line} href="/community">
+                    <b>Community reviews and lists →</b>
+                </Link>
+            )}
             {section === "community" && !reviews?.length && !lists?.length && (
-                <p>Public reviews and published lists will appear here.</p>
+                <section className={css.prose}>
+                    <h2>Write the first review</h2>
+                    <p>
+                        Choose an album and tell other listeners what stayed
+                        with you.
+                    </p>
+                    <div className={css.heroActions}>
+                        <Link className={css.cta} href="/discover">
+                            Find an album to review
+                        </Link>
+                        <Link href="/guides/first-listen">
+                            A listening diary in three sentences →
+                        </Link>
+                    </div>
+                </section>
             )}
             {section === "guides" &&
                 (guide ? (

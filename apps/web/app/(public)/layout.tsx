@@ -15,7 +15,6 @@ export default function Layout({ children }: { children: React.ReactNode }) {
                         <Link href="/discover">Discover</Link>
                         <Link href="/charts">Charts</Link>
                         <Link href="/new-releases">New releases</Link>
-                        <Link href="/community">Community</Link>
                         <Link href="/guides">Guides</Link>
                     </nav>
                     <Member />
