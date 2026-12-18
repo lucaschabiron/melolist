@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { type CSSProperties, useState } from "react";
 import { ratingInterval as interval } from "./library-data";
 import css from "./library.module.css";
 
@@ -11,9 +11,10 @@ export function RatingDistribution({
     average: string | number | null;
 }) {
     const [range, setRange] = useState<number | null>(null);
+    const largest = Math.max(1, ...bins);
     const count = bins.reduce((sum, n) => sum + n, 0);
     return (
-        <div className="text-muted text-body">
+        <div className={css.distributionWrap + " text-muted text-body"}>
             <p>
                 {count} rated {count === 1 ? "release" : "releases"}
                 {average != null && ` · ${Number(average).toFixed(1)} average`}
@@ -35,12 +36,11 @@ export function RatingDistribution({
                     >
                         <small>{n}</small>
                         <span
-                            style={{
-                                height: Math.max(
-                                    2,
-                                    (104 * n) / Math.max(1, ...bins),
-                                ),
-                            }}
+                            style={
+                                {
+                                    "--portion": n / largest,
+                                } as CSSProperties
+                            }
                         />
                         <small>{i === 9 ? "9–10" : i}</small>
                     </button>

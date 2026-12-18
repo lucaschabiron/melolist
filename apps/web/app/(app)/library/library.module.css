@@ -923,6 +923,7 @@
     margin-top: 24px;
 }
 .insights section {
+    min-width: 0;
     padding: 24px;
     border: 1px solid var(--color-line);
     border-radius: 16px;
@@ -943,8 +944,10 @@
     width: 42px;
     flex-shrink: 0;
 }
+.distributionWrap {
+    container-type: inline-size;
+}
 .histogram {
-    overflow-x: auto;
     padding: 6px 3px;
     margin-top: 24px;
     display: flex;
@@ -958,6 +961,7 @@
     color: var(--color-muted);
 }
 .histogram span {
+    height: calc(var(--portion) * 104px);
     display: block;
     background: var(--color-action);
     border-radius: 4px 4px 0 0;
@@ -981,7 +985,7 @@
         font-size: 14px;
     }
     .insights {
-        grid-template-columns: 1fr;
+        grid-template-columns: minmax(0, 1fr);
     }
 }
 @media (max-width: 730px) {
@@ -1038,7 +1042,7 @@
     border-bottom: 1px solid var(--color-line);
 }
 .histogram button {
-    min-width: max(29px, 3ch);
+    min-width: 44px;
     min-height: 44px;
     cursor: pointer;
 }
@@ -1048,6 +1052,39 @@
 }
 .histogram button[aria-pressed="true"] span {
     background: var(--color-ink);
+}
+@container (max-width: 499px) {
+    .histogram {
+        display: block;
+        margin-top: 12px;
+    }
+    .histogram button {
+        display: grid;
+        width: 100%;
+        align-items: center;
+        grid-template-columns: 6ch minmax(0, 1fr) 5ch;
+        gap: 8px;
+        text-align: left;
+        font-size: 15px;
+        font-variant-numeric: tabular-nums;
+    }
+    .histogram button::before {
+        content: attr(title);
+    }
+    .histogram span {
+        grid-area: 1 / 2;
+        width: calc(var(--portion) * 100%);
+        height: 14px;
+        border-radius: 0 4px 4px 0;
+    }
+    .histogram small:first-child {
+        grid-column: 3;
+        font-size: inherit;
+        text-align: right;
+    }
+    .histogram small:last-child {
+        display: none;
+    }
 }
 .viewChooser {
     display: none;
@@ -1189,9 +1226,6 @@
     }
     .filters select {
         height: 44px;
-    }
-    .histogram {
-        gap: 4px;
     }
 }
 @media (max-width: 359px) {
