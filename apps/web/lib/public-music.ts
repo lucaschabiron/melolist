@@ -220,7 +220,7 @@ export function describe(section: string, key: string, data: Data) {
             : "";
     const text: Record<string, [string, string]> = {
         discover: [
-            key ? "Results for “" + key + "”" : "Discover music",
+            key ? "Results for “" + key + "”" : "Discover",
             "Search the catalogue, browse artists and find a record for your next listen.",
         ],
         community: [
