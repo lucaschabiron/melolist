@@ -27,7 +27,12 @@ export type Artist = {
     detail?: string;
     bio?: string;
     genres?: string[];
-    photo?: { author: string; license: string; file: string };
+    photo?: {
+        author: string;
+        license: string;
+        file: string;
+        deezerId?: string;
+    };
     article?: string;
 };
 export type Album = {

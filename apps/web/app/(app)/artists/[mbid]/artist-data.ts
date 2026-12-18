@@ -13,7 +13,12 @@ export type Artist = {
         type: string | null;
         genres: string[];
         article: string | null;
-        photo: { file: string; author: string; license: string } | null;
+        photo: {
+            file: string;
+            author: string;
+            license: string;
+            deezerId?: string;
+        } | null;
         connections: { mbid: string; name: string; former: boolean }[];
     } | null;
 };

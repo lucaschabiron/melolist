@@ -161,3 +161,98 @@ test("the snapshot fallback refuses mismatched external identifiers", async () =
         "Unverified Wikidata artist",
     );
 });
+
+test("Linked translations must identify the same artist, then try Commons depicts", async () => {
+    for (const same of [true, false]) {
+        globalThis.fetch = (async (input: URL) => {
+            if (input.hostname === "www.wikidata.org")
+                return Response.json({
+                    entities: {
+                        Q123: { sitelinks: { frwiki: { title: "Exemple" } } },
+                    },
+                });
+            if (input.hostname === "fr.wikipedia.org")
+                return Response.json({
+                    query: {
+                        pages: {
+                            1: {
+                                title: "Exemple",
+                                pageimage: "Portrait.jpg",
+                                pageprops: {
+                                    wikibase_item: same ? "Q123" : "Q500",
+                                },
+                            },
+                        },
+                    },
+                });
+            if (
+                input.searchParams.get("srsearch") ===
+                "haswbstatement:P180=Q123"
+            )
+                return Response.json({
+                    query: {
+                        search: [
+                            { title: "File:Band_logo.jpg" },
+                            { title: "File:Stage.jpg" },
+                        ],
+                    },
+                });
+            const title = input.searchParams.get("titles");
+            return Response.json({
+                query: {
+                    pages: {
+                        2: {
+                            title,
+                            imageinfo: [
+                                {
+                                    mime: "image/jpeg",
+                                    width: 1200,
+                                    height: 850,
+                                    extmetadata: {
+                                        Artist: { value: "Sam" },
+                                        LicenseShortName: {
+                                            value: "CC BY 4.0",
+                                        },
+                                    },
+                                },
+                            ],
+                        },
+                    },
+                },
+            });
+        }) as unknown as typeof fetch;
+        const result = await artistProfile(mb);
+        expect(result.profile.photo?.file).toBe(
+            same ? "Portrait.jpg" : "Stage.jpg",
+        );
+        expect(result.profile.photo?.author).toBe("Sam");
+    }
+});
+
+test("Deezer needs a matching name, provider ID and approved image host", async () => {
+    const artist = {
+        ...mb,
+        relations: [
+            {
+                type: "streaming",
+                url: { resource: "https://www.deezer.com/artist/123" },
+            },
+        ],
+    };
+    const url =
+        "https://cdn-images.dzcdn.net/images/artist/" +
+        "abcd".repeat(8) +
+        "/500x500-000000-80-0-0.jpg";
+    const good = { id: 123, type: "artist", name: mb.name, picture_big: url };
+    for (const override of [
+        {},
+        { id: 4 },
+        { name: "Other" },
+        { picture_big: url.replace("dzcdn.net", "unrelated.example") },
+    ]) {
+        globalThis.fetch = (async () =>
+            Response.json({ ...good, ...override })) as unknown as typeof fetch;
+        const r = await artistProfile(artist);
+        expect(r.imageUrl).toBe(Object.keys(override).length ? null : url);
+    }
+});

@@ -202,6 +202,17 @@ function Sleeve({ release }: { release: Release }) {
 function Credit({ artist }: { artist: Artist }) {
     const photo = artist.profile?.photo;
     if (!photo) return null;
+    if (photo.deezerId)
+        return (
+            <a
+                className={styles.credit}
+                target="_blank"
+                rel="noreferrer"
+                href={"https://www.deezer.com/artist/" + photo.deezerId}
+            >
+                Photo · Deezer <Icon name="external" size={12} />
+            </a>
+        );
     return (
         <a
             className={styles.credit}

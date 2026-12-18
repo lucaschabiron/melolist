@@ -22,6 +22,7 @@ import {
 } from "@melolist/db";
 import {
     enqueueImage,
+    queuePortrait,
     enqueueFetchArtist,
     enqueueFetchReleaseGroup,
     enqueueFetchReleases,
@@ -488,7 +489,23 @@ export const catalogController = new Elysia({
         async ({ query, status }) => {
             const q = query.q.trim();
             if (q.length < 2) return status(400, { error: "query too short" });
-            return searchCatalog(q);
+            const data = await searchCatalog(q);
+            // At most one exact, signed-in result. Never queue arbitrary
+            // prefixes or trigger downloads while a crawler explores the site.
+            const top = data.artists[0];
+            if (
+                !localOnly() &&
+                process.env.CATALOG_IMAGE_CACHE === "true" &&
+                top?.mbid &&
+                !top.imageUrl &&
+                top.name.toLowerCase() === q.toLowerCase() &&
+                top.source === "local"
+            ) {
+                void queuePortrait(top.mbid, true).catch(() =>
+                    console.warn("[portraits] queue unavailable"),
+                );
+            }
+            return data;
         },
         {
             auth: true,

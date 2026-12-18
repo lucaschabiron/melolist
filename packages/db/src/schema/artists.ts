@@ -30,7 +30,12 @@ export const artist = pgTable("artist", {
         type: string | null;
         genres: string[];
         article: string | null;
-        photo: { file: string; author: string; license: string } | null;
+        photo: {
+            file: string;
+            author: string;
+            license: string;
+            deezerId?: string;
+        } | null;
         connections: { name: string; mbid: string; former: boolean }[];
     }>(),
     imageUrl: text("image_url"),

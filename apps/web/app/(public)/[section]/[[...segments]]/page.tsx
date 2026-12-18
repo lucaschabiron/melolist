@@ -448,18 +448,33 @@ export default async function Page(props: Props) {
                     />
                 ) : null}
             </div>
-            {artist?.photo && (
+            {artist?.photo?.deezerId ? (
                 <small>
-                    Photo · {artist.photo.author} · {artist.photo.license} ·{" "}
+                    Photo ·{" "}
                     <a
                         href={
-                            "https://commons.wikimedia.org/wiki/File:" +
-                            encodeURIComponent(artist.photo.file)
+                            "https://www.deezer.com/artist/" +
+                            artist.photo.deezerId
                         }
+                        rel="noreferrer"
                     >
-                        Wikimedia Commons
+                        Deezer
                     </a>
                 </small>
+            ) : (
+                artist?.photo && (
+                    <small>
+                        Photo · {artist.photo.author} · {artist.photo.license} ·{" "}
+                        <a
+                            href={
+                                "https://commons.wikimedia.org/wiki/File:" +
+                                encodeURIComponent(artist.photo.file)
+                            }
+                        >
+                            Wikimedia Commons
+                        </a>
+                    </small>
+                )
             )}
             {artist?.bio && (
                 <section className={css.prose}>

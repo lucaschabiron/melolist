@@ -103,7 +103,11 @@ export async function processFetchArtist(
 
         const artistId = row!.id;
         profileWritten = true;
-        if (imageUrl && process.env.IMAGES_R2_BUCKET) {
+        if (
+            imageUrl &&
+            !profile.photo?.deezerId &&
+            process.env.IMAGES_R2_BUCKET
+        ) {
             void enqueueImage("artists", mb.id, imageUrl).catch(() =>
                 console.warn("[images] portrait queue unavailable"),
             );

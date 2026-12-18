@@ -1,3 +1,4 @@
+import { startPortraits } from "./portraits";
 import { startImageBackfill } from "./image-backfill";
 import { imageStore, processImage, verifyImages } from "./images";
 import { Worker } from "bullmq";
@@ -91,6 +92,10 @@ const images = store
           },
       )
     : null;
+const stopPortraits =
+    store && process.env.CATALOG_LOCAL_ONLY !== "true"
+        ? startPortraits(store)
+        : null;
 const stopBackfill = store ? startImageBackfill(store.base) : null;
 images?.on("ready", () => console.info("[images] R2 worker ready"));
 images?.on("failed", (job, err) =>
@@ -119,7 +124,7 @@ if (process.env.CHECK_R2_ON_START === "true") {
 async function shutdown(signal: string) {
     console.log(`[worker] ${signal} received, closing...`);
     stopBackfill?.();
-    await Promise.all([worker.close(), images?.close()]);
+    await Promise.all([worker.close(), images?.close(), stopPortraits?.()]);
     process.exit(0);
 }
 

@@ -5,9 +5,10 @@ type Entity = {
     claims?: {
         P18?: Claim[];
         P434?: Claim[];
+        P2722?: Claim[];
         P31?: { mainsnak?: { datavalue?: { value?: { id?: string } } } }[];
     };
-    sitelinks?: { enwiki?: { title: string } };
+    sitelinks?: Record<string, { title: string }>;
 };
 type Intro = {
     pageimage?: string;
@@ -136,7 +137,8 @@ async function choosePhoto(candidates: Candidate[], group: boolean) {
         const score =
             (files.get(file) ?? 0) +
             photoScore(file, info.width, info.height, group);
-        if (score <= high) continue;
+        if (!Number.isFinite(score) || score <= high || !files.has(file))
+            continue;
         high = score;
         const src = info.thumburl?.split("?")[0];
         best = {
@@ -207,15 +209,131 @@ async function linkedEntity(mbid: string) {
         return results[0]!.title;
 }
 
+const languages = [
+    "fr",
+    "de",
+    "es",
+    "it",
+    "pt",
+    "ja",
+    "ko",
+    "nl",
+    "pl",
+    "sv",
+    "ru",
+    "zh",
+    "ar",
+];
+
+// These are sitelinks of the exact item, never a search by stage name.
+async function translatedPhotos(entity: Entity | undefined, qid: string) {
+    const pages = languages
+        .flatMap((lang) => {
+            const title = entity?.sitelinks?.[lang + "wiki"]?.title;
+            return title && !title.includes("|") ? [{ title, lang }] : [];
+        })
+        .slice(0, 3);
+    return (
+        await Promise.all(
+            pages.map(async ({ lang, title }) => {
+                const data = await wiki<Pages<Intro>>(lang + ".wikipedia.org", {
+                    action: "query",
+                    titles: title,
+                    prop: "pageimages|pageprops",
+                    pilicense: "free",
+                    piprop: "name",
+                    redirects: "1",
+                    ppprop: "disambiguation|wikibase_item",
+                });
+                const page = Object.values(data?.query?.pages ?? {})[0];
+                return page?.pageimage &&
+                    page.pageprops?.wikibase_item === qid &&
+                    page.pageprops?.disambiguation === undefined
+                    ? [{ file: page.pageimage, priority: 12 }]
+                    : [];
+            }),
+        )
+    ).flat();
+}
+
+async function depictsPhotos(qid: string) {
+    // Commons structured data P180 identifies the actual subject, unlike
+    // text search which also returns venues, records and namesakes.
+    const data = await wiki<{ query?: { search?: { title: string }[] } }>(
+        "commons.wikimedia.org",
+        {
+            action: "query",
+            list: "search",
+            srnamespace: "6",
+            srsearch: "haswbstatement:P180=" + qid,
+            srlimit: "12",
+            srprop: "",
+        },
+    );
+    return (data?.query?.search ?? []).flatMap(({ title }) =>
+        title.startsWith("File:")
+            ? [{ file: title.slice(5), priority: 0 }]
+            : [],
+    );
+}
+
+// Display provider-hosted portraits only for an unambiguous linked profile.
+// Never turn an arbitrary external URL into an image download for R2.
+async function deezerPortrait(ids: Set<string>, name: string) {
+    if (ids.size !== 1) return null;
+    const id = [...ids][0]!;
+    if (!/^[1-9]\d{0,14}$/.test(id)) return null;
+    try {
+        const res = await fetch("https://api.deezer.com/artist/" + id, {
+            redirect: "error",
+            signal: AbortSignal.timeout(3500),
+            headers: { Accept: "application/json" },
+        });
+        if (!res.ok) return null;
+        const data = (await res.json()) as {
+            id: number;
+            name: string;
+            picture_big?: string;
+            picture_xl?: string;
+            type: string;
+        };
+        const fold = (s: string) => s.normalize("NFKC").trim().toLowerCase();
+        if (
+            data.type !== "artist" ||
+            String(data.id) !== id ||
+            !data.name ||
+            fold(data.name) !== fold(name)
+        )
+            return null;
+        const url = data.picture_big || data.picture_xl;
+        if (
+            !url ||
+            !/^https:\/\/(?:cdn-images|e-cdns-images)\.dzcdn\.net\/images\/artist\/(?!0{32}\/)[a-f0-9]{32}\/(?:500x500|1000x1000)-[\w-]+\.jpg$/i.test(
+                url,
+            )
+        )
+            return null;
+        return { file: "", author: "Deezer", license: "", deezerId: id, url };
+    } catch {
+        return null;
+    }
+}
+
 export async function artistProfile(mb: MbArtist, partial = false) {
     let type = mb.type ?? null;
     let qid: string | undefined, title: string | undefined;
     const photos: Candidate[] = [];
+    let entity: Entity | undefined;
+    const deezer = new Set<string>();
     const preferred = selections[mb.id];
     if (preferred) photos.push({ file: preferred, priority: 100 });
     for (const rel of mb.relations ?? []) {
         const url = rel.url?.resource;
-        if (!url) continue;
+        if (!url || rel.ended) continue;
+        const artistId = url.match(
+            /^https?:\/\/(?:www\.)?deezer\.com\/(?:[a-z]{2}\/)?artist\/([1-9]\d{0,14})\/?$/i,
+        )?.[1];
+        if (artistId) deezer.add(artistId);
         if (rel.type === "wikidata")
             qid ??= url.match(
                 /^https?:\/\/(?:www\.)?wikidata\.org\/wiki\/(Q\d+)$/,
@@ -244,19 +362,26 @@ export async function artistProfile(mb: MbArtist, partial = false) {
             }
         }
     }
-    if (partial) qid = await linkedEntity(mb.id);
+    if (!qid && !title) qid = await linkedEntity(mb.id);
     if (qid) {
-        const entity = (
+        entity = (
             await wiki<{ entities?: Record<string, Entity> }>(
                 "www.wikidata.org",
                 {
                     action: "wbgetentities",
                     ids: qid,
                     props: "claims|sitelinks",
-                    sitefilter: "enwiki",
+                    sitefilter: [
+                        "enwiki",
+                        ...languages.map((l) => l + "wiki"),
+                    ].join("|"),
                 },
             )
         )?.entities?.[qid];
+        const ids = entity?.claims?.P434?.filter((c) => c.rank !== "deprecated")
+            .map((c) => c.mainsnak?.datavalue?.value)
+            .filter(Boolean);
+        if (!partial && ids?.length && !ids.includes(mb.id)) entity = undefined;
         if (partial) {
             if (
                 !entity?.claims?.P434?.some(
@@ -275,6 +400,12 @@ export async function artistProfile(mb: MbArtist, partial = false) {
                 instances.some((id) => id === "Q215380" || id === "Q5741069")
             )
                 type = "Group";
+        }
+        if (!entity && ids?.length) qid = undefined;
+        for (const c of entity?.claims?.P2722 ?? []) {
+            const id = c.mainsnak?.datavalue?.value;
+            if (c.rank !== "deprecated" && typeof id === "string")
+                deezer.add(id);
         }
         title = entity?.sitelinks?.enwiki?.title ?? title;
         for (const claim of entity?.claims?.P18 ?? []) {
@@ -302,14 +433,14 @@ export async function artistProfile(mb: MbArtist, partial = false) {
         });
         const page = Object.values(intro?.query?.pages ?? {})[0];
         if (
-            page?.extract &&
+            page?.title &&
             page.pageprops?.disambiguation === undefined &&
             (!qid ||
                 !page.pageprops?.wikibase_item ||
                 qid === page.pageprops.wikibase_item)
         ) {
             article = `https://en.wikipedia.org/wiki/${encodeURIComponent(page.title.replaceAll(" ", "_"))}`;
-            bio = page.extract.trim().split(/\n+/)[0]?.slice(0, 1800) ?? null;
+            bio = page.extract?.trim().split(/\n+/)[0]?.slice(0, 1800) ?? null;
             if (page.pageimage)
                 photos.push({
                     file: page.pageimage,
@@ -317,13 +448,23 @@ export async function artistProfile(mb: MbArtist, partial = false) {
                 });
         }
     }
-    const selected = await choosePhoto(photos, type === "Group");
+    const group = type === "Group";
+    let photo = await choosePhoto(photos, group);
+    if (!photo && qid) {
+        photo = await choosePhoto(await translatedPhotos(entity, qid), group);
+        if (!photo) photo = await choosePhoto(await depictsPhotos(qid), group);
+    }
+    const selected = photo ?? (await deezerPortrait(deezer, mb.name));
     const profile = {
         type,
         partial,
         article,
         photo: selected
             ? {
+                  ...("deezerId" in selected &&
+                  typeof selected.deezerId === "string"
+                      ? { deezerId: selected.deezerId }
+                      : {}),
                   file: selected.file,
                   author: selected.author,
                   license: selected.license,
