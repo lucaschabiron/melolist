@@ -41,7 +41,6 @@ export type Album = {
     title: string;
     artist: string;
     artistId: string;
-    byMatch?: boolean;
     image: string | null;
     date: string | null;
     kind: string;
@@ -67,9 +66,8 @@ export type Data = Filters & {
         artist: string;
         album: string;
         image: string | null;
-        measured: boolean;
     }[];
-    focus?: string | null;
+    topResults?: { id: string; kind: "artist" | "album" | "song" }[];
     releasesFirst?: boolean;
     snapshotOnly?: boolean;
     artist?: Artist;

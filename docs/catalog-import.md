@@ -243,3 +243,22 @@ tracks. It pauses at 3.65 GB of database data. This guard excludes WAL and
 other volume contents. Monitor Railway volume usage and R2 separately.
 Filter worker logs on `[enrich]` for measured candidates, ready albums,
 deferred imports, database bytes and daily attempts.
+
+## Search and artist, album and recording coverage
+
+The weekly candidate pool also includes up to 30,000 frequently reissued
+studio albums. Edition count widens retrieval only. It never substitutes
+for the measured listener floor on imports. Weekly all-time, yearly and
+monthly recording charts supply early track metadata for songs with at least
+150 listeners. They need a unique studio album match for that exact artist
+identifier and album title. Chart metadata never creates an edition or
+invents track positions. The ordinary recording identity is reused as soon
+as a pressing is available.
+
+Search returns ordered `topResults` references plus independent category
+lists. Both clients resolve references by kind and id. Search retrieves
+title and credit matches, including aliases and fuzzy matches, independently
+from songs on related albums. Mixed ranking accounts for lexical relevance,
+audience, community activity, edition evidence and repeated versions.
+Searches don't trigger ListenBrainz requests. Only matching recordings
+already indexed in MeloList can appear in the song results.

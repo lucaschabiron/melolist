@@ -1,3 +1,4 @@
+import { chartAlbum } from "./songs";
 import { resolveRecording, localArtist } from "./identity";
 import { discography } from "./discography";
 import {
@@ -355,7 +356,9 @@ export const catalogController = new Elysia({
                 );
 
             const first = rows[0];
+            const preview = first ? undefined : await chartAlbum(entity.id);
             return {
+                preview,
                 recording: {
                     id: entity.id,
                     songId: entity.songId,
@@ -363,9 +366,12 @@ export const catalogController = new Elysia({
                     title:
                         entity.title ??
                         first?.trackTitle ??
+                        preview?.song ??
                         "Unknown recording",
                     primaryArtistCredit:
-                        first?.releaseGroup.primaryArtistCredit ?? "",
+                        first?.releaseGroup.primaryArtistCredit ??
+                        preview?.artist ??
+                        "",
                     lengthMs: entity.lengthMs ?? first?.lengthMs ?? null,
                 },
                 appearances: rows.map((row) => ({

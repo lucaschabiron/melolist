@@ -219,6 +219,7 @@ async function albumDetails(
     artists: Match[],
     pairs: Awaited<ReturnType<typeof combined>>,
     weights: Map<string, number>,
+    audience: Map<string, number>,
 ) {
     const ids = [
         ...new Set([
@@ -243,11 +244,10 @@ async function albumDetails(
         LEFT JOIN catalog_audience s ON s.kind='album' AND s.mbid=g.mbid
         JOIN mb_catalog.artist a ON a.mbid=g.artist_mbid
         LEFT JOIN release_group p ON p.musicbrainz_id=g.mbid WHERE p.removed_at IS NULL AND p.merged_into_id IS NULL`);
-    for (const row of rows)
-        weights.set(
-            row.mbid,
-            row.audience ? 2 ** (row.audience / 2) : Math.min(60, row.editions),
-        );
+    for (const row of rows) {
+        weights.set(row.mbid, row.editions);
+        if (row.audience) audience.set(row.mbid, row.audience);
+    }
     return rows.map(
         (r): CatalogSearchReleaseGroupResult => ({
             id: r.id,
@@ -306,10 +306,11 @@ export async function rankedSearch(query: string) {
             ...artists.map((m) => m.mbid),
         ]),
     ].slice(0, limit * 2);
+    const albumAudience = new Map<string, number>();
     const albumWeights = new Map<string, number>();
     const [details, releaseGroups] = await Promise.all([
         artistDetails(ids, artists),
-        albumDetails(albums, artists, pairs, albumWeights),
+        albumDetails(albums, artists, pairs, albumWeights, albumAudience),
     ]);
     const releasesFirst =
         releaseGroups.length > 0 &&
@@ -322,6 +323,7 @@ export async function rankedSearch(query: string) {
         releasesFirst,
         artistWeights: new Map(artists.map((a) => [a.mbid, a.weight])),
         albumWeights,
+        albumAudience,
         pairs: new Set(pairs.map((p) => p.mbid)),
     };
 }

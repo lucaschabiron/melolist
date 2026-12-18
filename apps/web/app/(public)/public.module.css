@@ -478,47 +478,68 @@
     display: inline-block;
     margin-bottom: 8px;
 }
-.match {
+
+.hits {
+    list-style: none;
+    padding: 0;
+    max-width: 860px;
+    margin: 12px auto 60px;
+}
+.hits a {
     display: flex;
-    gap: 24px;
     align-items: center;
-    margin-top: 30px;
+    gap: 18px;
+    padding: 12px 0;
+    border-bottom: 1px solid var(--color-line);
 }
-.match .art {
+.hits .art {
     flex: none;
-    width: clamp(84px, 11vw, 134px);
+    width: 54px;
 }
-.match strong {
-    font-size: clamp(26px, 4vw, 44px);
-    font-weight: 620;
-    letter-spacing: -0.04em;
+.hits [data-lead="true"] {
+    padding: 20px 0;
 }
-.match span {
+.hits [data-lead="true"] .art {
+    width: 84px;
+}
+.hits [data-lead="true"] strong {
+    font-size: clamp(22px, 3vw, 30px);
+    letter-spacing: -0.035em;
+}
+.hits div {
+    min-width: 0;
+}
+.hits strong,
+.hits small {
     display: block;
-    font-size: 14px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.hits strong {
+    font-size: 18px;
     font-weight: 600;
+    letter-spacing: -0.02em;
+}
+.hits span {
+    margin-left: auto;
+    color: var(--color-muted);
+    font-size: 24px;
+}
+.hits a:hover strong,
+.hits a:hover span {
     color: var(--color-action);
-    margin-top: 8px;
-}
-.otherArtists {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 285px), 1fr));
-    column-gap: 32px;
-}
-.otherArtists a {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    padding: 14px 0;
-    border-top: 1px solid var(--color-line);
-}
-.otherArtists .art {
-    width: 48px;
-    flex: none;
 }
 @media (max-width: 690px) {
-    .match {
-        gap: 16px;
+    .hits a {
+        gap: 12px;
+        padding: 10px 0;
+    }
+    .hits [data-lead="true"] .art {
+        width: 64px;
+    }
+    .hits strong {
+        font-size: 16px;
     }
     .explore {
         gap: 18px;
@@ -538,42 +559,6 @@
     flex-wrap: nowrap;
     overflow-x: auto;
     white-space: nowrap;
-}
-.songList {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 410px), 1fr));
-    column-gap: 40px;
-}
-.songList a {
-    display: flex;
-    align-items: center;
-    gap: 14px;
-    padding: 10px 0;
-    border-top: 1px solid var(--color-line);
-}
-.songList .art {
-    flex: none;
-    width: 48px;
-}
-.songList span {
-    margin-left: auto;
-    color: var(--color-muted);
-    font-size: 24px;
-}
-.songList div {
-    min-width: 0;
-}
-.songList strong,
-.songList small {
-    display: block;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-}
-.songList a:hover strong,
-.otherArtists a:hover strong,
-.match:hover strong {
-    color: var(--color-action);
 }
 @media (max-width: 440px) {
     .header nav,

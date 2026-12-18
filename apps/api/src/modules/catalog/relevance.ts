@@ -4,11 +4,13 @@ import {
     type CatalogSearchArtistResult as Artist,
     type CatalogSearchReleaseGroupResult as Album,
 } from "@melolist/musicbrainz";
+import { chartSongs, searchSongs, type SongCandidate } from "./songs";
 import { edits } from "./ranking";
 import { discoverable } from "../user/social";
 
 export type Signals = {
     artistWeights?: Map<string, number>;
+    albumAudience?: Map<string, number>;
     albumWeights?: Map<string, number>;
     pairs?: Set<string>;
     artists: Artist[];
@@ -113,96 +115,290 @@ async function listeners(artists: Artist[], albums: Album[]) {
     return new Map(rows.map((r) => [r.id, r.n]));
 }
 
-function order<T extends { mbid: string }>(rows: T[], score: (x: T) => number) {
-    const unique = new Map(rows.map((r) => [r.mbid, r]));
-    return [...unique.values()]
-        .map((item) => ({ item, score: score(item) }))
-        .filter((x) => x.score > 0)
-        .sort(
-            (a, b) =>
-                b.score - a.score || a.item.mbid.localeCompare(b.item.mbid),
+type Hit<T> = {
+    item: T;
+    score: number;
+    reach: number;
+    match: number;
+    label: string;
+    artistKey: string;
+    parent?: string;
+};
+type Entry = { id: string; kind: "artist" | "album" | "song" };
+const compare = <T>(a: Hit<T>, b: Hit<T>) =>
+    b.score - a.score || b.match - a.match || a.label.localeCompare(b.label);
+const unique = <T extends { mbid: string }>(items: T[]) => [
+    ...new Map(items.map((item) => [item.mbid, item])).values(),
+];
+
+// Popularity is logarithmic and bounded. Edition counts are only a weak
+// proxy when there isn't a measured audience for this work yet.
+function reach(score: number | undefined, editions: number) {
+    return score ? Math.min(39, score * 2.15) : boost(editions, 14);
+}
+function creditMatch(
+    query: string,
+    name: string,
+    credit: string,
+    alias?: string,
+) {
+    return Math.max(
+        textRelevance(query, name),
+        textRelevance(query, credit),
+        alias ? textRelevance(query, alias) - 4 : 0,
+    );
+}
+function key(title: string) {
+    return fold(
+        title.replace(
+            /\s*[(\[]?(?:\d{4} )?remaster(?:ed)?(?: \d{4})?[)\]]?$/i,
+            "",
+        ),
+    );
+}
+
+// Rank once for all clients. Category tabs keep the long tail, while the
+// mixed list has a confidence cutoff and discounts repeated versions.
+function mix(candidates: Hit<Entry>[]) {
+    const pool = candidates.sort(compare);
+    const leader = pool[0];
+    if (!leader) return [];
+    const result: Entry[] = [];
+    const seen = new Set<string>();
+    const floor = leader.score - (leader.match >= 142 ? 23 : 43);
+    const counts = new Map<string, number>();
+    const adjusted = (hit: Hit<Entry>) =>
+        hit.score -
+        2.5 * (counts.get(hit.item.kind) ?? 0) -
+        (hit.parent ? 2 * (counts.get(hit.parent) ?? 0) : 0);
+    // Greedily re-rank the short list. Similar scores should show breadth,
+    // while large relevance differences still beat the repetition penalty.
+    while (pool.length) {
+        pool.sort((a, b) => adjusted(b) - adjusted(a));
+        const hit = pool.shift()!;
+        if (hit.score < floor) continue;
+        if (
+            hit !== leader &&
+            leader.reach >= 18 &&
+            hit.reach < Math.max(9, leader.reach * 0.5) &&
+            hit.match < 142
         )
-        .slice(0, limit * 2);
+            continue;
+        if (hit !== leader && hit.match < leader.match * 0.6) continue;
+        const identity = [
+            hit.item.kind,
+            hit.item.kind === "artist" ? "" : hit.artistKey,
+            hit.label,
+        ].join("/");
+        if (seen.has(identity)) continue;
+        seen.add(identity);
+        for (const k of [hit.item.kind, hit.parent])
+            if (k) counts.set(k, (counts.get(k) ?? 0) + 1);
+        result.push(hit.item);
+        if (result.length >= 12) break;
+    }
+    return result;
 }
 export function rankResults(
     query: string,
     s: Signals,
     publicListeners = new Map<string, number>(),
+    songs: SongCandidate[] = [],
 ) {
-    const publicBoost = (id: string | null) =>
+    const local = (id: string | null) =>
         id ? boost(publicListeners.get(id) ?? 0, 7) : 0;
-    const artists = order(s.artists, (a) => {
-        const text = Math.max(
-            textRelevance(query, a.name),
-            a.matchedAlias ? textRelevance(query, a.matchedAlias) - 4 : 0,
-            a.sortName ? textRelevance(query, a.sortName) - 5 : 0,
-        );
-        const paired = s.releaseGroups.some(
-            (r) => r.artist?.mbid === a.mbid && s.pairs?.has(r.mbid),
-        );
-        if (!text && !paired) return 0;
-        return (
-            Math.max(text, paired ? 75 : 0) +
-            boost(s.artistWeights?.get(a.mbid) ?? 0, 21) +
-            publicBoost(a.id)
-        );
-    });
-    const directArtist =
-        artists[0] && textRelevance(query, artists[0].item.name) >= 126;
-    const albums = order(s.releaseGroups, (r) => {
-        const title = textRelevance(query, r.title);
+    const artistReach = new Map<string, number>();
+    const aliases = new Map(s.artists.map((a) => [a.mbid, a.matchedAlias]));
+    const artists: Hit<Artist>[] = [],
+        albums: Hit<Album>[] = [],
+        tracks: Hit<SongCandidate>[] = [];
+    const q = fold(query);
+    for (const r of unique(s.releaseGroups)) {
+        const artistKey = r.artist?.mbid ?? r.artistCredit;
         const name = r.artist?.name ?? r.artistCredit;
-        const artist = Math.max(
-            textRelevance(query, name),
-            textRelevance(query, r.artistCredit),
-            artists.find((a) => a.item.mbid === r.artist?.mbid)?.score ?? 0,
+        const audience = reach(
+            s.albumAudience?.get(r.mbid),
+            s.albumWeights?.get(r.mbid) ?? 0,
         );
-        const pair = directArtist
-            ? 0
-            : Math.max(
-                  pairScore(query, name, r.title),
-                  s.pairs?.has(r.mbid) ? 108 : 0,
-              );
-        const relevance = Math.max(title, pair, artist * 0.66);
-        if (!relevance) return 0;
-        const studio =
-            r.releaseType === "album" &&
-            !r.secondaryTypes.some((k) =>
-                /live|compilation|remix|demo|interview/i.test(k),
-            );
-        // An artist query should surface that artist's records, even when
-        // unrelated releases happen to have the exact same title.
-        const byTopArtist =
-            directArtist && r.artist?.mbid === artists[0]?.item.mbid;
-        const focus =
-            byTopArtist && studio && !r.secondaryTypes.length ? 160 : 0;
-        return (
-            Math.max(relevance, focus) +
-            boost(s.albumWeights?.get(r.mbid) ?? 0, 15) +
-            publicBoost(r.id) +
-            (studio ? 5 : 0)
+        artistReach.set(
+            artistKey,
+            Math.max(artistReach.get(artistKey) ?? 0, audience),
         );
-    });
+        const title = textRelevance(query, r.title);
+        const credit = creditMatch(
+            query,
+            name,
+            r.artistCredit,
+            aliases.get(artistKey),
+        );
+        const pair = Math.max(
+            pairScore(query, name, r.title),
+            s.pairs?.has(r.mbid) ? 108 : 0,
+        );
+        const studio = r.releaseType === "album" && !r.secondaryTypes.length;
+        const match = Math.max(title, pair, credit * (studio ? 0.8 : 0.66));
+        if (!match) continue;
+        const quality = studio ? 3 : r.secondaryTypes.length ? -6 : 0;
+        const score = match + audience + local(r.id) + quality;
+        albums.push({
+            item: r,
+            score,
+            reach: audience,
+            match,
+            label: key(r.title),
+            artistKey,
+        });
+    }
+    for (const t of songs) {
+        const { artistKey } = t;
+        const audience = Math.min(44, t.audience * 1.96);
+        artistReach.set(
+            artistKey,
+            Math.max(artistReach.get(artistKey) ?? 0, audience),
+        );
+        const credit = creditMatch(
+            query,
+            t.artist,
+            t.artist,
+            aliases.get(artistKey),
+        );
+        const title = textRelevance(query, t.title);
+        const match = Math.max(
+            title,
+            pairScore(query, t.artist, t.title),
+            pairScore(query, t.album, t.title) - 3,
+            credit * 0.84,
+            textRelevance(query, t.album) * 0.71,
+        );
+        if (match <= 0) continue;
+        const score =
+            match +
+            audience +
+            (t.studio ? 2 : -4) +
+            Math.min(3, t.albumAudience * 0.2);
+        tracks.push({
+            item: t,
+            score,
+            match,
+            reach: audience,
+            label: key(t.title),
+            parent: t.albumKey,
+            artistKey,
+        });
+    }
+    for (const a of unique(s.artists)) {
+        const match = Math.max(
+            creditMatch(query, a.name, a.name, a.matchedAlias),
+            a.sortName ? textRelevance(query, a.sortName) - 5 : 0,
+            s.releaseGroups.some(
+                (r) => r.artist?.mbid === a.mbid && s.pairs?.has(r.mbid),
+            )
+                ? 75
+                : 0,
+        );
+        if (!match) continue;
+        const weight = boost(s.artistWeights?.get(a.mbid) ?? 0, 27);
+        const audience = Math.max(weight, artistReach.get(a.mbid) ?? 0);
+        const score =
+            match + audience + local(a.id) + (fold(a.name) === q ? 9 : 2);
+        artists.push({
+            item: a,
+            score,
+            reach: audience,
+            match,
+            label: fold(a.name),
+            artistKey: a.mbid,
+        });
+    }
+    const take = <T>(hits: Hit<T>[]) => hits.sort(compare).slice(0, limit * 2);
+    const a = take(artists),
+        b = take(albums);
+    const seen = new Set<string>();
+    const c = take(
+        tracks.sort(compare).filter((h) => {
+            const id = h.artistKey + "/" + h.label;
+            if (seen.has(id)) return false;
+            seen.add(id);
+            return true;
+        }),
+    );
+    const displayedSongs = new Set(c.map((h) => h.artistKey + "/" + h.label));
+    const topResults = mix([
+        ...a.map((h) => ({
+            ...h,
+            item: { kind: "artist" as const, id: h.item.id ?? h.item.mbid },
+        })),
+        ...b
+            .filter(
+                (h) =>
+                    h.item.releaseType !== "single" ||
+                    !displayedSongs.has(h.artistKey + "/" + h.label),
+            )
+            .map((h) => ({
+                ...h,
+                artistKey: fold(h.item.artistCredit),
+                item: { kind: "album" as const, id: h.item.id ?? h.item.mbid },
+            })),
+        ...c.map((h) => ({
+            ...h,
+            artistKey: fold(h.item.artist),
+            item: { kind: "song" as const, id: h.item.id },
+        })),
+    ]);
     return {
-        artists: artists.map((x) => x.item),
-        releaseGroups: albums.map((x) => x.item),
-        releasesFirst:
-            !!albums.length &&
-            !directArtist &&
-            (!artists.length || albums[0]!.score > artists[0]!.score),
+        artists: a.map((h) => h.item),
+        releaseGroups: b.map((h) => h.item),
+        songs: c.map(({ item: { id, title, artist, album, image } }) => ({
+            id,
+            title,
+            artist,
+            album,
+            image,
+        })),
+        topResults,
+        releasesFirst: !!b.length && (!a.length || b[0]!.score > a[0]!.score),
     };
 }
+
 export async function mergeCatalog(
     query: string,
     nativeArtists: Artist[],
     nativeAlbums: Album[],
     snapshot: Signals | null,
+    withSongs = false,
 ) {
-    const artists = [...nativeArtists, ...(snapshot?.artists ?? [])];
-    const releaseGroups = [...nativeAlbums, ...(snapshot?.releaseGroups ?? [])];
-    return rankResults(
-        query,
-        { ...snapshot, artists, releaseGroups },
-        await listeners(artists, releaseGroups),
-    );
+    const artists = unique([...nativeArtists, ...(snapshot?.artists ?? [])]);
+    const releaseGroups = unique([
+        ...nativeAlbums,
+        ...(snapshot?.releaseGroups ?? []),
+    ]);
+    const ids = (items: { id: string | null }[]) =>
+        items.flatMap((x) => (x.id ? [x.id] : [])).slice(0, 5);
+    const [counts, songs, chart] = await Promise.all([
+        listeners(artists, releaseGroups),
+        withSongs
+            ? searchSongs(
+                  query,
+                  ids(artists),
+                  ids(
+                      releaseGroups.filter(
+                          (r) => textRelevance(query, r.title) >= 90,
+                      ),
+                  ),
+              )
+            : [],
+        withSongs
+            ? chartSongs(
+                  query,
+                  artists.slice(0, 6).map((a) => a.mbid),
+                  releaseGroups
+                      .filter((r) => textRelevance(query, r.title) >= 90)
+                      .slice(0, 6)
+                      .map((r) => r.mbid),
+              )
+            : [],
+    ]);
+    return rankResults(query, { ...snapshot, artists, releaseGroups }, counts, [
+        ...new Map([...chart, ...songs].map((s) => [s.id, s])).values(),
+    ]);
 }

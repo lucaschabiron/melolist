@@ -84,8 +84,12 @@ export const releaseTrack = pgTable(
         lengthMs: integer("length_ms"),
     },
     (table) => [
-        index("release_track_title_prefix_idx").on(
-            sql`lower(${table.title}) COLLATE "C"`,
+        index("release_track_folded_prefix_idx").on(
+            sql`immutable_unaccent(lower(${table.title})) COLLATE "C"`,
+        ),
+        index("release_track_title_trgm_idx").using(
+            "gin",
+            sql`immutable_unaccent(lower(${table.title})) gin_trgm_ops`,
         ),
         index("release_track_recording_idx").on(table.recordingId),
         index("release_track_medium_id_idx").on(table.mediumId),

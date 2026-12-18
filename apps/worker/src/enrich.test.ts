@@ -1,6 +1,6 @@
 import { test, expect } from "bun:test";
 import { db, sql } from "@melolist/db";
-import { popularity } from "./audience";
+import { popularity, saveChartSongs } from "./audience";
 import { bestEdition, budget, saveAlbum, shortlist } from "./enrich";
 
 test("unique audience outranks repeated plays and trend is a tie-breaker", () => {
@@ -83,7 +83,31 @@ test.skipIf(!isolated)(
                     )
                 ).rows.length,
             ).toBe(0);
+            await db.execute(
+                sql`INSERT INTO catalog_audience(kind,mbid,score,listeners) VALUES('recording',${rid},10,200)`,
+            );
+            const candidate = {
+                artist,
+                album: "One",
+                title: "First",
+                mbid: rid,
+            };
+            expect(
+                await saveChartSongs([{ ...candidate, album: "Wrong" }]),
+            ).toBe(0);
+            expect(await saveChartSongs([candidate])).toBe(1);
+            const first = (
+                await db.execute(
+                    sql`SELECT recording_id FROM chart_recording WHERE album_mbid=${id}`,
+                )
+            ).rows[0]!;
             await saveAlbum(id, base + "/a.webp", edition);
+            const actual = (
+                await db.execute(
+                    sql`SELECT recording_id FROM release_track WHERE recording_mbid=${rid}`,
+                )
+            ).rows[0]!;
+            expect(actual.recording_id).toBe(first.recording_id);
             await saveAlbum(id, base + "/b.webp", edition);
             expect((await shortlist(base, 1))[0]?.mbid).not.toBe(id);
             const { rows } =
@@ -101,7 +125,7 @@ test.skipIf(!isolated)(
                 sql`DELETE FROM recording WHERE id IN (SELECT recording_id FROM catalog_identifier WHERE external_id=${rid})`,
             );
             await db.execute(
-                sql`DELETE FROM catalog_audience WHERE mbid=${id}`,
+                sql`DELETE FROM catalog_audience WHERE mbid IN (${id},${rid})`,
             );
             await db.execute(
                 sql`DELETE FROM mb_catalog.album WHERE mbid=${id}`,

@@ -5,6 +5,7 @@ import { discoverable } from "../user/social";
 import { localArtist, localAlbum, resolveRecording } from "./identity";
 import { hasCatalog } from "./hybrid";
 import { discography } from "./discography";
+import { chartAlbum } from "./songs";
 import { searchCatalog } from "./search";
 
 const uuid = /^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
@@ -208,8 +209,17 @@ async function trackPage(id: string) {
     const albums = await rows(
         sql`SELECT DISTINCT ${album} FROM ${recordings} WHERE ${edition} AND t.recording_id=${r.id} ORDER BY date,id LIMIT 60`,
     );
+    const preview = albums.length ? undefined : await chartAlbum(r.id);
+    if (preview) albums.push(preview);
     return albums.length
-        ? { track: { id: r.id, title: r.title, ms: r.lengthMs }, albums }
+        ? {
+              track: {
+                  id: r.id,
+                  title: r.title ?? preview?.song,
+                  ms: r.lengthMs,
+              },
+              albums,
+          }
         : null;
 }
 
@@ -225,7 +235,7 @@ export async function publicPage(kind: string, key: string, page = 0) {
             return {
                 people,
                 songs: data.songs,
-                focus: data.focus,
+                topResults: data.topResults,
                 releasesFirst: data.releasesFirst,
                 artists: data.artists.map((a) => ({
                     id: a.id ?? a.mbid,
@@ -238,7 +248,6 @@ export async function publicPage(kind: string, key: string, page = 0) {
                     id: r.id ?? r.mbid,
                     title: r.title,
                     artist: r.artistCredit,
-                    byMatch: r.byMatch,
                     image: r.coverArtUrl,
                     date: r.firstReleaseDate,
                     kind: r.releaseType,

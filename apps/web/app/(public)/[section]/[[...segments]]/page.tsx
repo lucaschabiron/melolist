@@ -350,8 +350,48 @@ function Results({
     const artists = data.artists ?? [];
     const people = data.people ?? [];
     const albums = data.albums ?? [];
-    const focus = artists.find((a) => a.id === data.focus);
-    const primary = albums.filter((a) => a.byMatch);
+    const songs = data.songs ?? [];
+    const rows = [
+        ...artists.map((a) => ({
+            type: "artist",
+            id: a.id,
+            title: a.name,
+            subtitle: ["Artist", a.detail || a.country]
+                .filter(Boolean)
+                .join(" · "),
+            image: a.image,
+            href: url("artist", a.id, a.name),
+        })),
+        ...albums.map((a) => ({
+            type: "album",
+            id: a.id,
+            title: a.title,
+            subtitle: [
+                a.kind === "ep"
+                    ? "EP"
+                    : a.kind.slice(0, 1).toUpperCase() + a.kind.slice(1),
+                a.artist,
+                year(a),
+            ]
+                .filter(Boolean)
+                .join(" · "),
+            image: thumb(a.image),
+            href: albumURL(a),
+        })),
+        ...songs.map((t) => ({
+            type: "song",
+            id: t.id,
+            title: t.title,
+            subtitle: ["Song", t.artist, t.album].join(" · "),
+            image: thumb(t.image),
+            href: url("track", t.id, t.title),
+        })),
+    ];
+    const lookup = new Map(rows.map((r) => [r.type + r.id, r]));
+    const hits =
+        data.topResults?.flatMap(
+            (hit) => lookup.get(hit.kind + hit.id) ?? [],
+        ) ?? rows.slice(0, 8);
     const sections = [
         ["all", "Top Results"],
         ["artists", "Artists"],
@@ -361,89 +401,26 @@ function Results({
     ] as const;
     const active = sections.some(([id]) => id === filter) ? filter : "all";
     const all = active === "all";
-    const showFocus = focus && (all || active === "artists");
-    const others = all && focus ? [] : artists.filter((a) => a !== focus);
-    const songs = data.songs ?? [];
-    const tracks = all
-        ? songs.filter((s) => !focus || s.measured).slice(0, 5)
-        : songs;
-    const songsFirst =
-        !!focus || tracks[0]?.title.toLowerCase() === query.toLowerCase();
-    const songList =
-        tracks.length && (all || active === "songs") ? (
-            <section>
-                <h2>{focus && all ? "Top songs" : "Songs"}</h2>
-                <div className={css.songList}>
-                    {tracks.map((t) => (
-                        <Link
-                            key={t.id}
-                            prefetch={false}
-                            href={url("track", t.id, t.title)}
-                        >
-                            <CoverArt
-                                sizes="48px"
-                                src={t.image}
-                                seed={t.album}
-                                title={t.album}
-                                className={css.art}
-                            />
-                            <div>
-                                <strong>{t.title}</strong>
-                                <small>
-                                    {t.artist} · {t.album}
-                                </small>
-                            </div>
-                            <span aria-hidden>›</span>
-                        </Link>
-                    ))}
-                </div>
-            </section>
-        ) : null;
-    const items = all ? (focus ? primary : albums).slice(0, 6) : albums;
-    const artistList =
-        others.length && (all || active === "artists") ? (
-            <section>
-                <h2>{focus ? "Other artists" : "Artists"}</h2>
-                <div className={css.otherArtists}>
-                    {(all ? others.slice(0, 3) : others).map((a) => (
-                        <Link
-                            prefetch={false}
-                            key={a.id}
-                            href={url("artist", a.id, a.name)}
-                        >
-                            {a.image && (
-                                <CoverArt
-                                    sizes="48px"
-                                    src={a.image}
-                                    seed={a.id}
-                                    title={a.name}
-                                    className={css.art}
-                                    radius={500}
-                                />
-                            )}
-                            <div>
-                                <strong>{a.name}</strong>
-                                <small>{a.detail || a.country}</small>
-                            </div>
-                        </Link>
-                    ))}
-                </div>
-            </section>
-        ) : null;
-    const artistFirst = !focus && !data.releasesFirst;
-    const empty =
-        active === "artists"
-            ? !artists.length
-            : active === "albums"
-              ? !albums.length
-              : active === "songs"
-                ? !songs.length
-                : active === "listeners"
-                  ? !people.length
-                  : !songs.length &&
-                    !artists.length &&
-                    !albums.length &&
-                    !people.length;
+    const list = all ? hits : rows.filter((r) => r.type + "s" === active);
+    const listeners =
+        active === "listeners"
+            ? people
+            : all
+              ? people
+                    .filter(
+                        (p) =>
+                            !hits.length ||
+                            query.startsWith("@") ||
+                            (!hits.some(
+                                (r) =>
+                                    r.title.toLowerCase() ===
+                                    query.toLowerCase(),
+                            ) &&
+                                p.handle === query.toLowerCase()),
+                    )
+                    .slice(0, 3)
+              : [];
+    const empty = !list.length && !listeners.length;
     return (
         <>
             <div className={css.resultsBar}>
@@ -482,64 +459,49 @@ function Results({
                     </p>
                 </section>
             )}
-            {showFocus && focus && (
-                <Link
-                    className={css.match}
-                    prefetch={false}
-                    href={url("artist", focus.id, focus.name)}
+            {active === "albums" ? (
+                <Albums items={albums} title="Albums" />
+            ) : (
+                <ol
+                    aria-label={sections.find(([key]) => key === active)?.[1]}
+                    className={css.hits}
                 >
-                    {focus.image ? (
-                        <CoverArt
-                            priority
-                            sizes="134px"
-                            src={focus.image}
-                            seed={focus.id}
-                            title={focus.name}
-                            className={css.art}
-                            radius={500}
-                        />
-                    ) : primary[0]?.image ? (
-                        <Art item={primary[0]} priority />
-                    ) : null}
-                    <div>
-                        <small>
-                            Artist
-                            {focus.detail || focus.country
-                                ? " · " + (focus.detail || focus.country)
-                                : ""}
-                        </small>
-                        <strong>{focus.name}</strong>
-                        <span>View discography →</span>
-                    </div>
-                </Link>
-            )}
-            {songsFirst && songList}
-            {artistFirst && artistList}
-            {(all || active === "albums") && (
-                <Albums
-                    items={items}
-                    title={
-                        all && primary.length && focus
-                            ? "Albums by " + focus.name
-                            : "Albums"
-                    }
-                />
-            )}
-            {!songsFirst && songList}
-            {!artistFirst && artistList}
-            {!!people.length && ((all && !focus) || active === "listeners") && (
-                <section>
-                    <h2>Listeners</h2>
-                    {people.map(({ handle }) => (
-                        <Link
-                            className={css.line}
-                            key={handle}
-                            href={memberURL(handle)}
-                        >
-                            @{handle} →
-                        </Link>
+                    {list.map((r, i) => (
+                        <li key={r.type + r.id}>
+                            <Link
+                                prefetch={false}
+                                href={r.href}
+                                data-lead={all && i === 0}
+                            >
+                                <CoverArt
+                                    priority={i < 3}
+                                    sizes={all && i === 0 ? "84px" : "54px"}
+                                    src={r.image}
+                                    seed={r.id}
+                                    title={r.title}
+                                    className={css.art}
+                                    radius={r.type === "artist" ? 500 : 3}
+                                />
+                                <div>
+                                    <strong>{r.title}</strong>
+                                    <small>{r.subtitle}</small>
+                                </div>
+                                <span aria-hidden>›</span>
+                            </Link>
+                        </li>
                     ))}
-                </section>
+                    {listeners.map(({ handle }) => (
+                        <li key={handle}>
+                            <Link href={memberURL(handle)}>
+                                <div>
+                                    <strong>@{handle}</strong>
+                                    <small>Listener</small>
+                                </div>
+                                <span aria-hidden>›</span>
+                            </Link>
+                        </li>
+                    ))}
+                </ol>
             )}
         </>
     );

@@ -147,7 +147,7 @@ function Row({
                 <strong title={item.title}>{item.title}</strong>
                 <span className={css.sub}>{item.subtitle}</span>
             </span>
-            {!top && item.kind === "releases" && (
+            {!top && (item.kind === "releases" || item.kind === "songs") && (
                 <span className={css.type}>{item.label}</span>
             )}
             <span className={css.arrow}>
@@ -304,7 +304,12 @@ function SearchDialog({
     const people = useLookup<People>(
         user ? "users/search/handles?q=" + encodeURIComponent(user) : "",
     );
-    const { top, sections } = arrange(term, scope, catalog.data, people.data);
+    const { top, sections, mixed } = arrange(
+        term,
+        scope,
+        catalog.data,
+        people.data,
+    );
     const pending = catalog.pending || people.pending;
     const hasResults = !!top || sections.some((s) => s.results.length);
     const errors = [
@@ -312,7 +317,9 @@ function SearchDialog({
         { name: "Users", ...people },
     ].filter((r) => r.error);
     const ready = !!(music || user);
-    const count = sections.reduce((n, s) => n + s.results.length, top ? 1 : 0);
+    const count =
+        (mixed?.length ?? 0) +
+        sections.reduce((n, s) => n + s.results.length, top ? 1 : 0);
 
     useLayoutEffect(() => {
         const el = dialog.current!;
@@ -492,19 +499,9 @@ function SearchDialog({
                                     top
                                 />
                             )}
-                            {music && scope === "all" && (
-                                <Link
-                                    className={css.discover}
-                                    prefetch={false}
-                                    onClick={close}
-                                    href={
-                                        "/discover?q=" +
-                                        encodeURIComponent(music)
-                                    }
-                                >
-                                    View results in Discover →
-                                </Link>
-                            )}
+                            {mixed?.map((item) => (
+                                <Row key={item.href} item={item} open={open} />
+                            ))}
                             {sections.map(
                                 ({ kind, results }) =>
                                     results.length > 0 && (
@@ -539,6 +536,19 @@ function SearchDialog({
                                             ))}
                                         </section>
                                     ),
+                            )}
+                            {music && scope === "all" && (
+                                <Link
+                                    className={css.discover}
+                                    prefetch={false}
+                                    onClick={close}
+                                    href={
+                                        "/discover?q=" +
+                                        encodeURIComponent(music)
+                                    }
+                                >
+                                    View results in Discover →
+                                </Link>
                             )}
                             {pending &&
                                 (hasResults ? (

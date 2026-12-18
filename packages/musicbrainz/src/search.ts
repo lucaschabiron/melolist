@@ -24,7 +24,6 @@ export type CatalogSearchReleaseGroupResult = {
     id: string | null;
     mbid: string;
     title: string;
-    byMatch?: boolean;
     artistCredit: string;
     artist: {
         mbid: string | null;
@@ -50,10 +49,9 @@ export type CatalogSong = {
     artist: string;
     album: string;
     image: string | null;
-    measured: boolean;
 };
 export type CatalogSearchResponse = {
-    focus?: string | null;
+    topResults?: { id: string; kind: "artist" | "album" | "song" }[];
     songs?: CatalogSong[];
     releasesFirst?: boolean;
     query: string;

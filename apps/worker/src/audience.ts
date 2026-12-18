@@ -113,6 +113,9 @@ export async function refreshAudience(stopped: () => boolean) {
         CROSS JOIN LATERAL (SELECT mbid FROM mb_catalog.album
             WHERE artist_mbid=x::uuid AND kind='album' AND coalesce(cardinality(secondary),0)=0
                 AND issued<=CURRENT_DATE ORDER BY editions DESC,issued,mbid LIMIT 25) g
+        UNION ALL (SELECT mbid FROM mb_catalog.album
+            WHERE kind='album' AND coalesce(cardinality(secondary),0)=0
+            AND issued<=current_date AND editions>=5 ORDER BY editions DESC,mbid LIMIT 30000)
         UNION ALL SELECT musicbrainz_id FROM release_group WHERE musicbrainz_id IS NOT NULL AND release_type='album'
             AND removed_at IS NULL AND merged_into_id IS NULL LIMIT 60000`);
     for (const r of rows) ids.add(r.mbid);
@@ -140,4 +143,86 @@ export async function measureSongs() {
         SELECT 'recording',x::uuid,0,0 FROM jsonb_array_elements_text(${JSON.stringify(ids)}::jsonb) ids(x)
         ON CONFLICT(kind,mbid) DO UPDATE SET measured_at=now() WHERE catalog_audience.measured_at<now()-interval '30 days'`);
     console.info("[enrich] songs", n, "of", rows.length);
+}
+
+type ChartTrack = {
+    artist_mbids?: string[];
+    recording_mbid?: string;
+    track_name?: string;
+    release_name?: string;
+};
+export async function refreshSongs() {
+    for (const range of ["all_time", "year", "month"]) {
+        const { payload } = await listen<{
+            payload: { recordings: ChartTrack[] };
+        }>("stats/sitewide/recordings?range=" + range + "&count=1000");
+        const candidates = payload.recordings.flatMap((t) => {
+            const artist = t.artist_mbids?.[0],
+                mbid = t.recording_mbid;
+            if (
+                !artist ||
+                !uuid.test(artist) ||
+                !mbid ||
+                !uuid.test(mbid) ||
+                !t.track_name?.trim() ||
+                !t.release_name?.trim()
+            )
+                return [];
+            return [
+                { mbid, artist, title: t.track_name, album: t.release_name },
+            ];
+        });
+        if (!candidates.length) continue;
+        await measure("recording", [...new Set(candidates.map((x) => x.mbid))]);
+        const n = await saveChartSongs(candidates);
+        console.info("[enrich] chart recordings", range, n);
+    }
+}
+
+// Only link a recording when the provider identifies the artist and the
+// album name resolves uniquely. A later edition reuses this recording ID.
+export async function saveChartSongs(
+    candidates: {
+        mbid: string;
+        artist: string;
+        album: string;
+        title: string;
+    }[],
+) {
+    return db.transaction(async (tx) => {
+        const { rows } = await tx.execute<{
+            id: string;
+            mbid: string;
+            title: string;
+            album: string;
+            artist: string;
+            group_id: string;
+            artist_id: string;
+            issued: string;
+        }>(sql`
+            SELECT DISTINCT ON (p.mbid) coalesce(i.recording_id,gen_random_uuid()) AS id,p.mbid,p.title,
+                b.title AS album,a.name AS artist,b.mbid AS group_id,a.mbid AS artist_id,b.issued
+            FROM jsonb_to_recordset(${JSON.stringify(candidates)}::jsonb) p(mbid uuid,artist uuid,title text,album text)
+            JOIN mb_catalog.artist a ON a.mbid=p.artist
+            JOIN catalog_audience s ON s.kind='recording' AND s.mbid=p.mbid AND s.listeners>=150
+            CROSS JOIN LATERAL (
+                SELECT g.mbid,g.title,g.issued,count(*) OVER() matches FROM mb_catalog.album g
+                WHERE g.artist_mbid=p.artist AND lower(g.title)=lower(p.album) AND g.kind='album'
+                AND coalesce(cardinality(g.secondary),0)=0 AND g.issued<=current_date LIMIT 1
+            ) b
+            LEFT JOIN catalog_identifier i ON i.provider='musicbrainz' AND i.kind='recording' AND i.external_id=p.mbid::text
+            WHERE b.matches=1 ORDER BY p.mbid,b.issued,b.mbid`);
+        if (!rows.length) return 0;
+        const batch = sql`jsonb_to_recordset(${JSON.stringify(rows)}::jsonb) b(id uuid,mbid uuid,title text,album text,artist text,group_id uuid,artist_id uuid,issued date)`;
+        await tx.execute(
+            sql`INSERT INTO recording(id,title) SELECT id,title FROM ${batch} ON CONFLICT(id) DO NOTHING`,
+        );
+        await tx.execute(sql`INSERT INTO catalog_identifier(provider,kind,external_id,recording_id)
+            SELECT 'musicbrainz','recording',mbid::text,id FROM ${batch}
+            WHERE NOT EXISTS(SELECT 1 FROM catalog_identifier i WHERE i.recording_id=b.id AND i.provider='musicbrainz' AND i.kind='recording' AND i.external_id=b.mbid::text)`);
+        await tx.execute(sql`INSERT INTO chart_recording(recording_id,album_mbid,artist_mbid,artist,album,title,issued)
+            SELECT id,group_id,artist_id,artist,album,title,issued FROM ${batch}
+            ON CONFLICT(recording_id) DO NOTHING`);
+        return rows.length;
+    });
 }

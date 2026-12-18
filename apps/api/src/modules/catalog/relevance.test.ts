@@ -90,9 +90,13 @@ test("listeners break ties without overriding an exact title, and names retain t
     expect(textRelevance("東京事変", "東京事変")).toBe(130);
     expect(textRelevance("カナ", "ガナ")).not.toBe(130);
 });
-test("An exact artist puts studio albums before unrelated same-title releases", () => {
+test("Measured studio records outrank obscure exact-title releases", () => {
     const result = rankResults("Metallica", {
         artists: [band("Metallica"), band("Metallica Tribute")],
+        albumAudience: new Map([
+            ["Ride the LightningMetallica", 14],
+            ["Master of PuppetsMetallica", 15],
+        ]),
         releaseGroups: [
             album("Metallica", "Other"),
             album("Ride the Lightning", "Metallica"),
@@ -104,4 +108,88 @@ test("An exact artist puts studio albums before unrelated same-title releases", 
             .slice(0, 2)
             .every((a) => a.artist?.name === "Metallica"),
     ).toBeTrue();
+});
+
+const song = (title: string, audience: number, by = "Radiohead") => ({
+    id: title + by,
+    title,
+    artist: by,
+    artistKey: by,
+    album: "OK Computer",
+    albumKey: "ok",
+    studio: true,
+    image: null,
+    audience,
+    albumAudience: 15,
+});
+const mixed: Signals = {
+    artists: [
+        band("Radiohead"),
+        band("Radiohead Tribute"),
+        band("Radiohead Orchestra"),
+    ],
+    releaseGroups: [
+        album("OK Computer"),
+        album("Radiohead", "Someone Else"),
+        album("OK Computer (8-bit)", "Other"),
+    ],
+    albumAudience: new Map([["OK ComputerRadiohead", 15]]),
+};
+const tracks = [
+    song("Airbag", 18.1),
+    song("Karma Police", 18.9),
+    song("Karma Police (Remastered)", 16),
+    song("No Surprises", 18.5),
+];
+test("mixed ranking distinguishes popular songs, suppresses reissues, and keeps obscure category hits", () => {
+    for (const q of ["radiohead", "radiohaed", "radiohe"]) {
+        const r = rankResults(q, mixed, new Map(), tracks);
+        expect(r.topResults[0]?.id).toBe("Radiohead");
+        expect(r.topResults.find((x) => x.kind === "song")?.id).toBe(
+            "Karma PoliceRadiohead",
+        );
+        expect(r.topResults.some((x) => x.kind === "album")).toBeTrue();
+        expect(
+            r.topResults.some(
+                (x) =>
+                    x.id.includes("Tribute") || x.id.includes("Someone Else"),
+            ),
+        ).toBeFalse();
+        expect(r.songs.length).toBe(3);
+    }
+    expect(
+        rankResults("radiohead", mixed).artists.some((a) =>
+            a.name.includes("Tribute"),
+        ),
+    ).toBeTrue();
+});
+test("an unrelated artist sharing a song title cannot take over a query", () => {
+    const r = rankResults(
+        "karma police",
+        { ...mixed, artists: [band("Karma Police")] },
+        new Map(),
+        tracks,
+    );
+    expect(r.topResults[0]).toEqual({
+        kind: "song",
+        id: "Karma PoliceRadiohead",
+    });
+    expect(r.artists[0]?.name).toBe("Karma Police");
+});
+test("credit and title search works in either order and tolerates edits", () => {
+    for (const q of [
+        "radiohead karma police",
+        "karma police radiohead",
+        "radihead karma police",
+        "karma polcie",
+        "radiohead kar",
+        "karma police ok computer",
+    ]) {
+        expect(rankResults(q, mixed, new Map(), tracks).topResults[0]?.id).toBe(
+            "Karma PoliceRadiohead",
+        );
+    }
+    const r = rankResults("OK Computer", mixed, new Map(), tracks);
+    expect(r.topResults[0]?.id).toBe("OK ComputerRadiohead");
+    expect(r.topResults.some((x) => x.id.includes("8-bit"))).toBeFalse();
 });

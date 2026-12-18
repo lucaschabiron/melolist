@@ -18,7 +18,6 @@ type Artist = {
     imageUrl?: string | null;
 };
 type Release = {
-    byMatch?: boolean;
     id?: string | null;
     mbid: string;
     title: string;
@@ -29,14 +28,13 @@ type Release = {
     coverArtUrl: string | null;
 };
 export type Catalog = {
-    focus?: string | null;
+    topResults?: { id: string; kind: "artist" | "album" | "song" }[];
     songs?: {
         id: string;
         title: string;
         artist: string;
         album: string;
         image: string | null;
-        measured: boolean;
     }[];
     artists: Artist[];
     releaseGroups: Release[];
@@ -123,43 +121,39 @@ export function arrange(
                 .filter(Boolean)
                 .join(" · ") || "Artist",
     }));
-    const focus = scope === "all" && catalog?.focus;
-    const songs: Result[] = (catalog?.songs ?? [])
-        .filter((s) => !focus || s.measured)
-        .map((s) => ({
-            kind: "songs",
-            href: "/tracks/" + s.id,
-            title: s.title,
-            image: artwork(s.image),
-            label: "Song",
-            subtitle: s.artist + " · " + s.album,
-        }));
-    const releases: Result[] = (catalog?.releaseGroups ?? [])
-        .filter((r) => !focus || r.byMatch)
-        .map((r) => {
-            const type =
-                r.releaseType === "ep"
-                    ? "EP"
-                    : r.releaseType.charAt(0).toUpperCase() +
-                      r.releaseType.slice(1);
-            const secondary = r.secondaryTypes.filter(
-                (t) => t.toLowerCase() !== r.releaseType,
-            );
-            return {
-                kind: "releases",
-                href: "/release-groups/" + (r.id ?? r.mbid),
-                title: r.title,
-                image: artwork(r.coverArtUrl),
-                label: type,
-                subtitle: [
-                    r.artistCredit,
-                    r.firstReleaseDate?.slice(0, 4),
-                    ...secondary,
-                ]
-                    .filter(Boolean)
-                    .join(" · "),
-            };
-        });
+
+    const songs: Result[] = (catalog?.songs ?? []).map((s) => ({
+        kind: "songs",
+        href: "/tracks/" + s.id,
+        title: s.title,
+        image: artwork(s.image),
+        label: "Song",
+        subtitle: s.artist + " · " + s.album,
+    }));
+    const releases: Result[] = (catalog?.releaseGroups ?? []).map((r) => {
+        const type =
+            r.releaseType === "ep"
+                ? "EP"
+                : r.releaseType.charAt(0).toUpperCase() +
+                  r.releaseType.slice(1);
+        const secondary = r.secondaryTypes.filter(
+            (t) => t.toLowerCase() !== r.releaseType,
+        );
+        return {
+            kind: "releases",
+            href: "/release-groups/" + (r.id ?? r.mbid),
+            title: r.title,
+            image: artwork(r.coverArtUrl),
+            label: type,
+            subtitle: [
+                r.artistCredit,
+                r.firstReleaseDate?.slice(0, 4),
+                ...secondary,
+            ]
+                .filter(Boolean)
+                .join(" · "),
+        };
+    });
     const users: Result[] = (people?.users ?? []).map((u) => ({
         kind: "users",
         href: "/profile/" + encodeURIComponent(u.handle),
@@ -174,13 +168,27 @@ export function arrange(
             top: undefined,
             sections: [{ kind: scope, results: groups[scope] }],
         };
-    if (focus)
-        return {
-            top: artists[0],
-            sections: (["songs", "releases"] as const)
-                .filter((k) => groups[k].length)
-                .map((kind) => ({ kind, results: groups[kind] })),
+    if (catalog?.topResults) {
+        const index = new Map(
+            [...artists, ...releases, ...songs].map((r) => [r.href, r]),
+        );
+        const paths = {
+            song: "/tracks/",
+            artist: "/artists/",
+            album: "/release-groups/",
         };
+        const mixed = catalog.topResults.flatMap(
+            (hit) => index.get(paths[hit.kind] + hit.id) ?? [],
+        );
+        const handle = query.toLowerCase();
+        if (!mixed.length) mixed.push(...users.slice(0, 3));
+        else if (
+            users[0]?.title === "@" + handle &&
+            !mixed.some((r) => r.title.toLowerCase() === handle)
+        )
+            mixed.unshift(users[0]);
+        return { top: mixed.shift(), mixed, sections: [] };
+    }
     const order: Kind[] = catalog?.releasesFirst
         ? ["releases", "songs", "artists", "users"]
         : ["artists", "songs", "releases", "users"];

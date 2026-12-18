@@ -106,10 +106,14 @@ test("library shortcuts require a navigable release", () => {
 test("artist focus reserves niche results for individual filters", () => {
     const results = {
         ...catalog,
-        focus: "a",
+        topResults: [
+            { kind: "artist", id: "a" },
+            { kind: "song", id: "s" },
+            { kind: "album", id: "b" },
+        ] as NonNullable<Catalog["topResults"]>,
         artists: [...catalog.artists, { mbid: "b", name: "Radiohead Tribute" }],
         releaseGroups: [
-            { ...catalog.releaseGroups[0]!, byMatch: true },
+            { ...catalog.releaseGroups[0]! },
             {
                 ...catalog.releaseGroups[0]!,
                 mbid: "c",
@@ -123,14 +127,11 @@ test("artist focus reserves niche results for individual filters", () => {
                 image: null,
                 album: "Kid A",
                 artist: "Radiohead",
-                measured: true,
             },
         ],
     };
     expect(
-        arrange("radiohead", "all", results, people).sections.flatMap((x) =>
-            x.results.map((y) => y.href),
-        ),
+        arrange("radiohead", "all", results, people).mixed?.map((y) => y.href),
     ).toEqual(["/tracks/s", "/release-groups/b"]);
     for (const scope of ["artists", "releases"] as const)
         expect(

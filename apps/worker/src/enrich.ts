@@ -5,7 +5,7 @@ import {
     sampleEditions,
     type MbRelease,
 } from "@melolist/musicbrainz";
-import { measureSongs, refreshAudience } from "./audience";
+import { measureSongs, refreshAudience, refreshSongs } from "./audience";
 import { cacheImage, type imageStore } from "./images";
 import { parseDate } from "./mappers";
 import { insertTracks } from "./processors/fetch-releases";
@@ -165,11 +165,32 @@ export function startEnrichment(store: Store) {
     let timer: ReturnType<typeof setTimeout>;
     let delay = 15 * 60000;
     const lock = "catalog:enrich:lock";
-    const refreshed = "catalog:enrich:measured";
+    const refreshed = "catalog:enrich:measured:v2";
     async function run(token: string) {
         const state = await progress(store.base);
         console.info("[enrich] progress", JSON.stringify(state));
         if (state.bytes >= byteLimit) return;
+        // The worker and API deploy independently. Wait for the API migration.
+        if (
+            !(
+                await db.execute(
+                    sql`SELECT to_regclass('chart_recording') present`,
+                )
+            ).rows[0]?.present
+        ) {
+            delay = 60000;
+            return;
+        }
+        const charts = "catalog:enrich:charts";
+        if (!(await redis.exists(charts))) {
+            try {
+                await refreshSongs();
+                await redis.set(charts, "1", "EX", 7 * 86400);
+            } catch (e) {
+                console.warn("[enrich] chart update deferred", diagnostic(e));
+                await redis.set(charts, "retry", "EX", 3600);
+            }
+        }
         if (!(await redis.exists(refreshed))) {
             await refreshAudience(() => stopped);
             if (stopped || (await redis.get(lock)) !== token) return;

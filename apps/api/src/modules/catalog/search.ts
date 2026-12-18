@@ -1,5 +1,4 @@
-import { searchSongs } from "./songs";
-import { textRelevance, mergeCatalog } from "./relevance";
+import { mergeCatalog } from "./relevance";
 import { localOnly, searchSnapshot } from "./hybrid";
 import { escapePattern } from "./ranking";
 import { artist, asc, db, desc, eq, releaseGroup, sql } from "@melolist/db";
@@ -265,21 +264,15 @@ export async function searchCatalog(
         artists: localArtists,
         releaseGroups: localReleaseGroups,
         releasesFirst,
+        songs,
+        topResults,
     } = await mergeCatalog(
         normalizedQuery,
         nativeArtists,
         nativeAlbums,
         snapshot,
+        true,
     );
-    const first = localArtists[0];
-    const focus =
-        first &&
-        !releasesFirst &&
-        textRelevance(normalizedQuery, first.name) >= 126
-            ? first
-            : null;
-    const songs =
-        focus && !focus.id ? [] : await searchSongs(trimmedQuery, focus?.id);
     // A native hit must not wait on a remote provider or its cache.
     const remote =
         allowRemote &&
@@ -311,16 +304,9 @@ export async function searchCatalog(
     return {
         query: trimmedQuery,
         artists,
-        focus: focus ? (focus.id ?? focus.mbid) : null,
+        topResults: remote ? undefined : topResults,
         songs,
-        releaseGroups: releaseGroups.map((r) => ({
-            ...r,
-            byMatch:
-                !!focus &&
-                r.artist?.mbid === focus.mbid &&
-                r.releaseType === "album" &&
-                !r.secondaryTypes.length,
-        })),
+        releaseGroups,
         releasesFirst:
             localArtists.length || localReleaseGroups.length
                 ? releasesFirst

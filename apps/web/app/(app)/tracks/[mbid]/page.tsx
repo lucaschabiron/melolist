@@ -11,6 +11,7 @@ type RecordingResponse = {
         primaryArtistCredit: string;
         lengthMs: number | null;
     };
+    preview?: { id: string; title: string; artist: string; image: string };
     appearances: Array<{
         trackId: string;
         title: string;
@@ -108,11 +109,28 @@ export default async function TrackPage({ params }: TrackPageProps) {
                         className="text-caption text-muted"
                         style={{ fontVariantNumeric: "tabular-nums" }}
                     >
-                        {data.appearances.length}
+                        {data.appearances.length + (data.preview ? 1 : 0)}
                     </span>
                 </div>
 
                 <div className="rounded-md border-[0.5px] border-(--hairline) bg-surface overflow-hidden">
+                    {data.preview && (
+                        <Link
+                            className="flex items-center gap-4 py-4 hover:underline"
+                            href={"/release-groups/" + data.preview.id}
+                        >
+                            <CoverArt
+                                src={data.preview.image}
+                                title={data.preview.title}
+                                seed={data.preview.id}
+                                size={54}
+                                radius={4}
+                            />
+                            <span>
+                                {data.preview.title} · {data.preview.artist} →
+                            </span>
+                        </Link>
+                    )}
                     {data.appearances.map((appearance) => (
                         <div
                             key={appearance.trackId}

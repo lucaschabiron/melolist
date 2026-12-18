@@ -40,7 +40,7 @@ export async function verifySearch() {
             JSON.stringify({
                 q,
                 ms: Math.round(performance.now() - start),
-                first: results.releasesFirst ? "release" : "artist",
+                first: results.topResults?.[0]?.kind,
                 artist: artist?.name,
                 alias: artist?.matchedAlias,
                 album: album?.title,
