@@ -1,5 +1,6 @@
 "use client";
 import { Listen } from "../../../streaming/listen";
+import { useSession } from "../../../lib/auth-client";
 import { trackAction } from "../../../lib/umami";
 import { catalogKey } from "../../catalog-key";
 import { diaryLink } from "../../library/library-data";
@@ -450,6 +451,17 @@ export default function AlbumView({
     const [modal, setModal] = useState<
         "score" | "review" | "delete" | "library" | null
     >(null);
+    const { data: session } = useSession();
+    const username = session?.user.username;
+    const albumId = data?.releaseGroup.id;
+    useEffect(() => {
+        if (!username || !albumId) return;
+        try {
+            sessionStorage.setItem("melolist.lastAlbum." + username, albumId);
+        } catch {
+            // Home still offers search when storage is disabled.
+        }
+    }, [albumId, username]);
     const [action, setAction] = useState<Action>("menu");
     const [scores, setScores] = useState<Community["scores"] | null>(null);
     const [selected, setSelected] = useState<Review | null>(null);

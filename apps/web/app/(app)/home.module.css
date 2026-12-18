@@ -14,6 +14,104 @@
     opacity: 0.42;
     cursor: default;
 }
+.start {
+    padding: 32px 0 24px;
+    border-bottom: 1px solid var(--color-line);
+}
+.start form,
+.pickActions,
+.chosen {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+.start form,
+.pickActions {
+    flex-wrap: wrap;
+    margin-top: 18px;
+}
+.start form {
+    max-width: 640px;
+}
+.start input {
+    min-width: 0;
+    flex: 1 1 245px;
+    font-size: 16px;
+    padding: 10px 12px;
+    min-height: 44px;
+    border-radius: var(--radius-control);
+    border: 1px solid var(--color-edge);
+    background: var(--color-surface);
+}
+.start button:not([data-listen]) {
+    min-height: 44px;
+    font-size: 15px;
+    font-weight: 550;
+    color: var(--color-action);
+}
+.start .primary:not([data-listen]) {
+    border-radius: var(--radius-control);
+    background: var(--color-action);
+    color: var(--color-on-action);
+    padding: 10px 16px;
+}
+.start .primary:not([data-listen]):hover {
+    background: var(--color-action-hover);
+}
+.start p {
+    color: var(--color-muted);
+    font-size: 15px;
+}
+.start > p {
+    margin-top: 16px;
+}
+.start p a,
+.another {
+    color: var(--color-action);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+}
+.chosen {
+    gap: 20px;
+    overflow-wrap: anywhere;
+    width: fit-content;
+}
+.chosen h1 {
+    margin: 4px 0;
+}
+.chosen:hover h1 {
+    text-decoration: underline;
+}
+.chosen span {
+    font-size: 26px;
+}
+.cover {
+    width: clamp(84px, 16vw, 140px);
+    aspect-ratio: 1;
+}
+.pickActions {
+    column-gap: 22px;
+}
+@media (min-width: 760px) {
+    .pickActions {
+        margin-left: calc(clamp(84px, 16vw, 140px) + 20px);
+        margin-top: 12px;
+    }
+}
+@media (max-width: 480px) {
+    .start {
+        padding: 24px 0;
+    }
+    .start form button {
+        flex-grow: 1;
+    }
+    .chosen {
+        gap: 14px;
+    }
+    .pickActions {
+        column-gap: 16px;
+    }
+}
 .columns {
     display: grid;
     grid-template-columns: minmax(0, 1.9fr) minmax(320px, 1fr);
@@ -56,12 +154,15 @@
     justify-content: space-between;
     gap: 14px;
 }
+.start + div h2.title {
+    font-size: 28px;
+}
 .heading h2,
 .shelfTabs button {
     font-weight: 610;
     line-height: 1.15;
     letter-spacing: -0.03em;
-    font-size: 21px;
+    font-size: 24px;
 }
 .heading a,
 .heading button:not(.shelfTabs button) {
@@ -79,7 +180,7 @@
 .feed .refresh {
     position: absolute;
     right: 32px;
-    top: calc(34px + min(3.5vw, 48px));
+    top: 50px;
     transform: translateY(-50%);
 }
 .refresh {
@@ -294,6 +395,8 @@
     gap: 7px;
 }
 .controls button {
+    min-height: 44px;
+    min-width: 44px;
     border: 1px solid var(--color-edge);
     border-radius: 50%;
     width: 30px;

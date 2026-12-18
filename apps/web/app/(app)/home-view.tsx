@@ -6,7 +6,14 @@ import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import type { myLibrary } from "./my-library";
 import { Avatar, CoverArt, Icon } from "./_components/primitives";
-import { request } from "./albums/[mbid]/album-client";
+import {
+    addToQueue,
+    getAlbum,
+    request,
+    updateLibrary,
+} from "./albums/[mbid]/album-client";
+import { AlbumActions } from "./library/actions";
+import { Listen } from "../streaming/listen";
 import css from "./home.module.css";
 import { Interactions } from "./interactions";
 
@@ -28,6 +35,179 @@ function art(item: { image: string | null; mbid: string }) {
     return item.image.replace(
         /^(https:\/\/coverartarchive\.org\/release-group\/[a-f0-9-]+\/front)$/i,
         "$1-500",
+    );
+}
+
+function NextListen({
+    handle,
+    dashboard,
+}: {
+    handle: string;
+    dashboard: Dashboard;
+}) {
+    const router = useRouter();
+    const { summary, listening } = dashboard;
+    const first =
+        !summary.libraryItems &&
+        !summary.owned &&
+        !summary.tracksRated &&
+        !listening.length;
+    const [last, setLast] = useState<Pick<
+        Dashboard["listening"][number]["releaseGroup"],
+        "mbid" | "title" | "primaryArtistCredit" | "coverArtUrl"
+    > | null>(null);
+    const [index, setIndex] = useState(0);
+    const [action, setAction] = useState<"listen" | "rate" | null>(null);
+    const [saving, setSaving] = useState(false);
+    const [notice, setNotice] = useState("");
+    useEffect(() => {
+        if (!first) return;
+        const controller = new AbortController();
+        try {
+            const id = sessionStorage.getItem("melolist.lastAlbum." + handle);
+            if (id)
+                void getAlbum(id, null, controller.signal)
+                    .then((result) => {
+                        const record = result?.releaseGroup;
+                        if (record && !controller.signal.aborted)
+                            setLast({ ...record, mbid: id });
+                    })
+                    .catch(() => {
+                        /* The search form is the fallback. */
+                    });
+        } catch {
+            /* Optional visit context. */
+        }
+        return () => controller.abort();
+    }, [first, handle]);
+    const queued = listening.length
+        ? listening[index % listening.length]
+        : undefined;
+    const record = first ? last : queued?.releaseGroup;
+    const id = record?.mbid;
+    async function queue(id: string) {
+        setSaving(true);
+        try {
+            const r = await addToQueue(id);
+            setNotice(
+                r.added
+                    ? "Saved to Want to listen."
+                    : "Already in your library.",
+            );
+            router.refresh();
+        } catch {
+            setNotice("Couldn’t save this album. Try again.");
+        } finally {
+            setSaving(false);
+        }
+    }
+    return (
+        <section className={css.start} aria-label="Your next listen">
+            {record && id ? (
+                <div>
+                    <Link href={albumLink(id)} className={css.chosen}>
+                        <CoverArt
+                            src={record.coverArtUrl}
+                            title={record.title}
+                            alt=""
+                            seed={id}
+                            priority
+                            className={css.cover}
+                        />
+                        <div>
+                            <p>
+                                {first ? "Recently viewed" : "Want to listen"}
+                            </p>
+                            <h1 className="index-title">{record.title}</h1>
+                            <span className="editorial">
+                                {record.primaryArtistCredit}
+                            </span>
+                        </div>
+                    </Link>
+                    <div className={css.pickActions}>
+                        <button
+                            className={css.primary}
+                            disabled={saving}
+                            onClick={() => setAction("listen")}
+                        >
+                            Log a listen
+                        </button>
+                        {first && (
+                            <>
+                                <button
+                                    onClick={() => setAction("rate")}
+                                    disabled={saving}
+                                >
+                                    Rate album
+                                </button>
+                                <button
+                                    onClick={() => queue(id)}
+                                    disabled={saving}
+                                >
+                                    Want to listen
+                                </button>
+                            </>
+                        )}
+                        <Listen
+                            kind="album"
+                            id={id}
+                            title={record.title}
+                            artist={record.primaryArtistCredit}
+                        />
+                        <button
+                            className={css.another}
+                            onClick={() => {
+                                setNotice("");
+                                if (listening.length > 1)
+                                    setIndex((i) => i + 1);
+                                else search();
+                            }}
+                        >
+                            {listening.length > 1
+                                ? "Pick another"
+                                : "Find music"}
+                        </button>
+                    </div>
+                    {action && (
+                        <AlbumActions
+                            initial={action}
+                            title={record.title}
+                            mbid={id}
+                            item={queued ?? null}
+                            close={() => setAction(null)}
+                            save={async (fields, message) => {
+                                await updateLibrary(id, fields);
+                                setNotice(message + " · " + record.title);
+                                router.refresh();
+                            }}
+                        />
+                    )}
+                </div>
+            ) : (
+                <>
+                    <h1 className="index-title">What did you play today?</h1>
+                    <form action="/discover" role="search">
+                        <input
+                            type="search"
+                            name="q"
+                            aria-label="Search for an album or artist"
+                            placeholder="Search for an album or artist"
+                            minLength={2}
+                            maxLength={100}
+                            required
+                        />
+                        <button className={css.primary}>Find music</button>
+                    </form>
+                </>
+            )}
+            {first && (
+                <p>
+                    Already keep a list?{" "}
+                    <Link href="/settings?tab=imports">Import albums</Link>
+                </p>
+            )}
+            {notice && <p role="status">{notice}</p>}
+        </section>
     );
 }
 
@@ -53,10 +233,7 @@ function Shelf({ discovery }: { discovery: HomeDiscovery }) {
         setNotice("");
         setSaved((old) => ({ ...old, [item.mbid]: "Saving" }));
         try {
-            const r = await request<{ added: boolean }>(
-                "users/me/backlog/" + item.mbid,
-                "PUT",
-            );
+            const r = await addToQueue(item.mbid);
             setSaved((old) => ({ ...old, [item.mbid]: "Saved" }));
             setNotice(
                 r.added
@@ -600,7 +777,7 @@ function Library({ handle, data }: { handle: string; data: Dashboard }) {
                         aria-label="View your library stats"
                     >
                         {[
-                            [s.libraryItems, "Releases"],
+                            [s.libraryItems, "Albums heard"],
                             [s.tracksRated, "Tracks rated"],
                             [s.owned, "Owned"],
                         ].map(([value, label]) => (
@@ -667,85 +844,103 @@ export function HomeView({
     initialFeed: HomeFeed;
 }) {
     const router = useRouter();
+    const quiet =
+        initialFeed.scope !== "following" || !initialFeed.items.length;
+    const Heading = quiet ? "h2" : "h1";
     const [revision, setRevision] = useState(0);
     const [explore, setExplore] = useState(false);
     const [, startTransition] = useTransition();
     return (
         <main className={css.page}>
-            <h1 className={css.title + " index-title page-heading"}>
-                Recent activity
-            </h1>
-            <nav aria-label="Home sections" className={css.mobile}>
-                <button
-                    aria-pressed={!explore}
-                    onClick={() => setExplore(false)}
-                >
-                    Activity
-                </button>
-                <button aria-pressed={explore} onClick={() => setExplore(true)}>
-                    Picks
-                </button>
-            </nav>
-            <div className={css.columns} data-explore={explore}>
-                <Activity key={revision} initial={initialFeed} />
-                <aside className={css.side}>
-                    {discovery ? (
-                        <Shelf discovery={discovery} />
-                    ) : (
-                        <div className={css.warning} role="alert">
-                            Couldn’t load recommendations.{" "}
-                            <button onClick={() => router.refresh()}>
-                                Try again
-                            </button>
-                        </div>
-                    )}
-                    {discovery && (
-                        <Listeners
-                            people={discovery.people}
-                            onFollow={() =>
-                                startTransition(() => {
-                                    router.refresh();
-                                    setRevision((n) => n + 1);
-                                })
-                            }
-                        />
-                    )}
-                    <Library handle={handle} data={dashboard} />
-                    {!!dashboard.reviews.length && (
-                        <section>
-                            <div className={css.heading}>
-                                <h2>Your reviews</h2>
-                                <Link href="/reviews">
-                                    View all{" "}
-                                    <Icon name="chev-right" size={14} />
-                                </Link>
+            {quiet && <NextListen handle={handle} dashboard={dashboard} />}
+            <div className="relative">
+                <Heading className={css.title + " index-title page-heading"}>
+                    Recent activity
+                </Heading>
+                <nav aria-label="Home sections" className={css.mobile}>
+                    <button
+                        aria-pressed={!explore}
+                        onClick={() => setExplore(false)}
+                    >
+                        Activity
+                    </button>
+                    <button
+                        aria-pressed={explore}
+                        onClick={() => setExplore(true)}
+                    >
+                        Picks
+                    </button>
+                </nav>
+                <div className={css.columns} data-explore={explore}>
+                    <Activity key={revision} initial={initialFeed} />
+                    <aside className={css.side}>
+                        {discovery ? (
+                            <Shelf discovery={discovery} />
+                        ) : (
+                            <div className={css.warning} role="alert">
+                                Couldn’t load recommendations.{" "}
+                                <button onClick={() => router.refresh()}>
+                                    Try again
+                                </button>
                             </div>
-                            {dashboard.reviews.map((r) => (
-                                <Link
-                                    key={r.id}
-                                    href={"/reviews#review-" + r.id}
-                                    className={css.personal}
-                                >
-                                    <CoverArt
-                                        alt=""
-                                        src={r.releaseGroup.coverArtUrl}
-                                        seed={r.id}
-                                        title={r.releaseGroup.title}
-                                        size={44}
-                                        radius={5}
-                                    />
-                                    <span className={css.copy}>
-                                        <strong>{r.releaseGroup.title}</strong>
-                                        <small>
-                                            {r.releaseGroup.primaryArtistCredit}
-                                        </small>
-                                    </span>
-                                    <b>{r.rating.toFixed(1)}</b>
-                                </Link>
-                            ))}
-                        </section>
-                    )}
-                </aside>
+                        )}
+                        {discovery && (
+                            <Listeners
+                                people={discovery.people}
+                                onFollow={() =>
+                                    startTransition(() => {
+                                        router.refresh();
+                                        setRevision((n) => n + 1);
+                                    })
+                                }
+                            />
+                        )}
+                        {(!quiet ||
+                            dashboard.summary.libraryItems > 0 ||
+                            dashboard.summary.owned > 0) && (
+                            <Library handle={handle} data={dashboard} />
+                        )}
+                        {!!dashboard.reviews.length && (
+                            <section>
+                                <div className={css.heading}>
+                                    <h2>Your reviews</h2>
+                                    <Link href="/reviews">
+                                        View all{" "}
+                                        <Icon name="chev-right" size={14} />
+                                    </Link>
+                                </div>
+                                {dashboard.reviews.map((r) => (
+                                    <Link
+                                        key={r.id}
+                                        href={"/reviews#review-" + r.id}
+                                        className={css.personal}
+                                    >
+                                        <CoverArt
+                                            alt=""
+                                            src={r.releaseGroup.coverArtUrl}
+                                            seed={r.id}
+                                            title={r.releaseGroup.title}
+                                            size={44}
+                                            radius={5}
+                                        />
+                                        <span className={css.copy}>
+                                            <strong>
+                                                {r.releaseGroup.title}
+                                            </strong>
+                                            <small>
+                                                {
+                                                    r.releaseGroup
+                                                        .primaryArtistCredit
+                                                }
+                                            </small>
+                                        </span>
+                                        <b>{r.rating.toFixed(1)}</b>
+                                    </Link>
+                                ))}
+                            </section>
+                        )}
+                    </aside>
+                </div>
             </div>
         </main>
     );
