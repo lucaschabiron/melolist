@@ -8,6 +8,8 @@ import {
     userActivity,
     userLibraryItem,
     diaryEntry,
+    release,
+    inArray,
     userReview,
 } from "@melolist/db";
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
@@ -22,6 +24,7 @@ export type EntryChange = {
     favorite?: boolean;
     archived?: boolean;
     copies?: Record<string, number>;
+    copyEditions?: Record<string, string[]>;
     date?: Date;
     logId?: string;
 };
@@ -151,6 +154,30 @@ export async function saveEntry(
     const archived = change.archived ?? old?.archived ?? false;
     const copies = change.copies ?? old?.copies ?? {};
     const owned = Object.values(copies).some((n) => n > 0);
+    // Each ID identifies one physical copy. Unassigned copies need no edition.
+    // Older clients still send counts only, so keep assignments up to that count.
+    const copyEditions: Record<string, string[]> = {};
+    for (const [format, ids] of Object.entries(
+        change.copyEditions ?? old?.copyEditions ?? {},
+    )) {
+        const count = copies[format] ?? 0;
+        if (change.copyEditions && ids.length > count) return null;
+        if (count && ids.length) copyEditions[format] = ids.slice(0, count);
+    }
+    const selected = [...new Set(Object.values(copyEditions).flat())];
+    if (change.copyEditions && selected.length) {
+        const valid = await tx
+            .select({ id: release.id })
+            .from(release)
+            .where(
+                and(
+                    eq(release.releaseGroupId, releaseGroupId),
+                    inArray(release.id, selected),
+                    sql`${release.removedAt} IS NULL AND ${release.mergedIntoId} IS NULL`,
+                ),
+            );
+        if (valid.length !== selected.length) return null;
+    }
     const base = { userId, releaseGroupId };
     let listenedAt = old?.listenedAt ?? null;
     if (change.date) {
@@ -190,6 +217,7 @@ export async function saveEntry(
         archived,
         owned,
         copies,
+        copyEditions,
         listenedAt,
         updatedAt: new Date(),
     };

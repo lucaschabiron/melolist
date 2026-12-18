@@ -13,6 +13,7 @@ export type Item = RecordInfo & {
     heard?: boolean;
     archived?: boolean;
     copies?: Record<string, number>;
+    copyEditions?: Record<string, string[]>;
     reviewed?: boolean;
     plays?: number;
     id: string;

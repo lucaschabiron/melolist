@@ -260,6 +260,13 @@
             "when": 1797613200222,
             "tag": "0036_listening_trails",
             "breakpoints": true
+        },
+        {
+            "idx": 37,
+            "version": "7",
+            "when": 1797613827790,
+            "tag": "0037_physical_copy_editions",
+            "breakpoints": true
         }
     ]
 }

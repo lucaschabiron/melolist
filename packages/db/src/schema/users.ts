@@ -97,6 +97,10 @@ export const userLibraryItem = pgTable(
             .$type<Record<string, number>>()
             .notNull()
             .default({}),
+        copyEditions: jsonb("copy_editions")
+            .$type<Record<string, string[]>>()
+            .notNull()
+            .default({}),
         owned: boolean("owned").notNull().default(false),
         listenedAt: timestamp("listened_at", { withTimezone: true }),
         createdAt: timestamp("created_at", { withTimezone: true })

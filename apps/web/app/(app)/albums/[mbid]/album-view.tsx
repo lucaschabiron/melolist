@@ -859,6 +859,7 @@ export default function AlbumView({
                     title={album.title}
                     item={item ?? null}
                     albumPage
+                    editions={data.editions}
                     hasHistory={hasHistory}
                     close={close}
                     save={async (fields, note) => {

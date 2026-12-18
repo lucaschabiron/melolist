@@ -9,7 +9,8 @@ import {
     Share,
     today,
 } from "../albums/[mbid]/album-primitives";
-import { request } from "../albums/[mbid]/album-client";
+import { getAlbum, request } from "../albums/[mbid]/album-client";
+import { editionDetails, type Edition } from "../albums/[mbid]/album-data";
 import type { Flags, LibraryUpdate } from "../albums/[mbid]/album-data";
 import Link from "next/link";
 import { CoverArt } from "../_components/primitives";
@@ -340,6 +341,108 @@ export function Lists({
         </div>
     );
 }
+function PhysicalEditions({
+    album,
+    editions,
+    copies,
+    assigned,
+    change,
+}: {
+    album: string;
+    editions?: Edition[];
+    copies: Record<string, number>;
+    assigned: Record<string, string[]>;
+    change: (editions: Record<string, string[]>) => void;
+}) {
+    const [open, setOpen] = useState(false);
+    const [options, setOptions] = useState(editions);
+    const [failed, setFailed] = useState(false);
+    useEffect(() => {
+        if (!open || options) return;
+        const ctl = new AbortController();
+        getAlbum(album, null, ctl.signal)
+            .then((result) => {
+                if (!ctl.signal.aborted) setOptions(result?.editions ?? []);
+            })
+            .catch(() => {
+                if (!ctl.signal.aborted) setFailed(true);
+            });
+        return () => ctl.abort();
+    }, [album, open, options]);
+    const physical = (["vinyl", "cd", "cassette"] as const).filter(
+        (k) => copies[k],
+    );
+    if (!physical.length) return null;
+    return (
+        <details
+            className={css.editionCopies}
+            onToggle={(e) => {
+                setFailed(false);
+                setOpen(e.currentTarget.open);
+            }}
+        >
+            <summary>Physical editions (optional)</summary>
+            <p>
+                These details are private. Changing the tracklist leaves your
+                copies alone.
+            </p>
+            {failed ? (
+                <p role="alert">Couldn’t load editions. Reopen to retry.</p>
+            ) : !options ? (
+                <p role="status">Loading editions…</p>
+            ) : !options.length && !Object.keys(assigned).length ? (
+                <p>No editions available for this album.</p>
+            ) : (
+                open &&
+                physical.map((format) => {
+                    const ids = assigned[format] ?? [];
+                    // Offer one unassigned copy at a time, even in a large collection.
+                    const slots =
+                        ids.length < copies[format]! ? [...ids, ""] : ids;
+                    return slots.map((id, i) => (
+                        <label key={format + i}>
+                            {formats[format]} copy {i + 1}
+                            <select
+                                value={id}
+                                onChange={(e) => {
+                                    const next = ids.slice();
+                                    if (e.target.value)
+                                        next[i] = e.target.value;
+                                    else next.splice(i, 1);
+                                    change({ ...assigned, [format]: next });
+                                }}
+                            >
+                                <option value="">Edition unspecified</option>
+                                {id && !options.some((o) => o.id === id) && (
+                                    <option value={id}>
+                                        Unavailable edition
+                                    </option>
+                                )}
+                                {options.map(
+                                    (e) =>
+                                        e.id && (
+                                            <option key={e.id} value={e.id}>
+                                                {editionDetails(e)} · {e.title}{" "}
+                                                · {e.trackCount}{" "}
+                                                {e.trackCount === 1
+                                                    ? "track"
+                                                    : "tracks"}{" "}
+                                                ·{" "}
+                                                {(
+                                                    e.musicbrainzId ?? e.id
+                                                ).slice(-8)}
+                                            </option>
+                                        ),
+                                )}
+                            </select>
+                        </label>
+                    ));
+                })
+            )}
+        </details>
+    );
+}
+
 export type Action =
     | "menu"
     | "listen"
@@ -350,6 +453,7 @@ export type Action =
 export function AlbumActions({
     initial = "menu",
     albumPage = false,
+    editions,
     hasHistory = false,
     title,
     mbid,
@@ -359,6 +463,7 @@ export function AlbumActions({
 }: {
     initial?: Action;
     albumPage?: boolean;
+    editions?: Edition[];
     hasHistory?: boolean;
     title: string;
     mbid: string;
@@ -385,6 +490,22 @@ export function AlbumActions({
             Object.keys(formats).map((k) => [k, item?.copies?.[k] ?? 0]),
         ),
     );
+    const [assigned, setAssigned] = useState(item?.copyEditions ?? {});
+    function removeCopy(format: string) {
+        const ids = assigned[format];
+        if (ids?.length && ids.length === copies[format]) {
+            if (
+                !window.confirm(
+                    "Remove the last " +
+                        (format === "cd" ? "CD" : format) +
+                        " copy and its saved edition?",
+                )
+            )
+                return;
+            setAssigned({ ...assigned, [format]: ids.slice(0, -1) });
+        }
+        setCopies({ ...copies, [format]: copies[format]! - 1 });
+    }
     async function commit(fields: LibraryUpdate, message: string) {
         if (busy) return;
         setBusy(true);
@@ -396,7 +517,9 @@ export function AlbumActions({
             setBusy(false);
             setError(
                 e instanceof Error && e.message.includes("409")
-                    ? "This album has a rating, review or diary entry. Archive it to keep your history."
+                    ? fields.copyEditions
+                        ? "Check that your editions still belong to this album and fit the copy counts."
+                        : "This album has a rating, review or diary entry. Archive it to keep your history."
                     : "Couldn’t save. Please try again.",
             );
         }
@@ -596,12 +719,7 @@ export function AlbumActions({
                                 <button
                                     disabled={!copies[k]}
                                     aria-label={"Remove " + label}
-                                    onClick={() =>
-                                        setCopies({
-                                            ...copies,
-                                            [k]: copies[k]! - 1,
-                                        })
-                                    }
+                                    onClick={() => removeCopy(k)}
                                 >
                                     −
                                 </button>
@@ -620,12 +738,22 @@ export function AlbumActions({
                                 </button>
                             </div>
                         ))}
+                        <PhysicalEditions
+                            album={mbid}
+                            editions={editions}
+                            copies={copies}
+                            assigned={assigned}
+                            change={setAssigned}
+                        />
                         <footer>
                             <button onClick={close}>Cancel</button>
                             <button
                                 className={css.save}
                                 onClick={() =>
-                                    commit({ copies }, "Collection updated")
+                                    commit(
+                                        { copies, copyEditions: assigned },
+                                        "Collection updated",
+                                    )
                                 }
                             >
                                 Save collection

@@ -249,6 +249,9 @@ async function hydratePins(
 const rankingParams = t.Object({
     kind: t.Union([t.Literal("albums"), t.Literal("tracks")]),
 });
+const editionIds = t.Optional(
+    t.Array(t.String({ format: "uuid" }), { maxItems: 999 }),
+);
 const rankingId = t.String({ format: "uuid" });
 export const userController = new Elysia({
     name: "user",
@@ -1511,6 +1514,7 @@ export const userController = new Elysia({
                     wanted: userLibraryItem.wanted,
                     archived: userLibraryItem.archived,
                     copies: userLibraryItem.copies,
+                    copyEditions: userLibraryItem.copyEditions,
                     reviewed: sql<boolean>`exists(select 1 from user_review r where r.user_id=${user.id} and r.release_group_id=${releaseGroup.id})`,
                     plays: sql<number>`(select count(*)::int from diary_entry d where d.user_id=${user.id} and d.release_group_id=${releaseGroup.id})`,
                 })
@@ -1532,6 +1536,9 @@ export const userController = new Elysia({
                 firstDuel: !!(duel?.eligible && duel.first),
                 items: items.map((r) => ({
                     ...r,
+                    copyEditions: Object.keys(r.copyEditions).length
+                        ? r.copyEditions
+                        : undefined,
                     rating: ratingFromDb(r.rating),
                 })),
             };
@@ -1679,6 +1686,7 @@ export const userController = new Elysia({
                           favorite: libraryItem.favorite,
                           archived: libraryItem.archived,
                           copies: libraryItem.copies,
+                          copyEditions: libraryItem.copyEditions,
                           rating: ratingFromDb(libraryItem.rating),
                           owned: libraryItem.owned,
                           listenedAt:
@@ -1914,6 +1922,7 @@ export const userController = new Elysia({
                     archived:
                         body.archived ??
                         (body.status === "shelved" ? true : undefined),
+                    copyEditions: body.copyEditions,
                     copies:
                         body.copies ??
                         (body.owned === undefined
@@ -1925,7 +1934,9 @@ export const userController = new Elysia({
             );
             if (!item)
                 return status(409, {
-                    error: "Check ratings, reviews and diary entries first.",
+                    error: body.copyEditions
+                        ? "Check copy counts and editions."
+                        : "Check ratings, reviews and diary entries first.",
                 });
             return {
                 ok: true,
@@ -1941,6 +1952,16 @@ export const userController = new Elysia({
                 heard: t.Optional(t.Boolean()),
                 wanted: t.Optional(t.Boolean()),
                 archived: t.Optional(t.Boolean()),
+                copyEditions: t.Optional(
+                    t.Object(
+                        {
+                            vinyl: editionIds,
+                            cd: editionIds,
+                            cassette: editionIds,
+                        },
+                        { additionalProperties: false },
+                    ),
+                ),
                 copies: t.Optional(
                     t.Object(
                         {

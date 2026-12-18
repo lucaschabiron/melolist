@@ -4,6 +4,7 @@ import {
     user,
     artist,
     releaseGroup,
+    release,
     diaryEntry,
     userLibraryItem,
     albumRatingChange,
@@ -72,7 +73,28 @@ test.skipIf(!isolated)(
                     .from(userActivity)
                     .where(eq(userActivity.userId, id)),
             ).toHaveLength(0);
+            const edition = crypto.randomUUID();
+            await db.insert(release).values({
+                id: edition,
+                title: "Test pressing",
+                releaseGroupId: group,
+            });
+            expect(
+                await save({ copyEditions: { vinyl: [crypto.randomUUID()] } }),
+            ).toBeNull();
+            expect(
+                await save({ copyEditions: { cd: [edition, edition] } }),
+            ).toBeNull();
+            expect(
+                await save({ copyEditions: { vinyl: [edition, edition] } }),
+            ).toMatchObject({
+                copyEditions: { vinyl: [edition, edition] },
+                heard: false,
+                wanted: true,
+                listenedAt: null,
+            });
             expect(await save({ favorite: true })).toMatchObject({
+                copyEditions: { vinyl: [edition, edition] },
                 heard: false,
                 wanted: true,
                 favorite: true,
@@ -186,6 +208,7 @@ test.skipIf(!isolated)(
                 heard: true,
                 favorite: false,
                 owned: false,
+                copyEditions: {},
                 rating: 0,
             });
             const draft = {

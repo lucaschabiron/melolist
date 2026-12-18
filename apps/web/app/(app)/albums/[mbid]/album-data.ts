@@ -71,6 +71,7 @@ export type Flags = {
     favorite: boolean;
     archived: boolean;
     copies: Copies;
+    copyEditions?: Record<string, string[]>;
     owned: boolean;
     rating: number | null;
 };
