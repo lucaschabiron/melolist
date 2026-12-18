@@ -90,3 +90,18 @@ test("listeners break ties without overriding an exact title, and names retain t
     expect(textRelevance("東京事変", "東京事変")).toBe(130);
     expect(textRelevance("カナ", "ガナ")).not.toBe(130);
 });
+test("An exact artist puts studio albums before unrelated same-title releases", () => {
+    const result = rankResults("Metallica", {
+        artists: [band("Metallica"), band("Metallica Tribute")],
+        releaseGroups: [
+            album("Metallica", "Other"),
+            album("Ride the Lightning", "Metallica"),
+            album("Master of Puppets", "Metallica"),
+        ],
+    });
+    expect(
+        result.releaseGroups
+            .slice(0, 2)
+            .every((a) => a.artist?.name === "Metallica"),
+    ).toBeTrue();
+});

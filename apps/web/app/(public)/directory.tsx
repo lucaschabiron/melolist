@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { CatalogLink as Link } from "./member";
 import {
     directories,
     directoryPath,

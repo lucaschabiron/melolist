@@ -221,7 +221,11 @@ export function Header() {
             const active =
                 link.href === "/"
                     ? pathname === "/"
-                    : pathname.startsWith(link.href);
+                    : pathname.startsWith(link.href) ||
+                      (link.href === "/discover" &&
+                          /^\/(charts|community|guides|new-releases|artist|album|track|listener|list|review)(?:\/|$)/.test(
+                              pathname,
+                          ));
             return (
                 <Link
                     key={`${variant}-${link.href}`}
@@ -239,7 +243,7 @@ export function Header() {
         });
 
     return (
-        <header className="border-b-[0.5px] border-(--hairline)">
+        <header className="sticky top-0 z-30 bg-(--color-canvas) border-b-[0.5px] border-(--hairline)">
             <div className="max-w-[1184px] mx-auto px-4 sm:px-6 lg:px-8 pt-3 md:py-4">
                 <div className="flex items-center gap-4 lg:gap-12">
                     <Link href="/" aria-label="Home" className="shrink-0">

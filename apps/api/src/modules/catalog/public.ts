@@ -224,6 +224,9 @@ export async function publicPage(kind: string, key: string, page = 0) {
             ]);
             return {
                 people,
+                songs: data.songs,
+                focus: data.focus,
+                releasesFirst: data.releasesFirst,
                 artists: data.artists.map((a) => ({
                     id: a.id ?? a.mbid,
                     name: a.name,
@@ -235,6 +238,7 @@ export async function publicPage(kind: string, key: string, page = 0) {
                     id: r.id ?? r.mbid,
                     title: r.title,
                     artist: r.artistCredit,
+                    byMatch: r.byMatch,
                     image: r.coverArtUrl,
                     date: r.firstReleaseDate,
                     kind: r.releaseType,

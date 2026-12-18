@@ -122,7 +122,7 @@ function order<T extends { mbid: string }>(rows: T[], score: (x: T) => number) {
             (a, b) =>
                 b.score - a.score || a.item.mbid.localeCompare(b.item.mbid),
         )
-        .slice(0, limit);
+        .slice(0, limit * 2);
 }
 export function rankResults(
     query: string,
@@ -170,8 +170,14 @@ export function rankResults(
             !r.secondaryTypes.some((k) =>
                 /live|compilation|remix|demo|interview/i.test(k),
             );
+        // An artist query should surface that artist's records, even when
+        // unrelated releases happen to have the exact same title.
+        const byTopArtist =
+            directArtist && r.artist?.mbid === artists[0]?.item.mbid;
+        const focus =
+            byTopArtist && studio && !r.secondaryTypes.length ? 160 : 0;
         return (
-            relevance +
+            Math.max(relevance, focus) +
             boost(s.albumWeights?.get(r.mbid) ?? 0, 15) +
             publicBoost(r.id) +
             (studio ? 5 : 0)

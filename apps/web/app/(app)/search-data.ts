@@ -1,7 +1,8 @@
 export const scopes = {
-    all: "All",
+    all: "Top Results",
     artists: "Artists",
-    releases: "Releases",
+    releases: "Albums",
+    songs: "Songs",
     users: "Users",
 };
 export type Scope = keyof typeof scopes;
@@ -17,6 +18,7 @@ type Artist = {
     imageUrl?: string | null;
 };
 type Release = {
+    byMatch?: boolean;
     id?: string | null;
     mbid: string;
     title: string;
@@ -27,6 +29,15 @@ type Release = {
     coverArtUrl: string | null;
 };
 export type Catalog = {
+    focus?: string | null;
+    songs?: {
+        id: string;
+        title: string;
+        artist: string;
+        album: string;
+        image: string | null;
+        measured: boolean;
+    }[];
     artists: Artist[];
     releaseGroups: Release[];
     releasesFirst?: boolean;
@@ -112,30 +123,43 @@ export function arrange(
                 .filter(Boolean)
                 .join(" · ") || "Artist",
     }));
-    const releases: Result[] = (catalog?.releaseGroups ?? []).map((r) => {
-        const type =
-            r.releaseType === "ep"
-                ? "EP"
-                : r.releaseType.charAt(0).toUpperCase() +
-                  r.releaseType.slice(1);
-        const secondary = r.secondaryTypes.filter(
-            (t) => t.toLowerCase() !== r.releaseType,
-        );
-        return {
-            kind: "releases",
-            href: "/release-groups/" + (r.id ?? r.mbid),
-            title: r.title,
-            image: artwork(r.coverArtUrl),
-            label: type,
-            subtitle: [
-                r.artistCredit,
-                r.firstReleaseDate?.slice(0, 4),
-                ...secondary,
-            ]
-                .filter(Boolean)
-                .join(" · "),
-        };
-    });
+    const focus = scope === "all" && catalog?.focus;
+    const songs: Result[] = (catalog?.songs ?? [])
+        .filter((s) => !focus || s.measured)
+        .map((s) => ({
+            kind: "songs",
+            href: "/tracks/" + s.id,
+            title: s.title,
+            image: artwork(s.image),
+            label: "Song",
+            subtitle: s.artist + " · " + s.album,
+        }));
+    const releases: Result[] = (catalog?.releaseGroups ?? [])
+        .filter((r) => !focus || r.byMatch)
+        .map((r) => {
+            const type =
+                r.releaseType === "ep"
+                    ? "EP"
+                    : r.releaseType.charAt(0).toUpperCase() +
+                      r.releaseType.slice(1);
+            const secondary = r.secondaryTypes.filter(
+                (t) => t.toLowerCase() !== r.releaseType,
+            );
+            return {
+                kind: "releases",
+                href: "/release-groups/" + (r.id ?? r.mbid),
+                title: r.title,
+                image: artwork(r.coverArtUrl),
+                label: type,
+                subtitle: [
+                    r.artistCredit,
+                    r.firstReleaseDate?.slice(0, 4),
+                    ...secondary,
+                ]
+                    .filter(Boolean)
+                    .join(" · "),
+            };
+        });
     const users: Result[] = (people?.users ?? []).map((u) => ({
         kind: "users",
         href: "/profile/" + encodeURIComponent(u.handle),
@@ -144,24 +168,32 @@ export function arrange(
         label: "User",
         subtitle: u.bio?.trim() || "MeloList user",
     }));
-    const groups = { artists, releases, users };
+    const groups = { artists, releases, users, songs };
     if (scope !== "all")
         return {
             top: undefined,
             sections: [{ kind: scope, results: groups[scope] }],
         };
+    if (focus)
+        return {
+            top: artists[0],
+            sections: (["songs", "releases"] as const)
+                .filter((k) => groups[k].length)
+                .map((kind) => ({ kind, results: groups[kind] })),
+        };
     const order: Kind[] = catalog?.releasesFirst
-        ? ["releases", "artists", "users"]
-        : ["artists", "releases", "users"];
+        ? ["releases", "songs", "artists", "users"]
+        : ["artists", "songs", "releases", "users"];
     const value = query.toLowerCase();
     const exactHandle = users[0]?.title === "@" + value;
-    const musicMatch = [artists[0], releases[0]].some(
+    const musicMatch = [artists[0], releases[0], songs[0]].some(
         (r) => r?.title.toLowerCase() === value,
     );
     const first =
         exactHandle && !musicMatch
             ? "users"
-            : order.find((k) => groups[k].length);
+            : (order.find((k) => groups[k][0]?.title.toLowerCase() === value) ??
+              order.find((k) => groups[k].length));
     const top = first ? groups[first].shift() : undefined;
     // Show one strong match, then prioritize other kinds before more of the same.
     const sections = [

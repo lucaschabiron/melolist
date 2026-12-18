@@ -16,6 +16,13 @@ export function archivePreview(src?: string | null) {
     );
 }
 export function archiveFallback(src?: string | null) {
+    if (
+        src &&
+        /^https:\/\/coverartarchive\.org\/release-group\/[0-9a-f-]{36}\/front(?:-500)?$/i.test(
+            src,
+        )
+    )
+        return src.replace(/\/front(?:-500)?$/, "/front-250");
     const id = src?.match(
         /\/covers\/([0-9a-f-]{36})(?:-[a-f0-9]{16}-full)?\.webp$/i,
     )?.[1];

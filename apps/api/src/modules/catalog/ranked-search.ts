@@ -211,6 +211,7 @@ type AlbumRow = {
     artist_mbid: string;
     name: string;
     cover_art_url: string | null;
+    audience: number | null;
     editions: number;
 };
 async function albumDetails(
@@ -233,15 +234,20 @@ async function albumDetails(
         );
     for (const a of related)
         parts.push(sql`(SELECT * FROM mb_catalog.album WHERE artist_mbid=${a.mbid}
-        ORDER BY (kind='album') DESC, editions DESC, issued, mbid LIMIT 8)`);
+        ORDER BY (kind='album' AND coalesce(cardinality(secondary),0)=0) DESC, editions DESC, issued, mbid LIMIT 24)`);
     if (!parts.length) return [];
     const { rows } = await db.execute<AlbumRow>(sql`
         WITH candidates AS (${sql.join(parts, union)})
         SELECT DISTINCT ON (g.mbid) p.id,g.mbid,g.artist_mbid,a.name,g.credit,g.title,g.kind,g.secondary,
-            g.issued::text,p.cover_art_url,g.editions FROM candidates g
+            g.issued::text,p.cover_art_url,g.editions,s.score AS audience FROM candidates g
+        LEFT JOIN catalog_audience s ON s.kind='album' AND s.mbid=g.mbid
         JOIN mb_catalog.artist a ON a.mbid=g.artist_mbid
         LEFT JOIN release_group p ON p.musicbrainz_id=g.mbid WHERE p.removed_at IS NULL AND p.merged_into_id IS NULL`);
-    for (const row of rows) weights.set(row.mbid, row.editions);
+    for (const row of rows)
+        weights.set(
+            row.mbid,
+            row.audience ? 2 ** (row.audience / 2) : Math.min(60, row.editions),
+        );
     return rows.map(
         (r): CatalogSearchReleaseGroupResult => ({
             id: r.id,

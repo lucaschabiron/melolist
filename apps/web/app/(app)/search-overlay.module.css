@@ -127,7 +127,17 @@
 .clear:hover {
     background: var(--color-tint);
 }
+.discover {
+    display: block;
+    padding: 12px 24px;
+    color: var(--color-action);
+    font-size: 14px;
+    font-weight: 600;
+}
 .tabs {
+    white-space: nowrap;
+    overflow-x: auto;
+    flex-shrink: 0;
     gap: 26px;
     padding: 0 24px;
     border-bottom: 1px solid var(--color-line);

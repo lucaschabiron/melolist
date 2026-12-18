@@ -1,4 +1,5 @@
-import { mergeCatalog } from "./relevance";
+import { searchSongs } from "./songs";
+import { textRelevance, mergeCatalog } from "./relevance";
 import { localOnly, searchSnapshot } from "./hybrid";
 import { escapePattern } from "./ranking";
 import { artist, asc, db, desc, eq, releaseGroup, sql } from "@melolist/db";
@@ -70,6 +71,7 @@ async function searchLocalArtists(
             id: artist.id,
             mbid: artist.musicbrainzId,
             name: artist.name,
+            imageUrl: artist.imageUrl,
             sortName: artist.sortName,
             disambiguation: artist.disambiguation,
             country: artist.country,
@@ -93,6 +95,7 @@ async function searchLocalArtists(
         id: row.id,
         mbid: row.mbid ?? row.id,
         name: row.name,
+        imageUrl: row.imageUrl,
         sortName: row.sortName ?? null,
         disambiguation: row.disambiguation ?? null,
         country: row.country ?? null,
@@ -268,10 +271,20 @@ export async function searchCatalog(
         nativeAlbums,
         snapshot,
     );
+    const first = localArtists[0];
+    const focus =
+        first &&
+        !releasesFirst &&
+        textRelevance(normalizedQuery, first.name) >= 126
+            ? first
+            : null;
+    const songs =
+        focus && !focus.id ? [] : await searchSongs(trimmedQuery, focus?.id);
     // A native hit must not wait on a remote provider or its cache.
     const remote =
         allowRemote &&
         !localOnly() &&
+        !songs.length &&
         !localArtists.length &&
         !localReleaseGroups.length;
     const [remoteArtists, remoteReleaseGroups] = await Promise.all([
@@ -284,16 +297,30 @@ export async function searchCatalog(
               )
             : [],
     ]);
-    const artists = dedupeAndLimitByMbid(localArtists, remoteArtists);
+    const artists = dedupeAndLimitByMbid(
+        localArtists,
+        remoteArtists,
+        SEARCH_SECTION_LIMIT * 2,
+    );
     const releaseGroups = dedupeAndLimitByMbid(
         localReleaseGroups,
         remoteReleaseGroups,
+        SEARCH_SECTION_LIMIT * 2,
     );
 
     return {
         query: trimmedQuery,
         artists,
-        releaseGroups,
+        focus: focus ? (focus.id ?? focus.mbid) : null,
+        songs,
+        releaseGroups: releaseGroups.map((r) => ({
+            ...r,
+            byMatch:
+                !!focus &&
+                r.artist?.mbid === focus.mbid &&
+                r.releaseType === "album" &&
+                !r.secondaryTypes.length,
+        })),
         releasesFirst:
             localArtists.length || localReleaseGroups.length
                 ? releasesFirst

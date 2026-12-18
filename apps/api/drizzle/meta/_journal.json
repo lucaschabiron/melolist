@@ -176,6 +176,13 @@
             "when": 1797548828282,
             "tag": "0024_publish_lists",
             "breakpoints": true
+        },
+        {
+            "idx": 25,
+            "version": "7",
+            "when": 1797581798998,
+            "tag": "0025_catalog_audience",
+            "breakpoints": true
         }
     ]
 }

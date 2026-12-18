@@ -1,4 +1,5 @@
-import Link from "next/link";
+import { CatalogLink as Link } from "../../member";
+import Form from "next/form";
 import { Browse } from "../../directory";
 import {
     directories,
@@ -34,7 +35,7 @@ import css from "../../public.module.css";
 export const dynamic = "force-dynamic";
 type Props = {
     params: Promise<{ section: string; segments?: string[] }>;
-    searchParams: Promise<{ q?: string; releases?: string }>;
+    searchParams: Promise<{ q?: string; type?: string; releases?: string }>;
 };
 async function load(props: Props) {
     const { section, segments = [] } = await props.params;
@@ -337,6 +338,230 @@ function duration(ms: number | null) {
     const s = Math.round(ms / 1000);
     return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0");
 }
+function Results({
+    data,
+    query,
+    filter,
+}: {
+    data: Data;
+    query: string;
+    filter?: string;
+}) {
+    const artists = data.artists ?? [];
+    const people = data.people ?? [];
+    const albums = data.albums ?? [];
+    const focus = artists.find((a) => a.id === data.focus);
+    const primary = albums.filter((a) => a.byMatch);
+    const sections = [
+        ["all", "Top Results"],
+        ["artists", "Artists"],
+        ["albums", "Albums"],
+        ["songs", "Songs"],
+        ["listeners", "Listeners"],
+    ] as const;
+    const active = sections.some(([id]) => id === filter) ? filter : "all";
+    const all = active === "all";
+    const showFocus = focus && (all || active === "artists");
+    const others = all && focus ? [] : artists.filter((a) => a !== focus);
+    const songs = data.songs ?? [];
+    const tracks = all
+        ? songs.filter((s) => !focus || s.measured).slice(0, 5)
+        : songs;
+    const songsFirst =
+        !!focus || tracks[0]?.title.toLowerCase() === query.toLowerCase();
+    const songList =
+        tracks.length && (all || active === "songs") ? (
+            <section>
+                <h2>{focus && all ? "Top songs" : "Songs"}</h2>
+                <div className={css.songList}>
+                    {tracks.map((t) => (
+                        <Link
+                            key={t.id}
+                            prefetch={false}
+                            href={url("track", t.id, t.title)}
+                        >
+                            <CoverArt
+                                sizes="48px"
+                                src={t.image}
+                                seed={t.album}
+                                title={t.album}
+                                className={css.art}
+                            />
+                            <div>
+                                <strong>{t.title}</strong>
+                                <small>
+                                    {t.artist} · {t.album}
+                                </small>
+                            </div>
+                            <span aria-hidden>›</span>
+                        </Link>
+                    ))}
+                </div>
+            </section>
+        ) : null;
+    const items = all ? (focus ? primary : albums).slice(0, 6) : albums;
+    const artistList =
+        others.length && (all || active === "artists") ? (
+            <section>
+                <h2>{focus ? "Other artists" : "Artists"}</h2>
+                <div className={css.otherArtists}>
+                    {(all ? others.slice(0, 3) : others).map((a) => (
+                        <Link
+                            prefetch={false}
+                            key={a.id}
+                            href={url("artist", a.id, a.name)}
+                        >
+                            {a.image && (
+                                <CoverArt
+                                    sizes="48px"
+                                    src={a.image}
+                                    seed={a.id}
+                                    title={a.name}
+                                    className={css.art}
+                                    radius={500}
+                                />
+                            )}
+                            <div>
+                                <strong>{a.name}</strong>
+                                <small>{a.detail || a.country}</small>
+                            </div>
+                        </Link>
+                    ))}
+                </div>
+            </section>
+        ) : null;
+    const artistFirst = !focus && !data.releasesFirst;
+    const empty =
+        active === "artists"
+            ? !artists.length
+            : active === "albums"
+              ? !albums.length
+              : active === "songs"
+                ? !songs.length
+                : active === "listeners"
+                  ? !people.length
+                  : !songs.length &&
+                    !artists.length &&
+                    !albums.length &&
+                    !people.length;
+    return (
+        <>
+            <div className={css.resultsBar}>
+                <div>
+                    <Link href="/discover">← Discover</Link>
+                    <h1>
+                        Results for <em className="editorial">{query}</em>
+                    </h1>
+                </div>
+                <Search query={query} />
+            </div>
+            <nav
+                className={css.browse + " " + css.resultTabs}
+                aria-label="Filter results"
+            >
+                {sections.map(([key, label]) => (
+                    <Link
+                        key={key}
+                        prefetch={false}
+                        aria-current={active === key ? "page" : undefined}
+                        href={
+                            "/discover?q=" +
+                            encodeURIComponent(query) +
+                            (key === "all" ? "" : "&type=" + key)
+                        }
+                    >
+                        {label}
+                    </Link>
+                ))}
+            </nav>
+            {empty && (
+                <section>
+                    <p>
+                        No matches here. Try a different category or a shorter
+                        search.
+                    </p>
+                </section>
+            )}
+            {showFocus && focus && (
+                <Link
+                    className={css.match}
+                    prefetch={false}
+                    href={url("artist", focus.id, focus.name)}
+                >
+                    {focus.image ? (
+                        <CoverArt
+                            priority
+                            sizes="134px"
+                            src={focus.image}
+                            seed={focus.id}
+                            title={focus.name}
+                            className={css.art}
+                            radius={500}
+                        />
+                    ) : primary[0]?.image ? (
+                        <Art item={primary[0]} priority />
+                    ) : null}
+                    <div>
+                        <small>
+                            Artist
+                            {focus.detail || focus.country
+                                ? " · " + (focus.detail || focus.country)
+                                : ""}
+                        </small>
+                        <strong>{focus.name}</strong>
+                        <span>View discography →</span>
+                    </div>
+                </Link>
+            )}
+            {songsFirst && songList}
+            {artistFirst && artistList}
+            {(all || active === "albums") && (
+                <Albums
+                    items={items}
+                    title={
+                        all && primary.length && focus
+                            ? "Albums by " + focus.name
+                            : "Albums"
+                    }
+                />
+            )}
+            {!songsFirst && songList}
+            {!artistFirst && artistList}
+            {!!people.length && ((all && !focus) || active === "listeners") && (
+                <section>
+                    <h2>Listeners</h2>
+                    {people.map(({ handle }) => (
+                        <Link
+                            className={css.line}
+                            key={handle}
+                            href={memberURL(handle)}
+                        >
+                            @{handle} →
+                        </Link>
+                    ))}
+                </section>
+            )}
+        </>
+    );
+}
+function Search({ query }: { query: string }) {
+    return (
+        <Form className={css.search} action="/discover" key={query}>
+            <input
+                type="search"
+                minLength={2}
+                maxLength={100}
+                name="q"
+                defaultValue={query}
+                aria-label="Search music and listeners"
+                placeholder="Artist, album, song or @listener"
+                required
+            />
+            <button className={css.cta}>Search</button>
+        </Form>
+    );
+}
+
 export default async function Page(props: Props) {
     const { section, key, raw, data, title, description, path } =
         await load(props);
@@ -377,6 +602,16 @@ export default async function Page(props: Props) {
             : track
               ? "/tracks/" + track.id
               : undefined;
+    if (section === "discover" && key)
+        return (
+            <main className={css.main}>
+                <Results
+                    query={key}
+                    data={data}
+                    filter={(await props.searchParams).type}
+                />
+            </main>
+        );
     const heading =
         album?.title ??
         track?.title ??
@@ -476,21 +711,7 @@ export default async function Page(props: Props) {
                             </p>
                         )}
                     {target && <Member target={target} />}
-                    {section === "discover" && (
-                        <form className={css.search} action="/discover">
-                            <input
-                                type="search"
-                                minLength={2}
-                                maxLength={100}
-                                name="q"
-                                defaultValue={key}
-                                aria-label="Search music and listeners"
-                                placeholder="Artist, album or @listener"
-                                required
-                            />
-                            <button className={css.cta}>Search</button>
-                        </form>
-                    )}
+                    {section === "discover" && <Search query={key} />}
                 </div>
                 {release ? (
                     <Art item={release} priority />
@@ -549,13 +770,6 @@ export default async function Page(props: Props) {
                     Charts appear as listeners rate albums on public profiles.
                 </p>
             )}
-            {section === "discover" &&
-                key &&
-                !albums.length &&
-                !data.artists?.length &&
-                !data.people?.length && (
-                    <p>No results. Try a shorter name or check the spelling.</p>
-                )}
             {section === "discover" && <Artists items={data.artists} />}
             {track && <p>{duration(track.ms)}</p>}
             {tracks && tracks.length > 0 && (
@@ -674,20 +888,6 @@ export default async function Page(props: Props) {
                 </div>
             ) : null}
             <Albums title="New releases" items={data.recent} />
-            {data.people?.length ? (
-                <section>
-                    <h2>Listeners</h2>
-                    {data.people.map(({ handle }) => (
-                        <Link
-                            className={css.line}
-                            key={handle}
-                            href={memberURL(handle)}
-                        >
-                            @{handle} →
-                        </Link>
-                    ))}
-                </section>
-            ) : null}
             <Lists items={lists} />
             <Reviews items={reviews} />
             {section === "community" && !reviews?.length && !lists?.length && (

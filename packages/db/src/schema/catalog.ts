@@ -1,4 +1,13 @@
-import { jsonb, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
+import {
+    integer,
+    real,
+    primaryKey,
+    jsonb,
+    pgTable,
+    text,
+    timestamp,
+    uuid,
+} from "drizzle-orm/pg-core";
 
 export function catalogColumns() {
     return {
@@ -20,3 +29,19 @@ export const catalogImport = pgTable("catalog_import", {
     }).notNull(),
     rowCounts: jsonb("row_counts").$type<Record<string, number>>(),
 });
+
+// Provider statistics can arrive before an album is materialised locally.
+export const catalogAudience = pgTable(
+    "catalog_audience",
+    {
+        kind: text("kind", { enum: ["album", "recording"] }).notNull(),
+        mbid: uuid("mbid").notNull(),
+        listeners: integer("listeners").notNull(),
+        score: real("score").notNull(),
+        measuredAt: timestamp("measured_at", { withTimezone: true })
+            .defaultNow()
+            .notNull(),
+        attemptedAt: timestamp("attempted_at", { withTimezone: true }),
+    },
+    (t) => [primaryKey({ columns: [t.kind, t.mbid] })],
+);

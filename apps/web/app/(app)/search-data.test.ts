@@ -102,3 +102,38 @@ test("library shortcuts require a navigable release", () => {
     });
     expect(picks.map((r) => r.href)).toEqual(["/release-groups/b"]);
 });
+
+test("artist focus reserves niche results for individual filters", () => {
+    const results = {
+        ...catalog,
+        focus: "a",
+        artists: [...catalog.artists, { mbid: "b", name: "Radiohead Tribute" }],
+        releaseGroups: [
+            { ...catalog.releaseGroups[0]!, byMatch: true },
+            {
+                ...catalog.releaseGroups[0]!,
+                mbid: "c",
+                artistCredit: "Tribute",
+            },
+        ],
+        songs: [
+            {
+                id: "s",
+                title: "Everything in Its Right Place",
+                image: null,
+                album: "Kid A",
+                artist: "Radiohead",
+                measured: true,
+            },
+        ],
+    };
+    expect(
+        arrange("radiohead", "all", results, people).sections.flatMap((x) =>
+            x.results.map((y) => y.href),
+        ),
+    ).toEqual(["/tracks/s", "/release-groups/b"]);
+    for (const scope of ["artists", "releases"] as const)
+        expect(
+            arrange("radiohead", scope, results).sections[0]?.results.length,
+        ).toBe(2);
+});

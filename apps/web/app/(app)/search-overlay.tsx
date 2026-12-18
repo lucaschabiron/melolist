@@ -82,7 +82,7 @@ function useLookup<T>(path: string, delay = 180) {
 function Picture({ item, large = false }: { item: Result; large?: boolean }) {
     const size = large ? 72 : 44;
     const [failed, setFailed] = useState<string | null>(null);
-    if (item.kind === "releases")
+    if (item.kind === "releases" || item.kind === "songs")
         return (
             <CoverArt
                 src={item.image}
@@ -159,6 +159,7 @@ function Row({
 
 const prompts: Record<Kind, string> = {
     artists: "Search by name or alias",
+    songs: "Try a song title or artist",
     releases: "Try a title with the artist’s name",
     users: "Find a public profile by @username",
 };
@@ -400,7 +401,7 @@ function SearchDialog({
                     <input
                         ref={input}
                         type="search"
-                        aria-label="Search artists, releases and users"
+                        aria-label="Search artists, albums, songs and users"
                         placeholder={
                             scope === "users"
                                 ? "Search by username"
@@ -408,7 +409,7 @@ function SearchDialog({
                                   ? "Artist name or alias"
                                   : scope === "releases"
                                     ? "Release title or artist"
-                                    : "Search artists, releases, users"
+                                    : "Search music and people"
                         }
                         autoComplete="off"
                         autoCorrect="off"
@@ -490,6 +491,19 @@ function SearchDialog({
                                     open={open}
                                     top
                                 />
+                            )}
+                            {music && scope === "all" && (
+                                <Link
+                                    className={css.discover}
+                                    prefetch={false}
+                                    onClick={close}
+                                    href={
+                                        "/discover?q=" +
+                                        encodeURIComponent(music)
+                                    }
+                                >
+                                    View results in Discover →
+                                </Link>
                             )}
                             {sections.map(
                                 ({ kind, results }) =>

@@ -85,9 +85,10 @@ async function loadSnapshot(query: string) {
             (SELECT *, ${nameKey} AS k FROM mb_catalog.artist
              WHERE ${nameKey} LIKE ${"the " + prefix} ORDER BY ${nameKey}, popularity DESC LIMIT 64)
         )
-        SELECT NULL AS id, mbid, name, coalesce(sort_name,name) AS "sortName",
-            comment AS disambiguation, country, 'local' AS source, true AS seeded
-        FROM candidates ORDER BY (k = ${term}) DESC, (k = ${"the " + term}) DESC,
+        SELECT p.id,c.mbid,c.name, coalesce(c.sort_name,c.name) AS "sortName", p.image_url AS "imageUrl",
+            c.comment AS disambiguation,c.country, 'local' AS source, true AS seeded
+        FROM candidates c LEFT JOIN artist p ON p.musicbrainz_id=c.mbid
+        WHERE p.removed_at IS NULL AND p.merged_into_id IS NULL ORDER BY (k = ${term}) DESC, (k = ${"the " + term}) DESC,
             popularity DESC, k, mbid LIMIT ${SEARCH_SECTION_LIMIT}`);
     // Include albums from matching artists, even if the title doesn't match.
     const ids = sql.join(

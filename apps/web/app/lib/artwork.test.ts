@@ -25,3 +25,7 @@ test("Responsive art only uses complete R2 sets, with a fallback for both genera
     expect(archivePreview(caa)).toBe(caa + "-500");
     expect(archivePreview(master)).toBe(master);
 });
+test("Archive thumbnails have a second size if the preferred derivative is missing", () => {
+    expect(archiveFallback(caa + "-500")).toBe(caa + "-250");
+    expect(archiveFallback(caa)).toBe(caa + "-250");
+});
