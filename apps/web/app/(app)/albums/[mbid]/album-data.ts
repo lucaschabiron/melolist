@@ -77,6 +77,11 @@ export type Flags = {
 export type ListenerState = {
     reviews: Review[];
     history: { id: string; at: string; note: string | null }[];
+    ratingChanges: {
+        at: string;
+        previous: number | null;
+        rating: number | null;
+    }[];
 
     libraryItem:
         | (Flags & {

@@ -1,0 +1,3776 @@
+{
+    "id": "e051a126-b426-4a0a-b960-61a09dbf7a49",
+    "prevId": "fc6faea4-edce-4a82-9933-421227a5e90d",
+    "version": "7",
+    "dialect": "postgresql",
+    "tables": {
+        "public.account": {
+            "name": "account",
+            "schema": "",
+            "columns": {
+                "id": {
+                    "name": "id",
+                    "type": "text",
+                    "primaryKey": true,
+                    "notNull": true
+                },
+                "account_id": {
+                    "name": "account_id",
+                    "type": "text",
+                    "primaryKey": false,
+                    "notNull": true
+                },
+                "provider_id": {
+                    "name": "provider_id",
+                    "type": "text",
+                    "primaryKey": false,
+                    "notNull": true
+                },
+                "user_id": {
+                    "name": "user_id",
+                    "type": "text",
+                    "primaryKey": false,
+                    "notNull": true
+                },
+                "access_token": {
+                    "name": "access_token",
+                    "type": "text",
+                    "primaryKey": false,
+                    "notNull": false
+                },
+                "refresh_token": {
+                    "name": "refresh_token",
+                    "type": "text",
+                    "primaryKey": false,
+                    "notNull": false
+                },
+                "id_token": {
+                    "name": "id_token",
+                    "type": "text",
+                    "primaryKey": false,
+                    "notNull": false
+                },
+                "access_token_expires_at": {
+                    "name": "access_token_expires_at",
+                    "type": "timestamp",
+                    "primaryKey": false,
+                    "notNull": false
+                },
+                "refresh_token_expires_at": {
+                    "name": "refresh_token_expires_at",
+                    "type": "timestamp",
+                    "primaryKey": false,
+                    "notNull": false
+                },
+                "scope": {
+                    "name": "scope",
+                    "type": "text",
+                    "primaryKey": false,
+                    "notNull": false
+                },
+                "password": {
+                    "name": "password",
+                    "type": "text",
+                    "primaryKey": false,
+                    "notNull": false
+                },
+                "created_at": {
+                    "name": "created_at",
+                    "type": "timestamp",
+                    "primaryKey": false,
+                    "notNull": true,
+                    "default": "now()"
+                },
+                "updated_at": {
+                    "name": "updated_at",
+                    "type": "timestamp",
+                    "primaryKey": false,
+                    "notNull": true
+                }
+            },
+            "indexes": {
+                "account_userId_idx": {
+                    "name": "account_userId_idx",
+                    "columns": [
+                        {
+                            "expression": "user_id",
+                            "isExpression": false,
+                            "asc": true,
+                            "nulls": "last"
+                        }
+                    ],
+                    "isUnique": false,
+                    "concurrently": false,
+                    "method": "btree",
+                    "with": {}
+                }
+            },
+            "foreignKeys": {
+                "account_user_id_user_id_fk": {
+                    "name": "account_user_id_user_id_fk",
+                    "tableFrom": "account",
+                    "tableTo": "user",
+                    "columnsFrom": ["user_id"],
+                    "columnsTo": ["id"],
+                    "onDelete": "cascade",
+                    "onUpdate": "no action"
+                }
+            },
+            "compositePrimaryKeys": {},
+            "uniqueConstraints": {},
+            "policies": {},
+            "checkConstraints": {},
+            "isRLSEnabled": false
+        },
+        "public.session": {
+            "name": "session",
+            "schema": "",
+            "columns": {
+                "id": {
+                    "name": "id",
+                    "type": "text",
+                    "primaryKey": true,
+                    "notNull": true
+                },
+                "expires_at": {
+                    "name": "expires_at",
+                    "type": "timestamp",
+                    "primaryKey": false,
+                    "notNull": true
+                },
+                "token": {
+                    "name": "token",
+                    "type": "text",
+                    "primaryKey": false,
+                    "notNull": true
+                },
+                "created_at": {
+                    "name": "created_at",
+                    "type": "timestamp",
+                    "primaryKey": false,
+                    "notNull": true,
+                    "default": "now()"
+                },
+                "updated_at": {
+                    "name": "updated_at",
+                    "type": "timestamp",
+                    "primaryKey": false,
+                    "notNull": true
+                },
+                "ip_address": {
+                    "name": "ip_address",
+                    "type": "text",
+                    "primaryKey": false,
+                    "notNull": false
+                },
+                "user_agent": {
+                    "name": "user_agent",
+                    "type": "text",
+                    "primaryKey": false,
+                    "notNull": false
+                },
+                "user_id": {
+                    "name": "user_id",
+                    "type": "text",
+                    "primaryKey": false,
+                    "notNull": true
+                }
+            },
+            "indexes": {
+                "session_userId_idx": {
+                    "name": "session_userId_idx",
+                    "columns": [
+                        {
+                            "expression": "user_id",
+                            "isExpression": false,
+                            "asc": true,
+                            "nulls": "last"
+                        }
+                    ],
+                    "isUnique": false,
+                    "concurrently": false,
+                    "method": "btree",
+                    "with": {}
+                }
+            },
+            "foreignKeys": {
+                "session_user_id_user_id_fk": {
+                    "name": "session_user_id_user_id_fk",
+                    "tableFrom": "session",
+                    "tableTo": "user",
+                    "columnsFrom": ["user_id"],
+                    "columnsTo": ["id"],
+                    "onDelete": "cascade",
+                    "onUpdate": "no action"
+                }
+            },
+            "compositePrimaryKeys": {},
+            "uniqueConstraints": {
+                "session_token_unique": {
+                    "name": "session_token_unique",
+                    "nullsNotDistinct": false,
+                    "columns": ["token"]
+                }
+            },
+            "policies": {},
+            "checkConstraints": {},
+            "isRLSEnabled": false
+        },
+        "public.user": {
+            "name": "user",
+            "schema": "",
+            "columns": {
+                "id": {
+                    "name": "id",
+                    "type": "text",
+                    "primaryKey": true,
+                    "notNull": true
+                },
+                "name": {
+                    "name": "name",
+                    "type": "text",
+                    "primaryKey": false,
+                    "notNull": true
+                },
+                "email": {
+                    "name": "email",
+                    "type": "text",
+                    "primaryKey": false,
+                    "notNull": true
+                },
+                "email_verified": {
+                    "name": "email_verified",
+                    "type": "boolean",
+                    "primaryKey": false,
+                    "notNull": true,
+                    "default": false
+                },
+                "image": {
+                    "name": "image",
+                    "type": "text",
+                    "primaryKey": false,
+                    "notNull": false
+                },
+                "created_at": {
+                    "name": "created_at",
+                    "type": "timestamp",
+                    "primaryKey": false,
+                    "notNull": true,
+                    "default": "now()"
+                },
+                "updated_at": {
+                    "name": "updated_at",
+                    "type": "timestamp",
+                    "primaryKey": false,
+                    "notNull": true,
+                    "default": "now()"
+                },
+                "username": {
+                    "name": "username",
+                    "type": "text",
+                    "primaryKey": false,
+                    "notNull": false
+                },
+                "display_username": {
+                    "name": "display_username",
+                    "type": "text",
+                    "primaryKey": false,
+                    "notNull": false
+                },
+                "streaming_service": {
+                    "name": "streaming_service",
+                    "type": "text",
+                    "primaryKey": false,
+                    "notNull": true,
+                    "default": "'ask'"
+                }
+            },
+            "indexes": {},
+            "foreignKeys": {},
+            "compositePrimaryKeys": {},
+            "uniqueConstraints": {
+                "user_email_unique": {
+                    "name": "user_email_unique",
+                    "nullsNotDistinct": false,
+                    "columns": ["email"]
+                },
+                "user_username_unique": {
+                    "name": "user_username_unique",
+                    "nullsNotDistinct": false,
+                    "columns": ["username"]
+                }
+            },
+            "policies": {},
+            "checkConstraints": {},
+            "isRLSEnabled": false
+        },
+        "public.verification": {
+            "name": "verification",
+            "schema": "",
+            "columns": {
+                "id": {
+                    "name": "id",
+                    "type": "text",
+                    "primaryKey": true,
+                    "notNull": true
+                },
+                "identifier": {
+                    "name": "identifier",
+                    "type": "text",
+                    "primaryKey": false,
+                    "notNull": true
+                },
+                "value": {
+                    "name": "value",
+                    "type": "text",
+                    "primaryKey": false,
+                    "notNull": true
+                },
+                "expires_at": {
+                    "name": "expires_at",
+                    "type": "timestamp",
+                    "primaryKey": false,
+                    "notNull": true
+                },
+                "created_at": {
+                    "name": "created_at",
+                    "type": "timestamp",
+                    "primaryKey": false,
+                    "notNull": true,
+                    "default": "now()"
+                },
+                "updated_at": {
+                    "name": "updated_at",
+                    "type": "timestamp",
+                    "primaryKey": false,
+                    "notNull": true,
+                    "default": "now()"
+                }
+            },
+            "indexes": {
+                "verification_identifier_idx": {
+                    "name": "verification_identifier_idx",
+                    "columns": [
+                        {
+                            "expression": "identifier",
+                            "isExpression": false,
+                            "asc": true,
+                            "nulls": "last"
+                        }
+                    ],
+                    "isUnique": false,
+                    "concurrently": false,
+                    "method": "btree",
+                    "with": {}
+                }
+            },
+            "foreignKeys": {},
+            "compositePrimaryKeys": {},
+            "uniqueConstraints": {},
+            "policies": {},
+            "checkConstraints": {},
+            "isRLSEnabled": false
+        },
+        "public.activity_comment": {
+            "name": "activity_comment",
+            "schema": "",
+            "columns": {
+                "id": {
+                    "name": "id",
+                    "type": "uuid",
+                    "primaryKey": true,
+                    "notNull": true,
+                    "default": "gen_random_uuid()"
+                },
+                "activity_id": {
+                    "name": "activity_id",
+                    "type": "uuid",
+                    "primaryKey": false,
+                    "notNull": true
+                },
+                "user_id": {
+                    "name": "user_id",
+                    "type": "text",
+                    "primaryKey": false,
+                    "notNull": true
+                },
+                "body": {
+                    "name": "body",
+                    "type": "text",
+                    "primaryKey": false,
+                    "notNull": true
+                },
+                "created_at": {
+                    "name": "created_at",
+                    "type": "timestamp with time zone",
+                    "primaryKey": false,
+                    "notNull": true,
+                    "default": "now()"
+                }
+            },
+            "indexes": {
+                "activity_comment_thread_idx": {
+                    "name": "activity_comment_thread_idx",
+                    "columns": [
+                        {
+                            "expression": "activity_id",
+                            "isExpression": false,
+                            "asc": true,
+                            "nulls": "last"
+                        },
+                        {
+                            "expression": "created_at",
+                            "isExpression": false,
+                            "asc": true,
+                            "nulls": "last"
+                        },
+                        {
+                            "expression": "id",
+                            "isExpression": false,
+                            "asc": true,
+                            "nulls": "last"
+                        }
+                    ],
+                    "isUnique": false,
+                    "concurrently": false,
+                    "method": "btree",
+                    "with": {}
+                },
+                "activity_comment_user_idx": {
+                    "name": "activity_comment_user_idx",
+                    "columns": [
+                        {
+                            "expression": "user_id",
+                            "isExpression": false,
+                            "asc": true,
+                            "nulls": "last"
+                        }
+                    ],
+                    "isUnique": false,
+                    "concurrently": false,
+                    "method": "btree",
+                    "with": {}
+                }
+            },
+            "foreignKeys": {
+                "activity_comment_activity_id_user_activity_id_fk": {
+                    "name": "activity_comment_activity_id_user_activity_id_fk",
+                    "tableFrom": "activity_comment",
+                    "tableTo": "user_activity",
+                    "columnsFrom": ["activity_id"],
+                    "columnsTo": ["id"],
+                    "onDelete": "cascade",
+                    "onUpdate": "no action"
+                },
+                "activity_comment_user_id_user_id_fk": {
+                    "name": "activity_comment_user_id_user_id_fk",
+                    "tableFrom": "activity_comment",
+                    "tableTo": "user",
+                    "columnsFrom": ["user_id"],
+                    "columnsTo": ["id"],
+                    "onDelete": "cascade",
+                    "onUpdate": "no action"
+                }
+            },
+            "compositePrimaryKeys": {},
+            "uniqueConstraints": {},
+            "policies": {},
+            "checkConstraints": {
+                "activity_comment_length": {
+                    "name": "activity_comment_length",
+                    "value": "char_length(btrim(\"activity_comment\".\"body\")) between 1 and 1000"
+                }
+            },
+            "isRLSEnabled": false
+        },
+        "public.activity_like": {
+            "name": "activity_like",
+            "schema": "",
+            "columns": {
+                "activity_id": {
+                    "name": "activity_id",
+                    "type": "uuid",
+                    "primaryKey": false,
+                    "notNull": true
+                },
+                "user_id": {
+                    "name": "user_id",
+                    "type": "text",
+                    "primaryKey": false,
+                    "notNull": true
+                }
+            },
+            "indexes": {
+                "activity_like_user_idx": {
+                    "name": "activity_like_user_idx",
+                    "columns": [
+                        {
+                            "expression": "user_id",
+                            "isExpression": false,
+                            "asc": true,
+                            "nulls": "last"
+                        }
+                    ],
+                    "isUnique": false,
+                    "concurrently": false,
+                    "method": "btree",
+                    "with": {}
+                }
+            },
+            "foreignKeys": {
+                "activity_like_activity_id_user_activity_id_fk": {
+                    "name": "activity_like_activity_id_user_activity_id_fk",
+                    "tableFrom": "activity_like",
+                    "tableTo": "user_activity",
+                    "columnsFrom": ["activity_id"],
+                    "columnsTo": ["id"],
+                    "onDelete": "cascade",
+                    "onUpdate": "no action"
+                },
+                "activity_like_user_id_user_id_fk": {
+                    "name": "activity_like_user_id_user_id_fk",
+                    "tableFrom": "activity_like",
+                    "tableTo": "user",
+                    "columnsFrom": ["user_id"],
+                    "columnsTo": ["id"],
+                    "onDelete": "cascade",
+                    "onUpdate": "no action"
+                }
+            },
+            "compositePrimaryKeys": {
+                "activity_like_activity_id_user_id_pk": {
+                    "name": "activity_like_activity_id_user_id_pk",
+                    "columns": ["activity_id", "user_id"]
+                }
+            },
+            "uniqueConstraints": {},
+            "policies": {},
+            "checkConstraints": {},
+            "isRLSEnabled": false
+        },
+        "public.album_rating_change": {
+            "name": "album_rating_change",
+            "schema": "",
+            "columns": {
+                "id": {
+                    "name": "id",
+                    "type": "integer",
+                    "primaryKey": true,
+                    "notNull": true,
+                    "identity": {
+                        "type": "always",
+                        "name": "album_rating_change_id_seq",
+                        "schema": "public",
+                        "increment": "1",
+                        "startWith": "1",
+                        "minValue": "1",
+                        "maxValue": "2147483647",
+                        "cache": "1",
+                        "cycle": false
+                    }
+                },
+                "item_id": {
+                    "name": "item_id",
+                    "type": "uuid",
+                    "primaryKey": false,
+                    "notNull": true
+                },
+                "previous": {
+                    "name": "previous",
+                    "type": "integer",
+                    "primaryKey": false,
+                    "notNull": false
+                },
+                "rating": {
+                    "name": "rating",
+                    "type": "integer",
+                    "primaryKey": false,
+                    "notNull": false
+                },
+                "changed_at": {
+                    "name": "changed_at",
+                    "type": "timestamp with time zone",
+                    "primaryKey": false,
+                    "notNull": true,
+                    "default": "now()"
+                }
+            },
+            "indexes": {
+                "album_rating_change_item_idx": {
+                    "name": "album_rating_change_item_idx",
+                    "columns": [
+                        {
+                            "expression": "item_id",
+                            "isExpression": false,
+                            "asc": true,
+                            "nulls": "last"
+                        },
+                        {
+                            "expression": "id",
+                            "isExpression": false,
+                            "asc": true,
+                            "nulls": "last"
+                        }
+                    ],
+                    "isUnique": false,
+                    "concurrently": false,
+                    "method": "btree",
+                    "with": {}
+                }
+            },
+            "foreignKeys": {
+                "album_rating_change_item_id_user_library_item_id_fk": {
+                    "name": "album_rating_change_item_id_user_library_item_id_fk",
+                    "tableFrom": "album_rating_change",
+                    "tableTo": "user_library_item",
+                    "columnsFrom": ["item_id"],
+                    "columnsTo": ["id"],
+                    "onDelete": "cascade",
+                    "onUpdate": "no action"
+                }
+            },
+            "compositePrimaryKeys": {},
+            "uniqueConstraints": {},
+            "policies": {},
+            "checkConstraints": {},
+            "isRLSEnabled": false
+        },
+        "public.diary_entry": {
+            "name": "diary_entry",
+            "schema": "",
+            "columns": {
+                "id": {
+                    "name": "id",
+                    "type": "uuid",
+                    "primaryKey": true,
+                    "notNull": true,
+                    "default": "gen_random_uuid()"
+                },
+                "user_id": {
+                    "name": "user_id",
+                    "type": "text",
+                    "primaryKey": false,
+                    "notNull": true
+                },
+                "release_group_id": {
+                    "name": "release_group_id",
+                    "type": "uuid",
+                    "primaryKey": false,
+                    "notNull": true
+                },
+                "listened_at": {
+                    "name": "listened_at",
+                    "type": "timestamp with time zone",
+                    "primaryKey": false,
+                    "notNull": true
+                },
+                "note": {
+                    "name": "note",
+                    "type": "text",
+                    "primaryKey": false,
+                    "notNull": false
+                },
+                "created_at": {
+                    "name": "created_at",
+                    "type": "timestamp with time zone",
+                    "primaryKey": false,
+                    "notNull": true,
+                    "default": "now()"
+                }
+            },
+            "indexes": {
+                "diary_owner_date_idx": {
+                    "name": "diary_owner_date_idx",
+                    "columns": [
+                        {
+                            "expression": "user_id",
+                            "isExpression": false,
+                            "asc": true,
+                            "nulls": "last"
+                        },
+                        {
+                            "expression": "listened_at",
+                            "isExpression": false,
+                            "asc": true,
+                            "nulls": "last"
+                        },
+                        {
+                            "expression": "id",
+                            "isExpression": false,
+                            "asc": true,
+                            "nulls": "last"
+                        }
+                    ],
+                    "isUnique": false,
+                    "concurrently": false,
+                    "method": "btree",
+                    "with": {}
+                },
+                "diary_album_date_idx": {
+                    "name": "diary_album_date_idx",
+                    "columns": [
+                        {
+                            "expression": "user_id",
+                            "isExpression": false,
+                            "asc": true,
+                            "nulls": "last"
+                        },
+                        {
+                            "expression": "release_group_id",
+                            "isExpression": false,
+                            "asc": true,
+                            "nulls": "last"
+                        },
+                        {
+                            "expression": "listened_at",
+                            "isExpression": false,
+                            "asc": true,
+                            "nulls": "last"
+                        }
+                    ],
+                    "isUnique": false,
+                    "concurrently": false,
+                    "method": "btree",
+                    "with": {}
+                }
+            },
+            "foreignKeys": {
+                "diary_entry_user_id_user_id_fk": {
+                    "name": "diary_entry_user_id_user_id_fk",
+                    "tableFrom": "diary_entry",
+                    "tableTo": "user",
+                    "columnsFrom": ["user_id"],
+                    "columnsTo": ["id"],
+                    "onDelete": "cascade",
+                    "onUpdate": "no action"
+                },
+                "diary_entry_release_group_id_release_group_id_fk": {
+                    "name": "diary_entry_release_group_id_release_group_id_fk",
+                    "tableFrom": "diary_entry",
+                    "tableTo": "release_group",
+                    "columnsFrom": ["release_group_id"],
+                    "columnsTo": ["id"],
+                    "onDelete": "cascade",
+                    "onUpdate": "no action"
+                }
+            },
+            "compositePrimaryKeys": {},
+            "uniqueConstraints": {},
+            "policies": {},
+            "checkConstraints": {
+                "diary_note_length": {
+                    "name": "diary_note_length",
+                    "value": "char_length(\"diary_entry\".\"note\") BETWEEN 1 AND 280"
+                }
+            },
+            "isRLSEnabled": false
+        },
+        "public.favorite_artist": {
+            "name": "favorite_artist",
+            "schema": "",
+            "columns": {
+                "user_id": {
+                    "name": "user_id",
+                    "type": "text",
+                    "primaryKey": false,
+                    "notNull": true
+                },
+                "artist_id": {
+                    "name": "artist_id",
+                    "type": "uuid",
+                    "primaryKey": false,
+                    "notNull": true
+                }
+            },
+            "indexes": {},
+            "foreignKeys": {
+                "favorite_artist_user_id_user_id_fk": {
+                    "name": "favorite_artist_user_id_user_id_fk",
+                    "tableFrom": "favorite_artist",
+                    "tableTo": "user",
+                    "columnsFrom": ["user_id"],
+                    "columnsTo": ["id"],
+                    "onDelete": "cascade",
+                    "onUpdate": "no action"
+                },
+                "favorite_artist_artist_id_artist_id_fk": {
+                    "name": "favorite_artist_artist_id_artist_id_fk",
+                    "tableFrom": "favorite_artist",
+                    "tableTo": "artist",
+                    "columnsFrom": ["artist_id"],
+                    "columnsTo": ["id"],
+                    "onDelete": "cascade",
+                    "onUpdate": "no action"
+                }
+            },
+            "compositePrimaryKeys": {
+                "favorite_artist_user_id_artist_id_pk": {
+                    "name": "favorite_artist_user_id_artist_id_pk",
+                    "columns": ["user_id", "artist_id"]
+                }
+            },
+            "uniqueConstraints": {},
+            "policies": {},
+            "checkConstraints": {},
+            "isRLSEnabled": false
+        },
+        "public.music_list": {
+            "name": "music_list",
+            "schema": "",
+            "columns": {
+                "id": {
+                    "name": "id",
+                    "type": "uuid",
+                    "primaryKey": true,
+                    "notNull": true,
+                    "default": "gen_random_uuid()"
+                },
+                "user_id": {
+                    "name": "user_id",
+                    "type": "text",
+                    "primaryKey": false,
+                    "notNull": true
+                },
+                "name": {
+                    "name": "name",
+                    "type": "text",
+                    "primaryKey": false,
+                    "notNull": true
+                },
+                "published": {
+                    "name": "published",
+                    "type": "boolean",
+                    "primaryKey": false,
+                    "notNull": true,
+                    "default": false
+                },
+                "created_at": {
+                    "name": "created_at",
+                    "type": "timestamp with time zone",
+                    "primaryKey": false,
+                    "notNull": true,
+                    "default": "now()"
+                }
+            },
+            "indexes": {
+                "list_user_name": {
+                    "name": "list_user_name",
+                    "columns": [
+                        {
+                            "expression": "user_id",
+                            "isExpression": false,
+                            "asc": true,
+                            "nulls": "last"
+                        },
+                        {
+                            "expression": "name",
+                            "isExpression": false,
+                            "asc": true,
+                            "nulls": "last"
+                        }
+                    ],
+                    "isUnique": true,
+                    "concurrently": false,
+                    "method": "btree",
+                    "with": {}
+                }
+            },
+            "foreignKeys": {
+                "music_list_user_id_user_id_fk": {
+                    "name": "music_list_user_id_user_id_fk",
+                    "tableFrom": "music_list",
+                    "tableTo": "user",
+                    "columnsFrom": ["user_id"],
+                    "columnsTo": ["id"],
+                    "onDelete": "cascade",
+                    "onUpdate": "no action"
+                }
+            },
+            "compositePrimaryKeys": {},
+            "uniqueConstraints": {},
+            "policies": {},
+            "checkConstraints": {},
+            "isRLSEnabled": false
+        },
+        "public.music_list_item": {
+            "name": "music_list_item",
+            "schema": "",
+            "columns": {
+                "list_id": {
+                    "name": "list_id",
+                    "type": "uuid",
+                    "primaryKey": false,
+                    "notNull": true
+                },
+                "release_group_id": {
+                    "name": "release_group_id",
+                    "type": "uuid",
+                    "primaryKey": false,
+                    "notNull": true
+                },
+                "added": {
+                    "name": "added",
+                    "type": "timestamp with time zone",
+                    "primaryKey": false,
+                    "notNull": true,
+                    "default": "now()"
+                }
+            },
+            "indexes": {},
+            "foreignKeys": {
+                "music_list_item_list_id_music_list_id_fk": {
+                    "name": "music_list_item_list_id_music_list_id_fk",
+                    "tableFrom": "music_list_item",
+                    "tableTo": "music_list",
+                    "columnsFrom": ["list_id"],
+                    "columnsTo": ["id"],
+                    "onDelete": "cascade",
+                    "onUpdate": "no action"
+                },
+                "music_list_item_release_group_id_release_group_id_fk": {
+                    "name": "music_list_item_release_group_id_release_group_id_fk",
+                    "tableFrom": "music_list_item",
+                    "tableTo": "release_group",
+                    "columnsFrom": ["release_group_id"],
+                    "columnsTo": ["id"],
+                    "onDelete": "cascade",
+                    "onUpdate": "no action"
+                }
+            },
+            "compositePrimaryKeys": {
+                "music_list_item_list_id_release_group_id_pk": {
+                    "name": "music_list_item_list_id_release_group_id_pk",
+                    "columns": ["list_id", "release_group_id"]
+                }
+            },
+            "uniqueConstraints": {},
+            "policies": {},
+            "checkConstraints": {},
+            "isRLSEnabled": false
+        },
+        "public.user_activity": {
+            "name": "user_activity",
+            "schema": "",
+            "columns": {
+                "id": {
+                    "name": "id",
+                    "type": "uuid",
+                    "primaryKey": true,
+                    "notNull": true,
+                    "default": "gen_random_uuid()"
+                },
+                "user_id": {
+                    "name": "user_id",
+                    "type": "text",
+                    "primaryKey": false,
+                    "notNull": true
+                },
+                "release_group_id": {
+                    "name": "release_group_id",
+                    "type": "uuid",
+                    "primaryKey": false,
+                    "notNull": true
+                },
+                "hidden_on_profile": {
+                    "name": "hidden_on_profile",
+                    "type": "boolean",
+                    "primaryKey": false,
+                    "notNull": true,
+                    "default": false
+                },
+                "review_id": {
+                    "name": "review_id",
+                    "type": "uuid",
+                    "primaryKey": false,
+                    "notNull": false
+                },
+                "type": {
+                    "name": "type",
+                    "type": "user_activity_type",
+                    "typeSchema": "public",
+                    "primaryKey": false,
+                    "notNull": true
+                },
+                "rating": {
+                    "name": "rating",
+                    "type": "integer",
+                    "primaryKey": false,
+                    "notNull": false
+                },
+                "status": {
+                    "name": "status",
+                    "type": "user_library_status",
+                    "typeSchema": "public",
+                    "primaryKey": false,
+                    "notNull": false
+                },
+                "created_at": {
+                    "name": "created_at",
+                    "type": "timestamp with time zone",
+                    "primaryKey": false,
+                    "notNull": true,
+                    "default": "now()"
+                }
+            },
+            "indexes": {
+                "user_activity_user_id_idx": {
+                    "name": "user_activity_user_id_idx",
+                    "columns": [
+                        {
+                            "expression": "user_id",
+                            "isExpression": false,
+                            "asc": true,
+                            "nulls": "last"
+                        }
+                    ],
+                    "isUnique": false,
+                    "concurrently": false,
+                    "method": "btree",
+                    "with": {}
+                },
+                "user_activity_release_group_id_idx": {
+                    "name": "user_activity_release_group_id_idx",
+                    "columns": [
+                        {
+                            "expression": "release_group_id",
+                            "isExpression": false,
+                            "asc": true,
+                            "nulls": "last"
+                        }
+                    ],
+                    "isUnique": false,
+                    "concurrently": false,
+                    "method": "btree",
+                    "with": {}
+                },
+                "user_activity_user_created_at_idx": {
+                    "name": "user_activity_user_created_at_idx",
+                    "columns": [
+                        {
+                            "expression": "user_id",
+                            "isExpression": false,
+                            "asc": true,
+                            "nulls": "last"
+                        },
+                        {
+                            "expression": "created_at",
+                            "isExpression": false,
+                            "asc": true,
+                            "nulls": "last"
+                        }
+                    ],
+                    "isUnique": false,
+                    "concurrently": false,
+                    "method": "btree",
+                    "with": {}
+                }
+            },
+            "foreignKeys": {
+                "user_activity_user_id_user_id_fk": {
+                    "name": "user_activity_user_id_user_id_fk",
+                    "tableFrom": "user_activity",
+                    "tableTo": "user",
+                    "columnsFrom": ["user_id"],
+                    "columnsTo": ["id"],
+                    "onDelete": "cascade",
+                    "onUpdate": "no action"
+                },
+                "user_activity_release_group_id_release_group_id_fk": {
+                    "name": "user_activity_release_group_id_release_group_id_fk",
+                    "tableFrom": "user_activity",
+                    "tableTo": "release_group",
+                    "columnsFrom": ["release_group_id"],
+                    "columnsTo": ["id"],
+                    "onDelete": "cascade",
+                    "onUpdate": "no action"
+                },
+                "user_activity_review_id_user_review_id_fk": {
+                    "name": "user_activity_review_id_user_review_id_fk",
+                    "tableFrom": "user_activity",
+                    "tableTo": "user_review",
+                    "columnsFrom": ["review_id"],
+                    "columnsTo": ["id"],
+                    "onDelete": "set null",
+                    "onUpdate": "no action"
+                }
+            },
+            "compositePrimaryKeys": {},
+            "uniqueConstraints": {},
+            "policies": {},
+            "checkConstraints": {},
+            "isRLSEnabled": false
+        },
+        "public.user_follow": {
+            "name": "user_follow",
+            "schema": "",
+            "columns": {
+                "id": {
+                    "name": "id",
+                    "type": "uuid",
+                    "primaryKey": false,
+                    "notNull": true,
+                    "default": "gen_random_uuid()"
+                },
+                "pending": {
+                    "name": "pending",
+                    "type": "boolean",
+                    "primaryKey": false,
+                    "notNull": true,
+                    "default": false
+                },
+                "follower_id": {
+                    "name": "follower_id",
+                    "type": "text",
+                    "primaryKey": false,
+                    "notNull": true
+                },
+                "following_id": {
+                    "name": "following_id",
+                    "type": "text",
+                    "primaryKey": false,
+                    "notNull": true
+                },
+                "created_at": {
+                    "name": "created_at",
+                    "type": "timestamp with time zone",
+                    "primaryKey": false,
+                    "notNull": true,
+                    "default": "now()"
+                }
+            },
+            "indexes": {
+                "user_follow_following_idx": {
+                    "name": "user_follow_following_idx",
+                    "columns": [
+                        {
+                            "expression": "following_id",
+                            "isExpression": false,
+                            "asc": true,
+                            "nulls": "last"
+                        }
+                    ],
+                    "isUnique": false,
+                    "concurrently": false,
+                    "method": "btree",
+                    "with": {}
+                }
+            },
+            "foreignKeys": {
+                "user_follow_follower_id_user_id_fk": {
+                    "name": "user_follow_follower_id_user_id_fk",
+                    "tableFrom": "user_follow",
+                    "tableTo": "user",
+                    "columnsFrom": ["follower_id"],
+                    "columnsTo": ["id"],
+                    "onDelete": "cascade",
+                    "onUpdate": "no action"
+                },
+                "user_follow_following_id_user_id_fk": {
+                    "name": "user_follow_following_id_user_id_fk",
+                    "tableFrom": "user_follow",
+                    "tableTo": "user",
+                    "columnsFrom": ["following_id"],
+                    "columnsTo": ["id"],
+                    "onDelete": "cascade",
+                    "onUpdate": "no action"
+                }
+            },
+            "compositePrimaryKeys": {
+                "user_follow_follower_id_following_id_pk": {
+                    "name": "user_follow_follower_id_following_id_pk",
+                    "columns": ["follower_id", "following_id"]
+                }
+            },
+            "uniqueConstraints": {
+                "user_follow_id_unique": {
+                    "name": "user_follow_id_unique",
+                    "nullsNotDistinct": false,
+                    "columns": ["id"]
+                }
+            },
+            "policies": {},
+            "checkConstraints": {
+                "user_follow_no_self": {
+                    "name": "user_follow_no_self",
+                    "value": "\"user_follow\".\"follower_id\" <> \"user_follow\".\"following_id\""
+                }
+            },
+            "isRLSEnabled": false
+        },
+        "public.user_library_item": {
+            "name": "user_library_item",
+            "schema": "",
+            "columns": {
+                "id": {
+                    "name": "id",
+                    "type": "uuid",
+                    "primaryKey": true,
+                    "notNull": true,
+                    "default": "gen_random_uuid()"
+                },
+                "user_id": {
+                    "name": "user_id",
+                    "type": "text",
+                    "primaryKey": false,
+                    "notNull": true
+                },
+                "release_group_id": {
+                    "name": "release_group_id",
+                    "type": "uuid",
+                    "primaryKey": false,
+                    "notNull": true
+                },
+                "status": {
+                    "name": "status",
+                    "type": "user_library_status",
+                    "typeSchema": "public",
+                    "primaryKey": false,
+                    "notNull": true,
+                    "default": "'listened'"
+                },
+                "rating": {
+                    "name": "rating",
+                    "type": "integer",
+                    "primaryKey": false,
+                    "notNull": false
+                },
+                "heard": {
+                    "name": "heard",
+                    "type": "boolean",
+                    "primaryKey": false,
+                    "notNull": true,
+                    "default": false
+                },
+                "wanted": {
+                    "name": "wanted",
+                    "type": "boolean",
+                    "primaryKey": false,
+                    "notNull": true,
+                    "default": false
+                },
+                "favorite": {
+                    "name": "favorite",
+                    "type": "boolean",
+                    "primaryKey": false,
+                    "notNull": true,
+                    "default": false
+                },
+                "archived": {
+                    "name": "archived",
+                    "type": "boolean",
+                    "primaryKey": false,
+                    "notNull": true,
+                    "default": false
+                },
+                "copies": {
+                    "name": "copies",
+                    "type": "jsonb",
+                    "primaryKey": false,
+                    "notNull": true,
+                    "default": "'{}'::jsonb"
+                },
+                "owned": {
+                    "name": "owned",
+                    "type": "boolean",
+                    "primaryKey": false,
+                    "notNull": true,
+                    "default": false
+                },
+                "listened_at": {
+                    "name": "listened_at",
+                    "type": "timestamp with time zone",
+                    "primaryKey": false,
+                    "notNull": false
+                },
+                "created_at": {
+                    "name": "created_at",
+                    "type": "timestamp with time zone",
+                    "primaryKey": false,
+                    "notNull": true,
+                    "default": "now()"
+                },
+                "updated_at": {
+                    "name": "updated_at",
+                    "type": "timestamp with time zone",
+                    "primaryKey": false,
+                    "notNull": true,
+                    "default": "now()"
+                }
+            },
+            "indexes": {
+                "user_library_item_user_release_group_unique": {
+                    "name": "user_library_item_user_release_group_unique",
+                    "columns": [
+                        {
+                            "expression": "user_id",
+                            "isExpression": false,
+                            "asc": true,
+                            "nulls": "last"
+                        },
+                        {
+                            "expression": "release_group_id",
+                            "isExpression": false,
+                            "asc": true,
+                            "nulls": "last"
+                        }
+                    ],
+                    "isUnique": true,
+                    "concurrently": false,
+                    "method": "btree",
+                    "with": {}
+                },
+                "user_library_item_user_id_idx": {
+                    "name": "user_library_item_user_id_idx",
+                    "columns": [
+                        {
+                            "expression": "user_id",
+                            "isExpression": false,
+                            "asc": true,
+                            "nulls": "last"
+                        }
+                    ],
+                    "isUnique": false,
+                    "concurrently": false,
+                    "method": "btree",
+                    "with": {}
+                },
+                "user_library_item_release_group_id_idx": {
+                    "name": "user_library_item_release_group_id_idx",
+                    "columns": [
+                        {
+                            "expression": "release_group_id",
+                            "isExpression": false,
+                            "asc": true,
+                            "nulls": "last"
+                        }
+                    ],
+                    "isUnique": false,
+                    "concurrently": false,
+                    "method": "btree",
+                    "with": {}
+                },
+                "user_library_item_user_updated_at_idx": {
+                    "name": "user_library_item_user_updated_at_idx",
+                    "columns": [
+                        {
+                            "expression": "user_id",
+                            "isExpression": false,
+                            "asc": true,
+                            "nulls": "last"
+                        },
+                        {
+                            "expression": "updated_at",
+                            "isExpression": false,
+                            "asc": true,
+                            "nulls": "last"
+                        }
+                    ],
+                    "isUnique": false,
+                    "concurrently": false,
+                    "method": "btree",
+                    "with": {}
+                }
+            },
+            "foreignKeys": {
+                "user_library_item_user_id_user_id_fk": {
+                    "name": "user_library_item_user_id_user_id_fk",
+                    "tableFrom": "user_library_item",
+                    "tableTo": "user",
+                    "columnsFrom": ["user_id"],
+                    "columnsTo": ["id"],
+                    "onDelete": "cascade",
+                    "onUpdate": "no action"
+                },
+                "user_library_item_release_group_id_release_group_id_fk": {
+                    "name": "user_library_item_release_group_id_release_group_id_fk",
+                    "tableFrom": "user_library_item",
+                    "tableTo": "release_group",
+                    "columnsFrom": ["release_group_id"],
+                    "columnsTo": ["id"],
+                    "onDelete": "cascade",
+                    "onUpdate": "no action"
+                }
+            },
+            "compositePrimaryKeys": {},
+            "uniqueConstraints": {},
+            "policies": {},
+            "checkConstraints": {},
+            "isRLSEnabled": false
+        },
+        "public.user_profile": {
+            "name": "user_profile",
+            "schema": "",
+            "columns": {
+                "userId": {
+                    "name": "userId",
+                    "type": "text",
+                    "primaryKey": true,
+                    "notNull": true
+                },
+                "bio": {
+                    "name": "bio",
+                    "type": "text",
+                    "primaryKey": false,
+                    "notNull": false
+                },
+                "location": {
+                    "name": "location",
+                    "type": "text",
+                    "primaryKey": false,
+                    "notNull": false
+                },
+                "isPrivate": {
+                    "name": "isPrivate",
+                    "type": "boolean",
+                    "primaryKey": false,
+                    "notNull": true,
+                    "default": false
+                },
+                "pinned_album_ids": {
+                    "name": "pinned_album_ids",
+                    "type": "uuid[]",
+                    "primaryKey": false,
+                    "notNull": true,
+                    "default": "'{}'"
+                },
+                "pinnedReleaseGroupIds": {
+                    "name": "pinnedReleaseGroupIds",
+                    "type": "uuid[]",
+                    "primaryKey": false,
+                    "notNull": true,
+                    "default": "'{}'"
+                }
+            },
+            "indexes": {},
+            "foreignKeys": {
+                "user_profile_userId_user_id_fk": {
+                    "name": "user_profile_userId_user_id_fk",
+                    "tableFrom": "user_profile",
+                    "tableTo": "user",
+                    "columnsFrom": ["userId"],
+                    "columnsTo": ["id"],
+                    "onDelete": "cascade",
+                    "onUpdate": "no action"
+                }
+            },
+            "compositePrimaryKeys": {},
+            "uniqueConstraints": {},
+            "policies": {},
+            "checkConstraints": {},
+            "isRLSEnabled": false
+        },
+        "public.user_review": {
+            "name": "user_review",
+            "schema": "",
+            "columns": {
+                "id": {
+                    "name": "id",
+                    "type": "uuid",
+                    "primaryKey": true,
+                    "notNull": true,
+                    "default": "gen_random_uuid()"
+                },
+                "user_id": {
+                    "name": "user_id",
+                    "type": "text",
+                    "primaryKey": false,
+                    "notNull": true
+                },
+                "release_group_id": {
+                    "name": "release_group_id",
+                    "type": "uuid",
+                    "primaryKey": false,
+                    "notNull": true
+                },
+                "rating": {
+                    "name": "rating",
+                    "type": "integer",
+                    "primaryKey": false,
+                    "notNull": true
+                },
+                "body": {
+                    "name": "body",
+                    "type": "text",
+                    "primaryKey": false,
+                    "notNull": true
+                },
+                "tags": {
+                    "name": "tags",
+                    "type": "text[]",
+                    "primaryKey": false,
+                    "notNull": true,
+                    "default": "'{}'"
+                },
+                "is_main": {
+                    "name": "is_main",
+                    "type": "boolean",
+                    "primaryKey": false,
+                    "notNull": true,
+                    "default": true
+                },
+                "created_at": {
+                    "name": "created_at",
+                    "type": "timestamp with time zone",
+                    "primaryKey": false,
+                    "notNull": true,
+                    "default": "now()"
+                },
+                "updated_at": {
+                    "name": "updated_at",
+                    "type": "timestamp with time zone",
+                    "primaryKey": false,
+                    "notNull": true,
+                    "default": "now()"
+                }
+            },
+            "indexes": {
+                "user_review_user_id_idx": {
+                    "name": "user_review_user_id_idx",
+                    "columns": [
+                        {
+                            "expression": "user_id",
+                            "isExpression": false,
+                            "asc": true,
+                            "nulls": "last"
+                        }
+                    ],
+                    "isUnique": false,
+                    "concurrently": false,
+                    "method": "btree",
+                    "with": {}
+                },
+                "user_review_release_group_id_idx": {
+                    "name": "user_review_release_group_id_idx",
+                    "columns": [
+                        {
+                            "expression": "release_group_id",
+                            "isExpression": false,
+                            "asc": true,
+                            "nulls": "last"
+                        }
+                    ],
+                    "isUnique": false,
+                    "concurrently": false,
+                    "method": "btree",
+                    "with": {}
+                },
+                "user_review_user_created_at_idx": {
+                    "name": "user_review_user_created_at_idx",
+                    "columns": [
+                        {
+                            "expression": "user_id",
+                            "isExpression": false,
+                            "asc": true,
+                            "nulls": "last"
+                        },
+                        {
+                            "expression": "created_at",
+                            "isExpression": false,
+                            "asc": true,
+                            "nulls": "last"
+                        }
+                    ],
+                    "isUnique": false,
+                    "concurrently": false,
+                    "method": "btree",
+                    "with": {}
+                },
+                "user_review_user_release_group_main_idx": {
+                    "name": "user_review_user_release_group_main_idx",
+                    "columns": [
+                        {
+                            "expression": "user_id",
+                            "isExpression": false,
+                            "asc": true,
+                            "nulls": "last"
+                        },
+                        {
+                            "expression": "release_group_id",
+                            "isExpression": false,
+                            "asc": true,
+                            "nulls": "last"
+                        },
+                        {
+                            "expression": "is_main",
+                            "isExpression": false,
+                            "asc": true,
+                            "nulls": "last"
+                        }
+                    ],
+                    "isUnique": false,
+                    "concurrently": false,
+                    "method": "btree",
+                    "with": {}
+                }
+            },
+            "foreignKeys": {
+                "user_review_user_id_user_id_fk": {
+                    "name": "user_review_user_id_user_id_fk",
+                    "tableFrom": "user_review",
+                    "tableTo": "user",
+                    "columnsFrom": ["user_id"],
+                    "columnsTo": ["id"],
+                    "onDelete": "cascade",
+                    "onUpdate": "no action"
+                },
+                "user_review_release_group_id_release_group_id_fk": {
+                    "name": "user_review_release_group_id_release_group_id_fk",
+                    "tableFrom": "user_review",
+                    "tableTo": "release_group",
+                    "columnsFrom": ["release_group_id"],
+                    "columnsTo": ["id"],
+                    "onDelete": "cascade",
+                    "onUpdate": "no action"
+                }
+            },
+            "compositePrimaryKeys": {},
+            "uniqueConstraints": {},
+            "policies": {},
+            "checkConstraints": {},
+            "isRLSEnabled": false
+        },
+        "public.user_track_rating": {
+            "name": "user_track_rating",
+            "schema": "",
+            "columns": {
+                "id": {
+                    "name": "id",
+                    "type": "uuid",
+                    "primaryKey": true,
+                    "notNull": true,
+                    "default": "gen_random_uuid()"
+                },
+                "user_id": {
+                    "name": "user_id",
+                    "type": "text",
+                    "primaryKey": false,
+                    "notNull": true
+                },
+                "recording_id": {
+                    "name": "recording_id",
+                    "type": "uuid",
+                    "primaryKey": false,
+                    "notNull": true
+                },
+                "recording_mbid": {
+                    "name": "recording_mbid",
+                    "type": "uuid",
+                    "primaryKey": false,
+                    "notNull": false
+                },
+                "rating": {
+                    "name": "rating",
+                    "type": "integer",
+                    "primaryKey": false,
+                    "notNull": true
+                },
+                "created_at": {
+                    "name": "created_at",
+                    "type": "timestamp with time zone",
+                    "primaryKey": false,
+                    "notNull": true,
+                    "default": "now()"
+                },
+                "updated_at": {
+                    "name": "updated_at",
+                    "type": "timestamp with time zone",
+                    "primaryKey": false,
+                    "notNull": true,
+                    "default": "now()"
+                }
+            },
+            "indexes": {
+                "rating_user_recording_id_unique": {
+                    "name": "rating_user_recording_id_unique",
+                    "columns": [
+                        {
+                            "expression": "user_id",
+                            "isExpression": false,
+                            "asc": true,
+                            "nulls": "last"
+                        },
+                        {
+                            "expression": "recording_id",
+                            "isExpression": false,
+                            "asc": true,
+                            "nulls": "last"
+                        }
+                    ],
+                    "isUnique": true,
+                    "concurrently": false,
+                    "method": "btree",
+                    "with": {}
+                },
+                "user_track_rating_user_recording_unique": {
+                    "name": "user_track_rating_user_recording_unique",
+                    "columns": [
+                        {
+                            "expression": "user_id",
+                            "isExpression": false,
+                            "asc": true,
+                            "nulls": "last"
+                        },
+                        {
+                            "expression": "recording_mbid",
+                            "isExpression": false,
+                            "asc": true,
+                            "nulls": "last"
+                        }
+                    ],
+                    "isUnique": true,
+                    "concurrently": false,
+                    "method": "btree",
+                    "with": {}
+                },
+                "user_track_rating_user_id_idx": {
+                    "name": "user_track_rating_user_id_idx",
+                    "columns": [
+                        {
+                            "expression": "user_id",
+                            "isExpression": false,
+                            "asc": true,
+                            "nulls": "last"
+                        }
+                    ],
+                    "isUnique": false,
+                    "concurrently": false,
+                    "method": "btree",
+                    "with": {}
+                },
+                "user_track_rating_recording_mbid_idx": {
+                    "name": "user_track_rating_recording_mbid_idx",
+                    "columns": [
+                        {
+                            "expression": "recording_mbid",
+                            "isExpression": false,
+                            "asc": true,
+                            "nulls": "last"
+                        }
+                    ],
+                    "isUnique": false,
+                    "concurrently": false,
+                    "method": "btree",
+                    "with": {}
+                },
+                "user_track_rating_updated_at_idx": {
+                    "name": "user_track_rating_updated_at_idx",
+                    "columns": [
+                        {
+                            "expression": "updated_at",
+                            "isExpression": false,
+                            "asc": true,
+                            "nulls": "last"
+                        }
+                    ],
+                    "isUnique": false,
+                    "concurrently": false,
+                    "method": "btree",
+                    "with": {}
+                }
+            },
+            "foreignKeys": {
+                "user_track_rating_user_id_user_id_fk": {
+                    "name": "user_track_rating_user_id_user_id_fk",
+                    "tableFrom": "user_track_rating",
+                    "tableTo": "user",
+                    "columnsFrom": ["user_id"],
+                    "columnsTo": ["id"],
+                    "onDelete": "cascade",
+                    "onUpdate": "no action"
+                },
+                "user_track_rating_recording_id_recording_id_fk": {
+                    "name": "user_track_rating_recording_id_recording_id_fk",
+                    "tableFrom": "user_track_rating",
+                    "tableTo": "recording",
+                    "columnsFrom": ["recording_id"],
+                    "columnsTo": ["id"],
+                    "onDelete": "no action",
+                    "onUpdate": "no action"
+                }
+            },
+            "compositePrimaryKeys": {},
+            "uniqueConstraints": {},
+            "policies": {},
+            "checkConstraints": {},
+            "isRLSEnabled": false
+        },
+        "public.artist": {
+            "name": "artist",
+            "schema": "",
+            "columns": {
+                "id": {
+                    "name": "id",
+                    "type": "uuid",
+                    "primaryKey": true,
+                    "notNull": true,
+                    "default": "gen_random_uuid()"
+                },
+                "musicbrainz_id": {
+                    "name": "musicbrainz_id",
+                    "type": "uuid",
+                    "primaryKey": false,
+                    "notNull": false
+                },
+                "merged_into_id": {
+                    "name": "merged_into_id",
+                    "type": "uuid",
+                    "primaryKey": false,
+                    "notNull": false
+                },
+                "removed_at": {
+                    "name": "removed_at",
+                    "type": "timestamp with time zone",
+                    "primaryKey": false,
+                    "notNull": false
+                },
+                "mb_last_updated": {
+                    "name": "mb_last_updated",
+                    "type": "timestamp with time zone",
+                    "primaryKey": false,
+                    "notNull": false
+                },
+                "name": {
+                    "name": "name",
+                    "type": "text",
+                    "primaryKey": false,
+                    "notNull": true
+                },
+                "sort_name": {
+                    "name": "sort_name",
+                    "type": "text",
+                    "primaryKey": false,
+                    "notNull": false
+                },
+                "disambiguation": {
+                    "name": "disambiguation",
+                    "type": "text",
+                    "primaryKey": false,
+                    "notNull": false
+                },
+                "country": {
+                    "name": "country",
+                    "type": "varchar(2)",
+                    "primaryKey": false,
+                    "notNull": false
+                },
+                "bio": {
+                    "name": "bio",
+                    "type": "text",
+                    "primaryKey": false,
+                    "notNull": false
+                },
+                "profile": {
+                    "name": "profile",
+                    "type": "jsonb",
+                    "primaryKey": false,
+                    "notNull": false
+                },
+                "image_url": {
+                    "name": "image_url",
+                    "type": "text",
+                    "primaryKey": false,
+                    "notNull": false
+                },
+                "founded_year": {
+                    "name": "founded_year",
+                    "type": "integer",
+                    "primaryKey": false,
+                    "notNull": false
+                },
+                "dissolved_year": {
+                    "name": "dissolved_year",
+                    "type": "integer",
+                    "primaryKey": false,
+                    "notNull": false
+                },
+                "profile_seed_status": {
+                    "name": "profile_seed_status",
+                    "type": "seed_status",
+                    "typeSchema": "public",
+                    "primaryKey": false,
+                    "notNull": true,
+                    "default": "'pending'"
+                },
+                "discography_seed_status": {
+                    "name": "discography_seed_status",
+                    "type": "seed_status",
+                    "typeSchema": "public",
+                    "primaryKey": false,
+                    "notNull": true,
+                    "default": "'pending'"
+                },
+                "last_fetched_at": {
+                    "name": "last_fetched_at",
+                    "type": "timestamp with time zone",
+                    "primaryKey": false,
+                    "notNull": false
+                },
+                "discography_fetched_at": {
+                    "name": "discography_fetched_at",
+                    "type": "timestamp with time zone",
+                    "primaryKey": false,
+                    "notNull": false
+                },
+                "created_at": {
+                    "name": "created_at",
+                    "type": "timestamp with time zone",
+                    "primaryKey": false,
+                    "notNull": true,
+                    "default": "now()"
+                }
+            },
+            "indexes": {},
+            "foreignKeys": {},
+            "compositePrimaryKeys": {},
+            "uniqueConstraints": {
+                "artist_musicbrainz_id_unique": {
+                    "name": "artist_musicbrainz_id_unique",
+                    "nullsNotDistinct": false,
+                    "columns": ["musicbrainz_id"]
+                }
+            },
+            "policies": {},
+            "checkConstraints": {},
+            "isRLSEnabled": false
+        },
+        "public.catalog_album_metadata": {
+            "name": "catalog_album_metadata",
+            "schema": "",
+            "columns": {
+                "album_id": {
+                    "name": "album_id",
+                    "type": "uuid",
+                    "primaryKey": true,
+                    "notNull": true
+                },
+                "genres": {
+                    "name": "genres",
+                    "type": "text[]",
+                    "primaryKey": false,
+                    "notNull": true,
+                    "default": "'{}'"
+                },
+                "cover_edition": {
+                    "name": "cover_edition",
+                    "type": "uuid",
+                    "primaryKey": false,
+                    "notNull": false
+                },
+                "checked_at": {
+                    "name": "checked_at",
+                    "type": "timestamp with time zone",
+                    "primaryKey": false,
+                    "notNull": true,
+                    "default": "now()"
+                }
+            },
+            "indexes": {},
+            "foreignKeys": {
+                "catalog_album_metadata_album_id_release_group_id_fk": {
+                    "name": "catalog_album_metadata_album_id_release_group_id_fk",
+                    "tableFrom": "catalog_album_metadata",
+                    "tableTo": "release_group",
+                    "columnsFrom": ["album_id"],
+                    "columnsTo": ["id"],
+                    "onDelete": "cascade",
+                    "onUpdate": "no action"
+                }
+            },
+            "compositePrimaryKeys": {},
+            "uniqueConstraints": {},
+            "policies": {},
+            "checkConstraints": {},
+            "isRLSEnabled": false
+        },
+        "public.catalog_new_release": {
+            "name": "catalog_new_release",
+            "schema": "",
+            "columns": {
+                "release_group_id": {
+                    "name": "release_group_id",
+                    "type": "uuid",
+                    "primaryKey": true,
+                    "notNull": true
+                },
+                "artist_listeners": {
+                    "name": "artist_listeners",
+                    "type": "integer",
+                    "primaryKey": false,
+                    "notNull": true
+                }
+            },
+            "indexes": {},
+            "foreignKeys": {
+                "catalog_new_release_release_group_id_release_group_id_fk": {
+                    "name": "catalog_new_release_release_group_id_release_group_id_fk",
+                    "tableFrom": "catalog_new_release",
+                    "tableTo": "release_group",
+                    "columnsFrom": ["release_group_id"],
+                    "columnsTo": ["id"],
+                    "onDelete": "cascade",
+                    "onUpdate": "no action"
+                }
+            },
+            "compositePrimaryKeys": {},
+            "uniqueConstraints": {},
+            "policies": {},
+            "checkConstraints": {},
+            "isRLSEnabled": false
+        },
+        "public.release_group": {
+            "name": "release_group",
+            "schema": "",
+            "columns": {
+                "id": {
+                    "name": "id",
+                    "type": "uuid",
+                    "primaryKey": true,
+                    "notNull": true,
+                    "default": "gen_random_uuid()"
+                },
+                "musicbrainz_id": {
+                    "name": "musicbrainz_id",
+                    "type": "uuid",
+                    "primaryKey": false,
+                    "notNull": false
+                },
+                "merged_into_id": {
+                    "name": "merged_into_id",
+                    "type": "uuid",
+                    "primaryKey": false,
+                    "notNull": false
+                },
+                "removed_at": {
+                    "name": "removed_at",
+                    "type": "timestamp with time zone",
+                    "primaryKey": false,
+                    "notNull": false
+                },
+                "mb_last_updated": {
+                    "name": "mb_last_updated",
+                    "type": "timestamp with time zone",
+                    "primaryKey": false,
+                    "notNull": false
+                },
+                "artist_id": {
+                    "name": "artist_id",
+                    "type": "uuid",
+                    "primaryKey": false,
+                    "notNull": true
+                },
+                "primary_artist_credit": {
+                    "name": "primary_artist_credit",
+                    "type": "text",
+                    "primaryKey": false,
+                    "notNull": true
+                },
+                "title": {
+                    "name": "title",
+                    "type": "text",
+                    "primaryKey": false,
+                    "notNull": true
+                },
+                "release_type": {
+                    "name": "release_type",
+                    "type": "release_type",
+                    "typeSchema": "public",
+                    "primaryKey": false,
+                    "notNull": true,
+                    "default": "'other'"
+                },
+                "secondary_types": {
+                    "name": "secondary_types",
+                    "type": "text[]",
+                    "primaryKey": false,
+                    "notNull": false
+                },
+                "first_release_date": {
+                    "name": "first_release_date",
+                    "type": "date",
+                    "primaryKey": false,
+                    "notNull": false
+                },
+                "cover_art_url": {
+                    "name": "cover_art_url",
+                    "type": "text",
+                    "primaryKey": false,
+                    "notNull": false
+                },
+                "last_fetched_at": {
+                    "name": "last_fetched_at",
+                    "type": "timestamp with time zone",
+                    "primaryKey": false,
+                    "notNull": false
+                },
+                "releases_status": {
+                    "name": "releases_status",
+                    "type": "seed_status",
+                    "typeSchema": "public",
+                    "primaryKey": false,
+                    "notNull": false
+                },
+                "releases_fetched_at": {
+                    "name": "releases_fetched_at",
+                    "type": "timestamp with time zone",
+                    "primaryKey": false,
+                    "notNull": false
+                },
+                "created_at": {
+                    "name": "created_at",
+                    "type": "timestamp with time zone",
+                    "primaryKey": false,
+                    "notNull": true,
+                    "default": "now()"
+                }
+            },
+            "indexes": {
+                "release_group_artist_id_idx": {
+                    "name": "release_group_artist_id_idx",
+                    "columns": [
+                        {
+                            "expression": "artist_id",
+                            "isExpression": false,
+                            "asc": true,
+                            "nulls": "last"
+                        }
+                    ],
+                    "isUnique": false,
+                    "concurrently": false,
+                    "method": "btree",
+                    "with": {}
+                }
+            },
+            "foreignKeys": {
+                "release_group_artist_id_artist_id_fk": {
+                    "name": "release_group_artist_id_artist_id_fk",
+                    "tableFrom": "release_group",
+                    "tableTo": "artist",
+                    "columnsFrom": ["artist_id"],
+                    "columnsTo": ["id"],
+                    "onDelete": "cascade",
+                    "onUpdate": "no action"
+                }
+            },
+            "compositePrimaryKeys": {},
+            "uniqueConstraints": {
+                "release_group_musicbrainz_id_unique": {
+                    "name": "release_group_musicbrainz_id_unique",
+                    "nullsNotDistinct": false,
+                    "columns": ["musicbrainz_id"]
+                }
+            },
+            "policies": {},
+            "checkConstraints": {},
+            "isRLSEnabled": false
+        },
+        "public.release": {
+            "name": "release",
+            "schema": "",
+            "columns": {
+                "id": {
+                    "name": "id",
+                    "type": "uuid",
+                    "primaryKey": true,
+                    "notNull": true,
+                    "default": "gen_random_uuid()"
+                },
+                "musicbrainz_id": {
+                    "name": "musicbrainz_id",
+                    "type": "uuid",
+                    "primaryKey": false,
+                    "notNull": false
+                },
+                "merged_into_id": {
+                    "name": "merged_into_id",
+                    "type": "uuid",
+                    "primaryKey": false,
+                    "notNull": false
+                },
+                "removed_at": {
+                    "name": "removed_at",
+                    "type": "timestamp with time zone",
+                    "primaryKey": false,
+                    "notNull": false
+                },
+                "mb_last_updated": {
+                    "name": "mb_last_updated",
+                    "type": "timestamp with time zone",
+                    "primaryKey": false,
+                    "notNull": false
+                },
+                "release_group_id": {
+                    "name": "release_group_id",
+                    "type": "uuid",
+                    "primaryKey": false,
+                    "notNull": true
+                },
+                "title": {
+                    "name": "title",
+                    "type": "text",
+                    "primaryKey": false,
+                    "notNull": true
+                },
+                "status": {
+                    "name": "status",
+                    "type": "release_status",
+                    "typeSchema": "public",
+                    "primaryKey": false,
+                    "notNull": false
+                },
+                "release_date": {
+                    "name": "release_date",
+                    "type": "date",
+                    "primaryKey": false,
+                    "notNull": false
+                },
+                "country": {
+                    "name": "country",
+                    "type": "varchar(2)",
+                    "primaryKey": false,
+                    "notNull": false
+                },
+                "last_fetched_at": {
+                    "name": "last_fetched_at",
+                    "type": "timestamp with time zone",
+                    "primaryKey": false,
+                    "notNull": false
+                },
+                "created_at": {
+                    "name": "created_at",
+                    "type": "timestamp with time zone",
+                    "primaryKey": false,
+                    "notNull": true,
+                    "default": "now()"
+                }
+            },
+            "indexes": {
+                "release_release_group_id_idx": {
+                    "name": "release_release_group_id_idx",
+                    "columns": [
+                        {
+                            "expression": "release_group_id",
+                            "isExpression": false,
+                            "asc": true,
+                            "nulls": "last"
+                        }
+                    ],
+                    "isUnique": false,
+                    "concurrently": false,
+                    "method": "btree",
+                    "with": {}
+                },
+                "release_status_idx": {
+                    "name": "release_status_idx",
+                    "columns": [
+                        {
+                            "expression": "status",
+                            "isExpression": false,
+                            "asc": true,
+                            "nulls": "last"
+                        }
+                    ],
+                    "isUnique": false,
+                    "concurrently": false,
+                    "method": "btree",
+                    "with": {}
+                }
+            },
+            "foreignKeys": {
+                "release_release_group_id_release_group_id_fk": {
+                    "name": "release_release_group_id_release_group_id_fk",
+                    "tableFrom": "release",
+                    "tableTo": "release_group",
+                    "columnsFrom": ["release_group_id"],
+                    "columnsTo": ["id"],
+                    "onDelete": "cascade",
+                    "onUpdate": "no action"
+                }
+            },
+            "compositePrimaryKeys": {},
+            "uniqueConstraints": {
+                "release_musicbrainz_id_unique": {
+                    "name": "release_musicbrainz_id_unique",
+                    "nullsNotDistinct": false,
+                    "columns": ["musicbrainz_id"]
+                }
+            },
+            "policies": {},
+            "checkConstraints": {},
+            "isRLSEnabled": false
+        },
+        "public.release_medium": {
+            "name": "release_medium",
+            "schema": "",
+            "columns": {
+                "id": {
+                    "name": "id",
+                    "type": "uuid",
+                    "primaryKey": true,
+                    "notNull": true,
+                    "default": "gen_random_uuid()"
+                },
+                "release_id": {
+                    "name": "release_id",
+                    "type": "uuid",
+                    "primaryKey": false,
+                    "notNull": true
+                },
+                "position": {
+                    "name": "position",
+                    "type": "integer",
+                    "primaryKey": false,
+                    "notNull": true
+                },
+                "format": {
+                    "name": "format",
+                    "type": "text",
+                    "primaryKey": false,
+                    "notNull": false
+                },
+                "title": {
+                    "name": "title",
+                    "type": "text",
+                    "primaryKey": false,
+                    "notNull": false
+                },
+                "track_count": {
+                    "name": "track_count",
+                    "type": "integer",
+                    "primaryKey": false,
+                    "notNull": false
+                }
+            },
+            "indexes": {
+                "release_medium_release_id_idx": {
+                    "name": "release_medium_release_id_idx",
+                    "columns": [
+                        {
+                            "expression": "release_id",
+                            "isExpression": false,
+                            "asc": true,
+                            "nulls": "last"
+                        }
+                    ],
+                    "isUnique": false,
+                    "concurrently": false,
+                    "method": "btree",
+                    "with": {}
+                },
+                "release_medium_release_position_idx": {
+                    "name": "release_medium_release_position_idx",
+                    "columns": [
+                        {
+                            "expression": "release_id",
+                            "isExpression": false,
+                            "asc": true,
+                            "nulls": "last"
+                        },
+                        {
+                            "expression": "position",
+                            "isExpression": false,
+                            "asc": true,
+                            "nulls": "last"
+                        }
+                    ],
+                    "isUnique": false,
+                    "concurrently": false,
+                    "method": "btree",
+                    "with": {}
+                }
+            },
+            "foreignKeys": {
+                "release_medium_release_id_release_id_fk": {
+                    "name": "release_medium_release_id_release_id_fk",
+                    "tableFrom": "release_medium",
+                    "tableTo": "release",
+                    "columnsFrom": ["release_id"],
+                    "columnsTo": ["id"],
+                    "onDelete": "cascade",
+                    "onUpdate": "no action"
+                }
+            },
+            "compositePrimaryKeys": {},
+            "uniqueConstraints": {},
+            "policies": {},
+            "checkConstraints": {},
+            "isRLSEnabled": false
+        },
+        "public.release_track": {
+            "name": "release_track",
+            "schema": "",
+            "columns": {
+                "id": {
+                    "name": "id",
+                    "type": "uuid",
+                    "primaryKey": true,
+                    "notNull": true,
+                    "default": "gen_random_uuid()"
+                },
+                "medium_id": {
+                    "name": "medium_id",
+                    "type": "uuid",
+                    "primaryKey": false,
+                    "notNull": true
+                },
+                "musicbrainz_id": {
+                    "name": "musicbrainz_id",
+                    "type": "uuid",
+                    "primaryKey": false,
+                    "notNull": false
+                },
+                "recording_id": {
+                    "name": "recording_id",
+                    "type": "uuid",
+                    "primaryKey": false,
+                    "notNull": true
+                },
+                "recording_mbid": {
+                    "name": "recording_mbid",
+                    "type": "uuid",
+                    "primaryKey": false,
+                    "notNull": false
+                },
+                "position": {
+                    "name": "position",
+                    "type": "integer",
+                    "primaryKey": false,
+                    "notNull": true
+                },
+                "number": {
+                    "name": "number",
+                    "type": "text",
+                    "primaryKey": false,
+                    "notNull": false
+                },
+                "title": {
+                    "name": "title",
+                    "type": "text",
+                    "primaryKey": false,
+                    "notNull": true
+                },
+                "length_ms": {
+                    "name": "length_ms",
+                    "type": "integer",
+                    "primaryKey": false,
+                    "notNull": false
+                }
+            },
+            "indexes": {
+                "release_track_folded_prefix_idx": {
+                    "name": "release_track_folded_prefix_idx",
+                    "columns": [
+                        {
+                            "expression": "immutable_unaccent(lower(\"title\")) COLLATE \"C\"",
+                            "asc": true,
+                            "isExpression": true,
+                            "nulls": "last"
+                        }
+                    ],
+                    "isUnique": false,
+                    "concurrently": false,
+                    "method": "btree",
+                    "with": {}
+                },
+                "release_track_title_trgm_idx": {
+                    "name": "release_track_title_trgm_idx",
+                    "columns": [
+                        {
+                            "expression": "immutable_unaccent(lower(\"title\")) gin_trgm_ops",
+                            "asc": true,
+                            "isExpression": true,
+                            "nulls": "last"
+                        }
+                    ],
+                    "isUnique": false,
+                    "concurrently": false,
+                    "method": "gin",
+                    "with": {}
+                },
+                "release_track_recording_idx": {
+                    "name": "release_track_recording_idx",
+                    "columns": [
+                        {
+                            "expression": "recording_id",
+                            "isExpression": false,
+                            "asc": true,
+                            "nulls": "last"
+                        }
+                    ],
+                    "isUnique": false,
+                    "concurrently": false,
+                    "method": "btree",
+                    "with": {}
+                },
+                "release_track_medium_id_idx": {
+                    "name": "release_track_medium_id_idx",
+                    "columns": [
+                        {
+                            "expression": "medium_id",
+                            "isExpression": false,
+                            "asc": true,
+                            "nulls": "last"
+                        }
+                    ],
+                    "isUnique": false,
+                    "concurrently": false,
+                    "method": "btree",
+                    "with": {}
+                },
+                "release_track_medium_position_idx": {
+                    "name": "release_track_medium_position_idx",
+                    "columns": [
+                        {
+                            "expression": "medium_id",
+                            "isExpression": false,
+                            "asc": true,
+                            "nulls": "last"
+                        },
+                        {
+                            "expression": "position",
+                            "isExpression": false,
+                            "asc": true,
+                            "nulls": "last"
+                        }
+                    ],
+                    "isUnique": false,
+                    "concurrently": false,
+                    "method": "btree",
+                    "with": {}
+                }
+            },
+            "foreignKeys": {
+                "release_track_medium_id_release_medium_id_fk": {
+                    "name": "release_track_medium_id_release_medium_id_fk",
+                    "tableFrom": "release_track",
+                    "tableTo": "release_medium",
+                    "columnsFrom": ["medium_id"],
+                    "columnsTo": ["id"],
+                    "onDelete": "cascade",
+                    "onUpdate": "no action"
+                },
+                "release_track_recording_id_recording_id_fk": {
+                    "name": "release_track_recording_id_recording_id_fk",
+                    "tableFrom": "release_track",
+                    "tableTo": "recording",
+                    "columnsFrom": ["recording_id"],
+                    "columnsTo": ["id"],
+                    "onDelete": "no action",
+                    "onUpdate": "no action"
+                }
+            },
+            "compositePrimaryKeys": {},
+            "uniqueConstraints": {},
+            "policies": {},
+            "checkConstraints": {},
+            "isRLSEnabled": false
+        },
+        "public.musicbrainz_fetch_log": {
+            "name": "musicbrainz_fetch_log",
+            "schema": "",
+            "columns": {
+                "id": {
+                    "name": "id",
+                    "type": "uuid",
+                    "primaryKey": true,
+                    "notNull": true,
+                    "default": "gen_random_uuid()"
+                },
+                "entity_type": {
+                    "name": "entity_type",
+                    "type": "mb_entity_type",
+                    "typeSchema": "public",
+                    "primaryKey": false,
+                    "notNull": true
+                },
+                "operation": {
+                    "name": "operation",
+                    "type": "mb_fetch_operation",
+                    "typeSchema": "public",
+                    "primaryKey": false,
+                    "notNull": true
+                },
+                "musicbrainz_id": {
+                    "name": "musicbrainz_id",
+                    "type": "uuid",
+                    "primaryKey": false,
+                    "notNull": true
+                },
+                "status": {
+                    "name": "status",
+                    "type": "mb_fetch_status",
+                    "typeSchema": "public",
+                    "primaryKey": false,
+                    "notNull": true
+                },
+                "error": {
+                    "name": "error",
+                    "type": "text",
+                    "primaryKey": false,
+                    "notNull": false
+                },
+                "fetched_at": {
+                    "name": "fetched_at",
+                    "type": "timestamp with time zone",
+                    "primaryKey": false,
+                    "notNull": true,
+                    "default": "now()"
+                }
+            },
+            "indexes": {
+                "mb_fetch_log_entity_idx": {
+                    "name": "mb_fetch_log_entity_idx",
+                    "columns": [
+                        {
+                            "expression": "entity_type",
+                            "isExpression": false,
+                            "asc": true,
+                            "nulls": "last"
+                        },
+                        {
+                            "expression": "musicbrainz_id",
+                            "isExpression": false,
+                            "asc": true,
+                            "nulls": "last"
+                        }
+                    ],
+                    "isUnique": false,
+                    "concurrently": false,
+                    "method": "btree",
+                    "with": {}
+                },
+                "mb_fetch_log_fetched_at_idx": {
+                    "name": "mb_fetch_log_fetched_at_idx",
+                    "columns": [
+                        {
+                            "expression": "fetched_at",
+                            "isExpression": false,
+                            "asc": true,
+                            "nulls": "last"
+                        }
+                    ],
+                    "isUnique": false,
+                    "concurrently": false,
+                    "method": "btree",
+                    "with": {}
+                }
+            },
+            "foreignKeys": {},
+            "compositePrimaryKeys": {},
+            "uniqueConstraints": {},
+            "policies": {},
+            "checkConstraints": {},
+            "isRLSEnabled": false
+        },
+        "public.catalog_audience": {
+            "name": "catalog_audience",
+            "schema": "",
+            "columns": {
+                "kind": {
+                    "name": "kind",
+                    "type": "text",
+                    "primaryKey": false,
+                    "notNull": true
+                },
+                "mbid": {
+                    "name": "mbid",
+                    "type": "uuid",
+                    "primaryKey": false,
+                    "notNull": true
+                },
+                "listeners": {
+                    "name": "listeners",
+                    "type": "integer",
+                    "primaryKey": false,
+                    "notNull": true
+                },
+                "score": {
+                    "name": "score",
+                    "type": "real",
+                    "primaryKey": false,
+                    "notNull": true
+                },
+                "measured_at": {
+                    "name": "measured_at",
+                    "type": "timestamp with time zone",
+                    "primaryKey": false,
+                    "notNull": true,
+                    "default": "now()"
+                },
+                "attempted_at": {
+                    "name": "attempted_at",
+                    "type": "timestamp with time zone",
+                    "primaryKey": false,
+                    "notNull": false
+                }
+            },
+            "indexes": {},
+            "foreignKeys": {},
+            "compositePrimaryKeys": {
+                "catalog_audience_kind_mbid_pk": {
+                    "name": "catalog_audience_kind_mbid_pk",
+                    "columns": ["kind", "mbid"]
+                }
+            },
+            "uniqueConstraints": {},
+            "policies": {},
+            "checkConstraints": {},
+            "isRLSEnabled": false
+        },
+        "public.catalog_import": {
+            "name": "catalog_import",
+            "schema": "",
+            "columns": {
+                "id": {
+                    "name": "id",
+                    "type": "uuid",
+                    "primaryKey": true,
+                    "notNull": true,
+                    "default": "gen_random_uuid()"
+                },
+                "export_id": {
+                    "name": "export_id",
+                    "type": "text",
+                    "primaryKey": false,
+                    "notNull": true
+                },
+                "started_at": {
+                    "name": "started_at",
+                    "type": "timestamp with time zone",
+                    "primaryKey": false,
+                    "notNull": true,
+                    "default": "now()"
+                },
+                "finished_at": {
+                    "name": "finished_at",
+                    "type": "timestamp with time zone",
+                    "primaryKey": false,
+                    "notNull": false
+                },
+                "status": {
+                    "name": "status",
+                    "type": "text",
+                    "primaryKey": false,
+                    "notNull": true
+                },
+                "row_counts": {
+                    "name": "row_counts",
+                    "type": "jsonb",
+                    "primaryKey": false,
+                    "notNull": false
+                }
+            },
+            "indexes": {},
+            "foreignKeys": {},
+            "compositePrimaryKeys": {},
+            "uniqueConstraints": {},
+            "policies": {},
+            "checkConstraints": {},
+            "isRLSEnabled": false
+        },
+        "public.chart_recording": {
+            "name": "chart_recording",
+            "schema": "",
+            "columns": {
+                "recording_id": {
+                    "name": "recording_id",
+                    "type": "uuid",
+                    "primaryKey": true,
+                    "notNull": true
+                },
+                "album_mbid": {
+                    "name": "album_mbid",
+                    "type": "uuid",
+                    "primaryKey": false,
+                    "notNull": true
+                },
+                "artist_mbid": {
+                    "name": "artist_mbid",
+                    "type": "uuid",
+                    "primaryKey": false,
+                    "notNull": true
+                },
+                "artist": {
+                    "name": "artist",
+                    "type": "text",
+                    "primaryKey": false,
+                    "notNull": true
+                },
+                "album": {
+                    "name": "album",
+                    "type": "text",
+                    "primaryKey": false,
+                    "notNull": true
+                },
+                "title": {
+                    "name": "title",
+                    "type": "text",
+                    "primaryKey": false,
+                    "notNull": true
+                },
+                "issued": {
+                    "name": "issued",
+                    "type": "date",
+                    "primaryKey": false,
+                    "notNull": false
+                }
+            },
+            "indexes": {
+                "chart_recording_title_trgm_idx": {
+                    "name": "chart_recording_title_trgm_idx",
+                    "columns": [
+                        {
+                            "expression": "immutable_unaccent(lower(\"title\")) gin_trgm_ops",
+                            "asc": true,
+                            "isExpression": true,
+                            "nulls": "last"
+                        }
+                    ],
+                    "isUnique": false,
+                    "concurrently": false,
+                    "method": "gin",
+                    "with": {}
+                },
+                "chart_recording_artist_idx": {
+                    "name": "chart_recording_artist_idx",
+                    "columns": [
+                        {
+                            "expression": "artist_mbid",
+                            "isExpression": false,
+                            "asc": true,
+                            "nulls": "last"
+                        }
+                    ],
+                    "isUnique": false,
+                    "concurrently": false,
+                    "method": "btree",
+                    "with": {}
+                }
+            },
+            "foreignKeys": {
+                "chart_recording_recording_id_recording_id_fk": {
+                    "name": "chart_recording_recording_id_recording_id_fk",
+                    "tableFrom": "chart_recording",
+                    "tableTo": "recording",
+                    "columnsFrom": ["recording_id"],
+                    "columnsTo": ["id"],
+                    "onDelete": "cascade",
+                    "onUpdate": "no action"
+                }
+            },
+            "compositePrimaryKeys": {},
+            "uniqueConstraints": {},
+            "policies": {},
+            "checkConstraints": {},
+            "isRLSEnabled": false
+        },
+        "public.recording": {
+            "name": "recording",
+            "schema": "",
+            "columns": {
+                "id": {
+                    "name": "id",
+                    "type": "uuid",
+                    "primaryKey": true,
+                    "notNull": true,
+                    "default": "gen_random_uuid()"
+                },
+                "song_id": {
+                    "name": "song_id",
+                    "type": "uuid",
+                    "primaryKey": false,
+                    "notNull": false
+                },
+                "title": {
+                    "name": "title",
+                    "type": "text",
+                    "primaryKey": false,
+                    "notNull": false
+                },
+                "length_ms": {
+                    "name": "length_ms",
+                    "type": "integer",
+                    "primaryKey": false,
+                    "notNull": false
+                }
+            },
+            "indexes": {
+                "recording_song_idx": {
+                    "name": "recording_song_idx",
+                    "columns": [
+                        {
+                            "expression": "song_id",
+                            "isExpression": false,
+                            "asc": true,
+                            "nulls": "last"
+                        }
+                    ],
+                    "isUnique": false,
+                    "concurrently": false,
+                    "method": "btree",
+                    "with": {}
+                }
+            },
+            "foreignKeys": {
+                "recording_song_id_song_id_fk": {
+                    "name": "recording_song_id_song_id_fk",
+                    "tableFrom": "recording",
+                    "tableTo": "song",
+                    "columnsFrom": ["song_id"],
+                    "columnsTo": ["id"],
+                    "onDelete": "no action",
+                    "onUpdate": "no action"
+                }
+            },
+            "compositePrimaryKeys": {},
+            "uniqueConstraints": {},
+            "policies": {},
+            "checkConstraints": {},
+            "isRLSEnabled": false
+        },
+        "public.song": {
+            "name": "song",
+            "schema": "",
+            "columns": {
+                "id": {
+                    "name": "id",
+                    "type": "uuid",
+                    "primaryKey": true,
+                    "notNull": true,
+                    "default": "gen_random_uuid()"
+                },
+                "title": {
+                    "name": "title",
+                    "type": "text",
+                    "primaryKey": false,
+                    "notNull": true
+                }
+            },
+            "indexes": {},
+            "foreignKeys": {},
+            "compositePrimaryKeys": {},
+            "uniqueConstraints": {},
+            "policies": {},
+            "checkConstraints": {},
+            "isRLSEnabled": false
+        },
+        "public.catalog_identifier": {
+            "name": "catalog_identifier",
+            "schema": "",
+            "columns": {
+                "provider": {
+                    "name": "provider",
+                    "type": "text",
+                    "primaryKey": false,
+                    "notNull": true
+                },
+                "kind": {
+                    "name": "kind",
+                    "type": "text",
+                    "primaryKey": false,
+                    "notNull": true
+                },
+                "external_id": {
+                    "name": "external_id",
+                    "type": "text",
+                    "primaryKey": false,
+                    "notNull": true
+                },
+                "artist_id": {
+                    "name": "artist_id",
+                    "type": "uuid",
+                    "primaryKey": false,
+                    "notNull": false
+                },
+                "album_id": {
+                    "name": "album_id",
+                    "type": "uuid",
+                    "primaryKey": false,
+                    "notNull": false
+                },
+                "edition_id": {
+                    "name": "edition_id",
+                    "type": "uuid",
+                    "primaryKey": false,
+                    "notNull": false
+                },
+                "recording_id": {
+                    "name": "recording_id",
+                    "type": "uuid",
+                    "primaryKey": false,
+                    "notNull": false
+                },
+                "song_id": {
+                    "name": "song_id",
+                    "type": "uuid",
+                    "primaryKey": false,
+                    "notNull": false
+                }
+            },
+            "indexes": {
+                "identifier_artist_idx": {
+                    "name": "identifier_artist_idx",
+                    "columns": [
+                        {
+                            "expression": "artist_id",
+                            "isExpression": false,
+                            "asc": true,
+                            "nulls": "last"
+                        }
+                    ],
+                    "isUnique": false,
+                    "where": "artist_id IS NOT NULL",
+                    "concurrently": false,
+                    "method": "btree",
+                    "with": {}
+                },
+                "identifier_album_idx": {
+                    "name": "identifier_album_idx",
+                    "columns": [
+                        {
+                            "expression": "album_id",
+                            "isExpression": false,
+                            "asc": true,
+                            "nulls": "last"
+                        }
+                    ],
+                    "isUnique": false,
+                    "where": "album_id IS NOT NULL",
+                    "concurrently": false,
+                    "method": "btree",
+                    "with": {}
+                },
+                "identifier_edition_idx": {
+                    "name": "identifier_edition_idx",
+                    "columns": [
+                        {
+                            "expression": "edition_id",
+                            "isExpression": false,
+                            "asc": true,
+                            "nulls": "last"
+                        }
+                    ],
+                    "isUnique": false,
+                    "where": "edition_id IS NOT NULL",
+                    "concurrently": false,
+                    "method": "btree",
+                    "with": {}
+                },
+                "identifier_recording_idx": {
+                    "name": "identifier_recording_idx",
+                    "columns": [
+                        {
+                            "expression": "recording_id",
+                            "isExpression": false,
+                            "asc": true,
+                            "nulls": "last"
+                        }
+                    ],
+                    "isUnique": false,
+                    "where": "recording_id IS NOT NULL",
+                    "concurrently": false,
+                    "method": "btree",
+                    "with": {}
+                },
+                "identifier_song_idx": {
+                    "name": "identifier_song_idx",
+                    "columns": [
+                        {
+                            "expression": "song_id",
+                            "isExpression": false,
+                            "asc": true,
+                            "nulls": "last"
+                        }
+                    ],
+                    "isUnique": false,
+                    "where": "song_id IS NOT NULL",
+                    "concurrently": false,
+                    "method": "btree",
+                    "with": {}
+                }
+            },
+            "foreignKeys": {
+                "catalog_identifier_artist_id_artist_id_fk": {
+                    "name": "catalog_identifier_artist_id_artist_id_fk",
+                    "tableFrom": "catalog_identifier",
+                    "tableTo": "artist",
+                    "columnsFrom": ["artist_id"],
+                    "columnsTo": ["id"],
+                    "onDelete": "cascade",
+                    "onUpdate": "no action"
+                },
+                "catalog_identifier_album_id_release_group_id_fk": {
+                    "name": "catalog_identifier_album_id_release_group_id_fk",
+                    "tableFrom": "catalog_identifier",
+                    "tableTo": "release_group",
+                    "columnsFrom": ["album_id"],
+                    "columnsTo": ["id"],
+                    "onDelete": "cascade",
+                    "onUpdate": "no action"
+                },
+                "catalog_identifier_edition_id_release_id_fk": {
+                    "name": "catalog_identifier_edition_id_release_id_fk",
+                    "tableFrom": "catalog_identifier",
+                    "tableTo": "release",
+                    "columnsFrom": ["edition_id"],
+                    "columnsTo": ["id"],
+                    "onDelete": "cascade",
+                    "onUpdate": "no action"
+                },
+                "catalog_identifier_recording_id_recording_id_fk": {
+                    "name": "catalog_identifier_recording_id_recording_id_fk",
+                    "tableFrom": "catalog_identifier",
+                    "tableTo": "recording",
+                    "columnsFrom": ["recording_id"],
+                    "columnsTo": ["id"],
+                    "onDelete": "cascade",
+                    "onUpdate": "no action"
+                },
+                "catalog_identifier_song_id_song_id_fk": {
+                    "name": "catalog_identifier_song_id_song_id_fk",
+                    "tableFrom": "catalog_identifier",
+                    "tableTo": "song",
+                    "columnsFrom": ["song_id"],
+                    "columnsTo": ["id"],
+                    "onDelete": "cascade",
+                    "onUpdate": "no action"
+                }
+            },
+            "compositePrimaryKeys": {
+                "catalog_identifier_provider_kind_external_id_pk": {
+                    "name": "catalog_identifier_provider_kind_external_id_pk",
+                    "columns": ["provider", "kind", "external_id"]
+                }
+            },
+            "uniqueConstraints": {},
+            "policies": {},
+            "checkConstraints": {
+                "catalog_identifier_target": {
+                    "name": "catalog_identifier_target",
+                    "value": "num_nonnulls(artist_id, album_id, edition_id, recording_id, song_id) = 1 AND\n      CASE kind WHEN 'artist' THEN artist_id IS NOT NULL WHEN 'album' THEN album_id IS NOT NULL\n       WHEN 'edition' THEN edition_id IS NOT NULL WHEN 'song' THEN song_id IS NOT NULL\n       WHEN 'recording' THEN recording_id IS NOT NULL WHEN 'track' THEN recording_id IS NOT NULL ELSE false END"
+                }
+            },
+            "isRLSEnabled": false
+        },
+        "public.ranking_board": {
+            "name": "ranking_board",
+            "schema": "",
+            "columns": {
+                "user_id": {
+                    "name": "user_id",
+                    "type": "text",
+                    "primaryKey": false,
+                    "notNull": true
+                },
+                "kind": {
+                    "name": "kind",
+                    "type": "text",
+                    "primaryKey": false,
+                    "notNull": true
+                },
+                "revision": {
+                    "name": "revision",
+                    "type": "integer",
+                    "primaryKey": false,
+                    "notNull": true,
+                    "default": 0
+                },
+                "share_limit": {
+                    "name": "share_limit",
+                    "type": "integer",
+                    "primaryKey": false,
+                    "notNull": true,
+                    "default": 0
+                }
+            },
+            "indexes": {},
+            "foreignKeys": {
+                "ranking_board_user_id_user_id_fk": {
+                    "name": "ranking_board_user_id_user_id_fk",
+                    "tableFrom": "ranking_board",
+                    "tableTo": "user",
+                    "columnsFrom": ["user_id"],
+                    "columnsTo": ["id"],
+                    "onDelete": "cascade",
+                    "onUpdate": "no action"
+                }
+            },
+            "compositePrimaryKeys": {
+                "ranking_board_user_id_kind_pk": {
+                    "name": "ranking_board_user_id_kind_pk",
+                    "columns": ["user_id", "kind"]
+                }
+            },
+            "uniqueConstraints": {},
+            "policies": {},
+            "checkConstraints": {
+                "ranking_scope": {
+                    "name": "ranking_scope",
+                    "value": "kind IN ('albums','tracks') AND share_limit IN (0,10,50,100,500)"
+                }
+            },
+            "isRLSEnabled": false
+        },
+        "public.ranking_event": {
+            "name": "ranking_event",
+            "schema": "",
+            "columns": {
+                "user_id": {
+                    "name": "user_id",
+                    "type": "text",
+                    "primaryKey": false,
+                    "notNull": true
+                },
+                "kind": {
+                    "name": "kind",
+                    "type": "text",
+                    "primaryKey": false,
+                    "notNull": true
+                },
+                "revision": {
+                    "name": "revision",
+                    "type": "integer",
+                    "primaryKey": false,
+                    "notNull": true
+                },
+                "action": {
+                    "name": "action",
+                    "type": "text",
+                    "primaryKey": false,
+                    "notNull": true
+                },
+                "item_id": {
+                    "name": "item_id",
+                    "type": "uuid",
+                    "primaryKey": false,
+                    "notNull": true
+                },
+                "other_id": {
+                    "name": "other_id",
+                    "type": "uuid",
+                    "primaryKey": false,
+                    "notNull": false
+                },
+                "position": {
+                    "name": "position",
+                    "type": "integer",
+                    "primaryKey": false,
+                    "notNull": false
+                }
+            },
+            "indexes": {},
+            "foreignKeys": {
+                "ranking_event_user_id_kind_ranking_board_user_id_kind_fk": {
+                    "name": "ranking_event_user_id_kind_ranking_board_user_id_kind_fk",
+                    "tableFrom": "ranking_event",
+                    "tableTo": "ranking_board",
+                    "columnsFrom": ["user_id", "kind"],
+                    "columnsTo": ["user_id", "kind"],
+                    "onDelete": "cascade",
+                    "onUpdate": "no action"
+                }
+            },
+            "compositePrimaryKeys": {
+                "ranking_event_user_id_kind_revision_pk": {
+                    "name": "ranking_event_user_id_kind_revision_pk",
+                    "columns": ["user_id", "kind", "revision"]
+                }
+            },
+            "uniqueConstraints": {},
+            "policies": {},
+            "checkConstraints": {
+                "ranking_action": {
+                    "name": "ranking_action",
+                    "value": "\n    (action IN ('win','tie','skip') AND other_id IS NOT NULL AND other_id <> item_id AND position IS NULL)\n    OR (action='move' AND position IS NOT NULL AND position > 0 AND other_id IS NULL)\n    OR (action='release' AND other_id IS NULL AND position IS NULL)"
+                }
+            },
+            "isRLSEnabled": false
+        },
+        "public.album_import": {
+            "name": "album_import",
+            "schema": "",
+            "columns": {
+                "id": {
+                    "name": "id",
+                    "type": "uuid",
+                    "primaryKey": true,
+                    "notNull": true,
+                    "default": "gen_random_uuid()"
+                },
+                "user_id": {
+                    "name": "user_id",
+                    "type": "text",
+                    "primaryKey": false,
+                    "notNull": true
+                },
+                "grant_id": {
+                    "name": "grant_id",
+                    "type": "uuid",
+                    "primaryKey": false,
+                    "notNull": false
+                },
+                "revision": {
+                    "name": "revision",
+                    "type": "integer",
+                    "primaryKey": false,
+                    "notNull": true,
+                    "default": 0
+                },
+                "choices": {
+                    "name": "choices",
+                    "type": "jsonb",
+                    "primaryKey": false,
+                    "notNull": true,
+                    "default": "'{}'::jsonb"
+                },
+                "source": {
+                    "name": "source",
+                    "type": "text",
+                    "primaryKey": false,
+                    "notNull": true
+                },
+                "rows": {
+                    "name": "rows",
+                    "type": "jsonb",
+                    "primaryKey": false,
+                    "notNull": true
+                },
+                "count": {
+                    "name": "count",
+                    "type": "integer",
+                    "primaryKey": false,
+                    "notNull": true
+                },
+                "imported": {
+                    "name": "imported",
+                    "type": "integer",
+                    "primaryKey": false,
+                    "notNull": false
+                },
+                "album_ids": {
+                    "name": "album_ids",
+                    "type": "uuid[]",
+                    "primaryKey": false,
+                    "notNull": true,
+                    "default": "'{}'"
+                },
+                "skip_summary": {
+                    "name": "skip_summary",
+                    "type": "jsonb",
+                    "primaryKey": false,
+                    "notNull": false
+                },
+                "created_at": {
+                    "name": "created_at",
+                    "type": "timestamp with time zone",
+                    "primaryKey": false,
+                    "notNull": true,
+                    "default": "now()"
+                },
+                "expires_at": {
+                    "name": "expires_at",
+                    "type": "timestamp with time zone",
+                    "primaryKey": false,
+                    "notNull": true
+                }
+            },
+            "indexes": {
+                "album_import_owner_idx": {
+                    "name": "album_import_owner_idx",
+                    "columns": [
+                        {
+                            "expression": "user_id",
+                            "isExpression": false,
+                            "asc": true,
+                            "nulls": "last"
+                        },
+                        {
+                            "expression": "created_at",
+                            "isExpression": false,
+                            "asc": true,
+                            "nulls": "last"
+                        }
+                    ],
+                    "isUnique": false,
+                    "concurrently": false,
+                    "method": "btree",
+                    "with": {}
+                },
+                "album_import_expiry_idx": {
+                    "name": "album_import_expiry_idx",
+                    "columns": [
+                        {
+                            "expression": "expires_at",
+                            "isExpression": false,
+                            "asc": true,
+                            "nulls": "last"
+                        }
+                    ],
+                    "isUnique": false,
+                    "concurrently": false,
+                    "method": "btree",
+                    "with": {}
+                }
+            },
+            "foreignKeys": {
+                "album_import_user_id_user_id_fk": {
+                    "name": "album_import_user_id_user_id_fk",
+                    "tableFrom": "album_import",
+                    "tableTo": "user",
+                    "columnsFrom": ["user_id"],
+                    "columnsTo": ["id"],
+                    "onDelete": "cascade",
+                    "onUpdate": "no action"
+                },
+                "album_import_grant_id_import_grant_id_fk": {
+                    "name": "album_import_grant_id_import_grant_id_fk",
+                    "tableFrom": "album_import",
+                    "tableTo": "import_grant",
+                    "columnsFrom": ["grant_id"],
+                    "columnsTo": ["id"],
+                    "onDelete": "set null",
+                    "onUpdate": "no action"
+                }
+            },
+            "compositePrimaryKeys": {},
+            "uniqueConstraints": {},
+            "policies": {},
+            "checkConstraints": {},
+            "isRLSEnabled": false
+        },
+        "public.import_client": {
+            "name": "import_client",
+            "schema": "",
+            "columns": {
+                "id": {
+                    "name": "id",
+                    "type": "text",
+                    "primaryKey": true,
+                    "notNull": true
+                },
+                "name": {
+                    "name": "name",
+                    "type": "text",
+                    "primaryKey": false,
+                    "notNull": false
+                },
+                "callbacks": {
+                    "name": "callbacks",
+                    "type": "text[]",
+                    "primaryKey": false,
+                    "notNull": true
+                },
+                "method": {
+                    "name": "method",
+                    "type": "text",
+                    "primaryKey": false,
+                    "notNull": true
+                },
+                "secret_hash": {
+                    "name": "secret_hash",
+                    "type": "text",
+                    "primaryKey": false,
+                    "notNull": false
+                },
+                "created_at": {
+                    "name": "created_at",
+                    "type": "timestamp with time zone",
+                    "primaryKey": false,
+                    "notNull": true,
+                    "default": "now()"
+                }
+            },
+            "indexes": {},
+            "foreignKeys": {},
+            "compositePrimaryKeys": {},
+            "uniqueConstraints": {},
+            "policies": {},
+            "checkConstraints": {},
+            "isRLSEnabled": false
+        },
+        "public.import_grant": {
+            "name": "import_grant",
+            "schema": "",
+            "columns": {
+                "id": {
+                    "name": "id",
+                    "type": "uuid",
+                    "primaryKey": true,
+                    "notNull": true,
+                    "default": "gen_random_uuid()"
+                },
+                "user_id": {
+                    "name": "user_id",
+                    "type": "text",
+                    "primaryKey": false,
+                    "notNull": true
+                },
+                "client": {
+                    "name": "client",
+                    "type": "text",
+                    "primaryKey": false,
+                    "notNull": true
+                },
+                "client_name": {
+                    "name": "client_name",
+                    "type": "text",
+                    "primaryKey": false,
+                    "notNull": false
+                },
+                "connected_at": {
+                    "name": "connected_at",
+                    "type": "timestamp with time zone",
+                    "primaryKey": false,
+                    "notNull": false
+                },
+                "callback": {
+                    "name": "callback",
+                    "type": "text",
+                    "primaryKey": false,
+                    "notNull": true
+                },
+                "resource": {
+                    "name": "resource",
+                    "type": "text",
+                    "primaryKey": false,
+                    "notNull": true
+                },
+                "challenge": {
+                    "name": "challenge",
+                    "type": "text",
+                    "primaryKey": false,
+                    "notNull": true
+                },
+                "code": {
+                    "name": "code",
+                    "type": "text",
+                    "primaryKey": false,
+                    "notNull": true
+                },
+                "access": {
+                    "name": "access",
+                    "type": "text",
+                    "primaryKey": false,
+                    "notNull": false
+                },
+                "access_until": {
+                    "name": "access_until",
+                    "type": "timestamp with time zone",
+                    "primaryKey": false,
+                    "notNull": false
+                },
+                "refresh": {
+                    "name": "refresh",
+                    "type": "text",
+                    "primaryKey": false,
+                    "notNull": false
+                },
+                "expires_at": {
+                    "name": "expires_at",
+                    "type": "timestamp with time zone",
+                    "primaryKey": false,
+                    "notNull": true
+                }
+            },
+            "indexes": {
+                "import_grant_client_idx": {
+                    "name": "import_grant_client_idx",
+                    "columns": [
+                        {
+                            "expression": "client",
+                            "isExpression": false,
+                            "asc": true,
+                            "nulls": "last"
+                        }
+                    ],
+                    "isUnique": false,
+                    "concurrently": false,
+                    "method": "btree",
+                    "with": {}
+                },
+                "import_grant_owner_idx": {
+                    "name": "import_grant_owner_idx",
+                    "columns": [
+                        {
+                            "expression": "user_id",
+                            "isExpression": false,
+                            "asc": true,
+                            "nulls": "last"
+                        }
+                    ],
+                    "isUnique": false,
+                    "concurrently": false,
+                    "method": "btree",
+                    "with": {}
+                },
+                "import_grant_expiry_idx": {
+                    "name": "import_grant_expiry_idx",
+                    "columns": [
+                        {
+                            "expression": "expires_at",
+                            "isExpression": false,
+                            "asc": true,
+                            "nulls": "last"
+                        }
+                    ],
+                    "isUnique": false,
+                    "concurrently": false,
+                    "method": "btree",
+                    "with": {}
+                }
+            },
+            "foreignKeys": {
+                "import_grant_user_id_user_id_fk": {
+                    "name": "import_grant_user_id_user_id_fk",
+                    "tableFrom": "import_grant",
+                    "tableTo": "user",
+                    "columnsFrom": ["user_id"],
+                    "columnsTo": ["id"],
+                    "onDelete": "cascade",
+                    "onUpdate": "no action"
+                }
+            },
+            "compositePrimaryKeys": {},
+            "uniqueConstraints": {
+                "import_grant_code_unique": {
+                    "name": "import_grant_code_unique",
+                    "nullsNotDistinct": false,
+                    "columns": ["code"]
+                },
+                "import_grant_access_unique": {
+                    "name": "import_grant_access_unique",
+                    "nullsNotDistinct": false,
+                    "columns": ["access"]
+                },
+                "import_grant_refresh_unique": {
+                    "name": "import_grant_refresh_unique",
+                    "nullsNotDistinct": false,
+                    "columns": ["refresh"]
+                }
+            },
+            "policies": {},
+            "checkConstraints": {},
+            "isRLSEnabled": false
+        },
+        "public.import_used_refresh": {
+            "name": "import_used_refresh",
+            "schema": "",
+            "columns": {
+                "digest": {
+                    "name": "digest",
+                    "type": "text",
+                    "primaryKey": true,
+                    "notNull": true
+                },
+                "grant_id": {
+                    "name": "grant_id",
+                    "type": "uuid",
+                    "primaryKey": false,
+                    "notNull": true
+                }
+            },
+            "indexes": {
+                "import_used_grant_idx": {
+                    "name": "import_used_grant_idx",
+                    "columns": [
+                        {
+                            "expression": "grant_id",
+                            "isExpression": false,
+                            "asc": true,
+                            "nulls": "last"
+                        }
+                    ],
+                    "isUnique": false,
+                    "concurrently": false,
+                    "method": "btree",
+                    "with": {}
+                }
+            },
+            "foreignKeys": {
+                "import_used_refresh_grant_id_import_grant_id_fk": {
+                    "name": "import_used_refresh_grant_id_import_grant_id_fk",
+                    "tableFrom": "import_used_refresh",
+                    "tableTo": "import_grant",
+                    "columnsFrom": ["grant_id"],
+                    "columnsTo": ["id"],
+                    "onDelete": "cascade",
+                    "onUpdate": "no action"
+                }
+            },
+            "compositePrimaryKeys": {},
+            "uniqueConstraints": {},
+            "policies": {},
+            "checkConstraints": {},
+            "isRLSEnabled": false
+        }
+    },
+    "enums": {
+        "public.user_activity_type": {
+            "name": "user_activity_type",
+            "schema": "public",
+            "values": [
+                "rated",
+                "reviewed",
+                "revisited",
+                "loved",
+                "listened",
+                "owned",
+                "unowned",
+                "status_changed"
+            ]
+        },
+        "public.user_library_status": {
+            "name": "user_library_status",
+            "schema": "public",
+            "values": ["backlog", "listening", "listened", "loved", "shelved"]
+        },
+        "public.seed_status": {
+            "name": "seed_status",
+            "schema": "public",
+            "values": ["pending", "seeding", "ready", "failed"]
+        },
+        "public.release_type": {
+            "name": "release_type",
+            "schema": "public",
+            "values": [
+                "album",
+                "ep",
+                "single",
+                "live",
+                "compilation",
+                "mixtape",
+                "soundtrack",
+                "other"
+            ]
+        },
+        "public.release_status": {
+            "name": "release_status",
+            "schema": "public",
+            "values": ["official", "promotion", "bootleg", "pseudo-release"]
+        },
+        "public.mb_entity_type": {
+            "name": "mb_entity_type",
+            "schema": "public",
+            "values": ["artist", "release_group", "release"]
+        },
+        "public.mb_fetch_operation": {
+            "name": "mb_fetch_operation",
+            "schema": "public",
+            "values": ["fetch_artist", "fetch_release_group", "fetch_releases"]
+        },
+        "public.mb_fetch_status": {
+            "name": "mb_fetch_status",
+            "schema": "public",
+            "values": ["success", "failure"]
+        }
+    },
+    "schemas": {},
+    "sequences": {},
+    "roles": {},
+    "policies": {},
+    "views": {},
+    "_meta": {
+        "columns": {},
+        "schemas": {},
+        "tables": {}
+    }
+}

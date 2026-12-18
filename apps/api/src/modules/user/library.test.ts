@@ -6,6 +6,7 @@ import {
     releaseGroup,
     diaryEntry,
     userLibraryItem,
+    albumRatingChange,
     userActivity,
     eq,
 } from "@melolist/db";
@@ -191,7 +192,7 @@ test.skipIf(!isolated)(
                 .where(eq(userActivity.userId, id));
             expect(posts.filter((p) => p.type === "reviewed")).toHaveLength(1);
             // A new form is a deliberate repeat, even on the same day.
-            await createReview(id, group, {
+            const main = await createReview(id, group, {
                 ...draft,
                 requestId: crypto.randomUUID(),
             });
@@ -205,7 +206,25 @@ test.skipIf(!isolated)(
                 isMain: false,
             });
             expect((await save({}))?.rating).toBe(85);
+            await editReview(id, main!, changes);
+            expect((await save({ rating: 78 }))?.rating).toBe(78);
+            await save({ rating: null });
             expect(await events()).toHaveLength(3);
+            // Replays, an older review and an unchanged score add no history.
+            const history = await db
+                .select({
+                    previous: albumRatingChange.previous,
+                    rating: albumRatingChange.rating,
+                })
+                .from(albumRatingChange)
+                .where(eq(albumRatingChange.itemId, next!.id))
+                .orderBy(albumRatingChange.id);
+            expect(history).toEqual([
+                { previous: null, rating: 0 },
+                { previous: 0, rating: 85 },
+                { previous: 85, rating: 78 },
+                { previous: 78, rating: null },
+            ]);
         } finally {
             await db.delete(user).where(eq(user.id, id));
             await db.delete(releaseGroup).where(eq(releaseGroup.id, group));

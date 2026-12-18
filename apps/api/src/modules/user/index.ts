@@ -35,6 +35,7 @@ import {
     userFollow,
     userLibraryItem,
     diaryEntry,
+    albumRatingChange,
     favoriteArtist,
     musicList,
     musicListItem,
@@ -1566,8 +1567,24 @@ export const userController = new Elysia({
                     desc(diaryEntry.createdAt),
                     desc(diaryEntry.id),
                 );
+            const changes = libraryItem
+                ? await db
+                      .select({
+                          at: albumRatingChange.changedAt,
+                          previous: albumRatingChange.previous,
+                          rating: albumRatingChange.rating,
+                      })
+                      .from(albumRatingChange)
+                      .where(eq(albumRatingChange.itemId, libraryItem.id))
+                      .orderBy(desc(albumRatingChange.id))
+                : [];
             return {
                 history,
+                ratingChanges: changes.map((change) => ({
+                    at: change.at,
+                    previous: ratingFromDb(change.previous),
+                    rating: ratingFromDb(change.rating),
+                })),
                 reviews: reviews.map((r) => ({
                     ...r,
                     rating: ratingFromDb(r.rating),

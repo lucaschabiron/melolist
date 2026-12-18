@@ -509,10 +509,12 @@ export default function AlbumView({
     const score = item?.rating ?? null;
     const credit = album.primaryArtistCredit || artist?.name;
     const history = state?.history ?? [];
+    const changes = state?.ratingChanges ?? [];
     const impression = history.find((entry) => entry.note);
     const hasHistory = !!(
         state?.reviews.length ||
         history.length ||
+        changes.length ||
         item?.listenedAt
     );
     function commit(fields: LibraryUpdate) {
@@ -748,6 +750,53 @@ export default function AlbumView({
                                     {impression.note}
                                 </p>
                             </div>
+                        )}
+                        {changes.length > 0 && (
+                            <details className="mt-3 border-t border-line">
+                                <summary className="cursor-pointer py-3 text-body font-medium">
+                                    Rating history
+                                </summary>
+                                <ol className="grid gap-2 text-body">
+                                    {changes.map(
+                                        ({ at, previous, rating }, index) => (
+                                            <li
+                                                key={at + index}
+                                                className="flex flex-wrap justify-between gap-x-3"
+                                            >
+                                                <time
+                                                    dateTime={at}
+                                                    className="text-muted"
+                                                >
+                                                    {dateLabel(at)}
+                                                </time>
+                                                <span className="tabular-nums">
+                                                    {previous !== null && (
+                                                        <>
+                                                            {previous.toFixed(
+                                                                1,
+                                                            )}{" "}
+                                                            <span aria-hidden>
+                                                                →
+                                                            </span>
+                                                            <span className="sr-only">
+                                                                to
+                                                            </span>{" "}
+                                                        </>
+                                                    )}
+                                                    {rating === null
+                                                        ? "Removed"
+                                                        : rating.toFixed(1)}
+                                                </span>
+                                            </li>
+                                        ),
+                                    )}
+                                </ol>
+                                <p className="mt-2 text-caption text-muted">
+                                    Only you can see these changes. Dates show
+                                    when you saved each score, including
+                                    imports.
+                                </p>
+                            </details>
                         )}
                         {state?.reviews?.map((r, index) => (
                             <details

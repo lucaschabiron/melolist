@@ -119,6 +119,24 @@ export const userLibraryItem = pgTable(
     ],
 );
 
+export const albumRatingChange = pgTable(
+    "album_rating_change",
+    {
+        id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+        itemId: uuid("item_id")
+            .notNull()
+            .references(() => userLibraryItem.id, { onDelete: "cascade" }),
+        previous: integer("previous"),
+        rating: integer("rating"),
+        changedAt: timestamp("changed_at", { withTimezone: true })
+            .defaultNow()
+            .notNull(),
+    },
+    (table) => [
+        index("album_rating_change_item_idx").on(table.itemId, table.id),
+    ],
+);
+
 export const userReview = pgTable(
     "user_review",
     {
