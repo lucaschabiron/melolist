@@ -2,7 +2,7 @@
 
 import type { HomeFeed, HomeDiscovery } from "@melolist/api";
 import Link from "next/link";
-import { useEffect, useRef, useState, useTransition } from "react";
+import { useEffect, useRef, useState, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import type { myLibrary } from "./my-library";
 import { Avatar, CoverArt, Icon } from "./_components/primitives";
@@ -400,7 +400,7 @@ function Story({ item, now }: { item: Entry; now: number | null }) {
         !!item.body &&
         (item.body.length > 280 || item.body.split("\n").length > 5);
     return (
-        <article className={css.story}>
+        <article className={css.story} data-story={item.id}>
             <div className={css.byline}>
                 <Link href={author} prefetch={false}>
                     <Avatar
@@ -483,7 +483,7 @@ function Story({ item, now }: { item: Entry; now: number | null }) {
     );
 }
 
-function Activity({ initial }: { initial: HomeFeed }) {
+function Activity({ initial, handle }: { initial: HomeFeed; handle: string }) {
     const [data, setData] = useState(initial);
     const [now, setNow] = useState<number | null>(null);
     useEffect(() => {
@@ -497,51 +497,136 @@ function Activity({ initial }: { initial: HomeFeed }) {
     const [busy, setBusy] = useState<"page" | "more" | null>(null);
     const [error, setError] = useState<"page" | "more" | null>(null);
     const controller = useRef<AbortController | null>(null);
-    useEffect(() => () => controller.current?.abort(), []);
-    async function load(next: Scope, onlyReviews: boolean, more = false) {
-        controller.current?.abort();
-        const c = new AbortController();
-        controller.current = c;
-        const kind = more ? "more" : "page";
-        setBusy(kind);
-        setError(null);
-        setScope(next);
-        setReviews(onlyReviews);
-        const query = new URLSearchParams({ scope: next });
-        if (onlyReviews) query.set("reviews", "1");
-        if (more && data.next) query.set("before", data.next);
-        try {
-            const r = await request<HomeFeed>(
-                "users/me/feed?" + query,
-                "GET",
-                undefined,
-                c.signal,
+    const pages = useRef(1);
+    const preference = "melolist.feed." + handle;
+    const load = useCallback(
+        async (
+            next: Scope,
+            onlyReviews: boolean,
+            previous?: HomeFeed,
+            restore?: { pages: number; story: string; top: number },
+        ) => {
+            controller.current?.abort();
+            const c = new AbortController();
+            controller.current = c;
+            const kind = previous ? "more" : "page";
+            setBusy(kind);
+            setError(null);
+            setScope(next);
+            setReviews(onlyReviews);
+            const query = new URLSearchParams({ scope: next });
+            if (onlyReviews) query.set("reviews", "1");
+            // Refetch all visible pages so a private post cannot survive a change in audience.
+            const items = new Map(
+                previous?.items.map((item) => [item.id, item]),
             );
-            if (!c.signal.aborted)
-                setData(
-                    more
-                        ? {
-                              ...r,
-                              items: [
-                                  ...data.items,
-                                  ...r.items.filter(
-                                      (item) =>
-                                          !data.items.some(
-                                              (old) => old.id === item.id,
-                                          ),
-                                  ),
-                              ],
-                          }
-                        : r,
-                );
-        } catch {
-            if (!c.signal.aborted) setError(kind);
-        } finally {
-            if (!c.signal.aborted) setBusy(null);
+            let depth = previous ? pages.current : 0;
+            let before = previous?.next;
+            try {
+                do {
+                    if (before) query.set("before", before);
+                    const r: HomeFeed = await request<HomeFeed>(
+                        "users/me/feed?" + query,
+                        "GET",
+                        undefined,
+                        c.signal,
+                    );
+                    if (c.signal.aborted) return;
+                    for (const item of r.items) items.set(item.id, item);
+                    before = r.next;
+                    depth++;
+                } while (before && restore && depth < restore.pages);
+                pages.current = depth;
+                setData({
+                    scope: next,
+                    items: Array.from(items.values()),
+                    next: before,
+                });
+                try {
+                    sessionStorage.setItem(
+                        preference,
+                        next + (onlyReviews ? ":reviews" : ""),
+                    );
+                } catch {
+                    /* The active filter still works without storage. */
+                }
+                if (restore)
+                    requestAnimationFrame(() => {
+                        if (c.signal.aborted) return;
+                        const article = document.querySelector(
+                            `[data-story="${CSS.escape(restore.story)}"]`,
+                        );
+                        if (article)
+                            window.scrollBy(
+                                0,
+                                article.getBoundingClientRect().top -
+                                    restore.top,
+                            );
+                        const state = { ...history.state };
+                        delete state.feedReturn;
+                        history.replaceState(state, "");
+                    });
+            } catch {
+                if (!c.signal.aborted) setError(kind);
+            } finally {
+                if (!c.signal.aborted) setBusy(null);
+            }
+        },
+        [preference],
+    );
+    useEffect(() => {
+        const saved = history.state?.feedReturn;
+        if (saved?.owner === preference)
+            void load(saved.scope, saved.reviews, undefined, saved);
+        else {
+            try {
+                const [filter, only] =
+                    sessionStorage.getItem(preference)?.split(":") ?? [];
+                if (
+                    filter === "following" ||
+                    filter === "community" ||
+                    filter === "mine"
+                )
+                    void load(filter, only === "reviews");
+            } catch {
+                /* Use the server's default feed. */
+            }
         }
-    }
+        return () => controller.current?.abort();
+    }, [preference, load]);
     return (
-        <section aria-label="Activity feed" className={css.feed}>
+        <section
+            aria-label="Activity feed"
+            className={css.feed}
+            onClickCapture={(e) => {
+                if (
+                    !(e.target instanceof Element) ||
+                    e.metaKey ||
+                    e.ctrlKey ||
+                    e.shiftKey ||
+                    e.altKey
+                )
+                    return;
+                const story = e.target
+                    .closest("a")
+                    ?.closest<HTMLElement>("[data-story]");
+                if (story)
+                    history.replaceState(
+                        {
+                            ...history.state,
+                            feedReturn: {
+                                owner: preference,
+                                scope,
+                                reviews,
+                                pages: pages.current,
+                                story: story.dataset.story,
+                                top: story.getBoundingClientRect().top,
+                            },
+                        },
+                        "",
+                    );
+            }}
+        >
             <div className={css.heading}>
                 <h2 className="sr-only">Activity</h2>
                 <button
@@ -650,7 +735,11 @@ function Activity({ initial }: { initial: HomeFeed }) {
                         Couldn’t load activity.{" "}
                         <button
                             onClick={() =>
-                                load(scope, reviews, error === "more")
+                                load(
+                                    scope,
+                                    reviews,
+                                    error === "more" ? data : undefined,
+                                )
                             }
                         >
                             Try again
@@ -661,7 +750,7 @@ function Activity({ initial }: { initial: HomeFeed }) {
                     busy !== "page" && (
                         <button
                             className={css.more}
-                            onClick={() => load(scope, reviews, true)}
+                            onClick={() => load(scope, reviews, data)}
                             disabled={!!busy}
                         >
                             {busy ? "Loading…" : "Show more"}
@@ -672,13 +761,7 @@ function Activity({ initial }: { initial: HomeFeed }) {
         </section>
     );
 }
-function Listeners({
-    people,
-    onFollow,
-}: {
-    people: HomeDiscovery["people"];
-    onFollow: () => void;
-}) {
+function Listeners({ people }: { people: HomeDiscovery["people"] }) {
     const [saving, setSaving] = useState<string | null>(null);
     const [message, setMessage] = useState("");
     const [done, setDone] = useState<string[]>([]);
@@ -696,7 +779,6 @@ function Listeners({
                     : "Following @" + handle,
             );
             setDone((old) => [...old, handle]);
-            if (!result.pending) onFollow();
         } catch {
             setMessage("Couldn’t follow @" + handle + ". Try again.");
         } finally {
@@ -847,9 +929,7 @@ export function HomeView({
     const quiet =
         initialFeed.scope !== "following" || !initialFeed.items.length;
     const Heading = quiet ? "h2" : "h1";
-    const [revision, setRevision] = useState(0);
     const [explore, setExplore] = useState(false);
-    const [, startTransition] = useTransition();
     return (
         <main className={css.page}>
             {quiet && <NextListen handle={handle} dashboard={dashboard} />}
@@ -872,7 +952,7 @@ export function HomeView({
                     </button>
                 </nav>
                 <div className={css.columns} data-explore={explore}>
-                    <Activity key={revision} initial={initialFeed} />
+                    <Activity handle={handle} initial={initialFeed} />
                     <aside className={css.side}>
                         {discovery ? (
                             <Shelf discovery={discovery} />
@@ -884,17 +964,7 @@ export function HomeView({
                                 </button>
                             </div>
                         )}
-                        {discovery && (
-                            <Listeners
-                                people={discovery.people}
-                                onFollow={() =>
-                                    startTransition(() => {
-                                        router.refresh();
-                                        setRevision((n) => n + 1);
-                                    })
-                                }
-                            />
-                        )}
+                        {discovery && <Listeners people={discovery.people} />}
                         {(!quiet ||
                             dashboard.summary.libraryItems > 0 ||
                             dashboard.summary.owned > 0) && (
