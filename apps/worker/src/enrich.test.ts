@@ -1,7 +1,7 @@
 import { test, expect } from "bun:test";
 import { db, sql } from "@melolist/db";
 import { popularity, saveChartSongs } from "./audience";
-import { budget, saveAlbum, shortlist } from "./enrich";
+import { budgets, importCount, saveAlbum, shortlist } from "./enrich";
 import { bestEdition } from "./tracklists";
 
 test("unique audience outranks repeated plays and trend is a tie-breaker", () => {
@@ -11,9 +11,30 @@ test("unique audience outranks repeated plays and trend is a tie-breaker", () =>
     expect(popularity(4800, 48000000)).toBe(popularity(4800, 4800 * 35));
     expect(popularity(0, 1000000, true)).toBe(0);
     expect(popularity(100, 300, true)).toBeGreaterThan(popularity(100, 300));
-    expect([undefined, "-5", "1.5", "200", "999"].map(budget)).toEqual([
-        0, 0, 0, 200, 250,
-    ]);
+});
+
+test("album import override leaves both backfills unchanged and respects the kill switch", () => {
+    for (const invalid of [undefined, "-5", "1.5", "0"])
+        expect(budgets(invalid, "500")).toEqual({ albums: 0, backfill: 0 });
+    expect(budgets("200", undefined)).toEqual({ albums: 200, backfill: 200 });
+    expect(budgets("999", undefined)).toEqual({ albums: 250, backfill: 250 });
+    expect(budgets("200", "500")).toEqual({ albums: 500, backfill: 200 });
+    expect(budgets("200", "1000")).toEqual({ albums: 500, backfill: 200 });
+    expect(budgets("200", "0")).toEqual({ albums: 0, backfill: 200 });
+});
+
+test("album batches scale up without exceeding either remaining limit", () => {
+    expect(importCount(200, 20, 236)).toBe(2);
+    expect(importCount(500, 90, 236)).toBe(5);
+    expect(importCount(500, 498, 236)).toBe(2);
+    expect(importCount(500, 500, 236)).toBe(0);
+    expect(importCount(200, 240, 236)).toBe(0);
+    expect(importCount(500, 0, 9999)).toBe(1);
+    expect(importCount(500, 0, 10000)).toBe(0);
+    let attempts = 0;
+    for (let i = 0; i < 120; i++)
+        attempts += importCount(500, attempts, 236 + attempts);
+    expect(attempts).toBe(500);
 });
 function sample() {
     return {

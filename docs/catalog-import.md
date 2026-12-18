@@ -230,7 +230,14 @@ test shadows the migrated tables with temporary copies.
 
 Run the API migrations first. On the existing worker with the hybrid snapshot,
 Redis, MusicBrainz user agent and R2 configured, set `CATALOG_ENRICH_DAILY=200`.
-Unset or zero disables this job. The maximum is 250 attempts per database day.
+Unset or zero disables this job. The base limit is capped at 250 per database
+day. Tracklist and metadata backfills each use that base limit independently.
+Set `CATALOG_IMPORT_DAILY=500` on the worker to raise album imports alone to
+500 attempts per day. Remove the override to restore the base limit. The
+first 20 attempts run in batches of up to five a minute. At 500 per day,
+subsequent batches normally process five albums every 12 minutes. The
+worker reports batch attempts and successes in `catalog.import` and the
+active daily album limit in `catalog.health`.
 Failure or a missing cover consumes an attempt. A Redis lease prevents parallel
 workers from spending the same budget. Search only reads PostgreSQL.
 
@@ -243,7 +250,8 @@ contributors and has genre and regional biases. Import requires 150 listeners.
 Priority favors finishing existing pages, especially those with cached covers.
 Recording popularity is measured separately and refreshed after 30 days.
 
-The worker samples five official editions, saves one complete track list
+The worker checks the ListenBrainz cache first, then samples editions if needed.
+It saves one complete track list
 (up to 40 tracks) and checks the public cover before publishing a new album.
 The ordinary on-demand edition fetch stays available. Portraits use the
 existing queue. Missing artwork or editions can be retried after seven days.

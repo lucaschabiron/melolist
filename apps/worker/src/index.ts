@@ -1,6 +1,6 @@
 import { startHealth } from "./catalog-health";
 import { startTracklists } from "./tracklists";
-import { startEnrichment, budget, byteLimit } from "./enrich";
+import { startEnrichment, budgets, byteLimit } from "./enrich";
 import { startPortraits } from "./portraits";
 import { startImageBackfill } from "./image-backfill";
 import { imageStore, processImage, verifyImages } from "./images";
@@ -99,17 +99,21 @@ const stopPortraits =
     store && process.env.CATALOG_LOCAL_ONLY !== "true"
         ? startPortraits(store)
         : null;
+const { albums, backfill } = budgets(
+    process.env.CATALOG_ENRICH_DAILY,
+    process.env.CATALOG_IMPORT_DAILY,
+);
 const stopTracklists =
     process.env.CATALOG_LOCAL_ONLY !== "true"
-        ? startTracklists(budget(process.env.CATALOG_ENRICH_DAILY), byteLimit)
+        ? startTracklists(backfill, byteLimit)
         : null;
 const stopEnrichment =
     store && process.env.CATALOG_LOCAL_ONLY !== "true"
-        ? startEnrichment(store)
+        ? startEnrichment(store, albums)
         : null;
 const stopHealth =
     store && process.env.CATALOG_LOCAL_ONLY !== "true"
-        ? startHealth(store.base, budget(process.env.CATALOG_ENRICH_DAILY))
+        ? startHealth(store.base, albums, backfill)
         : null;
 const stopBackfill = store ? startImageBackfill(store.base) : null;
 images?.on("ready", () => console.info("[images] R2 worker ready"));

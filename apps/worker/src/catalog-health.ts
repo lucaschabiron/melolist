@@ -57,7 +57,7 @@ export async function health(base: string, daily: number) {
     };
 }
 
-export function startHealth(base: string, daily: number) {
+export function startHealth(base: string, daily: number, backfill: number) {
     let stopped = false;
     let timer: ReturnType<typeof setTimeout>;
     const redis = getQueueRedis();
@@ -77,7 +77,7 @@ export function startHealth(base: string, daily: number) {
             const summary = await health(base, daily);
             console.info(JSON.stringify(summary));
             if (
-                daily &&
+                backfill &&
                 summary.bytes < byteLimit &&
                 (await redis.set(
                     "catalog:metadata:lease",
@@ -87,7 +87,7 @@ export function startHealth(base: string, daily: number) {
                     "NX",
                 ))
             )
-                await refreshMetadata(daily);
+                await refreshMetadata(backfill);
         } catch {
             console.warn("[catalog] health or metadata refresh deferred");
         } finally {

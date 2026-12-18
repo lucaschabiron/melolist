@@ -25,9 +25,27 @@ type Pick = {
 };
 export const target = 10000;
 export const byteLimit = 3650000000;
-export function budget(value: string | undefined) {
+function limit(value: string | undefined, maximum: number) {
     const n = Number(value);
-    return Number.isInteger(n) && n > 0 ? Math.min(n, 250) : 0;
+    return Number.isInteger(n) && n > 0 ? Math.min(n, maximum) : 0;
+}
+// Only album imports can opt in to a higher ceiling. Preserve the existing
+// kill switch and independent tracklist and metadata budgets.
+export function budgets(
+    base: string | undefined,
+    override: string | undefined,
+) {
+    const backfill = limit(base, 250);
+    const albums =
+        backfill && override !== undefined ? limit(override, 500) : backfill;
+    return { albums, backfill };
+}
+
+export function importCount(daily: number, today: number, ready: number) {
+    // At 500/day, share one shortlist and ListenBrainz request across five
+    // albums per cycle. Keep provider calls sequential and leave retry headroom.
+    const size = today < 20 ? 5 : Math.max(2, Math.ceil(daily / 100));
+    return Math.max(0, Math.min(size, daily - today, target - ready));
 }
 export async function progress(base: string) {
     const {
@@ -130,8 +148,7 @@ async function enrich(store: Store, pick: Pick, cached?: MbRelease) {
     return "ready";
 }
 
-export function startEnrichment(store: Store) {
-    const daily = budget(process.env.CATALOG_ENRICH_DAILY);
+export function startEnrichment(store: Store, daily: number) {
     if (!daily) return;
     const redis = getQueueRedis();
     let stopped = false;
@@ -199,11 +216,7 @@ export function startEnrichment(store: Store) {
                 await redis.set(refreshed, "retry", "EX", 1800);
             }
         }
-        const count = Math.min(
-            state.today < 20 ? 5 : 2,
-            daily - state.today,
-            target - state.ready,
-        );
+        const count = importCount(daily, state.today, state.ready);
         if (count > 0) {
             delay = Math.min(delay, state.today < 20 ? 60000 : 12 * 60000);
             const picks = await shortlist(store.base, count);
@@ -211,6 +224,8 @@ export function startEnrichment(store: Store) {
                 picks.filter((p) => !p.tracks).map((p) => p.mbid),
             ).catch(() => new Map<string, MbRelease>());
             let busy = false;
+            let attempted = 0,
+                imported = 0;
             for (const p of picks) {
                 const preview = cachedPreview(p.title, batch.get(p.mbid));
                 if (busy && !p.tracks && !preview) continue;
@@ -219,17 +234,24 @@ export function startEnrichment(store: Store) {
                     await db.execute(sql`UPDATE catalog_audience SET attempted_at=now() WHERE kind='album' AND mbid=${p.mbid}
                     AND (attempted_at IS NULL OR attempted_at<now()-interval '7 days')`);
                 if (!updated.rowCount) continue;
+                attempted++;
                 try {
-                    console.info(
-                        "[enrich]",
-                        await enrich(store, p, preview),
-                        p.title,
-                    );
+                    const outcome = await enrich(store, p, preview);
+                    if (outcome === "ready") imported++;
+                    console.info("[enrich]", outcome, p.title);
                 } catch (e) {
                     console.warn("[enrich] deferred", p.title, diagnostic(e));
                     if ((e as { status?: number }).status === 503) busy = true;
                 }
             }
+            console.info(
+                JSON.stringify({
+                    message: "catalog.import",
+                    daily,
+                    attempted,
+                    imported,
+                }),
+            );
         }
         if (!stopped) await measureSongs();
     }
