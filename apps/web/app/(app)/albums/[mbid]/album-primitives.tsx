@@ -535,6 +535,10 @@ export function ReviewEditor({
     const label = review ? "Edit review" : "Write a review";
     const [requestId] = useState(() => crypto.randomUUID());
     const [confirmDiscard, setConfirmDiscard] = useState(false);
+    const submit = useRef<HTMLButtonElement>(null);
+    useLayoutEffect(() => {
+        if (error) submit.current?.focus();
+    }, [error]);
     const [audience, setAudience] = useState<
         "public" | "private" | "loading" | "error"
     >("loading");
@@ -704,6 +708,7 @@ export function ReviewEditor({
                             Cancel
                         </button>
                         <button
+                            ref={submit}
                             className={css.primary}
                             disabled={
                                 busy ||
