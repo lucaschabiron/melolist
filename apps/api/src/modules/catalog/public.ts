@@ -343,8 +343,8 @@ export async function publicPage(kind: string, key: string, page = 0) {
         );
         if (!profile) return null;
         const albums =
-            await rows(sql`WITH pins AS (SELECT unnest(p.pinned_album_ids) AS id,generate_subscripts(p.pinned_album_ids,1) AS pos ${member})
-            SELECT ${album} FROM ${music} JOIN pins ON pins.id=g.id WHERE ${live} ORDER BY pins.pos LIMIT 4`);
+            await rows(sql`WITH pins AS (SELECT p.pin_captions AS captions, unnest(p.pinned_album_ids) AS id,generate_subscripts(p.pinned_album_ids,1) AS pos ${member})
+            SELECT ${album}, pins.captions->>g.id::text AS caption FROM ${music} JOIN pins ON pins.id=g.id WHERE ${live} ORDER BY pins.pos LIMIT 4`);
         return {
             profile,
             albums,

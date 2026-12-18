@@ -219,7 +219,10 @@ async function visibleActivityRows(
     return rows;
 }
 
-async function hydratePins(ids: string[]) {
+async function hydratePins(
+    ids: string[],
+    captions: Record<string, string> = {},
+) {
     if (!ids.length) return [];
     const rows = await db
         .select({
@@ -232,7 +235,12 @@ async function hydratePins(ids: string[]) {
         })
         .from(releaseGroup)
         .where(inArray(releaseGroup.id, ids));
-    const byId = new Map(rows.map((row) => [row.id, row]));
+    const byId = new Map(
+        rows.map((row) => [
+            row.id,
+            { ...row, caption: captions[row.id] ?? null },
+        ]),
+    );
     return ids.flatMap((id) => byId.get(id) ?? []);
 }
 
@@ -496,7 +504,10 @@ export const userController = new Elysia({
                 location: profile?.location ?? null,
                 isPrivate: profile?.isPrivate ?? false,
                 pinnedReleaseGroupIds: profile?.pinnedAlbumIds ?? [],
-                pins: await hydratePins(profile?.pinnedAlbumIds ?? []),
+                pins: await hydratePins(
+                    profile?.pinnedAlbumIds ?? [],
+                    profile?.pinCaptions,
+                ),
                 requests: await requestCount(user.id),
             };
         },
@@ -607,7 +618,10 @@ export const userController = new Elysia({
                 await Promise.all([
                     hidePrivateFields
                         ? []
-                        : hydratePins(profile?.pinnedAlbumIds ?? []),
+                        : hydratePins(
+                              profile?.pinnedAlbumIds ?? [],
+                              profile?.pinCaptions,
+                          ),
                     hidePrivateFields
                         ? null
                         : socialSummary(targetUser.id, currentUser.id),
@@ -2017,6 +2031,13 @@ export const userController = new Elysia({
     .patch(
         "/me",
         async ({ body, user, status }) => {
+            if (
+                body.pinCaptions &&
+                body.pinCaptions.length !== body.pinnedReleaseGroupIds?.length
+            )
+                return status(400, {
+                    error: "Match each caption to a pinned album.",
+                });
             if (body.pinnedReleaseGroupIds) {
                 if (
                     new Set(body.pinnedReleaseGroupIds).size !==
@@ -2053,8 +2074,17 @@ export const userController = new Elysia({
             if (body.location !== undefined) updates.location = body.location;
             if (body.isPrivate !== undefined)
                 updates.isPrivate = body.isPrivate;
-            if (body.pinnedReleaseGroupIds !== undefined)
+            if (body.pinnedReleaseGroupIds !== undefined) {
                 updates.pinnedReleaseGroupIds = body.pinnedReleaseGroupIds;
+                const captions = body.pinCaptions;
+                if (captions) {
+                    updates.pinCaptions = Object.fromEntries(
+                        body.pinnedReleaseGroupIds
+                            .map((id, i) => [id, captions[i]!.trim()])
+                            .filter(([, text]) => text),
+                    );
+                }
+            }
 
             if (Object.keys(updates).length === 0) return { ok: true };
 
@@ -2070,6 +2100,9 @@ export const userController = new Elysia({
                     location: t.Union([t.String(), t.Null()]),
                     isPrivate: t.Boolean(),
                     pinnedReleaseGroupIds: t.Array(t.String()),
+                    pinCaptions: t.Array(t.String({ maxLength: 160 }), {
+                        maxItems: MAX_PINNED_ALBUMS,
+                    }),
                 }),
             ),
         },

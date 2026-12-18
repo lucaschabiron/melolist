@@ -75,7 +75,13 @@ test.skipIf(!isolated)(
             );
             await db.insert(artist).values({ id: artistId, name: seed });
             await db.insert(releaseGroup).values(groups);
-            await updateProfile(listener, { isPrivate: true });
+            const { publicPage } = await import("../catalog/public");
+            await updateProfile(listener, {
+                isPrivate: true,
+                pinnedReleaseGroupIds: [first.id, groups[1]!.id],
+                pinCaptions: { [first.id]: "For the drums." },
+            });
+            expect(await publicPage("listener", listener)).toBeNull();
             await db.insert(userFollow).values({
                 followerId: viewer,
                 followingId: listener,
@@ -155,7 +161,16 @@ test.skipIf(!isolated)(
                 .delete(userFollow)
                 .where(eq(userFollow.followerId, viewer));
             expect((await feed(viewer, "following")).items).toHaveLength(0);
-            await updateProfile(listener, { isPrivate: false });
+            await updateProfile(listener, {
+                isPrivate: false,
+                pinnedReleaseGroupIds: [groups[1]!.id, first.id],
+            });
+            expect(await publicPage("listener", listener)).toMatchObject({
+                albums: [
+                    { id: groups[1]!.id, caption: null },
+                    { id: first.id, caption: "For the drums." },
+                ],
+            });
             expect(
                 (await feed(viewer, "community", true)).items.some(
                     (i) => i.handle === listener,

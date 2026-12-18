@@ -37,6 +37,7 @@ export type Artist = {
     article?: string;
 };
 export type Album = {
+    caption?: string | null;
     id: string;
     title: string;
     artist: string;

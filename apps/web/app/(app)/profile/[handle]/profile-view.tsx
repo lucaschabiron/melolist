@@ -19,6 +19,7 @@ import {
 } from "./profile-tabs";
 
 export type PinnedReleaseGroup = {
+    caption: string | null;
     mbid: string;
     title: string;
     primaryArtistCredit: string;

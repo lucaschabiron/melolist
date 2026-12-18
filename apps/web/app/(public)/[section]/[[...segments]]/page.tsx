@@ -274,6 +274,11 @@ function Albums({
                                 </div>
                             )}
                         </Link>
+                        {a.caption && (
+                            <q className="mt-2 block text-body wrap-anywhere">
+                                {a.caption}
+                            </q>
+                        )}
                     </li>
                 ))}
             </Shelf>

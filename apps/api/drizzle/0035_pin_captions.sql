@@ -1,0 +1,1 @@
+ALTER TABLE "user_profile" ADD COLUMN "pin_captions" jsonb DEFAULT '{}'::jsonb NOT NULL;

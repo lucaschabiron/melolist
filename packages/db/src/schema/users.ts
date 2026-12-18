@@ -27,6 +27,10 @@ export const userProfileTable = pgTable("user_profile", {
     isPrivate: boolean().notNull().default(false),
     pinnedAlbumIds: uuid("pinned_album_ids").array().notNull().default([]),
     pinnedReleaseGroupIds: uuid().array().notNull().default([]),
+    pinCaptions: jsonb("pin_captions")
+        .$type<Record<string, string>>()
+        .notNull()
+        .default({}),
 });
 
 export const userFollow = pgTable(
