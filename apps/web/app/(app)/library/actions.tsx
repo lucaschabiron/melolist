@@ -6,6 +6,7 @@ import {
     Modal,
     Glyph,
     RatingEditor,
+    Share,
     today,
 } from "../albums/[mbid]/album-primitives";
 import { request } from "../albums/[mbid]/album-client";
@@ -263,6 +264,7 @@ export type Action =
     | "archive";
 export function AlbumActions({
     initial = "menu",
+    albumPage = false,
     hasHistory = false,
     title,
     mbid,
@@ -271,6 +273,7 @@ export function AlbumActions({
     close,
 }: {
     initial?: Action;
+    albumPage?: boolean;
     hasHistory?: boolean;
     title: string;
     mbid: string;
@@ -397,48 +400,56 @@ export function AlbumActions({
                                     </p>
                                 )
                             )}
-                            <button
-                                aria-pressed={!!item?.wanted}
-                                onClick={() =>
-                                    commit(
-                                        { wanted: !item?.wanted },
-                                        item?.wanted
-                                            ? "Removed from Want to listen"
-                                            : "Saved to Want to listen",
-                                    )
-                                }
-                            >
-                                <StatusGlyph kind="backlog" />
-                                Want to listen
-                                {item?.wanted && <Icon name="check" />}
-                            </button>
-                            <button
-                                aria-pressed={!!item?.favorite}
-                                onClick={() =>
-                                    commit(
-                                        { favorite: !item?.favorite },
-                                        "Favorites updated",
-                                    )
-                                }
-                            >
-                                <StatusGlyph
-                                    kind="loved"
-                                    filled={!!item?.favorite}
-                                />
-                                Favorite
-                                {item?.favorite && <Icon name="check" />}
-                            </button>
-                            <button onClick={() => setMode("rate")}>
-                                <Glyph name="star" />
-                                Your rating{" "}
-                                <strong>
-                                    {item?.rating?.toFixed(1) ?? "—"}
-                                </strong>
-                            </button>
-                            <button onClick={() => setMode("listen")}>
-                                <Glyph name="headphones" />
-                                Log a listen
-                            </button>
+                            {(!albumPage || item?.heard) && (
+                                <button
+                                    aria-pressed={!!item?.wanted}
+                                    onClick={() =>
+                                        commit(
+                                            { wanted: !item?.wanted },
+                                            item?.wanted
+                                                ? "Removed from Want to listen"
+                                                : "Saved to Want to listen",
+                                        )
+                                    }
+                                >
+                                    <StatusGlyph kind="backlog" />
+                                    Want to listen
+                                    {item?.wanted && <Icon name="check" />}
+                                </button>
+                            )}
+                            {!albumPage && (
+                                <>
+                                    <button
+                                        aria-pressed={!!item?.favorite}
+                                        onClick={() =>
+                                            commit(
+                                                { favorite: !item?.favorite },
+                                                "Favorites updated",
+                                            )
+                                        }
+                                    >
+                                        <StatusGlyph
+                                            kind="loved"
+                                            filled={!!item?.favorite}
+                                        />
+                                        Favorite
+                                        {item?.favorite && (
+                                            <Icon name="check" />
+                                        )}
+                                    </button>
+                                    <button onClick={() => setMode("rate")}>
+                                        <Glyph name="star" />
+                                        Your rating{" "}
+                                        <strong>
+                                            {item?.rating?.toFixed(1) ?? "—"}
+                                        </strong>
+                                    </button>
+                                    <button onClick={() => setMode("listen")}>
+                                        <Glyph name="headphones" />
+                                        Log a listen
+                                    </button>
+                                </>
+                            )}
                             <button onClick={() => setMode("copies")}>
                                 <Glyph name="album" />
                                 Collection{" "}
@@ -448,6 +459,7 @@ export function AlbumActions({
                                 <Icon name="plus" />
                                 Add to a list
                             </button>
+                            {albumPage && <Share />}
                             {hasShelf && (
                                 <button onClick={() => setMode("archive")}>
                                     Archive album…

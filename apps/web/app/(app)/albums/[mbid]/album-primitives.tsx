@@ -235,7 +235,6 @@ export function Share() {
         <>
             <button
                 type="button"
-                className={css.share}
                 aria-label="Copy album link"
                 title="Copy album link"
                 onClick={async () => {
@@ -254,13 +253,8 @@ export function Share() {
                 ) : (
                     <Glyph name="share" />
                 )}{" "}
-                Copy link
+                {state === "copied" ? "Link copied" : "Copy album link"}
             </button>
-            {state === "copied" && (
-                <span role="status" className={css.copied}>
-                    Link copied
-                </span>
-            )}
             {state === "manual" && (
                 <Modal close={() => setState(null)} label="Copy link">
                     <h2>Copy link</h2>
@@ -276,14 +270,12 @@ export function Share() {
     );
 }
 
-export function RatingBar({
+function RatingBar({
     value,
     onChange,
-    disabled = false,
 }: {
     value: number | null;
     onChange: (rating: number) => void;
-    disabled?: boolean;
 }) {
     const [hover, setHover] = useState<number | null>(null);
     const [active, setActive] = useState<number | null>(null);
@@ -323,7 +315,6 @@ export function RatingBar({
                     aria-pressed={value === i + 1}
                     aria-label={"Rate " + (i + 1) + " out of 10"}
                     title={String(i + 1)}
-                    disabled={disabled}
                     onMouseEnter={() => setHover(i + 1)}
                     onFocus={() => {
                         setActive(i + 1);
@@ -412,12 +403,10 @@ export function RatingEditor({
     save,
     close,
     diary = false,
-    preset,
 }: {
     title: string;
     initial: number | null;
     diary?: boolean;
-    preset?: number | null;
     save: (
         rating: number | null,
         date?: string,
@@ -425,7 +414,7 @@ export function RatingEditor({
     ) => Promise<void>;
     close: () => void;
 }) {
-    const [draft, setDraft] = useState((preset ?? initial)?.toFixed(1) ?? "");
+    const [draft, setDraft] = useState(initial?.toFixed(1) ?? "");
     const [date, setDate] = useState("");
     const [logId] = useState(() => crypto.randomUUID());
     const [busy, setBusy] = useState(false);

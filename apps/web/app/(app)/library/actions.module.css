@@ -27,7 +27,7 @@
 }
 .controls button,
 .lists button {
-    font-size: 14px;
+    font-size: 15px;
     cursor: pointer;
 }
 .controls > button > :nth-child(2),
@@ -60,8 +60,8 @@
 }
 .step button {
     font-size: 20px;
-    height: 34px;
-    width: 34px;
+    height: 44px;
+    width: 44px;
     border-radius: 50%;
     border: 1px solid var(--color-edge);
 }

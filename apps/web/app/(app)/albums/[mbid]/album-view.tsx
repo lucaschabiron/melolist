@@ -38,14 +38,7 @@ import {
     saveReview,
     updateLibrary,
 } from "./album-client";
-import {
-    Artwork,
-    Glyph,
-    RatingBar,
-    RatingEditor,
-    ReviewEditor,
-    Share,
-} from "./album-primitives";
+import { Artwork, Glyph, RatingEditor, ReviewEditor } from "./album-primitives";
 import { Tracklist } from "./tracklist";
 import css from "./album.module.css";
 
@@ -457,7 +450,6 @@ export default function AlbumView({
         "score" | "review" | "delete" | "library" | null
     >(null);
     const [action, setAction] = useState<Action>("menu");
-    const [preset, setPreset] = useState<number | null>(null);
     const [scores, setScores] = useState<Community["scores"] | null>(null);
     const [selected, setSelected] = useState<Review | null>(null);
     const [message, setMessage] = useState("");
@@ -497,6 +489,12 @@ export default function AlbumView({
     const review = state?.mainReview ?? null;
     const score = item?.rating ?? null;
     const credit = album.primaryArtistCredit || artist?.name;
+    const history = state?.history ?? [];
+    const hasHistory = !!(
+        state?.reviews.length ||
+        history.length ||
+        item?.listenedAt
+    );
     function commit(fields: LibraryUpdate) {
         setMessage("");
         void save(fields).catch(() => {});
@@ -534,6 +532,25 @@ export default function AlbumView({
                         ) : (
                             <div className={css.artist}>{credit}</div>
                         )}
+                        {!item?.archived && (
+                            <button
+                                type="button"
+                                className={css.shortcut}
+                                aria-label="Favorite"
+                                title="Favorite"
+                                disabled={disabled}
+                                aria-pressed={!!item?.favorite}
+                                onClick={() =>
+                                    commit({ favorite: !item?.favorite })
+                                }
+                            >
+                                <StatusGlyph
+                                    kind="loved"
+                                    filled={!!item?.favorite}
+                                    size={20}
+                                />
+                            </button>
+                        )}
                         <Listen
                             kind="album"
                             id={catalogKey(album)}
@@ -541,6 +558,11 @@ export default function AlbumView({
                             artist={credit}
                         />
                     </div>
+                    {!!scores?.count && (
+                        <p className={css.evidence}>
+                            {ratingSummary(scores.average, scores.count)}
+                        </p>
+                    )}
                     <div className={css.actions}>
                         {item?.archived ? (
                             <button
@@ -552,121 +574,70 @@ export default function AlbumView({
                             </button>
                         ) : (
                             <>
-                                <div className={css.intent}>
-                                    <button
-                                        className={css.primary}
-                                        disabled={disabled}
-                                        onClick={() => manage("listen")}
-                                    >
-                                        Log a listen
-                                    </button>
-                                    {item?.heard ? (
-                                        <button
-                                            className={css.secondary}
-                                            disabled={disabled}
-                                            onClick={() => {
-                                                setPreset(null);
-                                                setModal("score");
-                                            }}
-                                        >
-                                            {score === null
-                                                ? "Rate album"
-                                                : "Edit rating"}
-                                        </button>
-                                    ) : (
-                                        <button
-                                            className={css.secondary}
-                                            disabled={disabled}
-                                            aria-pressed={!!item?.wanted}
-                                            onClick={() => {
-                                                const wanted = !item?.wanted;
-                                                void save({ wanted })
-                                                    .then(() =>
-                                                        setMessage(
-                                                            wanted
-                                                                ? "Saved to Want to listen"
-                                                                : "Removed from Want to listen",
-                                                        ),
-                                                    )
-                                                    .catch(() => {});
-                                            }}
-                                        >
-                                            {item?.wanted && (
-                                                <Icon name="check" size={14} />
-                                            )}
-                                            Want to listen
-                                        </button>
-                                    )}
+                                <button
+                                    className={css.primary}
+                                    disabled={disabled}
+                                    onClick={() => manage("listen")}
+                                >
+                                    Log a listen
+                                </button>
+                                {!item?.heard && (
                                     <button
                                         className={css.secondary}
                                         disabled={disabled}
-                                        onClick={() => manage("menu")}
-                                        aria-label="More album actions"
-                                    >
-                                        More <Icon name="chev-down" size={14} />
-                                    </button>
-                                </div>
-                                <div className={css.intent}>
-                                    {item?.heard && (
-                                        <span className={css.heard}>
-                                            <Glyph name="check" /> Listened
-                                        </span>
-                                    )}
-                                    <button
-                                        className={css.secondary}
-                                        disabled={disabled}
+                                        aria-pressed={!!item?.wanted}
                                         onClick={() => {
-                                            setSelected(null);
-                                            setModal("review");
+                                            const wanted = !item?.wanted;
+                                            void save({ wanted })
+                                                .then(() =>
+                                                    setMessage(
+                                                        wanted
+                                                            ? "Saved to Want to listen"
+                                                            : "Removed from Want to listen",
+                                                    ),
+                                                )
+                                                .catch(() => {});
                                         }}
                                     >
-                                        <Icon name="edit" size={15} />
-                                        {review ? "New review" : "Write review"}
+                                        {item?.wanted && (
+                                            <Icon name="check" size={14} />
+                                        )}
+                                        Want to listen
                                     </button>
-                                    <button
-                                        type="button"
-                                        className={css.shortcut}
-                                        aria-label="Favorite"
-                                        title="Favorite"
-                                        disabled={disabled}
-                                        aria-pressed={!!item?.favorite}
-                                        onClick={() =>
-                                            commit({
-                                                favorite: !item?.favorite,
-                                            })
-                                        }
-                                    >
-                                        <StatusGlyph
-                                            kind="loved"
-                                            filled={!!item?.favorite}
-                                            size={19}
-                                        />
-                                    </button>
-                                </div>
+                                )}
+                                <button
+                                    className={css.rate}
+                                    disabled={disabled}
+                                    onClick={() => setModal("score")}
+                                >
+                                    {score === null ? (
+                                        "Rate album"
+                                    ) : (
+                                        <>
+                                            Your rating{" "}
+                                            <strong>{score.toFixed(1)}</strong>
+                                        </>
+                                    )}
+                                </button>
+                                <button
+                                    className={css.secondary}
+                                    disabled={disabled}
+                                    onClick={() => {
+                                        setSelected(null);
+                                        setModal("review");
+                                    }}
+                                >
+                                    {review ? "New review" : "Write review"}
+                                </button>
+                                <button
+                                    className={css.secondary}
+                                    disabled={disabled}
+                                    onClick={() => manage("menu")}
+                                    aria-label="More album actions"
+                                >
+                                    More <Icon name="chev-down" size={14} />
+                                </button>
                             </>
-                        )}
-                    </div>
-                    <div className={css.ratings}>
-                        <button
-                            disabled={disabled || !!item?.archived}
-                            onClick={() => {
-                                setPreset(null);
-                                setModal("score");
-                            }}
-                        >
-                            {score === null ? (
-                                "Rate this album"
-                            ) : (
-                                <>
-                                    Your rating{" "}
-                                    <strong>{score.toFixed(1)}</strong>
-                                </>
-                            )}
-                        </button>
-                        {scores && scores.count > 0 && (
-                            <span>
-                                {ratingSummary(scores.average, scores.count)}
-                            </span>
                         )}
                     </div>
                 </div>
@@ -708,148 +679,94 @@ export default function AlbumView({
                     {editionNotice}
                 </p>
             )}
-            <div className={css.columns}>
+            <div className={hasHistory ? css.columns : undefined}>
                 <Tracklist
                     data={data}
                     switchEdition={switchEdition}
                     paused={paused}
                     reload={reload}
                 />
-                <aside className={css.aside}>
-                    <section className={css.panel}>
-                        <div className={css.scoreHead}>
-                            <h2>Your rating</h2>
-                            <button
-                                disabled={disabled || !!item?.archived}
-                                onClick={() => {
-                                    setPreset(null);
-                                    setModal("score");
-                                }}
-                                aria-label="Edit album rating"
-                                title="Enter a precise rating"
-                            >
-                                <strong>
-                                    {score == null ? "—" : score.toFixed(1)}
-                                </strong>
-                                <span>/ 10</span>
-                                <Icon name="edit" size={14} />
-                            </button>
-                        </div>
-                        <RatingBar
-                            value={score}
-                            disabled={disabled || !!item?.archived}
-                            onChange={(rating) => {
-                                setPreset(rating);
-                                setModal("score");
-                            }}
-                        />
-                        <div className={css.scale}>
-                            <span>1</span>
-                            <span>10</span>
-                        </div>
-                        <div className={css.quick}>
-                            <button
-                                disabled={disabled || !!item?.archived}
-                                aria-pressed={!!item?.wanted}
-                                onClick={() =>
-                                    commit({ wanted: !item?.wanted })
-                                }
-                            >
-                                <StatusGlyph kind="backlog" size={17} />
-                                Want to listen
-                            </button>
-                            <button
-                                disabled={disabled || !!item?.archived}
-                                aria-pressed={!!item?.owned}
-                                onClick={() => manage("copies")}
-                            >
-                                <Glyph name="album" />
-                                Collection
-                            </button>
-                            <button
-                                disabled={disabled || !!item?.archived}
-                                onClick={() => manage("lists")}
-                            >
-                                <Icon name="plus" size={16} />
-                                Add to list
-                            </button>
-                            <Share />
+                {hasHistory && (
+                    <aside className={css.aside}>
+                        <div className={css.sectionHead}>
+                            <h2>Your history</h2>
+                            {!!history.length && (
+                                <Link href={diaryLink(album.id)}>
+                                    All {history.length}{" "}
+                                    {history.length === 1
+                                        ? "listen"
+                                        : "listens"}{" "}
+                                    →
+                                </Link>
+                            )}
                         </div>
                         {item?.listenedAt && (
                             <p className={css.listened}>
-                                <Link href={diaryLink(album.id)}>
-                                    {state?.history?.length}{" "}
-                                    {state?.history?.length === 1
-                                        ? "listen"
-                                        : "listens"}{" "}
-                                    · Last listened {dateLabel(item.listenedAt)}
-                                </Link>
+                                Last listened {dateLabel(item.listenedAt)}
                             </p>
                         )}
-                    </section>
-                    {state?.reviews?.map((r, index) => (
-                        <section key={r.id} className={css.yours}>
-                            <div className={css.scoreHead}>
-                                <h2>
-                                    {index ? "Earlier review" : "Your review"}
-                                </h2>
-                                <strong>
-                                    <Glyph name="star" filled size={14} />
-                                    {r.rating.toFixed(1)}
-                                </strong>
-                            </div>
-                            <time>{dateLabel(r.createdAt)}</time>
-                            <ReviewText review={r} />
-                            <div className={css.manage}>
-                                <button
-                                    disabled={disabled || !!item?.archived}
-                                    onClick={() => {
-                                        setSelected(r);
-                                        setModal("review");
-                                    }}
-                                >
-                                    Edit
-                                </button>
-                                <button
-                                    disabled={disabled || !!item?.archived}
-                                    onClick={() => {
-                                        setSelected(r);
-                                        setModal("delete");
-                                    }}
-                                >
-                                    Delete
-                                </button>
-                            </div>
-                        </section>
-                    ))}
-                    {album.musicbrainzId && (
-                        <a
-                            className={css.source}
-                            target="_blank"
-                            rel="noreferrer"
-                            href={`https://musicbrainz.org/release-group/${album.musicbrainzId}`}
-                        >
-                            View on MusicBrainz{" "}
-                            <Icon name="external" size={13} />
-                        </a>
-                    )}
-                </aside>
+                        {state?.reviews?.map((r, index) => (
+                            <details
+                                key={r.id}
+                                className={css.yours}
+                                open={index === 0 && r.body.length <= 240}
+                            >
+                                <summary>
+                                    <span>
+                                        {index
+                                            ? "Earlier review"
+                                            : "Your review"}{" "}
+                                        · {dateLabel(r.createdAt)} ·{" "}
+                                        {r.rating.toFixed(1)}/10
+                                    </span>
+                                    {!index && <q>{r.body}</q>}
+                                </summary>
+                                <ReviewText review={r} />
+                                <div className={css.manage}>
+                                    <button
+                                        disabled={disabled || !!item?.archived}
+                                        onClick={() => {
+                                            setSelected(r);
+                                            setModal("review");
+                                        }}
+                                    >
+                                        Edit
+                                    </button>
+                                    <button
+                                        disabled={disabled || !!item?.archived}
+                                        onClick={() => {
+                                            setSelected(r);
+                                            setModal("delete");
+                                        }}
+                                    >
+                                        Delete
+                                    </button>
+                                </div>
+                            </details>
+                        ))}
+                    </aside>
+                )}
             </div>
+            {album.musicbrainzId && (
+                <a
+                    className={css.source}
+                    target="_blank"
+                    rel="noreferrer"
+                    href={`https://musicbrainz.org/release-group/${album.musicbrainzId}`}
+                >
+                    View on MusicBrainz <Icon name="external" size={13} />
+                </a>
+            )}
             <Reviews id={mbid} onScores={setScores} />
             {artist && <More artist={artist} id={mbid} />}
             {modal === "library" && (
                 <AlbumActions
                     initial={action}
-                    mbid={mbid}
+                    mbid={catalogKey(album)}
                     title={album.title}
                     item={item ?? null}
-                    hasHistory={
-                        !!(
-                            state?.reviews.length ||
-                            state?.history.length ||
-                            item?.listenedAt
-                        )
-                    }
+                    albumPage
+                    hasHistory={hasHistory}
                     close={close}
                     save={async (fields, note) => {
                         await save(fields);
@@ -862,7 +779,6 @@ export default function AlbumView({
                     diary
                     title={album.title}
                     initial={score}
-                    preset={preset}
                     close={close}
                     save={(rating, listenedAt, logId) =>
                         save({ rating, listenedAt, logId }).then(() =>
