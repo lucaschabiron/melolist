@@ -318,12 +318,15 @@
     accent-color: var(--color-action);
 }
 .results {
+    flex-wrap: wrap;
+    overflow-wrap: anywhere;
     margin: -6px 0 22px;
     gap: 17px;
     font-size: 13px;
     color: var(--color-muted);
 }
 .results button {
+    min-height: 44px;
     gap: 5px;
     color: var(--color-ink);
 }
@@ -821,7 +824,7 @@
     margin-top: 22px;
     gap: 22px;
 }
-.heroActions button + button {
+.heroActions button[aria-pressed] {
     font-size: 14px;
     color: var(--color-muted);
 }
@@ -954,7 +957,7 @@
     align-items: flex-end;
     gap: 6px;
 }
-.histogram div {
+.histogram button {
     flex: 1;
     text-align: center;
     font-size: 13px;
@@ -1008,5 +1011,210 @@
     }
     .heroActions {
         gap: 14px;
+    }
+}
+
+.textLink,
+.heroActions a,
+.distribution summary {
+    color: var(--color-action);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+    cursor: pointer;
+}
+.textLink {
+    overflow-wrap: anywhere;
+    display: inline-block;
+    padding-block: 8px;
+}
+.heroActions a {
+    font-size: 14px;
+}
+.distribution {
+    margin-top: 14px;
+}
+.distribution table {
+    width: 100%;
+    margin-top: 12px;
+    text-align: left;
+}
+.distribution td,
+.distribution th {
+    padding: 6px;
+    border-bottom: 1px solid var(--color-line);
+}
+.histogram button {
+    min-width: 0;
+    min-height: 44px;
+}
+.histogram button[aria-pressed="true"] {
+    font-weight: 700;
+    color: var(--color-action);
+}
+.histogram button[aria-pressed="true"] span {
+    background: var(--color-ink);
+}
+.viewChooser {
+    display: none;
+}
+@media (max-width: 730px) {
+    .hero[data-compact="true"] {
+        padding-block: 15px;
+        min-height: 90px;
+        display: block;
+    }
+    .hero[data-compact="true"] h1 {
+        max-width: calc(100% - 112px);
+        font-size: clamp(28px, 8.2vw, 36px);
+        line-height: 1.28;
+    }
+    .hero[data-compact="true"] .summary {
+        margin: 6px 0 0;
+        font-size: 12px;
+    }
+    .hero[data-compact="true"] .heroActions {
+        position: absolute;
+        right: 0;
+        top: 14px;
+        margin: 0;
+    }
+    .hero .primary {
+        min-height: 44px;
+        padding: 0 12px;
+    }
+    .hero .stack,
+    .heroActions button[aria-pressed],
+    .hero a.desktopOnly,
+    .heading button.desktopOnly {
+        display: none;
+    }
+    .heading {
+        margin: 0;
+        min-height: 0;
+    }
+    .heading nav {
+        justify-content: space-between;
+        gap: 6px;
+    }
+    .heading button {
+        font-size: clamp(12px, 3.55vw, 15px);
+        gap: 3px;
+    }
+    .viewChooser {
+        display: block;
+        position: relative;
+    }
+    .viewChooser > button {
+        color: var(--color-action);
+    }
+    .viewChooser > div {
+        position: absolute;
+        z-index: 5;
+        right: 0;
+        top: 100%;
+        background: var(--color-surface);
+        border: 1px solid var(--color-edge);
+        border-radius: 8px;
+        padding: 6px 14px;
+        min-width: 175px;
+        box-shadow: 0 6px 18px #24160820;
+    }
+    .viewChooser > div[hidden] {
+        display: none;
+    }
+    .viewChooser > div button,
+    .viewChooser > div a {
+        display: flex;
+        align-items: center;
+        width: 100%;
+        min-height: 44px;
+        font-size: 15px;
+    }
+    .viewChooser > div a {
+        color: var(--color-action);
+    }
+    .controls {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        gap: 8px;
+        margin: 12px 0;
+    }
+    .controls .search {
+        grid-area: 1/1;
+        min-width: 0;
+        height: 44px;
+        padding-inline: 10px;
+    }
+    .controls .search input {
+        min-width: 0;
+    }
+    .controls .tools {
+        display: contents;
+    }
+    .controls .tools .outline {
+        grid-area: 1/2;
+        height: 44px;
+        justify-content: center;
+    }
+    .tools .outline span {
+        display: inline;
+    }
+    .controls .sort {
+        grid-area: 2/1;
+        height: 46px;
+        font-size: 13px;
+    }
+    .controls .switcher {
+        grid-area: 2/2;
+        justify-content: center;
+        height: 46px;
+        padding: 0;
+        gap: 0;
+    }
+    .switcher button,
+    .more {
+        width: 44px;
+        height: 44px;
+    }
+    .list .item {
+        grid-template-columns: 44px minmax(0, 1fr) 44px 44px;
+    }
+    .controls .statuses {
+        grid-column: 1/-1;
+        row-gap: 6px;
+    }
+    .controls[data-expanded="false"] .statuses {
+        display: none;
+    }
+    .statuses button {
+        min-height: 44px;
+    }
+    .filters {
+        margin: 0 0 18px;
+    }
+    .filters select {
+        height: 44px;
+    }
+    .histogram {
+        overflow-x: auto;
+        gap: 4px;
+        padding-block: 6px;
+    }
+    .histogram button {
+        min-width: 24px;
+    }
+    .histogram button:last-child {
+        min-width: 31px;
+    }
+}
+@media (max-width: 359px) {
+    .controls .tools .outline span {
+        display: none;
+    }
+    .controls .search input {
+        font-size: 16px;
+    }
+    .hero .primary {
+        padding-inline: 8px;
     }
 }

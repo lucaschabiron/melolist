@@ -21,6 +21,25 @@ export function Favorites({ profile }: { profile: ProfileData }) {
                     </Link>
                 )}
             </div>
+            {profile.isOwnProfile &&
+                (profile.isPrivate ? (
+                    <p className={css.visitorNote}>
+                        Your profile is hidden from public visitors. Approved
+                        followers can still see it.
+                    </p>
+                ) : (
+                    <Link
+                        className={css.visitorNote}
+                        prefetch={false}
+                        href={
+                            "/listener/" +
+                            encodeURIComponent(profile.handle) +
+                            "?preview=1"
+                        }
+                    >
+                        Preview as visitor →
+                    </Link>
+                ))}
             {pins.length ? (
                 <div className={css.shelf}>
                     {pins.slice(0, 4).map((pin) => (
@@ -48,6 +67,14 @@ export function Favorites({ profile }: { profile: ProfileData }) {
                             </span>
                         </Link>
                     ))}
+                    {profile.isOwnProfile && pins.length < 4 && (
+                        <Link
+                            className={css.pinPlaceholder}
+                            href="/settings?tab=profile#pins"
+                        >
+                            + Pin an album
+                        </Link>
+                    )}
                 </div>
             ) : (
                 <Link

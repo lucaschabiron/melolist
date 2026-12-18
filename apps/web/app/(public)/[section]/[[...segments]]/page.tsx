@@ -1,3 +1,4 @@
+import { featuredMatch } from "../../../welcome/featured";
 import { CatalogLink as Link } from "../../member";
 import Form from "next/form";
 import { Browse } from "../../directory";
@@ -35,7 +36,13 @@ import css from "../../public.module.css";
 export const dynamic = "force-dynamic";
 type Props = {
     params: Promise<{ section: string; segments?: string[] }>;
-    searchParams: Promise<{ q?: string; type?: string; releases?: string }>;
+    searchParams: Promise<{
+        q?: string;
+        type?: string;
+        releases?: string;
+        preview?: string;
+        featured?: string;
+    }>;
 };
 async function load(props: Props) {
     const { section, segments = [] } = await props.params;
@@ -103,9 +110,30 @@ async function load(props: Props) {
     )
         notFound();
     const data = await readPage(section, key, Number(releases ?? 0));
+    const preview =
+        section === "listener" && (await props.searchParams).preview === "1";
+    if (!data && preview) {
+        const hidden: Data = {};
+        return {
+            section,
+            key,
+            raw,
+            data: hidden,
+            ...describe(section, key, hidden),
+            title: "Profile unavailable",
+            indexable: false,
+        };
+    }
     if (!data) notFound();
+    if (section === "discover" && data.albums) {
+        const { featured } = await props.searchParams;
+        if (typeof featured === "string") {
+            const match = featuredMatch(data.albums, featured, key);
+            if (match) redirect(albumURL(match));
+        }
+    }
     const meta = describe(section, key, data);
-    if (releases) meta.indexable = false;
+    if (releases || preview) meta.indexable = false;
     return { section, key, data, raw, ...meta };
 }
 export async function generateMetadata(props: Props): Promise<Metadata> {
@@ -382,7 +410,7 @@ function Results({
             type: "song",
             id: t.id,
             title: t.title,
-            subtitle: ["Song", t.artist, t.album].join(" · "),
+            subtitle: ["Track", t.artist, t.album].join(" · "),
             image: thumb(t.image),
             href: url("track", t.id, t.title),
         })),
@@ -396,7 +424,7 @@ function Results({
         ["all", "Top Results"],
         ["artists", "Artists"],
         ["albums", "Albums"],
-        ["songs", "Songs"],
+        ["songs", "Tracks"],
         ["listeners", "Listeners"],
     ] as const;
     const active = sections.some(([id]) => id === filter) ? filter : "all";
@@ -483,6 +511,11 @@ function Results({
                                     radius={r.type === "artist" ? 500 : 3}
                                 />
                                 <div>
+                                    {all && i === 0 && (
+                                        <small className={css.firstHit}>
+                                            Top result
+                                        </small>
+                                    )}
                                     <strong>{r.title}</strong>
                                     <small>{r.subtitle}</small>
                                 </div>
@@ -516,7 +549,7 @@ function Search({ query }: { query: string }) {
                 name="q"
                 defaultValue={query}
                 aria-label="Search music and listeners"
-                placeholder="Artist, album, song or @listener"
+                placeholder="Artist, album, track or @listener"
                 required
             />
             <button className={css.cta}>Search</button>
@@ -554,6 +587,13 @@ export default async function Page(props: Props) {
     }
     const guide =
         section === "guides" ? guides.find((g) => g.slug === key) : undefined;
+    if (section === "listener" && !profile)
+        return (
+            <main className={css.main}>
+                <h1>Profile unavailable</h1>
+                <p>This profile is not visible to public visitors.</p>
+            </main>
+        );
     const release = album ?? review ?? (track ? albums[0] : undefined);
     const target = album
         ? "/release-groups/" + album.id
@@ -672,7 +712,9 @@ export default async function Page(props: Props) {
                                     : (guide?.intro ?? description)}
                             </p>
                         )}
-                    {target && <Member target={target} />}
+                    {target && (
+                        <Member target={target} albumTitle={album?.title} />
+                    )}
                     {section === "discover" && <Search query={key} />}
                 </div>
                 {release ? (

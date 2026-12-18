@@ -1,0 +1,1 @@
+ALTER TABLE "album_import" ADD COLUMN "skip_summary" jsonb;

@@ -51,14 +51,65 @@ function useAlbum(id: string, initial: AlbumData | null) {
     const [retry, setRetry] = useState(0);
     const [paused, setPaused] = useState(false);
     const [edition, setEdition] = useState<string | null>(null);
+    const switching = useRef<AbortController | null>(null);
+    const [editionNotice, setEditionNotice] = useState("");
+    const [restoring, setRestoring] = useState(true);
+    useEffect(() => {
+        let saved: string | null = null;
+        try {
+            saved = sessionStorage.getItem("melolist.edition." + id);
+        } catch {
+            /* Optional visit preference. */
+        }
+        if (
+            !saved ||
+            (initial?.selectedRelease &&
+                catalogKey(initial.selectedRelease) === saved)
+        ) {
+            setEdition(saved);
+            setRestoring(false);
+            return;
+        }
+        const ctl = new AbortController();
+        switching.current = ctl;
+        void getAlbum(id, saved, ctl.signal)
+            .then((result) => {
+                if (ctl.signal.aborted) return;
+                if (
+                    !result?.selectedRelease ||
+                    catalogKey(result.selectedRelease) !== saved
+                ) {
+                    try {
+                        sessionStorage.removeItem("melolist.edition." + id);
+                    } catch {
+                        /* Storage can be unavailable. */
+                    }
+                    setEditionNotice(
+                        "Your previous edition is unavailable. Showing the default tracklist.",
+                    );
+                    return;
+                }
+                setEdition(saved);
+                setData(result);
+            })
+            .catch(() => {
+                if (!ctl.signal.aborted)
+                    setEditionNotice(
+                        "Couldn’t load your previous edition. Choose another edition or try again.",
+                    );
+            })
+            .finally(() => {
+                if (!ctl.signal.aborted) setRestoring(false);
+            });
+        return () => ctl.abort();
+    }, [id, initial]);
     const pending =
         !data ||
         data.tracksStatus === "pending" ||
         data.tracksStatus === "seeding";
-    const switching = useRef<AbortController | null>(null);
     useEffect(() => () => switching.current?.abort(), []);
     useEffect(() => {
-        if (!pending && !retry) return;
+        if (restoring || (!pending && !retry)) return;
         let timer: number,
             round = 0;
         const ctl = new AbortController();
@@ -92,8 +143,10 @@ function useAlbum(id: string, initial: AlbumData | null) {
             ctl.abort();
             window.clearTimeout(timer);
         };
-    }, [id, edition, pending, retry]);
+    }, [id, edition, pending, retry, restoring]);
     async function switchEdition(next: string) {
+        switching.current?.abort();
+        setRestoring(false);
         const ctl = new AbortController();
         switching.current = ctl;
         const result = await getAlbum(id, next, ctl.signal);
@@ -103,12 +156,21 @@ function useAlbum(id: string, initial: AlbumData | null) {
             catalogKey(result.selectedRelease) !== next
         )
             throw new Error("Missing edition");
+        if (ctl.signal.aborted) return;
+        try {
+            sessionStorage.setItem("melolist.edition." + id, next);
+        } catch {
+            /* Keep selection in memory. */
+        }
+        setEditionNotice("");
         setEdition(next);
+        setPaused(false);
         setData(result);
     }
     return {
         data,
         paused,
+        editionNotice,
         switchEdition,
         reload: () => {
             setRetry((n) => n + 1);
@@ -373,7 +435,10 @@ export default function AlbumView({
     mbid: string;
     initial: AlbumData | null;
 }) {
-    const { data, paused, reload, switchEdition } = useAlbum(mbid, initial);
+    const { data, paused, editionNotice, reload, switchEdition } = useAlbum(
+        mbid,
+        initial,
+    );
     const {
         state,
         disabled,
@@ -463,68 +528,109 @@ export default function AlbumView({
                         <div className={css.artist}>{credit}</div>
                     )}
                     <div className={css.actions}>
-                        <button
-                            className={css.primary}
-                            disabled={disabled}
-                            onClick={() => manage("menu")}
-                        >
-                            {item?.archived ? (
-                                "Archived"
-                            ) : item?.heard ? (
-                                <>
-                                    <Glyph name="check" />
-                                    Listened
-                                </>
-                            ) : item?.wanted ? (
-                                "Want to listen"
-                            ) : item?.owned || item?.favorite ? (
-                                "Manage album"
-                            ) : (
-                                <>
-                                    <Icon name="plus" size={16} />
-                                    Add to library
-                                </>
-                            )}
-                            <Icon name="chev-down" size={14} />
-                        </button>
-                        <button
-                            className={css.secondary}
-                            disabled={disabled || !!item?.archived}
-                            onClick={() => {
-                                setSelected(null);
-                                setModal("review");
-                            }}
-                        >
-                            <Icon name="edit" size={15} />
-                            {review ? "New review" : "Write review"}
-                        </button>
-                        <button
-                            type="button"
-                            className={css.shortcut}
-                            aria-label="Favorite"
-                            title="Favorite"
-                            disabled={disabled || !!item?.archived}
-                            aria-pressed={!!item?.favorite}
-                            onClick={() =>
-                                commit({ favorite: !item?.favorite })
-                            }
-                        >
-                            <StatusGlyph
-                                kind="loved"
-                                filled={!!item?.favorite}
-                                size={19}
-                            />
-                        </button>
-                        <button
-                            type="button"
-                            className={css.shortcut}
-                            aria-label="Log a listen"
-                            title="Log a listen"
-                            disabled={disabled || !!item?.archived}
-                            onClick={() => manage("listen")}
-                        >
-                            <Glyph name="headphones" size={21} />
-                        </button>
+                        {item?.archived ? (
+                            <button
+                                className={css.primary}
+                                disabled={disabled}
+                                onClick={() => manage("menu")}
+                            >
+                                Archived <Icon name="chev-down" size={14} />
+                            </button>
+                        ) : (
+                            <>
+                                <div className={css.intent}>
+                                    <button
+                                        className={css.primary}
+                                        disabled={disabled}
+                                        onClick={() => manage("listen")}
+                                    >
+                                        Log a listen
+                                    </button>
+                                    {item?.heard ? (
+                                        <button
+                                            className={css.secondary}
+                                            disabled={disabled}
+                                            onClick={() => {
+                                                setPreset(null);
+                                                setModal("score");
+                                            }}
+                                        >
+                                            {score === null
+                                                ? "Rate album"
+                                                : "Edit rating"}
+                                        </button>
+                                    ) : (
+                                        <button
+                                            className={css.secondary}
+                                            disabled={disabled}
+                                            aria-pressed={!!item?.wanted}
+                                            onClick={() => {
+                                                const wanted = !item?.wanted;
+                                                void save({ wanted })
+                                                    .then(() =>
+                                                        setMessage(
+                                                            wanted
+                                                                ? "Saved to Want to listen"
+                                                                : "Removed from Want to listen",
+                                                        ),
+                                                    )
+                                                    .catch(() => {});
+                                            }}
+                                        >
+                                            {item?.wanted && (
+                                                <Icon name="check" size={14} />
+                                            )}
+                                            Want to listen
+                                        </button>
+                                    )}
+                                    <button
+                                        className={css.secondary}
+                                        disabled={disabled}
+                                        onClick={() => manage("menu")}
+                                        aria-label="More album actions"
+                                    >
+                                        More <Icon name="chev-down" size={14} />
+                                    </button>
+                                </div>
+                                <div className={css.intent}>
+                                    {item?.heard && (
+                                        <span className={css.heard}>
+                                            <Glyph name="check" /> Listened
+                                        </span>
+                                    )}
+                                    <button
+                                        className={css.secondary}
+                                        disabled={disabled}
+                                        onClick={() => {
+                                            setSelected(null);
+                                            setModal("review");
+                                        }}
+                                    >
+                                        <Icon name="edit" size={15} />
+                                        {review ? "New review" : "Write review"}
+                                    </button>
+                                    <button
+                                        type="button"
+                                        className={css.shortcut}
+                                        aria-label="Favorite"
+                                        title="Favorite"
+                                        disabled={disabled}
+                                        aria-pressed={!!item?.favorite}
+                                        onClick={() =>
+                                            commit({
+                                                favorite: !item?.favorite,
+                                            })
+                                        }
+                                    >
+                                        <StatusGlyph
+                                            kind="loved"
+                                            filled={!!item?.favorite}
+                                            size={19}
+                                        />
+                                    </button>
+                                </div>
+                            </>
+                        )}
                     </div>
                     <div className={css.ratings}>
                         <button
@@ -534,8 +640,14 @@ export default function AlbumView({
                                 setModal("score");
                             }}
                         >
-                            Your rating{" "}
-                            <strong>{score?.toFixed(1) ?? "—"}</strong>
+                            {score === null ? (
+                                "Rate this album"
+                            ) : (
+                                <>
+                                    Your rating{" "}
+                                    <strong>{score.toFixed(1)}</strong>
+                                </>
+                            )}
                         </button>
                         {scores && scores.count > 0 && (
                             <span>
@@ -558,13 +670,33 @@ export default function AlbumView({
             )}
             {message && !error && (
                 <p role="status" className={css.notice}>
-                    {message}
+                    {message}{" "}
+                    {message === "Collection updated" && (
+                        <Link href="/library?view=collection">
+                            View collection →
+                        </Link>
+                    )}
+                    {(message === "Rating updated" ||
+                        message === "Marked as listened") && (
+                        <Link href="/library">View albums →</Link>
+                    )}
+                    {message === "Listen logged" && (
+                        <Link href="/library?view=diary">View diary →</Link>
+                    )}
+                    {message === "Saved to Want to listen" && (
+                        <Link href="/library?view=want">View queue →</Link>
+                    )}
                 </p>
             )}
             {error && (
                 <p role="alert" className={css.notice}>
                     {error}{" "}
                     {!state && <button onClick={loadLibrary}>Reload</button>}
+                </p>
+            )}
+            {editionNotice && (
+                <p role="status" className={css.notice}>
+                    {editionNotice}
                 </p>
             )}
             <div className={css.columns}>
@@ -702,6 +834,13 @@ export default function AlbumView({
                     mbid={mbid}
                     title={album.title}
                     item={item ?? null}
+                    hasHistory={
+                        !!(
+                            state?.reviews.length ||
+                            state?.history.length ||
+                            item?.listenedAt
+                        )
+                    }
                     close={close}
                     save={async (fields, note) => {
                         await save(fields);
@@ -717,7 +856,11 @@ export default function AlbumView({
                     preset={preset}
                     close={close}
                     save={(rating, listenedAt, logId) =>
-                        save({ rating, listenedAt, logId })
+                        save({ rating, listenedAt, logId }).then(() =>
+                            setMessage(
+                                listenedAt ? "Listen logged" : "Rating updated",
+                            ),
+                        )
                     }
                 />
             )}
@@ -728,7 +871,15 @@ export default function AlbumView({
                     initial={score}
                     close={close}
                     save={(draft) =>
-                        change(() => saveReview(mbid, selected?.id, draft))
+                        change(() =>
+                            saveReview(mbid, selected?.id, draft),
+                        ).then(() =>
+                            setMessage(
+                                draft.listenedAt
+                                    ? "Listen logged"
+                                    : "Review saved",
+                            ),
+                        )
                     }
                 />
             )}

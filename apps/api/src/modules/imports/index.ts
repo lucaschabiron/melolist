@@ -112,6 +112,7 @@ export const importController = new Elysia({ name: "imports" })
                             source: albumImport.source,
                             count: albumImport.count,
                             imported: albumImport.imported,
+                            skipSummary: albumImport.skipSummary,
                             expiresAt: albumImport.expiresAt,
                         })
                         .from(albumImport)
@@ -210,6 +211,7 @@ export const importController = new Elysia({ name: "imports" })
                         params.id,
                         body.picks,
                         body.revision,
+                        body.skipped,
                     )) ??
                     status(409, {
                         error: "The library or draft changed. Review it again.",
@@ -219,6 +221,11 @@ export const importController = new Elysia({ name: "imports" })
                     params,
                     body: t.Object({
                         revision: t.Optional(t.Integer({ minimum: 0 })),
+                        skipped: t.Optional(
+                            t.Array(t.String({ maxLength: 20 }), {
+                                maxItems: 200,
+                            }),
+                        ),
                         picks: t.Array(
                             t.Object({
                                 index: t.Integer({ minimum: 0, maximum: 199 }),

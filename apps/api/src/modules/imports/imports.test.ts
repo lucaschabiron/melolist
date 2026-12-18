@@ -111,7 +111,15 @@ test.skipIf(!isolated)(
             expect(
                 await apply([{ ...first, previous: 90, replace: true }]),
             ).toBeNull();
-            const save = () => apply([{ ...first, replace: true }, second]);
+            const picks = [{ ...first, replace: true }, second];
+            expect(await applyImport(id, key, picks, 0, [])).toBeNull();
+            expect(
+                await applyImport(id, key, picks, 0, ["unknown"]),
+            ).toBeNull();
+            expect(
+                await applyImport(id, key, picks, 1, ["archived"]),
+            ).toBeNull();
+            const save = () => applyImport(id, key, picks, 0, ["archived"]);
             expect(
                 (await Promise.all([save(), save()])).filter(Boolean),
             ).toEqual([{ imported: 2 }]);
@@ -137,6 +145,15 @@ test.skipIf(!isolated)(
                 ).rows,
             ).toEqual([]);
             expect(await preview(id, key)).toBeNull();
+            expect(
+                (
+                    await db.execute(
+                        sql`SELECT rows, choices, skip_summary FROM album_import WHERE id=${key}`,
+                    )
+                ).rows,
+            ).toEqual([
+                { rows: [], choices: {}, skip_summary: { archived: 1 } },
+            ]);
         } finally {
             await db.execute(sql`DELETE FROM "user" WHERE id=${id}`);
             await db.execute(sql`DELETE FROM artist WHERE id=${id}`);

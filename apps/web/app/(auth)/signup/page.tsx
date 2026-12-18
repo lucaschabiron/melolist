@@ -1,4 +1,7 @@
 "use client";
+import { ReturnHint } from "../return-hint";
+import { authReturn } from "../return-path";
+import { useSearchParams } from "next/navigation";
 import { trackAction } from "../../lib/umami";
 
 import { BrandLogo } from "../../brand-logo";
@@ -21,10 +24,11 @@ export default function SignupPage() {
     const [loading, setLoading] = useState(false);
     const [submitted, setSubmitted] = useState(false);
 
+    const { destination, login } = authReturn(useSearchParams());
     const callbackURL =
         typeof window === "undefined"
             ? undefined
-            : new URL("/", window.location.origin).toString();
+            : new URL(destination, window.location.origin).toString();
 
     const validate = (): FieldErrors => {
         const e: FieldErrors = {};
@@ -111,7 +115,7 @@ export default function SignupPage() {
                             already have an account, sign in instead.
                         </p>
                         <Link
-                            href="/login"
+                            href={login}
                             className="text-caption text-muted hover:text-ink transition-colors duration-120 block mt-6"
                         >
                             Back to sign in
@@ -123,7 +127,9 @@ export default function SignupPage() {
                             Create account
                         </h1>
                         <p className="text-caption text-muted mb-8 leading-[1.4]">
-                            Start cataloguing your music.
+                            <ReturnHint destination={destination}>
+                                Start cataloguing your music.
+                            </ReturnHint>
                         </p>
 
                         <Field
@@ -200,7 +206,7 @@ export default function SignupPage() {
                         <div className="text-center text-caption text-muted">
                             Already have an account?{" "}
                             <Link
-                                href="/login"
+                                href={login}
                                 className="text-ink hover:opacity-70 transition-opacity duration-[120ms]"
                             >
                                 Sign in

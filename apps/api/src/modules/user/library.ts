@@ -216,3 +216,87 @@ export async function artistsFor(userId: string, mbid?: string) {
  GROUP BY a.id,f.user_id ORDER BY a.name`);
     return rows;
 }
+
+// New clients reuse one UUID for the lifetime of the review form. Serialize
+// before checking it, so even concurrent retries produce one feed post and
+// (when a date was supplied) one diary entry.
+export function createReview(
+    userId: string,
+    releaseGroupId: string,
+    draft: {
+        requestId?: string;
+        date?: Date;
+        rating: number;
+        body: string;
+        tags: string[];
+    },
+) {
+    const { requestId, date, rating, body, tags } = draft;
+    return db.transaction(async (tx) => {
+        if (requestId) {
+            await lock(tx, userId, releaseGroupId);
+            const [existing] = await tx
+                .select()
+                .from(userReview)
+                .where(eq(userReview.id, requestId));
+            const [listen] = await tx
+                .select()
+                .from(diaryEntry)
+                .where(eq(diaryEntry.id, requestId));
+            if (existing) {
+                if (
+                    existing.userId !== userId ||
+                    existing.releaseGroupId !== releaseGroupId ||
+                    existing.rating !== rating ||
+                    existing.body !== body ||
+                    JSON.stringify(existing.tags) !== JSON.stringify(tags) ||
+                    listen?.at.getTime() !== date?.getTime() ||
+                    (listen &&
+                        (listen.userId !== userId ||
+                            listen.releaseGroupId !== releaseGroupId))
+                )
+                    return null;
+                return existing;
+            }
+            if (listen) return null;
+        }
+        const item = await saveEntry(
+            tx,
+            userId,
+            releaseGroupId,
+            { rating, date, logId: requestId },
+            true,
+        );
+        if (!item) return null;
+        await tx
+            .update(userReview)
+            .set({ isMain: false, updatedAt: new Date() })
+            .where(
+                and(
+                    eq(userReview.userId, userId),
+                    eq(userReview.releaseGroupId, releaseGroupId),
+                    eq(userReview.isMain, true),
+                ),
+            );
+        const [created] = await tx
+            .insert(userReview)
+            .values({
+                id: requestId,
+                userId,
+                releaseGroupId,
+                rating,
+                body,
+                tags,
+                isMain: true,
+            })
+            .returning();
+        await tx.insert(userActivity).values({
+            userId,
+            releaseGroupId,
+            reviewId: created!.id,
+            type: "reviewed",
+            rating,
+        });
+        return created!;
+    });
+}

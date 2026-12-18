@@ -159,7 +159,7 @@ function Row({
 
 const prompts: Record<Kind, string> = {
     artists: "Search by name or alias",
-    songs: "Try a song title or artist",
+    songs: "Try a track title or artist",
     releases: "Try a title with the artist’s name",
     users: "Find a public profile by @username",
 };
@@ -314,7 +314,7 @@ function SearchDialog({
     const hasResults = !!top || sections.some((s) => s.results.length);
     const errors = [
         { name: "Music", ...catalog },
-        { name: "Users", ...people },
+        { name: "Listeners", ...people },
     ].filter((r) => r.error);
     const ready = !!(music || user);
     const count =
@@ -408,7 +408,7 @@ function SearchDialog({
                     <input
                         ref={input}
                         type="search"
-                        aria-label="Search artists, albums, songs and users"
+                        aria-label="Search artists, albums, tracks and listeners"
                         placeholder={
                             scope === "users"
                                 ? "Search by username"
@@ -611,7 +611,7 @@ function SearchDialog({
                         <kbd>↵</kbd> Open
                     </span>
                     <span>
-                        <kbd>@</kbd> Find users
+                        <kbd>@</kbd> Find listeners
                     </span>
                 </footer>
             </div>

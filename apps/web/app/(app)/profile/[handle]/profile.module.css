@@ -644,3 +644,26 @@
         font-size: 14px;
     }
 }
+
+.visitorNote {
+    display: block;
+    margin: 0 0 16px;
+    font-size: 14px;
+    color: var(--color-muted);
+}
+a.visitorNote {
+    color: var(--color-action);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+}
+.shelf .pinPlaceholder {
+    display: grid;
+    place-items: center;
+    aspect-ratio: 1;
+    align-self: start;
+    border: 1px dashed var(--color-edge);
+    border-radius: 8px;
+    color: var(--color-action);
+    font-weight: 550;
+    font-size: 14px;
+}

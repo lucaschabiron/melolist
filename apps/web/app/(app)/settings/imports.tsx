@@ -6,6 +6,9 @@ import { request } from "../release-groups/[mbid]/album-client";
 import { Modal } from "../release-groups/[mbid]/album-primitives";
 import {
     decision,
+    skipLabels,
+    skippedRows,
+    skipCounts,
     type Match,
     type PreviewRow,
     type Selection,
@@ -22,8 +25,63 @@ type Draft = {
     source: string;
     expiresAt: string;
     imported: number | null;
+    skipSummary?: Record<string, number> | null;
 };
 type Inbox = { drafts: Draft[] };
+function Summary({ counts }: { counts: Record<string, number> }) {
+    return (
+        <small>
+            {Object.entries(skipLabels)
+                .flatMap(([key, label]) =>
+                    counts[key] ? [label + " (" + counts[key] + ")"] : [],
+                )
+                .join(" · ")}
+        </small>
+    );
+}
+
+function downloadSkipped(
+    rows: PreviewRow[],
+    skipped: ReturnType<typeof skippedRows>,
+) {
+    const data = skipped.map(({ index, reason }) => {
+        const album = rows[index]!.album;
+        return {
+            ...album,
+            row: index + 1,
+            rating: album.rating === null ? null : album.rating / 10,
+            reason: skipLabels[reason],
+        };
+    });
+    const blob = new Blob(
+        [JSON.stringify({ scale: 10, albums: data }, null, 2)],
+        { type: "application/json" },
+    );
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(blob);
+    link.download = "melolist-skipped.json";
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+}
+
+// Preserve the server's pending-first order and group numbered siblings within each section.
+function orderedDrafts(drafts: Draft[]) {
+    const groups = new Map<string, Draft[]>();
+    for (const draft of drafts) {
+        const batch = draft.source.match(/^(.+?)\s*\d+\s*\/\s*(\d+)\s*$/);
+        const key = batch
+            ? [draft.imported === null, batch[1], batch[2]].join("|")
+            : draft.id;
+        const group = groups.get(key) ?? [];
+        group.push(draft);
+        groups.set(key, group);
+    }
+    return Array.from(groups.values()).flatMap((group) =>
+        group.sort((a, b) =>
+            a.source.localeCompare(b.source, "en", { numeric: true }),
+        ),
+    );
+}
 function Instructions() {
     return (
         <section className={ui.section}>
@@ -196,7 +254,7 @@ function Review({
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState("");
     const [attempt, retry] = useState(0);
-    const [issuesOnly, setIssuesOnly] = useState(false);
+    const [filter, setFilter] = useState<"all" | "issues" | "skipped">("all");
     const issues = new Set(
         rows.flatMap(({ album, match }, i) =>
             !match ||
@@ -247,13 +305,26 @@ function Review({
         };
     });
     const replacements = picks.filter((p) => p.replace).length;
+    const skipped = skippedRows(rows, selected);
+    const reasons = skipped.map((row) => row.reason);
     async function apply() {
+        if (
+            replacements &&
+            !window.confirm(
+                "Replace " +
+                    replacements +
+                    (replacements === 1
+                        ? " existing rating?"
+                        : " existing ratings?"),
+            )
+        )
+            return;
         setBusy(true);
         try {
             const result = await request<{ imported: number }>(
                 path + "/" + draft.id + "/apply",
                 "POST",
-                { picks, revision: rows[0]?.revision },
+                { picks, revision: rows[0]?.revision, skipped: reasons },
             );
             if (result.imported > 0) trackAction("import-applied");
             finish(result.imported);
@@ -272,8 +343,8 @@ function Review({
             <h2>{draft.source}</h2>
             <p>
                 Rated albums count as listened and follow your profile
-                visibility. Nothing is posted to the feed. Select a replacement
-                only if you want to change an existing rating.
+                visibility. No diary entries or feed posts are created. Select a
+                replacement only if you want to change an existing rating.
             </p>
             {error ? (
                 <div role="alert">
@@ -282,6 +353,7 @@ function Review({
                         className={ui.pill}
                         onClick={() => {
                             setRows([]);
+                            setFilter("all");
                             setSelected([]);
                             setError("");
                             retry(attempt + 1);
@@ -314,20 +386,62 @@ function Review({
                             className={ui.primary}
                             onClick={apply}
                         >
-                            {busy ? "Importing…" : "Import selected"}
+                            {busy
+                                ? "Importing…"
+                                : "Import " +
+                                  selected.length +
+                                  (selected.length === 1
+                                      ? " album"
+                                      : " albums")}
                         </button>
                     </div>
-                    <p>
-                        Skipped rows will be discarded when you import. Your
-                        favorites, reviews and listening dates stay as they are.
-                    </p>
+                    <div aria-live="polite">
+                        {(skipped.length > 0 || filter === "skipped") && (
+                            <>
+                                <Summary counts={skipCounts(reasons)!} />
+                                <button
+                                    className={ui.text}
+                                    aria-pressed={filter === "skipped"}
+                                    onClick={() =>
+                                        setFilter(
+                                            filter === "skipped"
+                                                ? "all"
+                                                : "skipped",
+                                        )
+                                    }
+                                >
+                                    {filter === "skipped"
+                                        ? "Show all albums"
+                                        : "Review skipped rows"}
+                                </button>
+                                {" · "}
+                                <button
+                                    className={ui.text}
+                                    disabled={busy || !skipped.length}
+                                    onClick={() =>
+                                        downloadSkipped(rows, skipped)
+                                    }
+                                >
+                                    Download skipped rows (JSON)
+                                </button>
+                                <small>
+                                    Save a copy now. Only counts are kept after
+                                    you import.
+                                </small>
+                            </>
+                        )}
+                    </div>
                     {issues.size > 0 && issues.size < rows.length && (
                         <button
                             className={ui.text}
-                            aria-pressed={issuesOnly}
-                            onClick={() => setIssuesOnly(!issuesOnly)}
+                            aria-pressed={filter === "issues"}
+                            onClick={() =>
+                                setFilter(
+                                    filter === "issues" ? "all" : "issues",
+                                )
+                            }
                         >
-                            {issuesOnly
+                            {filter === "issues"
                                 ? "Show all albums"
                                 : "Show only conflicts and missing matches (" +
                                   issues.size +
@@ -337,7 +451,16 @@ function Review({
                     <ol className={css.rows}>
                         {rows.map(
                             ({ album: a, match: m, ambiguous, choice }, i) => {
-                                if (issuesOnly && issues.size && !issues.has(i))
+                                if (
+                                    filter === "skipped" &&
+                                    selected.includes(i)
+                                )
+                                    return null;
+                                if (
+                                    filter === "issues" &&
+                                    issues.size &&
+                                    !issues.has(i)
+                                )
                                     return null;
                                 const action = m
                                     ? decision(a, m)
@@ -450,7 +573,7 @@ function Review({
                                 )
                                     others.push(search);
                                 setSelected(others);
-                                setIssuesOnly(false);
+                                setFilter("all");
                                 setSearch(null);
                             }}
                         />
@@ -507,7 +630,7 @@ export function Imports({ draftId }: { draftId: string | null }) {
                             count +
                                 " album" +
                                 (count === 1 ? "" : "s") +
-                                " imported.",
+                                " imported. No diary entries added.",
                         );
                     }}
                 />
@@ -556,7 +679,7 @@ export function Imports({ draftId }: { draftId: string | null }) {
                         app.
                     </p>
                 )}
-                {inbox?.drafts.map((item) => (
+                {orderedDrafts(inbox?.drafts ?? []).map((item) => (
                     <div key={item.id} className={css.item}>
                         <div>
                             <strong>{item.source}</strong>
@@ -572,6 +695,17 @@ export function Imports({ draftId }: { draftId: string | null }) {
                                       item.count +
                                       " imported"}
                             </small>
+                            {item.imported !== null && (
+                                <>
+                                    {item.skipSummary &&
+                                        item.count > item.imported && (
+                                            <Summary
+                                                counts={item.skipSummary}
+                                            />
+                                        )}
+                                    <small>No diary entries were added.</small>
+                                </>
+                            )}
                         </div>
                         {item.imported === null && (
                             <>

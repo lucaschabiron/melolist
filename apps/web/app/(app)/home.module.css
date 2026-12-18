@@ -622,3 +622,15 @@
         display: none;
     }
 }
+
+.caughtUp {
+    text-align: center;
+    margin: 24px auto;
+    color: var(--color-muted);
+    font-size: 14px;
+}
+.feed .refresh {
+    min-height: 44px;
+    min-width: 44px;
+    justify-content: center;
+}

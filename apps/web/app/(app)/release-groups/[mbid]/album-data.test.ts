@@ -37,6 +37,9 @@ test("album runtime counts all discs and omits uncertain totals", () => {
 });
 test("rating input keeps zero distinct from empty and accepts tenths", () => {
     expect(parseRating("0")).toBe(0);
+    expect(parseRating("8.5")).toBe(8.5);
+    expect(parseRating("8,5")).toBe(8.5);
+    expect(parseRating("10")).toBe(10);
     expect(parseRating(" 8,7 ")).toBe(8.7);
     expect(parseRating("10.0")).toBe(10);
     for (const input of ["", "8.75", "-1", "10.1", "11", "9/10"])

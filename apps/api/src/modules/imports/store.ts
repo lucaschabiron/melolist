@@ -10,6 +10,7 @@ import {
 import { cacheSnapshotAlbums, hasCatalog } from "../catalog/hybrid";
 import {
     decision,
+    skipCounts,
     type Selection,
     type Match,
     type PreviewRow,
@@ -154,6 +155,7 @@ export async function applyImport(
     id: string,
     picks: Selection[],
     revision = 0,
+    skipped?: string[],
 ) {
     const ids = picks.map((p) => p.id);
     if (
@@ -169,6 +171,12 @@ export async function applyImport(
             .where(owned(userId, id))
             .for("update");
         if (!draft || draft.imported !== null || draft.revision !== revision)
+            return null;
+        const skipSummary = skipped ? skipCounts(skipped) : null;
+        if (
+            skipped &&
+            (!skipSummary || skipped.length + picks.length !== draft.count)
+        )
             return null;
         // Same locks as saveEntry, in stable order across concurrent imports.
         await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtextextended(${userId} || ':' || x,0))
@@ -198,7 +206,7 @@ export async function applyImport(
  wanted=excluded.wanted,status=excluded.status,updated_at=now()`);
         await tx
             .update(albumImport)
-            .set({ rows: [], choices: {}, imported: picks.length })
+            .set({ rows: [], choices: {}, imported: picks.length, skipSummary })
             .where(eq(albumImport.id, id));
         return current
             .map((m) => m.external)

@@ -2,7 +2,14 @@
 
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Fragment, useEffect, useMemo, useState, useTransition } from "react";
+import {
+    Fragment,
+    useRef,
+    useEffect,
+    useMemo,
+    useState,
+    useTransition,
+} from "react";
 import { Avatar, CoverArt, Icon, StatusGlyph } from "../_components/primitives";
 import { Glyph, Modal, today } from "../release-groups/[mbid]/album-primitives";
 import { AlbumActions, Lists, formats, copiesText } from "./actions";
@@ -13,6 +20,8 @@ import {
     formatType,
     initial,
     sorts,
+    ratingBins,
+    ratingInterval as interval,
     stats,
     type Filters,
     type Item,
@@ -176,7 +185,15 @@ function RecordCard({ item, edit }: { item: Item; edit: () => void }) {
                 <button
                     type="button"
                     className={css.more}
-                    aria-label={`Manage ${item.title}`}
+                    aria-label={
+                        "Manage " +
+                        item.title +
+                        " by " +
+                        item.artist +
+                        (item.released
+                            ? " (" + item.released.slice(0, 4) + ")"
+                            : "")
+                    }
                     onClick={edit}
                 >
                     <SymbolIcon name="more" />
@@ -186,7 +203,7 @@ function RecordCard({ item, edit }: { item: Item; edit: () => void }) {
     );
 }
 
-function History() {
+function History({ album }: { album: string }) {
     const router = useRouter();
     const [edit, setEdit] = useState<Listen | null>(null),
         [date, setDate] = useState(""),
@@ -222,7 +239,7 @@ function History() {
         setPending(true);
         setError(false);
         void request<{ items: Listen[]; hasMore: boolean }>(
-            `users/me/collection/history?limit=30&offset=${offset}`,
+            `users/me/collection/history?limit=30&offset=${offset}${album ? "&album=" + encodeURIComponent(album) : ""}`,
             "GET",
             undefined,
             ctl.signal,
@@ -241,7 +258,7 @@ function History() {
                 if (!ctl.signal.aborted) setPending(false);
             });
         return () => ctl.abort();
-    }, [offset, retry]);
+    }, [offset, retry, album]);
     const day = (at: string) =>
         new Date(at).toLocaleDateString("en-US", {
             weekday: "long",
@@ -252,6 +269,11 @@ function History() {
         });
     return (
         <section className={css.history} aria-label="Listening history">
+            {album && (
+                <Link href="/library?view=diary" className={css.textLink}>
+                    ← All diary entries
+                </Link>
+            )}
             {events.map((event, i) => (
                 <Fragment key={event.id}>
                     {(!i || day(events[i - 1]!.at) !== day(event.at)) && (
@@ -378,7 +400,7 @@ const views = {
 type View = keyof typeof views | "archive";
 const facets = {
     all: "All",
-    favorite: "Favorited",
+    favorite: "Favorites only",
     rated: "Rated",
     reviewed: "Reviewed",
 };
@@ -461,17 +483,13 @@ function ArtistShelf() {
     );
 }
 function Insights({ items }: { items: Item[] }) {
+    const [range, setRange] = useState<number | null>(null);
     const active = subset(items, "albums");
     const plays = items
         .filter((i) => i.plays)
         .sort((a, b) => b.plays! - a.plays!);
     const scores = active.filter((i) => i.rating !== null);
-    const bins = Array.from(
-        { length: 10 },
-        (_, i) =>
-            scores.filter((a) => Math.min(Math.floor(a.rating!), 9) === i)
-                .length,
-    );
+    const bins = ratingBins(scores);
     const artists = new Map<string, number>();
     active.forEach((i) =>
         artists.set(i.artist, (artists.get(i.artist) ?? 0) + 1),
@@ -486,8 +504,15 @@ function Insights({ items }: { items: Item[] }) {
                 </p>
                 <div className={css.histogram}>
                     {bins.map((n, i) => (
-                        <div key={i} title={i + " to " + (i + 1)}>
-                            <small>{n || ""}</small>
+                        <button
+                            key={i}
+                            title={interval(i)}
+                            aria-label={interval(i) + ", " + n + " releases"}
+                            aria-pressed={i === range}
+                            onFocus={() => setRange(i)}
+                            onClick={() => setRange(i)}
+                        >
+                            <small>{n}</small>
                             <span
                                 style={{
                                     height: Math.max(
@@ -496,13 +521,37 @@ function Insights({ items }: { items: Item[] }) {
                                     ),
                                 }}
                             />
-                            <small>{i === 9 ? "9–10" : i + "+"}</small>
-                        </div>
+                            <small>{i === 9 ? "9–10" : i}</small>
+                        </button>
                     ))}
                 </div>
+                <p role="status">
+                    {range === null
+                        ? "Select a bar to see its rating range."
+                        : interval(range) + " · " + bins[range] + " releases"}
+                </p>
+                <details className={css.distribution}>
+                    <summary>View rating table</summary>
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Rating</th>
+                                <th>Releases</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {bins.map((n, i) => (
+                                <tr key={i}>
+                                    <th scope="row">{interval(i)}</th>
+                                    <td>{n}</td>
+                                </tr>
+                            ))}
+                        </tbody>
+                    </table>
+                </details>
             </section>
             <section>
-                <h2>Most played</h2>
+                <h2>Most logged</h2>
                 <p>
                     {plays.reduce((s, i) => s + i.plays!, 0)} diary entries ·{" "}
                     {plays.length} distinct releases
@@ -511,10 +560,29 @@ function Insights({ items }: { items: Item[] }) {
                     <article key={i.id}>
                         <Sleeve item={i} />
                         <Identity item={i} />
-                        <b>{i.plays}</b>
+                        <Link
+                            className={css.textLink}
+                            aria-label={
+                                "Show " +
+                                i.plays +
+                                " diary entries for " +
+                                i.title
+                            }
+                            href={
+                                "/library?view=diary&album=" +
+                                encodeURIComponent(i.mbid ?? "")
+                            }
+                        >
+                            {i.plays} →
+                        </Link>
                     </article>
                 ))}
-                {!plays.length && <p>Log a listen to start your history.</p>}
+                {!plays.length && (
+                    <p>
+                        Imported albums have no listening dates. Choose “Log a
+                        listen” on an album to start your diary.
+                    </p>
+                )}
             </section>
             <section>
                 <h2>Top artists</h2>
@@ -575,6 +643,25 @@ export default function Library({ items: all }: { items: Item[] }) {
             : "updated"
     ) as Sort;
     const count = Math.max(batch, Number(params.get("count")) || batch);
+    const [moreOpen, setMoreOpen] = useState(false);
+    const moreButton = useRef<HTMLButtonElement>(null);
+    useEffect(() => {
+        if (!moreOpen) return;
+        function outside(e: Event) {
+            if (
+                e.target instanceof Node &&
+                !moreButton.current?.parentElement?.contains(e.target)
+            )
+                setMoreOpen(false);
+        }
+        document.addEventListener("pointerdown", outside);
+        document.addEventListener("focusin", outside);
+        return () => {
+            document.removeEventListener("pointerdown", outside);
+            document.removeEventListener("focusin", outside);
+        };
+    }, [moreOpen]);
+    const album = params.get("album") ?? "";
     const [showFilters, setShowFilters] = useState(false);
     function navigate(values: Record<string, string>, reset = false) {
         const next = new URLSearchParams(reset ? "" : params.toString());
@@ -586,6 +673,7 @@ export default function Library({ items: all }: { items: Item[] }) {
         if (reset) {
             window.history.pushState(null, "", url);
             setShowFilters(false);
+            setMoreOpen(false);
         } else window.history.replaceState(null, "", url);
     }
     function change(values: Partial<Filters>) {
@@ -617,7 +705,7 @@ export default function Library({ items: all }: { items: Item[] }) {
     const [saving, startTransition] = useTransition();
     useEffect(() => {
         if (!notice) return;
-        const timer = window.setTimeout(() => setNotice(""), 2600);
+        const timer = window.setTimeout(() => setNotice(""), 8000);
         return () => window.clearTimeout(timer);
     }, [notice]);
     useEffect(() => {
@@ -652,12 +740,22 @@ export default function Library({ items: all }: { items: Item[] }) {
                     ? i.rating !== null
                     : true),
     );
-    const extras = [
-        filters.type,
-        filters.decade,
-        filters.rating,
-        filters.owned,
-    ].filter(Boolean).length;
+    const activeFilters = Array.from(
+        new Set(
+            [
+                filters.type && formatType(filters.type),
+                filters.decade,
+                filters.rating === "high"
+                    ? "8.0 and up"
+                    : filters.rating && formatType(filters.rating),
+                filters.owned && "Owned only",
+                facet !== "all" &&
+                    Object.hasOwn(facets, facet) &&
+                    facets[facet as keyof typeof facets],
+            ].filter(Boolean),
+        ),
+    );
+    const extras = activeFilters.length;
     function onSave(message: string) {
         setEditing(null);
         setNotice(message);
@@ -665,7 +763,10 @@ export default function Library({ items: all }: { items: Item[] }) {
     }
     return (
         <main className={css.page}>
-            <header className={css.hero + " index-band"}>
+            <header
+                className={css.hero + " index-band"}
+                data-compact={heard.length > 0}
+            >
                 <div>
                     <h1 className="index-title">
                         Your <em>library</em>
@@ -690,6 +791,12 @@ export default function Library({ items: all }: { items: Item[] }) {
                     )}
                     <div className={css.heroActions}>
                         <FindMusic />
+                        <Link
+                            className={css.desktopOnly}
+                            href="/settings?tab=imports"
+                        >
+                            Import albums
+                        </Link>
                         <button
                             aria-pressed={view === "archive"}
                             onClick={() => navigate({ view: "archive" }, true)}
@@ -714,17 +821,72 @@ export default function Library({ items: all }: { items: Item[] }) {
                     {Object.entries(views).map(([key, label]) => (
                         <button
                             key={key}
+                            className={
+                                ["albums", "want", "diary"].includes(key)
+                                    ? undefined
+                                    : css.desktopOnly
+                            }
                             aria-pressed={key === view}
                             onClick={() => navigate({ view: key }, true)}
                         >
                             {label}
                         </button>
                     ))}
+                    <div
+                        className={css.viewChooser}
+                        onKeyDown={(e) => {
+                            if (e.key === "Escape") {
+                                setMoreOpen(false);
+                                moreButton.current?.focus();
+                            }
+                        }}
+                    >
+                        <button
+                            ref={moreButton}
+                            type="button"
+                            aria-expanded={moreOpen}
+                            aria-controls="library-more"
+                            onClick={() => setMoreOpen((v) => !v)}
+                        >
+                            {view === "archive"
+                                ? "Archive"
+                                : view === "albums" ||
+                                    view === "diary" ||
+                                    view === "want"
+                                  ? "More"
+                                  : views[view]}{" "}
+                            <Icon name="chev-down" size={14} />
+                        </button>
+                        <div id="library-more" hidden={!moreOpen}>
+                            {Object.entries({ ...views, archive: "Archive" })
+                                .filter(
+                                    ([id]) =>
+                                        !["albums", "want", "diary"].includes(
+                                            id,
+                                        ),
+                                )
+                                .map(([id, label]) => (
+                                    <button
+                                        key={id}
+                                        aria-pressed={id === view}
+                                        onClick={() => {
+                                            navigate({ view: id }, true);
+                                            moreButton.current?.focus();
+                                        }}
+                                    >
+                                        {label}
+                                    </button>
+                                ))}
+                            <Link href="/settings?tab=imports">
+                                Import albums
+                            </Link>
+                        </div>
+                    </div>
                 </nav>
             </div>
             {view === "favorites" && <ArtistShelf />}
             {view === "diary" ? (
-                <History />
+                <History key={album} album={album} />
             ) : view === "stats" ? (
                 <Insights items={all} />
             ) : view === "lists" ? (
@@ -785,16 +947,27 @@ export default function Library({ items: all }: { items: Item[] }) {
                                     }[view]
                                 }
                             </p>
+                            {view === "albums" && (
+                                <Link
+                                    className={css.textLink}
+                                    href="/settings?tab=imports"
+                                >
+                                    Import albums →
+                                </Link>
+                            )}
                         </div>
                     ) : (
                         <>
-                            <div className={css.controls}>
+                            <div
+                                className={css.controls}
+                                data-expanded={showFilters}
+                            >
                                 <label className={css.search}>
                                     <Icon name="search" size={17} />
                                     <input
                                         aria-label="Search library"
                                         type="search"
-                                        placeholder="Search title or artist"
+                                        placeholder="Search this view"
                                         value={filters.query}
                                         onChange={(e) =>
                                             change({ query: e.target.value })
@@ -961,6 +1134,8 @@ export default function Library({ items: all }: { items: Item[] }) {
                                     <span role="status">
                                         {visible.length} of {items.length}{" "}
                                         releases
+                                        {extras > 0 &&
+                                            " · " + activeFilters.join(" · ")}
                                     </span>
                                     <button onClick={clear}>
                                         <Icon name="x" size={14} />
@@ -975,6 +1150,20 @@ export default function Library({ items: all }: { items: Item[] }) {
                                     <p>
                                         Try a different title, artist or filter.
                                     </p>
+                                    {filters.query.trim().length >= 2 && (
+                                        <Link
+                                            className={css.textLink}
+                                            href={{
+                                                pathname: "/discover",
+                                                query: {
+                                                    q: filters.query.trim(),
+                                                },
+                                            }}
+                                        >
+                                            Search all music for “
+                                            {filters.query.trim()}” →
+                                        </Link>
+                                    )}
                                 </div>
                             ) : (
                                 <section
@@ -1022,6 +1211,13 @@ export default function Library({ items: all }: { items: Item[] }) {
                     title={editing.title}
                     mbid={editing.mbid}
                     item={editing}
+                    hasHistory={
+                        !!(
+                            editing.reviewed ||
+                            editing.listened ||
+                            editing.plays
+                        )
+                    }
                     close={() => setEditing(null)}
                     save={async (fields, message) => {
                         await updateLibrary(editing.mbid!, fields);
@@ -1032,7 +1228,18 @@ export default function Library({ items: all }: { items: Item[] }) {
             {notice && (
                 <div className={css.toast} role="status">
                     <Icon name="check" size={16} />
-                    {notice}
+                    {notice}{" "}
+                    {notice === "Collection updated" && (
+                        <Link href="/library?view=collection">
+                            View collection →
+                        </Link>
+                    )}
+                    {notice === "Saved to Want to listen" && (
+                        <Link href="/library?view=want">View queue →</Link>
+                    )}
+                    {notice === "Listen logged" && (
+                        <Link href="/library?view=diary">View diary →</Link>
+                    )}
                 </div>
             )}
         </main>

@@ -12,6 +12,7 @@ import {
 import {
     artistsFor,
     saveEntry,
+    createReview,
     editListen,
     diaryDate,
     type EntryChange,
@@ -129,6 +130,39 @@ test.skipIf(!isolated)(
                 owned: false,
                 rating: 0,
             });
+            const draft = {
+                rating: 85,
+                date: first.date,
+                body: "Test",
+                tags: ["a"],
+                requestId: crypto.randomUUID(),
+            };
+            const retries = await Promise.all([
+                createReview(id, group, draft),
+                createReview(id, group, draft),
+            ]);
+            expect(retries.map((r) => r?.id)).toEqual([
+                draft.requestId,
+                draft.requestId,
+            ]);
+            expect(await events()).toHaveLength(2);
+            expect(
+                await createReview(id, group, { ...draft, body: "changed" }),
+            ).toBeNull();
+            expect(
+                await createReview(id, group, { ...draft, date: undefined }),
+            ).toBeNull();
+            const posts = await db
+                .select()
+                .from(userActivity)
+                .where(eq(userActivity.userId, id));
+            expect(posts.filter((p) => p.type === "reviewed")).toHaveLength(1);
+            // A new form is a deliberate repeat, even on the same day.
+            await createReview(id, group, {
+                ...draft,
+                requestId: crypto.randomUUID(),
+            });
+            expect(await events()).toHaveLength(3);
         } finally {
             await db.delete(user).where(eq(user.id, id));
             await db.delete(releaseGroup).where(eq(releaseGroup.id, group));

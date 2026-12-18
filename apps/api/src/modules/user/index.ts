@@ -2,6 +2,7 @@ import { getBoard, published, saveCommand } from "../rankings/store";
 import { resolveRecording, localArtist } from "../catalog/identity";
 import {
     saveEntry,
+    createReview,
     editListen,
     publicAlbums,
     artistsFor,
@@ -1467,7 +1468,14 @@ export const userController = new Elysia({
                     eq(releaseGroup.id, diaryEntry.releaseGroupId),
                 )
                 .innerJoin(artist, eq(artist.id, releaseGroup.artistId))
-                .where(eq(diaryEntry.userId, user.id))
+                .where(
+                    and(
+                        eq(diaryEntry.userId, user.id),
+                        query.album
+                            ? eq(diaryEntry.releaseGroupId, query.album)
+                            : undefined,
+                    ),
+                )
                 .orderBy(
                     desc(diaryEntry.at),
                     desc(diaryEntry.createdAt),
@@ -1483,6 +1491,7 @@ export const userController = new Elysia({
         {
             auth: true,
             query: t.Object({
+                album: t.Optional(t.String({ format: "uuid" })),
                 limit: t.Optional(t.String()),
                 offset: t.Optional(t.String()),
             }),
@@ -1847,44 +1856,17 @@ export const userController = new Elysia({
                 : undefined;
             if (date === null)
                 return status(400, { error: "Invalid listen date" });
-            const now = new Date();
-
-            const review = await db.transaction(async (tx) => {
-                await saveEntry(tx, user.id, rg.id, { rating, date }, true);
-                await tx
-                    .update(userReview)
-                    .set({ isMain: false, updatedAt: now })
-                    .where(
-                        and(
-                            eq(userReview.userId, user.id),
-                            eq(userReview.releaseGroupId, rg.id),
-                            eq(userReview.isMain, true),
-                        ),
-                    );
-
-                const [created] = await tx
-                    .insert(userReview)
-                    .values({
-                        userId: user.id,
-                        releaseGroupId: rg.id,
-                        rating,
-                        body: trimmedBody,
-                        tags,
-                        isMain: true,
-                    })
-                    .returning();
-
-                await tx.insert(userActivity).values({
-                    userId: user.id,
-                    releaseGroupId: rg.id,
-                    reviewId: created!.id,
-                    type: "reviewed",
-                    rating,
-                });
-
-                return created!;
+            const review = await createReview(user.id, rg.id, {
+                requestId: body.requestId,
+                rating,
+                date,
+                body: trimmedBody,
+                tags,
             });
-
+            if (!review)
+                return status(409, {
+                    error: "This submission has already changed. Check your saved review.",
+                });
             return {
                 id: review.id,
                 rating: ratingFromDb(review.rating)!,
@@ -1904,6 +1886,7 @@ export const userController = new Elysia({
                 body: t.String(),
                 tags: t.Optional(t.Array(t.String())),
                 listenedAt: t.Optional(t.String()),
+                requestId: t.Optional(t.String({ format: "uuid" })),
             }),
         },
     )

@@ -1,4 +1,7 @@
 "use client";
+import { ReturnHint } from "../return-hint";
+import { authReturn } from "../return-path";
+import { useSearchParams } from "next/navigation";
 
 import { BrandLogo } from "../../brand-logo";
 import Link from "next/link";
@@ -22,27 +25,7 @@ export default function LoginPage() {
     const isEmail = trimmedIdentifier.includes("@");
     const verificationEmail = isEmail ? trimmedIdentifier : null;
 
-    const profile =
-        typeof window === "undefined"
-            ? null
-            : new URLSearchParams(window.location.search).get("profile");
-    // Only resume the fixed local consent page. Never forward a supplied return URL.
-    const connect =
-        typeof window === "undefined"
-            ? null
-            : new URLSearchParams(window.location.search).get("connect");
-    const next =
-        typeof window === "undefined"
-            ? null
-            : new URLSearchParams(window.location.search).get("next");
-    const destination = connect
-        ? "/connect/mcp?" + new URLSearchParams(connect).toString()
-        : next &&
-            /^\/(?:artists|tracks|release-groups)\/[a-f0-9-]{36}$/i.test(next)
-          ? next
-          : profile && /^[a-z0-9_.]{2,30}$/i.test(profile)
-            ? "/profile/" + profile
-            : "/";
+    const { destination, signup } = authReturn(useSearchParams());
     const callbackURL =
         typeof window === "undefined"
             ? undefined
@@ -141,7 +124,9 @@ export default function LoginPage() {
                         Sign in
                     </h1>
                     <p className="text-caption text-muted mb-8 leading-[1.4]">
-                        Your music, catalogued.
+                        <ReturnHint destination={destination}>
+                            Your music, catalogued.
+                        </ReturnHint>
                     </p>
 
                     <Field
@@ -226,7 +211,7 @@ export default function LoginPage() {
                     <div className="text-center text-caption text-muted">
                         No account?{" "}
                         <Link
-                            href="/signup"
+                            href={signup}
                             className="text-ink hover:opacity-70 transition-opacity duration-[120ms]"
                         >
                             Create one

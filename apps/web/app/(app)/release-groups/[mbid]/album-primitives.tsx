@@ -1,6 +1,13 @@
 "use client";
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { request } from "./album-client";
+import {
+    useLayoutEffect,
+    useEffect,
+    useRef,
+    useState,
+    type ReactNode,
+} from "react";
 import { Icon } from "../../_components/primitives";
 import {
     coverOptions,
@@ -86,14 +93,48 @@ export function Modal({
     wide?: boolean;
 }) {
     const ref = useRef<HTMLDialogElement>(null);
-    useEffect(() => {
+    useLayoutEffect(() => {
         const el = ref.current!;
-        const prev = document.body.style.overflow;
-        document.body.style.overflow = "hidden";
+        const opener = document.activeElement;
+        const region = opener?.closest("article, section, main");
+        const viewport = window.visualViewport;
+        const fit = () => {
+            if (!viewport) return;
+            el.style.setProperty("--visible-height", viewport.height + "px");
+            el.style.setProperty("--visible-top", viewport.offsetTop + "px");
+        };
+        fit();
+        viewport?.addEventListener("resize", fit);
+        viewport?.addEventListener("scroll", fit);
         el.showModal();
+        el.querySelector<HTMLElement>("[data-initial-focus]")?.focus();
         return () => {
             el.close();
-            document.body.style.overflow = prev;
+            viewport?.removeEventListener("resize", fit);
+            viewport?.removeEventListener("scroll", fit);
+            // Restore immediately for chained dialogs, then handle a removed
+            // or temporarily disabled trigger after React commits the update.
+            if (opener instanceof HTMLElement && opener.isConnected)
+                opener.focus({ preventScroll: true });
+            queueMicrotask(() => {
+                if (
+                    document.activeElement !== document.body ||
+                    document.querySelector("dialog[open]")
+                )
+                    return;
+                const target =
+                    opener instanceof HTMLElement &&
+                    opener.isConnected &&
+                    !opener.matches(":disabled")
+                        ? opener
+                        : (region?.isConnected
+                              ? region
+                              : document.querySelector("main")
+                          )?.querySelector<HTMLElement>(
+                              "button:not(:disabled),a[href]",
+                          );
+                target?.focus({ preventScroll: true });
+            });
         };
     }, []);
     return (
@@ -103,6 +144,7 @@ export function Modal({
             className={wide ? css.zoom : css.dialog}
             onCancel={(e) => {
                 e.preventDefault();
+                e.stopPropagation();
                 if (!busy) close();
             }}
             onClick={(e) => {
@@ -243,31 +285,66 @@ export function RatingBar({
     disabled?: boolean;
 }) {
     const [hover, setHover] = useState<number | null>(null);
+    const [active, setActive] = useState<number | null>(null);
+    const anchor = active ?? Math.max(1, Math.round(value ?? 1));
     return (
         <div
             className={css.bars}
             role="group"
-            aria-label="Rating out of ten"
+            aria-label="Rating out of ten. Use arrows to explore, Enter or Space to select."
+            onKeyDown={(e) => {
+                const buttons = Array.from(
+                    e.currentTarget.querySelectorAll("button"),
+                );
+                const index = buttons.findIndex((b) => b === e.target);
+                if (index < 0) return;
+                const next =
+                    e.key === "Home"
+                        ? 0
+                        : e.key === "End"
+                          ? 9
+                          : e.key === "ArrowRight" || e.key === "ArrowUp"
+                            ? Math.min(9, index + 1)
+                            : e.key === "ArrowLeft" || e.key === "ArrowDown"
+                              ? Math.max(0, index - 1)
+                              : null;
+                if (next === null) return;
+                e.preventDefault();
+                buttons[next]?.focus();
+            }}
             onMouseLeave={() => setHover(null)}
         >
             {Array.from({ length: 10 }, (_, i) => (
                 <button
                     type="button"
                     key={i}
-                    aria-label={`Rate ${i + 1} out of 10`}
+                    tabIndex={anchor === i + 1 ? 0 : -1}
+                    aria-pressed={value === i + 1}
+                    aria-label={"Rate " + (i + 1) + " out of 10"}
                     title={String(i + 1)}
                     disabled={disabled}
                     onMouseEnter={() => setHover(i + 1)}
-                    onFocus={() => setHover(i + 1)}
-                    onBlur={() => setHover(null)}
+                    onFocus={() => {
+                        setActive(i + 1);
+                        setHover(null);
+                    }}
+                    onBlur={() => {
+                        setActive(null);
+                        setHover(null);
+                    }}
                     onClick={() => {
                         onChange(i + 1);
                         setHover(null);
                     }}
                 >
+                    {(hover ?? active) === i + 1 && (
+                        <small aria-hidden="true" className={css.ratingPreview}>
+                            {i + 1}
+                        </small>
+                    )}
                     <span
                         style={{
-                            width: `${Math.min(1, Math.max(0, (hover ?? value ?? 0) - i)) * 100}%`,
+                            width: `${Math.min(1, Math.max(0, (value ?? 0) - i)) * 100}%`,
                         }}
                     />
                 </button>
@@ -403,18 +480,21 @@ export function RatingEditor({
 
 function Score({
     draft,
+    required = false,
     setDraft,
 }: {
     draft: string;
+    required?: boolean;
     setDraft: (s: string) => void;
 }) {
     const rating = parseRating(draft);
     return (
         <div className={css.scoreEditor}>
             <label>
-                Rating{" "}
+                {required ? "Rating (required)" : "Rating"}{" "}
                 <span>
                     <input
+                        required={required}
                         aria-label="Rating"
                         inputMode="decimal"
                         value={draft}
@@ -428,6 +508,7 @@ function Score({
                 value={rating}
                 onChange={(n) => setDraft(n.toFixed(1))}
             />
+            <small>0–10, decimals allowed</small>
             {draft && rating === null && (
                 <p role="alert">
                     Use a number from 0 to 10 with up to one decimal place.
@@ -457,7 +538,7 @@ export function ReviewEditor({
     const [tags, setTags] = useState(review?.tags.join(", ") ?? "");
     const [date, setDate] = useState("");
     const [busy, setBusy] = useState(false);
-    const [error, setError] = useState(false);
+    const [error, setError] = useState("");
     const rating = parseRating(draft);
     const labels = Array.from(
         new Set(
@@ -468,13 +549,78 @@ export function ReviewEditor({
         ),
     );
     const label = review ? "Edit review" : "Write a review";
+    const [requestId] = useState(() => crypto.randomUUID());
+    const [confirmDiscard, setConfirmDiscard] = useState(false);
+    const [audience, setAudience] = useState<
+        "public" | "private" | "loading" | "error"
+    >("loading");
+    const [retry, setRetry] = useState(0);
+    useEffect(() => {
+        let controller: AbortController | undefined;
+        const refresh = () => {
+            controller?.abort();
+            controller = new AbortController();
+            const { signal } = controller;
+            setAudience("loading");
+            void request<{ isPrivate: boolean }>(
+                "users/me",
+                "GET",
+                undefined,
+                signal,
+            )
+                .then((me) => {
+                    if (!signal.aborted)
+                        setAudience(
+                            typeof me.isPrivate !== "boolean"
+                                ? "error"
+                                : me.isPrivate
+                                  ? "private"
+                                  : "public",
+                        );
+                })
+                .catch(() => {
+                    if (!signal.aborted) setAudience("error");
+                });
+        };
+        refresh();
+        window.addEventListener("focus", refresh);
+        return () => {
+            controller?.abort();
+            window.removeEventListener("focus", refresh);
+        };
+    }, [retry]);
+    const ready = audience === "private" || audience === "public";
+    const initialScore = review?.rating ?? initial;
+    const dirty =
+        body !== (review?.body ?? "") ||
+        tags !== (review?.tags.join(", ") ?? "") ||
+        rating !== initialScore ||
+        (!!draft && rating === null) ||
+        !!date;
+    useEffect(() => {
+        if (!dirty) return;
+        function warn(e: BeforeUnloadEvent) {
+            e.preventDefault();
+            e.returnValue = true;
+        }
+        window.addEventListener("beforeunload", warn);
+        return () => window.removeEventListener("beforeunload", warn);
+    }, [dirty]);
+    function dismiss() {
+        if (busy) return;
+        if (dirty) setConfirmDiscard(true);
+        else close();
+    }
     return (
-        <Modal label={label} close={close} busy={busy}>
+        <Modal label={label} close={dismiss} busy={busy}>
             <form
+                className={css.reviewForm}
                 onSubmit={async (e) => {
                     e.preventDefault();
                     if (
                         busy ||
+                        !ready ||
+                        confirmDiscard ||
                         rating === null ||
                         !body.trim() ||
                         labels.length > 12
@@ -483,80 +629,129 @@ export function ReviewEditor({
                     setBusy(true);
                     try {
                         await save({
+                            ...(!review ? { requestId } : {}),
                             body: body.trim(),
                             rating,
                             tags: labels,
                             ...(date ? { listenedAt: date } : {}),
                         });
                         close();
-                    } catch {
-                        setError(true);
+                    } catch (err) {
+                        setError(
+                            err instanceof Error && err.message.includes("409")
+                                ? "This review may already be saved. Check it in another tab before trying again."
+                                : "Couldn’t save the review. Your draft is still here.",
+                        );
                         setBusy(false);
                     }
                 }}
             >
-                <h2>{label}</h2>
-                <p>
-                    {album.title} · {album.primaryArtistCredit}
-                </p>
-                <Score draft={draft} setDraft={setDraft} />
-                <label>
-                    Review
-                    <textarea
-                        value={body}
-                        rows={5}
-                        required
-                        placeholder="What stayed with you?"
-                        onChange={(e) => setBody(e.target.value)}
-                    />
-                </label>
-                <label>
-                    Tags
-                    <input
-                        placeholder="Separate with commas"
-                        value={tags}
-                        onChange={(e) => setTags(e.target.value)}
-                    />
-                </label>
-                {labels.length > 12 && <p role="alert">Use up to 12 tags.</p>}
-                {!review && <DiaryChoice date={date} change={setDate} />}
-                <p>
-                    Your review follows your profile privacy settings. Saving it{" "}
-                    {review && "isMain" in review && !review.isMain
-                        ? "keeps your current album rating."
-                        : "also updates your album rating."}
-                </p>
-                {error && (
-                    <p role="alert">
-                        Couldn’t save the review. Your draft is still here.
+                <div className={css.reviewFields}>
+                    <h2>{label}</h2>
+                    <p>
+                        {album.title} · {album.primaryArtistCredit}
                     </p>
-                )}
-                <div className={css.formButtons}>
-                    <button
-                        className={css.quiet}
-                        disabled={busy}
-                        type="button"
-                        onClick={close}
-                    >
-                        Cancel
-                    </button>
-                    <button
-                        className={css.primary}
-                        disabled={
-                            busy ||
-                            rating === null ||
-                            !body.trim() ||
-                            labels.length > 12
-                        }
-                    >
-                        {busy
-                            ? "Saving…"
-                            : review
-                              ? "Save changes"
-                              : "Save review"}
-                    </button>
+                    <Score draft={draft} setDraft={setDraft} required />
+                    <label>
+                        Review (required)
+                        <textarea
+                            value={body}
+                            rows={5}
+                            required
+                            placeholder="What stayed with you?"
+                            onChange={(e) => setBody(e.target.value)}
+                        />
+                    </label>
+                    <label>
+                        Tags (optional, up to 12)
+                        <input
+                            placeholder="Separate with commas"
+                            value={tags}
+                            onChange={(e) => setTags(e.target.value)}
+                        />
+                    </label>
+                    {labels.length > 12 && (
+                        <p role="alert">Use up to 12 tags.</p>
+                    )}
+                    {!review && <DiaryChoice date={date} change={setDate} />}
+                </div>
+                <div className={css.reviewFooter}>
+                    <p role="status">
+                        {ready ? (
+                            <strong>
+                                {audience === "private"
+                                    ? "Approved followers only."
+                                    : "Public on the web."}
+                            </strong>
+                        ) : audience === "loading" ? (
+                            "Checking visibility…"
+                        ) : (
+                            <>
+                                Couldn’t verify visibility.{" "}
+                                <button
+                                    type="button"
+                                    onClick={() => setRetry((n) => n + 1)}
+                                >
+                                    Retry
+                                </button>
+                            </>
+                        )}{" "}
+                        Saving it{" "}
+                        {review?.isMain === false
+                            ? "keeps your current album rating."
+                            : "also updates your album rating."}
+                    </p>
+                    {error && <p role="alert">{error}</p>}
+                    <div className={css.formButtons}>
+                        <button
+                            className={css.quiet}
+                            disabled={busy}
+                            type="button"
+                            onClick={dismiss}
+                        >
+                            Cancel
+                        </button>
+                        <button
+                            className={css.primary}
+                            disabled={
+                                busy ||
+                                !ready ||
+                                confirmDiscard ||
+                                rating === null ||
+                                !body.trim() ||
+                                labels.length > 12
+                            }
+                        >
+                            {busy
+                                ? "Saving…"
+                                : review
+                                  ? "Save changes"
+                                  : "Save review"}
+                        </button>
+                    </div>
                 </div>
             </form>
+            {confirmDiscard && (
+                <Modal
+                    label="Discard draft?"
+                    close={() => setConfirmDiscard(false)}
+                >
+                    <h2>Discard draft?</h2>
+                    <p>Your unsaved changes will be lost.</p>
+                    <div className={css.formButtons}>
+                        <button
+                            data-initial-focus
+                            className={css.primary}
+                            onClick={() => setConfirmDiscard(false)}
+                        >
+                            Keep writing
+                        </button>
+                        <button className={css.quiet} onClick={close}>
+                            Discard draft
+                        </button>
+                    </div>
+                </Modal>
+            )}
         </Modal>
     );
 }

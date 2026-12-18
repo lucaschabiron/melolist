@@ -155,11 +155,17 @@ export function Tracklist({
                         className={css.selector}
                         onClick={() => setChoosing(true)}
                     >
-                        {editions.length} editions{" "}
+                        Change edition ({editions.length}){" "}
                         <Icon name="chev-down" size={15} />
                     </button>
                 )}
             </div>
+            {editions.length > 1 && (
+                <p className={css.editionHint}>
+                    Tracks vary by edition. Album ratings and reviews are
+                    shared. Your collection stays the same.
+                </p>
+            )}
             {edition && (
                 <div className={css.edition}>
                     {edition.musicbrainzId ? (

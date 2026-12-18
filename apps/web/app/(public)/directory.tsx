@@ -18,7 +18,7 @@ export function Browse({ directory }: { directory?: Directory }) {
                     href="/discover"
                     aria-current={!directory ? "page" : undefined}
                 >
-                    Discover
+                    All
                 </Link>
                 {kinds.map((k) => (
                     <Link

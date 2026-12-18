@@ -1,5 +1,13 @@
 import { expect, test } from "bun:test";
-import { collection, initial, stats, art, type Item } from "./library-data";
+import {
+    ratingBins,
+    ratingInterval,
+    collection,
+    initial,
+    stats,
+    art,
+    type Item,
+} from "./library-data";
 
 const debut: Item = {
     id: "a",
@@ -117,4 +125,12 @@ test("count artists once and exclude unrated releases from the mean", () => {
     expect(
         art({ ...post, cover: "https://images.example.com/covers/b.webp" }),
     ).toEndWith("/b.webp");
+});
+
+test("the accessible table and chart share precise ranges including the upper endpoint", () => {
+    expect(
+        ratingBins([0, null, 8, 8.9, 9, 10].map((rating) => ({ rating }))),
+    ).toEqual([1, 0, 0, 0, 0, 0, 0, 0, 2, 2]);
+    expect(ratingInterval(8)).toBe("8–8.9");
+    expect(ratingInterval(9)).toBe("9–10");
 });

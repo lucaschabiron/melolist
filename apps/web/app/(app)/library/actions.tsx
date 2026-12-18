@@ -1,5 +1,6 @@
 "use client";
-import { useEffect, useState } from "react";
+import { trackAction } from "../../lib/umami";
+import { useEffect, useRef, useState } from "react";
 import { Icon, StatusGlyph } from "../_components/primitives";
 import {
     Modal,
@@ -262,6 +263,7 @@ export type Action =
     | "archive";
 export function AlbumActions({
     initial = "menu",
+    hasHistory = false,
     title,
     mbid,
     item,
@@ -269,6 +271,7 @@ export function AlbumActions({
     close,
 }: {
     initial?: Action;
+    hasHistory?: boolean;
     title: string;
     mbid: string;
     item: Partial<Flags> | null;
@@ -278,6 +281,15 @@ export function AlbumActions({
     const [mode, setMode] = useState(initial),
         [busy, setBusy] = useState(false),
         [error, setError] = useState("");
+    const started = useRef(false);
+    useEffect(() => {
+        if (mode === "listen" && !started.current) {
+            started.current = true;
+            trackAction("listen-started");
+        }
+        if (mode !== "listen") started.current = false;
+    }, [mode]);
+    const locked = !!item?.heard && (hasHistory || item.rating != null);
     const [day, setDay] = useState(today),
         [id] = useState(() => crypto.randomUUID());
     const [copies, setCopies] = useState<Record<string, number>>(() =>
@@ -291,6 +303,7 @@ export function AlbumActions({
         setError("");
         try {
             await save(fields, message);
+            if (fields.listenedAt) trackAction("listen-saved");
             close();
         } catch (e) {
             setBusy(false);
@@ -308,7 +321,10 @@ export function AlbumActions({
                 title={title}
                 initial={item?.rating ?? null}
                 save={(rating, listenedAt, logId) =>
-                    save({ rating, listenedAt, logId }, "Rating updated")
+                    save(
+                        { rating, listenedAt, logId },
+                        listenedAt ? "Listen logged" : "Rating updated",
+                    )
                 }
                 close={close}
             />
@@ -353,11 +369,14 @@ export function AlbumActions({
                     ) : (
                         <>
                             <button
+                                disabled={locked}
                                 aria-pressed={!!item?.heard}
                                 onClick={() =>
                                     commit(
                                         { heard: !item?.heard },
-                                        "Listening status updated",
+                                        item?.heard
+                                            ? "Listening status removed"
+                                            : "Marked as listened",
                                     )
                                 }
                             >
@@ -365,6 +384,19 @@ export function AlbumActions({
                                 {item?.heard ? "Listened" : "Mark as listened"}
                                 {item?.heard && <Icon name="check" />}
                             </button>
+                            {locked ? (
+                                <p>
+                                    This album has a rating, review or diary
+                                    entry. Archive it to keep your history.
+                                </p>
+                            ) : (
+                                !item?.heard && (
+                                    <p>
+                                        Marking as listened adds the album
+                                        without a diary date.
+                                    </p>
+                                )
+                            )}
                             <button
                                 aria-pressed={!!item?.wanted}
                                 onClick={() =>

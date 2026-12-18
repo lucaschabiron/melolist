@@ -85,6 +85,7 @@ export const albumImport = pgTable(
         rows: jsonb("rows").$type<ImportedAlbum[]>().notNull(),
         count: integer("count").notNull(),
         imported: integer("imported"),
+        skipSummary: jsonb("skip_summary").$type<Record<string, number>>(),
         createdAt: time("created_at").notNull().defaultNow(),
         expiresAt: time("expires_at").notNull(),
     },

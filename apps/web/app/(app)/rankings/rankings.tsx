@@ -1,7 +1,8 @@
 "use client";
+import { roundChanges } from "./round-changes";
 import { trackAction } from "../../lib/umami";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { type KeyboardEvent, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useSession } from "../../lib/auth-client";
 import {
@@ -35,7 +36,7 @@ function Choice({
         <button
             className={css.choice}
             onClick={pick}
-            disabled={disabled}
+            aria-disabled={disabled}
             aria-label={"Choose " + row.title + " by " + row.artist}
         >
             <CoverArt
@@ -100,6 +101,11 @@ export function Rankings({ initial }: { initial: Board }) {
     const rounds = history.filter((e) => "otherId" in e);
     const votes = rounds.filter((e) => e.action !== "skip").length;
     const progress = finished ? sessionSize : rounds.length % sessionSize;
+    const changes = useMemo(
+        () =>
+            finished ? roundChanges(entries, history, rows, sessionSize) : [],
+        [finished, entries, history, rows, sessionSize],
+    );
     const term = query.trim().toLowerCase();
     const results = term
         ? rows.filter((r) =>
@@ -217,29 +223,30 @@ export function Rankings({ initial }: { initial: Board }) {
             otherId: pair[side === 0 ? 1 : 0].id,
         });
     }
-    useEffect(() => {
-        function key(e: KeyboardEvent) {
-            if (
-                e.repeat ||
-                e.altKey ||
-                e.ctrlKey ||
-                e.metaKey ||
-                modal ||
-                blocked ||
-                (e.target instanceof HTMLElement &&
-                    e.target.closest(
-                        "input,textarea,select,[contenteditable=true]",
-                    ))
-            )
-                return;
-            if (e.key === "ArrowLeft") choose(0);
-            if (e.key === "ArrowRight") choose(1);
-            if (e.key.toLowerCase() === "z" && history.length)
-                void save({ action: "undo" });
+    function duelKey(e: KeyboardEvent<HTMLElement>) {
+        if (
+            e.repeat ||
+            e.altKey ||
+            e.ctrlKey ||
+            e.metaKey ||
+            modal ||
+            blocked ||
+            (e.target instanceof HTMLElement &&
+                e.target.closest(
+                    "input,textarea,select,[contenteditable=true]",
+                ))
+        )
+            return;
+        if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
+            if (!pair || finished) return;
+            e.preventDefault();
+            choose(e.key === "ArrowLeft" ? 0 : 1);
         }
-        window.addEventListener("keydown", key);
-        return () => window.removeEventListener("keydown", key);
-    });
+        if (e.key.toLowerCase() === "z" && history.length) {
+            e.preventDefault();
+            void save({ action: "undo" });
+        }
+    }
     const undo = (
         <button
             onClick={() => save({ action: "undo" })}
@@ -282,7 +289,12 @@ export function Rankings({ initial }: { initial: Board }) {
                 </div>
             )}
             <div className={css.columns}>
-                <article className={css.duels} aria-busy={busy}>
+                <article
+                    className={css.duels}
+                    aria-busy={busy}
+                    onKeyDown={duelKey}
+                    aria-label="Duel controls"
+                >
                     {pair && !finished ? (
                         <>
                             <div className={css.line}>
@@ -359,6 +371,26 @@ export function Rankings({ initial }: { initial: Board }) {
                                 <strong>{rows[0].title}</strong> by{" "}
                                 {rows[0].artist} is your current #1.
                             </p>
+                            {changes.length ? (
+                                <details className={css.changes}>
+                                    <summary>
+                                        View changes ({changes.length})
+                                    </summary>
+                                    <ul>
+                                        {changes.map((change) => (
+                                            <li key={change.id}>
+                                                {change.title} · #{change.from}{" "}
+                                                → #{change.to}
+                                                {change.from > 10 &&
+                                                    change.to <= 10 &&
+                                                    " · Entered your top 10"}
+                                            </li>
+                                        ))}
+                                    </ul>
+                                </details>
+                            ) : (
+                                <p>No positions changed this round.</p>
+                            )}
                             <div className={css.actions}>
                                 <button
                                     className={css.primary}
@@ -437,8 +469,8 @@ export function Rankings({ initial }: { initial: Board }) {
                             duels until you release it.
                         </p>
                         <p>
-                            Use ← and → to choose or Z to undo. Your progress
-                            saves after each choice.
+                            While focused on a duel, use ← and → to choose or Z
+                            to undo. Your progress saves after each choice.
                         </p>
                     </details>
                 </article>
@@ -453,7 +485,9 @@ export function Rankings({ initial }: { initial: Board }) {
                                 setSharing(true);
                             }}
                         >
-                            {shareLimit ? "Shared · " + shareLimit : "Share"}{" "}
+                            {shareLimit
+                                ? "Top " + shareLimit + " on your profile"
+                                : "Share"}{" "}
                             <Icon name="external" size={14} />
                         </button>
                     </div>
@@ -462,7 +496,13 @@ export function Rankings({ initial }: { initial: Board }) {
                         {votes
                             ? votes + " comparison" + (votes === 1 ? "" : "s")
                             : "Starting order"}{" "}
-                        · {shareLimit ? "On profile" : "Private"}
+                        ·{" "}
+                        {term
+                            ? "Searching all"
+                            : limit
+                              ? "Showing top " + limit
+                              : "Showing all"}
+                        {!shareLimit && " · Private"}
                     </p>
                     {profileLink && (
                         <Link
@@ -628,9 +668,10 @@ export function Rankings({ initial }: { initial: Board }) {
                             </select>
                         </label>
                         <p>
-                            Anyone who can view your profile can see the
-                            selected list as it changes. Your duel history stays
-                            private.
+                            Changing your local display limit doesn’t affect
+                            sharing. Anyone who can view your profile can see
+                            the selected list as it changes. Your duel history
+                            stays private.
                         </p>
                         {profileLink && shareLimit === scope && (
                             <label>

@@ -454,6 +454,19 @@ function Activity({ initial }: { initial: HomeFeed }) {
                         </div>
                     ))
                 )}
+                {!busy && !error && !data.next && data.items.length > 0 && (
+                    <div className={css.caughtUp}>
+                        <p>You’re all caught up.</p>
+                        {scope === "following" && (
+                            <button
+                                className={css.more}
+                                onClick={() => load("community", reviews)}
+                            >
+                                See community activity
+                            </button>
+                        )}
+                    </div>
+                )}
                 {error ? (
                     <div className={css.empty} role="alert">
                         Couldn’t load activity.{" "}
@@ -672,7 +685,7 @@ export function HomeView({
                     Activity
                 </button>
                 <button aria-pressed={explore} onClick={() => setExplore(true)}>
-                    Discover
+                    Picks
                 </button>
             </nav>
             <div className={css.columns} data-explore={explore}>

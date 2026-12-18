@@ -2,8 +2,8 @@ export const scopes = {
     all: "Top Results",
     artists: "Artists",
     releases: "Albums",
-    songs: "Songs",
-    users: "Users",
+    songs: "Tracks",
+    users: "Listeners",
 };
 export type Scope = keyof typeof scopes;
 export type Kind = Exclude<Scope, "all">;
@@ -127,7 +127,7 @@ export function arrange(
         href: "/tracks/" + s.id,
         title: s.title,
         image: artwork(s.image),
-        label: "Song",
+        label: "Track",
         subtitle: s.artist + " · " + s.album,
     }));
     const releases: Result[] = (catalog?.releaseGroups ?? []).map((r) => {
@@ -159,8 +159,8 @@ export function arrange(
         href: "/profile/" + encodeURIComponent(u.handle),
         title: "@" + u.handle,
         image: u.imageUrl,
-        label: "User",
-        subtitle: u.bio?.trim() || "MeloList user",
+        label: "Listener",
+        subtitle: u.bio?.trim() || "MeloList listener",
     }));
     const groups = { artists, releases, users, songs };
     if (scope !== "all")

@@ -57,6 +57,7 @@ export type AlbumData = {
     editions: Edition[];
 };
 export type Review = {
+    isMain?: boolean;
     id: string;
     rating: number;
     body: string;
@@ -88,6 +89,7 @@ export type ListenerState = {
     mainReview: Review | null;
 };
 export type ReviewDraft = Pick<Review, "body" | "tags" | "rating"> & {
+    requestId?: string;
     listenedAt?: string;
 };
 export type Community = {

@@ -5,6 +5,8 @@ const actions = {
     "signup-requested": "/signup",
     "library-added": "/library",
     "album-rated": "/library",
+    "listen-started": "/library",
+    "listen-saved": "/library",
     "track-rated": "/library",
     "review-created": "/reviews",
     "duel-voted": "/rankings",

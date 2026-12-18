@@ -15,17 +15,22 @@ Give the assistant an export or a pasted list. For example, “Prepare a MeloLis
 
 ## Tools
 
-Call `prepare_album_import` with a source label, the maximum score on a zero-based scale (up to 100), an optional unrated destination (`wanted` by default, or `heard`) and 1–200 albums. Split larger lists into named batches. Use separate batches for different scales. An original release year is optional.
+Call `prepare_album_import` with a source label, the maximum score on a zero-based scale (up to 100), an optional unrated destination (`wanted` by default, or `heard`) and 1–200 albums. Split larger lists into named batches such as “Export — 1/3”, “Export — 2/3” and “Export — 3/3”. Use separate batches for different scales. An original release year is optional.
 
 ```json
 {
-  "source": "Albums 2025",
-  "scale": 5,
-  "unrated": "wanted",
-  "albums": [
-    { "artist": "Radiohead", "title": "In Rainbows", "year": 2007, "rating": 4.5 },
-    { "artist": "Björk", "title": "Debut" }
-  ]
+    "source": "Albums 2025",
+    "scale": 5,
+    "unrated": "wanted",
+    "albums": [
+        {
+            "artist": "Radiohead",
+            "title": "In Rainbows",
+            "year": 2007,
+            "rating": 4.5
+        },
+        { "artist": "Björk", "title": "Debut" }
+    ]
 }
 ```
 
@@ -36,13 +41,23 @@ The response includes the draft ID, revision, review URL, counts and the first 1
 Use `reconcile_album_import` with that ID. Read the next page with `fromRow` set to `nextFromRow`. Set `view` to `all` to inspect exact matches too. Use the original **one-based** row numbers throughout. For example, search for alternatives with up to five queries per call.
 
 ```json
-{"id":"<draft UUID>","searches":[{"row":3,"query":"Radiohead In Rainbows"}]}
+{
+    "id": "<draft UUID>",
+    "searches": [{ "row": 3, "query": "Radiohead In Rainbows" }]
+}
 ```
 
 Ask about uncertain matches. Send choices together with the latest revision. Use the returned album IDs, `skip` to leave a row out or `reset` to restore automatic matching. Invalid or stale changes fail as a group. Reload by ID before retrying.
 
 ```json
-{"id":"<draft UUID>","revision":0,"changes":[{"row":3,"albumId":"<album UUID>"},{"row":7,"albumId":"skip"}]}
+{
+    "id": "<draft UUID>",
+    "revision": 0,
+    "changes": [
+        { "row": 3, "albumId": "<album UUID>" },
+        { "row": 7, "albumId": "skip" }
+    ]
+}
 ```
 
 Only the originating connection can reconcile an open draft. Older drafts and drafts from disconnected apps remain available in MeloList. Reconciliation never returns ratings, reads the library or changes the source scores. Summarize the result and send the review URL. The user must confirm in MeloList. Call `album_import_status` with the draft ID to check the outcome. The only permission remains `albums:import`.
@@ -54,6 +69,7 @@ Only the originating connection can reconcile an open draft. Older drafts and dr
 - Scores are rounded to tenths out of ten. A zero is a rating. Missing scores never clear a rating. Rated albums go to Listened. Want to listen never downgrades a listened album.
 - Existing ratings require explicit selection to replace. Archived albums stay archived. Only one row per album can be applied. Changes use the local release group ID and preserve favorites, physical copies, dated listens and reviews.
 - Import selected applies one transaction. Skipped rows are discarded. No feed posts or diary entries are created. Listened albums and ratings follow normal profile and ranking visibility.
+- Before confirming, download skipped rows as JSON if needed. The browser builds the file locally using scores out of ten. It includes the source row number and one reason per skipped row. The server validates the number and allowed labels supplied by the review screen. These labels are informational and never control library writes.
 - After confirmation, the server clears the submitted rows and retains the source label and counts until expiry. An expired draft cannot be used. The API purges expired records at startup and hourly.
 
 ## OAuth lifecycle

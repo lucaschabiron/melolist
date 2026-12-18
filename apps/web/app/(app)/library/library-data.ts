@@ -160,3 +160,16 @@ export function stats(items: Item[]) {
         average: rated ? (sum / rated).toFixed(1) : null,
     };
 }
+
+export function ratingInterval(i: number) {
+    return i === 9 ? "9–10" : i + "–" + i + ".9";
+}
+export function ratingBins(items: Pick<Item, "rating">[]) {
+    const bins: number[] = Array(10).fill(0);
+    for (const { rating } of items) {
+        if (rating === null) continue;
+        const i = Math.min(9, Math.floor(rating));
+        bins[i] = (bins[i] ?? 0) + 1;
+    }
+    return bins;
+}

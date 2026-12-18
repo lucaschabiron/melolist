@@ -657,20 +657,40 @@ function Discography({ items }: { items: Release[] }) {
                 )}
             </div>
             {items.length > 0 && (
-                <nav aria-label="Release types" className={styles.tabs}>
-                    {Object.entries({ ...categories, all: "All releases" })
-                        .filter(([id]) => counts[id])
-                        .map(([id, label]) => (
-                            <button
-                                key={id}
-                                onClick={() => select(id)}
-                                aria-pressed={tab === id}
-                            >
-                                {label}
-                                <span>{counts[id]}</span>
-                            </button>
-                        ))}
-                </nav>
+                <>
+                    <label className={styles.typesMenu}>
+                        Release type
+                        <select
+                            value={tab}
+                            onChange={(e) => select(e.target.value)}
+                        >
+                            {Object.entries({
+                                ...categories,
+                                all: "All releases",
+                            })
+                                .filter(([id]) => counts[id])
+                                .map(([id, label]) => (
+                                    <option key={id} value={id}>
+                                        {label} ({counts[id]})
+                                    </option>
+                                ))}
+                        </select>
+                    </label>
+                    <nav aria-label="Release types" className={styles.tabs}>
+                        {Object.entries({ ...categories, all: "All releases" })
+                            .filter(([id]) => counts[id])
+                            .map(([id, label]) => (
+                                <button
+                                    key={id}
+                                    onClick={() => select(id)}
+                                    aria-pressed={tab === id}
+                                >
+                                    {label}
+                                    <span>{counts[id]}</span>
+                                </button>
+                            ))}
+                    </nav>
+                </>
             )}
             {filtered.length > 0 ? (
                 <div className={grid ? styles.grid : styles.list}>

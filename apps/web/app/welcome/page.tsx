@@ -63,18 +63,7 @@ export default function Welcome() {
             </header>
             <main>
                 <RecordShelf>
-                    <div className={css.copy}>
-                        <h1>
-                            Your life
-                            <br />
-                            in <em>albums.</em>
-                        </h1>
-                        <p>
-                            Keep a listening diary, rate and review albums, and
-                            discover music through friends.
-                        </p>
-                        <Join />
-                    </div>
+                    <Join />
                 </RecordShelf>
                 <nav aria-label="Explore MeloList" className={css.explore}>
                     <Link href="/discover">Browse music →</Link>

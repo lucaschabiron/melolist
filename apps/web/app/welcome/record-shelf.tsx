@@ -4,75 +4,8 @@ import Image from "next/image";
 import { useRef, useState, type ReactNode } from "react";
 import css from "./welcome.module.css";
 
-// Small, local Cover Art Archive previews. The public page never reads a member's activity.
-const records = [
-    {
-        slug: "in-rainbows",
-        title: "In Rainbows",
-        artist: "Radiohead",
-        year: 2007,
-    },
-    {
-        slug: "blonde",
-        title: "Blonde",
-        artist: "Frank Ocean",
-        year: 2016,
-    },
-    {
-        slug: "currents",
-        title: "Currents",
-        artist: "Tame Impala",
-        year: 2015,
-    },
-    {
-        slug: "the-new-abnormal",
-        title: "The New Abnormal",
-        artist: "The Strokes",
-        year: 2020,
-    },
-    {
-        slug: "in-utero",
-        title: "In Utero",
-        artist: "Nirvana",
-        year: 1993,
-    },
-    {
-        slug: "discovery",
-        title: "Discovery",
-        artist: "Daft Punk",
-        year: 2001,
-    },
-    {
-        slug: "the-slow-rush",
-        title: "The Slow Rush",
-        artist: "Tame Impala",
-        year: 2020,
-    },
-    {
-        slug: "abbey-road",
-        title: "Abbey Road",
-        artist: "The Beatles",
-        year: 1969,
-    },
-    {
-        slug: "brat",
-        title: "BRAT",
-        artist: "Charli xcx",
-        year: 2024,
-    },
-    {
-        slug: "wish-you-were-here",
-        title: "Wish You Were Here",
-        artist: "Pink Floyd",
-        year: 1975,
-    },
-    {
-        slug: "velvet-underground",
-        title: "The Velvet Underground & Nico",
-        artist: "The Velvet Underground",
-        year: 1967,
-    },
-];
+import Link from "next/link";
+import { records, featuredQuery } from "./featured";
 type Album = (typeof records)[number];
 function Cover({ album, large = false }: { album: Album; large?: boolean }) {
     return (
@@ -248,7 +181,40 @@ export function RecordShelf({ children }: { children: ReactNode }) {
         <>
             <section className={css.showcase} aria-label="Discover MeloList">
                 <div className={css.hero}>
-                    {children}
+                    <div className={css.copy}>
+                        <h1>
+                            Your life
+                            <br />
+                            in <em>albums.</em>
+                        </h1>
+                        <p>
+                            Keep a listening diary, rate and review albums, and
+                            discover music through friends.
+                        </p>
+                        <div className={css.startActions}>
+                            {children}
+                            <Link
+                                prefetch={false}
+                                aria-label={
+                                    "Explore " +
+                                    album.title +
+                                    " by " +
+                                    album.artist
+                                }
+                                href={{
+                                    pathname: "/discover",
+                                    query: {
+                                        q: featuredQuery(album),
+                                        type: "albums",
+                                        featured: album.slug,
+                                    },
+                                }}
+                            >
+                                Explore this album →
+                            </Link>
+                        </div>
+                    </div>
+
                     <div className={css.player}>
                         <div
                             className={css.stage}
