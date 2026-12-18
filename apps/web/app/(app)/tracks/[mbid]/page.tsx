@@ -1,3 +1,4 @@
+import { Listen } from "../../../streaming/listen";
 import { cookies } from "next/headers";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
@@ -101,6 +102,12 @@ export default async function TrackPage({ params }: TrackPageProps) {
                     <span>{data.recording.primaryArtistCredit}</span>
                     <span aria-hidden="true">·</span>
                     <span>{formatDuration(data.recording.lengthMs)}</span>
+                    <Listen
+                        kind="track"
+                        id={data.recording.mbid}
+                        title={data.recording.title}
+                        artist={data.recording.primaryArtistCredit}
+                    />
                 </div>
             </section>
 

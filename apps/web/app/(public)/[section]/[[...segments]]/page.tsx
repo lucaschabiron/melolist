@@ -1,3 +1,4 @@
+import { Listen } from "../../../streaming/listen";
 import { featuredMatch } from "../../../welcome/featured";
 import { CatalogLink as Link } from "../../member";
 import Form from "next/form";
@@ -746,7 +747,30 @@ export default async function Page(props: Props) {
                             </p>
                         )}
                     {target && (
-                        <Member target={target} albumTitle={album?.title} />
+                        <div className={css.heroActions}>
+                            <Member target={target} albumTitle={album?.title} />
+                            {artist ? (
+                                <Listen
+                                    kind="artist"
+                                    id={artist.id}
+                                    title={artist.name}
+                                />
+                            ) : album ? (
+                                <Listen
+                                    kind="album"
+                                    id={album.id}
+                                    title={album.title}
+                                    artist={album.artist}
+                                />
+                            ) : track ? (
+                                <Listen
+                                    kind="track"
+                                    id={track.id}
+                                    title={track.title}
+                                    artist={release?.artist}
+                                />
+                            ) : null}
+                        </div>
                     )}
                     {section === "discover" && <Search query={key} />}
                 </div>

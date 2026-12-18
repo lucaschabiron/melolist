@@ -1,4 +1,5 @@
 "use client";
+import { Listen } from "../../../streaming/listen";
 import { responsiveArt } from "../../../lib/artwork";
 import { catalogKey } from "../../catalog-key";
 
@@ -458,6 +459,11 @@ function Hero({ artist, releases }: { artist: Artist; releases: Release[] }) {
                     >
                         About <Icon name="chev-right" size={15} />
                     </button>
+                    <Listen
+                        kind="artist"
+                        id={catalogKey(artist)}
+                        title={artist.name}
+                    />
                     <button
                         onClick={share}
                         aria-label="Copy artist link"

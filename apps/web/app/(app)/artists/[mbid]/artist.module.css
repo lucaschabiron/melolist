@@ -102,7 +102,7 @@
     font-size: 13px;
     color: var(--color-muted);
 }
-.actions button,
+.actions button:not([data-listen]),
 .close,
 .more,
 .empty button {
@@ -129,7 +129,7 @@
 .actions button:first-child:hover {
     background: var(--color-action-hover);
 }
-.actions button:hover,
+.actions button:not([data-listen]):hover,
 .close:hover,
 .more:hover,
 .empty button:hover,

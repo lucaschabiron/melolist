@@ -1,0 +1,44 @@
+import { expect, test } from "bun:test";
+import { destination, names, type Provider } from "./links";
+
+test("Provider URLs address the correct entity kind", () => {
+    expect(destination("apple", "track", "", "1663913997").href).toBe(
+        "https://music.apple.com/song/1663913997",
+    );
+    expect(
+        destination("spotify", "artist", "", "3NH8t45zOTqzlZgBvZRjvB").href,
+    ).toBe("https://open.spotify.com/artist/3NH8t45zOTqzlZgBvZRjvB");
+    expect(destination("tidal", "album", "", "1765476").href).toBe(
+        "https://tidal.com/browse/album/1765476",
+    );
+    expect(destination("deezer", "track", "", "123").href).toBe(
+        "https://www.deezer.com/track/123",
+    );
+    const playlist = "OLAK5uy_kRFtfe2Xei1gT3PqnLAwXL_7irsjbifMU";
+    expect(destination("youtube", "album", "", playlist).href).toBe(
+        "https://music.youtube.com/playlist?list=" + playlist,
+    );
+    expect(destination("youtube", "track", "", playlist).direct).toBe(false);
+    expect(
+        destination("youtube", "artist", "", "UCtBjt766LG9EDVKZx4Q4IHw").direct,
+    ).toBe(true);
+    expect(destination("youtube", "track", "", "abcde-fghij").direct).toBe(
+        true,
+    );
+});
+test("Missing or untrusted IDs always give an encoded service search", () => {
+    const query = "Beyoncé & A/B ?#";
+    for (const provider of Object.keys(names) as Provider[]) {
+        const search = destination(provider, "track", query);
+        expect(search.direct).toBe(false);
+        expect(search.href.endsWith(encodeURIComponent(query))).toBe(true);
+        for (const id of [
+            "//example.com",
+            "javascript:alert(1)",
+            "1?redirect=//example.com",
+            "12/34",
+        ]) {
+            expect(destination(provider, "track", query, id)).toEqual(search);
+        }
+    }
+});

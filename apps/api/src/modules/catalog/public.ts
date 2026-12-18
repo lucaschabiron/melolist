@@ -6,6 +6,7 @@ import { localArtist, localAlbum, resolveRecording } from "./identity";
 import { hasCatalog } from "./hybrid";
 import { discography } from "./discography";
 import { chartAlbum } from "./songs";
+import { streamingLinks } from "./streaming";
 import { searchCatalog } from "./search";
 
 const uuid = /^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
@@ -413,6 +414,21 @@ export const publicCatalog = new Elysia({
         set.headers["cache-control"] = "no-store";
         set.headers["x-robots-tag"] = "noindex";
     })
+    .get(
+        "/listen/:kind/:id",
+        async ({ params }) =>
+            streamingLinks(params.kind, params.id).catch(() => ({})),
+        {
+            params: t.Object({
+                kind: t.Union([
+                    t.Literal("artist"),
+                    t.Literal("album"),
+                    t.Literal("track"),
+                ]),
+                id: t.String({ format: "uuid" }),
+            }),
+        },
+    )
     .get(
         "/browse/:kind",
         async ({ params, query, status }) =>

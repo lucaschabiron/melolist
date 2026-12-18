@@ -1,4 +1,5 @@
 "use client";
+import { Listen } from "../../../streaming/listen";
 import { trackAction } from "../../../lib/umami";
 import { catalogKey } from "../../catalog-key";
 import { AlbumActions, type Action } from "../../library/actions";
@@ -529,17 +530,25 @@ export default function AlbumView({
                     >
                         {album.title}
                     </h1>
-                    {artist ? (
-                        <Link
-                            prefetch={false}
-                            className={css.artist}
-                            href={`/artists/${catalogKey(artist)}`}
-                        >
-                            {credit}
-                        </Link>
-                    ) : (
-                        <div className={css.artist}>{credit}</div>
-                    )}
+                    <div className={css.byline}>
+                        {artist ? (
+                            <Link
+                                prefetch={false}
+                                className={css.artist}
+                                href={`/artists/${catalogKey(artist)}`}
+                            >
+                                {credit}
+                            </Link>
+                        ) : (
+                            <div className={css.artist}>{credit}</div>
+                        )}
+                        <Listen
+                            kind="album"
+                            id={catalogKey(album)}
+                            title={album.title}
+                            artist={credit}
+                        />
+                    </div>
                     <div className={css.actions}>
                         {item?.archived ? (
                             <button
