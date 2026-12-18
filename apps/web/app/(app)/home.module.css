@@ -113,6 +113,12 @@
         column-gap: 16px;
     }
 }
+.solo .side {
+    margin-top: 0;
+    border: 0;
+    padding-top: 28px;
+    max-width: 640px;
+}
 .columns {
     display: grid;
     grid-template-columns: minmax(0, 1.9fr) minmax(320px, 1fr);

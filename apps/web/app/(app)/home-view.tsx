@@ -947,31 +947,46 @@ export function HomeView({
     const router = useRouter();
     const quiet =
         initialFeed.scope !== "following" || !initialFeed.items.length;
+    const showFeed =
+        initialFeed.items.length > 0 ||
+        dashboard.summary.libraryItems > 0 ||
+        dashboard.summary.reviews > 0;
     const Heading = quiet ? "h2" : "h1";
     const [explore, setExplore] = useState(false);
     return (
         <main className={css.page}>
             {quiet && <NextListen handle={handle} dashboard={dashboard} />}
             <div className="relative">
-                <Heading className={css.title + " index-title page-heading"}>
-                    Recent activity
-                </Heading>
-                <nav aria-label="Home sections" className={css.mobile}>
-                    <button
-                        aria-pressed={!explore}
-                        onClick={() => setExplore(false)}
-                    >
-                        Activity
-                    </button>
-                    <button
-                        aria-pressed={explore}
-                        onClick={() => setExplore(true)}
-                    >
-                        Picks
-                    </button>
-                </nav>
-                <div className={css.columns} data-explore={explore}>
-                    <Activity handle={handle} initial={initialFeed} />
+                {showFeed && (
+                    <>
+                        <Heading
+                            className={css.title + " index-title page-heading"}
+                        >
+                            Recent activity
+                        </Heading>
+                        <nav aria-label="Home sections" className={css.mobile}>
+                            <button
+                                aria-pressed={!explore}
+                                onClick={() => setExplore(false)}
+                            >
+                                Activity
+                            </button>
+                            <button
+                                aria-pressed={explore}
+                                onClick={() => setExplore(true)}
+                            >
+                                Picks
+                            </button>
+                        </nav>
+                    </>
+                )}
+                <div
+                    className={showFeed ? css.columns : css.solo}
+                    data-explore={explore}
+                >
+                    {showFeed && (
+                        <Activity handle={handle} initial={initialFeed} />
+                    )}
                     <aside className={css.side}>
                         {discovery ? (
                             <Shelf discovery={discovery} />
