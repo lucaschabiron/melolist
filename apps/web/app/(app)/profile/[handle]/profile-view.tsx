@@ -378,7 +378,7 @@ export default function ProfileView({
     initialKind,
 }: {
     initialTab?: string;
-    initialKind: "albums" | "tracks";
+    initialKind?: "albums" | "tracks";
     profile: ProfileData;
     summary: ProfileSummary | null;
     activity: ProfileActivityItem[];

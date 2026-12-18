@@ -675,7 +675,7 @@ export function Rankings({ initial }: { initial: Board }) {
                         </p>
                         {profileLink && shareLimit === scope && (
                             <label>
-                                Profile link
+                                Member link · Sign-in required
                                 <input
                                     readOnly
                                     value={window.location.origin + profileLink}
@@ -697,7 +697,9 @@ export function Rankings({ initial }: { initial: Board }) {
                                             }
                                         }}
                                     >
-                                        {copied ? "Link copied" : "Copy link"}
+                                        {copied
+                                            ? "Link copied"
+                                            : "Copy member link"}
                                     </button>
                                 )}
                             </label>

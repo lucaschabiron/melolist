@@ -29,6 +29,14 @@ export function ReturnHint({
             /* Optional context. */
         }
     }, [destination]);
+    if (destination.includes("?tab=rankings&kind="))
+        return (
+            <>
+                Sign in to see this member’s{" "}
+                {destination.endsWith("tracks") ? "track" : "album"} ranking if
+                it’s shared with you.
+            </>
+        );
     if (!destination.startsWith("/albums/")) return <>{children}</>;
     return (
         <>

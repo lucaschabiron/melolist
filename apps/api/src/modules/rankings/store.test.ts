@@ -93,6 +93,11 @@ test.skipIf(!isolated)(
             expect(after.history).toEqual([]);
             expect(after.shareLimit).toBe(10);
             expect(after.entries).toEqual(tracks.entries);
+            await saveCommand(id, "tracks", after.revision, {
+                action: "share",
+                limit: 0,
+            });
+            expect(await published(id)).toEqual({});
         } finally {
             await db.execute(sql`DELETE FROM "user" WHERE id=${id}`);
             await db.execute(sql`DELETE FROM artist WHERE id=${id}`);

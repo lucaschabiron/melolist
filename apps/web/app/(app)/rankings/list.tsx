@@ -114,10 +114,10 @@ export function ProfileRankings({
 }: {
     handle: string;
     own: boolean;
-    initialKind: Kind;
+    initialKind?: Kind;
 }) {
     const [lists, setLists] = useState<Publication | null>(null);
-    const [kind, setKind] = useState(initialKind);
+    const [chosen, setKind] = useState(initialKind);
     const [error, setError] = useState(false);
     const [attempt, setAttempt] = useState(0);
     useEffect(() => {
@@ -131,19 +131,13 @@ export function ProfileRankings({
             .then((result) => {
                 if (ctl.signal.aborted) return;
                 setLists(result);
-                setKind(
-                    result[initialKind]
-                        ? initialKind
-                        : result.albums
-                          ? "albums"
-                          : "tracks",
-                );
             })
             .catch(() => {
                 if (!ctl.signal.aborted) setError(true);
             });
         return () => ctl.abort();
     }, [handle, initialKind, attempt]);
+    const kind = chosen ?? (lists?.albums ? "albums" : "tracks");
     const items = lists?.[kind];
     return (
         <section className={css.profile}>
@@ -170,7 +164,7 @@ export function ProfileRankings({
                 </p>
             ) : !lists ? (
                 <p role="status">Loading rankings…</p>
-            ) : !items ? (
+            ) : !lists.albums && !lists.tracks ? (
                 <p>
                     {own
                         ? "Your rankings are private. Choose a top list to share from Rankings."
@@ -181,7 +175,7 @@ export function ProfileRankings({
                     <nav className={css.tabs} aria-label="Published rankings">
                         {(["albums", "tracks"] as const).map(
                             (k) =>
-                                lists[k] && (
+                                (lists[k] || k === kind) && (
                                     <button
                                         key={k}
                                         aria-pressed={kind === k}
@@ -201,7 +195,12 @@ export function ProfileRankings({
                                 ),
                         )}
                     </nav>
-                    {items.length ? (
+                    {!items ? (
+                        <p>
+                            This {kind === "tracks" ? "track" : "album"} ranking
+                            isn’t shared.
+                        </p>
+                    ) : items.length ? (
                         <ol>
                             {items.map((item, i) => (
                                 <li className={css.row} key={item.id}>

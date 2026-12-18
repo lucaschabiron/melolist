@@ -1,3 +1,4 @@
+import { authReturn, rankingKind } from "../../../(auth)/return-path";
 import { cookies } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 import { apiBaseUrl } from "../../../../lib/config";
@@ -97,9 +98,15 @@ export default async function ProfileDetailPage({
 }) {
     const { handle } = await params;
     const handleLower = handle.toLowerCase();
-    if (handle !== handleLower) {
-        redirect(`/profile/${handleLower}`);
-    }
+    const query = await searchParams;
+    const kind = rankingKind(query.tab, query.kind);
+    const back = authReturn(
+        new URLSearchParams({
+            profile: handleLower,
+            ...(kind && { tab: "rankings", kind }),
+        }),
+    );
+    if (handle !== handleLower) redirect(back.destination);
 
     const cookieStore = await cookies();
     const cookieHeader = cookieStore.toString();
@@ -121,15 +128,14 @@ export default async function ProfileDetailPage({
                 "reviews",
             ),
         ]);
-    if (result === "unauthorized") redirect("/login");
+    if (result === "unauthorized") redirect(back.login);
     if (!result) notFound();
 
-    const query = await searchParams;
     return (
         <ProfileView
             key={handleLower + (query.tab ?? "")}
             initialTab={query.tab}
-            initialKind={query.kind === "tracks" ? "tracks" : "albums"}
+            initialKind={kind}
             profile={result}
             summary={summary}
             activity={activity}

@@ -21,6 +21,6 @@ Rounds last up to ten prompts, capped by the number of unique pairs. Left and ri
 
 Migration 0019 adds a board and an event log per user and kind. Authenticated reads and writes go through `/users/me/rankings/:kind`. A write includes the board revision and a command. A row lock serializes changes. Stale revisions or ineligible entries return 409 and require a reload. No command updates library ratings.
 
-Both boards start private. Each can publish a live top 10, 50, 100 or 500 on the profile. The authenticated endpoint `/users/:handle/rankings` applies profile visibility and follow approval before returning shared entries. It excludes ratings, votes, manual flags and model scores. Switching back to Only me revokes access through profile links.
+Both boards start private. Each can publish a live top 10, 50, 100 or 500 on the profile. The authenticated endpoint `/users/:handle/rankings` applies profile visibility and follow approval before returning shared entries. It excludes ratings, votes, manual flags and model scores. Member links preserve the Rankings tab and the selected board through sign-in and email verification. Switching back to Only me revokes access through profile links.
 
 Run `bun test apps/api/src/modules/rankings`. The database test requires a migrated, disposable localhost database with matching TEST_DATABASE_URL and DATABASE_URL.

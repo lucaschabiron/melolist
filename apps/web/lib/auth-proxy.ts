@@ -1,3 +1,4 @@
+import { rankingKind } from "../app/(auth)/return-path";
 import type { NextRequest } from "next/server";
 import { NextResponse } from "next/server";
 import { apiBaseUrl } from "./config";
@@ -71,8 +72,20 @@ export async function proxy(request: NextRequest) {
             : pathname === "/reviews"
               ? "/community"
               : null;
+    const login = new URL("/login", request.url);
+    const handle = pathname.match(/^\/profile\/([a-z0-9_.]{2,30})$/i)?.[1];
+    const query = request.nextUrl.searchParams;
+    const kind = rankingKind(query.get("tab"), query.get("kind"));
     function guest() {
         if (pathname === "/") return welcome(request);
+        // Never send a member board to the public listener page. Visibility
+        // and publication are checked for the viewer after authentication.
+        if (handle && kind) {
+            login.searchParams.set("profile", handle);
+            login.searchParams.set("tab", "rankings");
+            login.searchParams.set("kind", kind);
+            return NextResponse.redirect(login);
+        }
         if (publicAlias || hub) {
             const destination = request.nextUrl.clone();
             const routes: Record<string, string> = {
@@ -118,11 +131,6 @@ export async function proxy(request: NextRequest) {
         }
     }
 
-    const login = new URL("/login", request.url);
-    const handle = request.nextUrl.pathname.match(
-        /^\/profile\/([a-z0-9_.]{2,30})$/i,
-    )?.[1];
-    if (handle) login.searchParams.set("profile", handle);
     if (
         (pathname === "/connect/chatgpt" || pathname === "/connect/mcp") &&
         request.nextUrl.search.length <= 8192
