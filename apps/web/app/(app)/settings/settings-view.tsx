@@ -975,8 +975,8 @@ function Account({ me }: { me: MeResponse }) {
                     </Link>
                 </div>
             </form>
-            <div className={css.section}>
-                <h2>Delete account</h2>
+            <details className={css.deletion}>
+                <summary>Delete account</summary>
                 <p>
                     Permanently remove your library, reviews, activity,
                     conversations and uploaded images.
@@ -990,7 +990,7 @@ function Account({ me }: { me: MeResponse }) {
                         Delete account…
                     </button>
                 </div>
-            </div>
+            </details>
             {deleting && (
                 <Modal label="Delete account" close={close} busy={busy}>
                     <h2>Delete your account?</h2>

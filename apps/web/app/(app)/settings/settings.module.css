@@ -355,6 +355,22 @@
     transform: translateX(20px);
     background: var(--color-surface);
 }
+.deletion {
+    border-top: 1px solid var(--color-line);
+    margin-top: 22px;
+    padding-top: 18px;
+}
+.deletion summary {
+    cursor: pointer;
+    min-height: 44px;
+    padding-block: 10px;
+    color: var(--color-danger);
+    font-weight: 600;
+}
+.deletion p {
+    color: var(--color-muted);
+    margin-bottom: 14px;
+}
 .section .status {
     color: var(--color-action);
     margin-top: 16px;
