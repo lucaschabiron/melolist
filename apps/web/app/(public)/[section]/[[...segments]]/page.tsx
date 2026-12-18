@@ -634,7 +634,7 @@ function Search({ query }: { query: string }) {
                 name="q"
                 defaultValue={query}
                 aria-label="Search music and listeners"
-                placeholder="Artist, album, track or @listener"
+                placeholder="Music or @user"
                 required
             />
             <button className={css.cta}>Search</button>

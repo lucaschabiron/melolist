@@ -1021,6 +1021,10 @@ a.artist:hover {
 .dialog .formButtons {
     flex-wrap: wrap;
 }
+.dialog .formButtons button {
+    min-height: 44px;
+    font-size: 15px;
+}
 .scoreEditor small {
     color: var(--color-muted);
     font-size: 13px;
