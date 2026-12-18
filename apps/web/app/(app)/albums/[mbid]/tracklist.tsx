@@ -196,7 +196,7 @@ export function Tracklist({
             {!hasTracks &&
                 (waiting && !paused ? (
                     <div role="status" className={css.loading}>
-                        Loading tracks from MusicBrainz…
+                        Loading tracks…
                         {[1, 2, 3, 4].map((n) => (
                             <div key={n} />
                         ))}
@@ -205,7 +205,9 @@ export function Tracklist({
                     <div className={css.empty} role="status">
                         {tracksStatus === "ready"
                             ? "No tracks are listed for this release."
-                            : "The tracklist is taking longer than usual."}{" "}
+                            : tracksStatus === "failed"
+                              ? "We couldn’t fetch the tracks yet. Try again in a minute."
+                              : "The tracklist is taking longer than usual."}{" "}
                         <button onClick={reload}>Check again</button>
                     </div>
                 ))}

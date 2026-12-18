@@ -1,4 +1,4 @@
-import type { StatusId } from "../release-groups/[mbid]/album-data";
+import type { StatusId } from "../albums/[mbid]/album-data";
 
 export type RecordInfo = {
     title: string;

@@ -2,8 +2,8 @@
 import { trackAction } from "../../lib/umami";
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { request } from "../release-groups/[mbid]/album-client";
-import { Modal } from "../release-groups/[mbid]/album-primitives";
+import { request } from "../albums/[mbid]/album-client";
+import { Modal } from "../albums/[mbid]/album-primitives";
 import {
     decision,
     skipLabels,

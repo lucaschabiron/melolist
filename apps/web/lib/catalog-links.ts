@@ -1,4 +1,4 @@
-const routes = { artist: "artists", album: "release-groups", track: "tracks" };
+const routes = { artist: "artists", album: "albums", track: "tracks" };
 export function memberPath(path: string) {
     const match =
         /^\/(artist|album|track)\/(?:[^/?#]*~)?([a-f0-9-]{36})$/i.exec(path);

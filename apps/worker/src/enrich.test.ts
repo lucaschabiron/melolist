@@ -1,7 +1,8 @@
 import { test, expect } from "bun:test";
 import { db, sql } from "@melolist/db";
 import { popularity, saveChartSongs } from "./audience";
-import { bestEdition, budget, saveAlbum, shortlist } from "./enrich";
+import { budget, saveAlbum, shortlist } from "./enrich";
+import { bestEdition } from "./tracklists";
 
 test("unique audience outranks repeated plays and trend is a tie-breaker", () => {
     expect(popularity(29000, 1490000)).toBeGreaterThan(

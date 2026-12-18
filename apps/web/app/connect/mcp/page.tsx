@@ -2,7 +2,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { BrandLogo } from "../../brand-logo";
-import { request } from "../../(app)/release-groups/[mbid]/album-client";
+import { request } from "../../(app)/albums/[mbid]/album-client";
 import css from "./consent.module.css";
 
 type Preview = {

@@ -4,19 +4,28 @@ import { apiBaseUrl } from "../../../../lib/config";
 import AlbumView from "./album-view";
 import type { AlbumData } from "./album-data";
 
-export default async function ReleaseGroupDetailPage({
+export default async function AlbumDetailPage({
     params,
+    searchParams,
 }: {
+    searchParams: Promise<{ edition?: string }>;
     params: Promise<{ mbid: string }>;
 }) {
     const { mbid } = await params;
-    if (!/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(mbid))
-        notFound();
+    const { edition } = await searchParams;
+    const uuid = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
+    const requested =
+        typeof edition === "string" && uuid.test(edition) ? edition : null;
+    if (!uuid.test(mbid)) notFound();
     const cookie = (await cookies()).toString();
     let data: AlbumData | null = null;
     try {
         const r = await fetch(
-            new URL(`catalog/release-groups/${mbid}`, apiBaseUrl),
+            new URL(
+                `catalog/release-groups/${mbid}` +
+                    (requested ? "?edition=" + requested : ""),
+                apiBaseUrl,
+            ),
             {
                 headers: { cookie },
                 cache: "no-store",
@@ -27,5 +36,12 @@ export default async function ReleaseGroupDetailPage({
     } catch {
         /* The client retries when the initial request times out. */
     }
-    return <AlbumView key={mbid} mbid={mbid} initial={data} />;
+    return (
+        <AlbumView
+            key={mbid + (requested ?? "")}
+            mbid={mbid}
+            requested={requested}
+            initial={data}
+        />
+    );
 }

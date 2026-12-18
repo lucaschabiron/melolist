@@ -43,10 +43,7 @@ export function Favorites({ profile }: { profile: ProfileData }) {
             {pins.length ? (
                 <div className={css.shelf}>
                     {pins.slice(0, 4).map((pin) => (
-                        <Link
-                            key={pin.mbid}
-                            href={`/release-groups/${pin.mbid}`}
-                        >
+                        <Link key={pin.mbid} href={`/albums/${pin.mbid}`}>
                             <div className={css.art}>
                                 <CoverArt
                                     src={pin.coverArtUrl}
@@ -109,7 +106,7 @@ export function Common({ profile }: { profile: ProfileData }) {
                     <span title={profile.handle}>Them</span>
                 </div>
                 {shared.items.map((g) => (
-                    <Link key={g.mbid} href={`/release-groups/${g.mbid}`}>
+                    <Link key={g.mbid} href={`/albums/${g.mbid}`}>
                         <CoverArt
                             src={g.image}
                             title={g.title}

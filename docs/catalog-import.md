@@ -91,12 +91,21 @@ MBID. Set `CHECK_SEARCH_ON_START=true` on the API for one deployment to log
 top matches and timings for a fixed set of public examples. Disable after
 verification.
 
-Opening an album creates stable application IDs as needed. The worker
+Member album links use `/albums/<id>`. Old `/release-groups/<id>` links redirect
+permanently. Indexed public URLs under `/album/` stay canonical.
+
+Opening an album creates stable application IDs as needed. When there are
+no tracks, the worker first tries the ListenBrainz metadata cache. It uses
+the recording list’s own edition ID and requires a recording ID for each
+track. A cover's edition may differ. The worker
 requests editions and tracklists through the shared MusicBrainz rate limiter
 and saves each page in a separate transaction. Completed pages remain
 available during retries. Empty or incomplete tracklists leave previously
 cached tracks intact. The API prefers the earliest official edition with
-tracks. Pass `?edition=<release MBID>` to `/catalog/release-groups/:mbid`
+tracks. A background task also checks missing tracklists for new releases,
+failed imports and albums in libraries. Its separate daily limit uses the
+same value as `CATALOG_ENRICH_DAILY` and it respects the database size guard.
+Pass `?edition=<edition UUID or release MBID>` to `/catalog/release-groups/:mbid`
 to load another edition of the same album. Ratings and reviews belong to
 the release group. Track ratings belong to recordings.
 

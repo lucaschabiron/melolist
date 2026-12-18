@@ -12,7 +12,7 @@ function roundTrip(query: Record<string, string>) {
     return signup.destination;
 }
 test("login, signup and email callback preserve only supported internal paths", () => {
-    for (const type of ["release-groups", "artists", "tracks"]) {
+    for (const type of ["release-groups", "albums", "artists", "tracks"]) {
         const next = "/" + type + "/" + id;
         expect(roundTrip({ next })).toBe(next);
     }
@@ -20,7 +20,7 @@ test("login, signup and email callback preserve only supported internal paths", 
         "",
         "//bad.example",
         "https://bad.example",
-        "/release-groups/" + id + "?next=1",
+        "/albums/" + id + "?next=1",
         "/tracks/../../",
         "/settings",
         "/artists/not-a-uuid",

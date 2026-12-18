@@ -110,7 +110,7 @@ export async function* releasePages(
     let offset = 0;
     while (true) {
         const page = await read(
-            `/release?release-group=${releaseGroupMbid}&limit=100&offset=${offset}&inc=media+recordings`,
+            `/release?release-group=${releaseGroupMbid}&limit=${offset === 0 ? 5 : 50}&offset=${offset}&inc=media+recordings`,
         );
         if (page["release-offset"] !== offset)
             throw new Error("Unexpected MusicBrainz release offset");

@@ -2,6 +2,15 @@ import process from "node:process";
 
 /** @type {import('next').NextConfig} */
 const nextConfig = {
+    async redirects() {
+        return [
+            {
+                source: "/release-groups/:id",
+                destination: "/albums/:id",
+                permanent: true,
+            },
+        ];
+    },
     async headers() {
         return [
             {

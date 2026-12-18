@@ -11,7 +11,7 @@ export function authReturn(params: Pick<URLSearchParams, "get">) {
         query.set("connect", resume);
     } else if (
         next &&
-        /^\/(?:artists|tracks|release-groups)\/[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(
+        /^\/(?:artists|tracks|albums|release-groups)\/[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(
             next,
         )
     ) {

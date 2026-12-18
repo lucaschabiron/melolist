@@ -1,4 +1,5 @@
-import { startEnrichment } from "./enrich";
+import { startTracklists } from "./tracklists";
+import { startEnrichment, budget, byteLimit } from "./enrich";
 import { startPortraits } from "./portraits";
 import { startImageBackfill } from "./image-backfill";
 import { imageStore, processImage, verifyImages } from "./images";
@@ -97,6 +98,10 @@ const stopPortraits =
     store && process.env.CATALOG_LOCAL_ONLY !== "true"
         ? startPortraits(store)
         : null;
+const stopTracklists =
+    process.env.CATALOG_LOCAL_ONLY !== "true"
+        ? startTracklists(budget(process.env.CATALOG_ENRICH_DAILY), byteLimit)
+        : null;
 const stopEnrichment =
     store && process.env.CATALOG_LOCAL_ONLY !== "true"
         ? startEnrichment(store)
@@ -130,6 +135,7 @@ async function shutdown(signal: string) {
     console.log(`[worker] ${signal} received, closing...`);
     stopBackfill?.();
     stopEnrichment?.();
+    stopTracklists?.();
     await Promise.all([worker.close(), images?.close(), stopPortraits?.()]);
     process.exit(0);
 }

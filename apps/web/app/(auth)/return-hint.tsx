@@ -29,7 +29,7 @@ export function ReturnHint({
             /* Optional context. */
         }
     }, [destination]);
-    if (!destination.startsWith("/release-groups/")) return <>{children}</>;
+    if (!destination.startsWith("/albums/")) return <>{children}</>;
     return (
         <>
             You’ll return to{" "}

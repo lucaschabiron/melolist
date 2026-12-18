@@ -1,9 +1,9 @@
 "use client";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Modal } from "../release-groups/[mbid]/album-primitives";
-import { request } from "../release-groups/[mbid]/album-client";
-import css from "../release-groups/[mbid]/album.module.css";
+import { Modal } from "../albums/[mbid]/album-primitives";
+import { request } from "../albums/[mbid]/album-client";
+import css from "../albums/[mbid]/album.module.css";
 
 type Impact = {
     likes: number;

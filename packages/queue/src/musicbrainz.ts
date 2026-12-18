@@ -66,23 +66,39 @@ export async function enqueueFetchReleaseGroup(mbid: string) {
 }
 
 export async function enqueueFetchReleases(releaseGroupMbid: string) {
-    return getMusicbrainzQueue().add(
+    const queue = getMusicbrainzQueue();
+    const id = jobId("fetch-releases", releaseGroupMbid);
+    const previous = await queue.getJob(id);
+    if (previous) {
+        const state = await previous.getState();
+        // Keep a single job across page loads and retries. BullMQ retains
+        // failed jobs, so adding the same ID alone never schedules a retry.
+        if (state !== "failed" && state !== "completed") return previous;
+        const cooldown = state === "failed" ? 60000 : 3600000;
+        if (Date.now() - (previous.finishedOn ?? 0) < cooldown) return previous;
+        // Atomic retry avoids removing a job another request already started.
+        try {
+            await previous.retry(state, {
+                resetAttemptsMade: true,
+                resetAttemptsStarted: true,
+            });
+            return previous;
+        } catch (error) {
+            const active = await queue.getJob(id);
+            if (active) {
+                if ((await active.getState()) === state) throw error;
+                return active;
+            }
+        }
+    }
+    return queue.add(
         "fetch-releases" satisfies MusicbrainzJobName,
+        { releaseGroupMbid } satisfies MusicbrainzJobData["fetch-releases"],
         {
-            releaseGroupMbid,
-        } satisfies MusicbrainzJobData["fetch-releases"],
-        { jobId: jobId("fetch-releases", releaseGroupMbid) },
-    );
-}
-
-export async function enqueueRefreshReleases(releaseGroupMbid: string) {
-    const refreshWindow = Math.floor(Date.now() / (60 * 60 * 1000));
-    return getMusicbrainzQueue().add(
-        "fetch-releases" satisfies MusicbrainzJobName,
-        {
-            releaseGroupMbid,
-        } satisfies MusicbrainzJobData["fetch-releases"],
-        { jobId: `refresh-releases_${releaseGroupMbid}_${refreshWindow}` },
+            jobId: id,
+            attempts: 4,
+            backoff: { type: "exponential", delay: 4000 },
+        },
     );
 }
 

@@ -7,7 +7,7 @@ import { Common, Favorites, RecentReviews, Summary } from "./overview";
 import css from "./profile.module.css";
 import { useState } from "react";
 import { RemovalDialog } from "../../_components/removal-dialog";
-import { request } from "../../release-groups/[mbid]/album-client";
+import { request } from "../../albums/[mbid]/album-client";
 import { useRouter } from "next/navigation";
 import { Avatar, CoverArt } from "../../_components/primitives";
 import { type ActivityEntry, type ActivityKind } from "./profile-data";
@@ -195,9 +195,7 @@ function ActivityItem({
     canDelete: boolean;
     onDelete: () => void;
 }) {
-    const albumHref = entry.albumMbid
-        ? `/release-groups/${entry.albumMbid}`
-        : null;
+    const albumHref = entry.albumMbid ? `/albums/${entry.albumMbid}` : null;
     const artistHref = entry.artistMbid ? `/artists/${entry.artistMbid}` : null;
     return (
         <article className="flex items-start gap-3 py-4 border-b-[0.5px] border-(--hairline) last:border-b-0">

@@ -7,9 +7,9 @@ import {
     Glyph,
     RatingEditor,
     today,
-} from "../release-groups/[mbid]/album-primitives";
-import { request } from "../release-groups/[mbid]/album-client";
-import type { Flags, LibraryUpdate } from "../release-groups/[mbid]/album-data";
+} from "../albums/[mbid]/album-primitives";
+import { request } from "../albums/[mbid]/album-client";
+import type { Flags, LibraryUpdate } from "../albums/[mbid]/album-data";
 import Link from "next/link";
 import { CoverArt } from "../_components/primitives";
 import { art } from "./library-data";
@@ -218,7 +218,7 @@ export function Lists({
                         {!l.items.length && <p>No releases yet.</p>}
                         {l.items.map((i) => (
                             <div key={i.mbid} className={css.line}>
-                                <Link href={"/release-groups/" + i.mbid}>
+                                <Link href={"/albums/" + i.mbid}>
                                     <CoverArt
                                         src={art(i)}
                                         title={i.title}

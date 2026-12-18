@@ -63,7 +63,7 @@ export async function proxy(request: NextRequest) {
     )
         return NextResponse.next();
     const publicAlias = pathname.match(
-        /^\/(artists|release-groups|tracks|profile)\/([^/]+)$/,
+        /^\/(artists|albums|tracks|profile)\/([^/]+)$/,
     );
     const hub =
         pathname === "/rankings"
@@ -77,7 +77,7 @@ export async function proxy(request: NextRequest) {
             const destination = request.nextUrl.clone();
             const routes: Record<string, string> = {
                 artists: "artist",
-                "release-groups": "album",
+                albums: "album",
                 tracks: "track",
                 profile: "listener",
             };

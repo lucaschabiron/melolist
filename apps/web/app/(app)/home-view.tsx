@@ -6,7 +6,7 @@ import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import type { myLibrary } from "./my-library";
 import { Avatar, CoverArt, Icon } from "./_components/primitives";
-import { request } from "./release-groups/[mbid]/album-client";
+import { request } from "./albums/[mbid]/album-client";
 import css from "./home.module.css";
 import { Interactions } from "./interactions";
 
@@ -15,7 +15,7 @@ type Dashboard = Awaited<
 >;
 type Entry = HomeFeed["items"][number];
 type Scope = HomeFeed["scope"];
-const albumLink = (id: string) => "/release-groups/" + id;
+const albumLink = (id: string) => "/albums/" + id;
 const profileLink = (handle: string) =>
     "/profile/" + encodeURIComponent(handle);
 function search(users = false) {

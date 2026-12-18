@@ -26,7 +26,7 @@ test("Page views retain music links and redact personal routes and searches", ()
     expect(analyticsPath("/artist/celeste~" + id)).toBe(
         "/artist/celeste~" + id,
     );
-    expect(analyticsPath("/release-groups/" + id + "?edition=test")).toBe(
+    expect(analyticsPath("/albums/" + id + "?edition=test")).toBe(
         "/album/" + id,
     );
     expect(analyticsPath("/track/private")).toBe("/track");

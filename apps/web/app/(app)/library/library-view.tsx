@@ -11,9 +11,9 @@ import {
     useTransition,
 } from "react";
 import { Avatar, CoverArt, Icon, StatusGlyph } from "../_components/primitives";
-import { Glyph, Modal, today } from "../release-groups/[mbid]/album-primitives";
+import { Glyph, Modal, today } from "../albums/[mbid]/album-primitives";
 import { AlbumActions, Lists, formats, copiesText } from "./actions";
-import { request, updateLibrary } from "../release-groups/[mbid]/album-client";
+import { request, updateLibrary } from "../albums/[mbid]/album-client";
 import {
     art,
     collection,
@@ -88,7 +88,7 @@ function Identity({ item }: { item: RecordInfo }) {
                 <Link
                     prefetch={false}
                     title={item.title}
-                    href={`/release-groups/${item.mbid}`}
+                    href={`/albums/${item.mbid}`}
                 >
                     {item.title}
                 </Link>
@@ -113,7 +113,7 @@ function Sleeve({ item }: { item: RecordInfo }) {
     return item.mbid ? (
         <Link
             className={css.sleeve}
-            href={`/release-groups/${item.mbid}`}
+            href={`/albums/${item.mbid}`}
             prefetch={false}
             tabIndex={-1}
             aria-hidden="true"

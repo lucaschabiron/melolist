@@ -28,7 +28,6 @@ import {
     enqueueFetchReleaseGroup,
     enqueueFetchReleases,
     enqueueRefreshArtist,
-    enqueueRefreshReleases,
     getJobStatus,
 } from "@melolist/queue";
 import { authPlugin } from "../../lib/auth-plugin";
@@ -121,7 +120,12 @@ async function releaseEditions(releaseGroupId: string) {
             trackCount: sql<number>`(select count(*)::int from release_medium m join release_track t on t.medium_id=m.id where m.release_id="release"."id")`,
         })
         .from(release)
-        .where(eq(release.releaseGroupId, releaseGroupId));
+        .where(
+            and(
+                eq(release.releaseGroupId, releaseGroupId),
+                sql`${release.removedAt} IS NULL AND ${release.mergedIntoId} IS NULL`,
+            ),
+        );
     return rows.sort(sortReleaseCandidates);
 }
 
@@ -348,7 +352,12 @@ export const catalogController = new Elysia({
                     eq(release.releaseGroupId, releaseGroup.id),
                 )
                 .innerJoin(artist, eq(releaseGroup.artistId, artist.id))
-                .where(eq(releaseTrack.recordingId, entity.id))
+                .where(
+                    and(
+                        eq(releaseTrack.recordingId, entity.id),
+                        sql`${release.removedAt} IS NULL AND ${release.mergedIntoId} IS NULL AND ${releaseGroup.removedAt} IS NULL AND ${releaseGroup.mergedIntoId} IS NULL AND ${artist.removedAt} IS NULL AND ${artist.mergedIntoId} IS NULL`,
+                    ),
+                )
                 .orderBy(
                     asc(release.releaseDate),
                     asc(releaseMedium.position),
@@ -442,23 +451,19 @@ export const catalogController = new Elysia({
                 if (
                     sourceId &&
                     (tracksStatus === "pending" ||
+                        (tracksStatus === "seeding" && !choice?.trackCount) ||
                         tracksStatus === "failed" ||
                         staleEmpty)
                 ) {
                     try {
-                        const job =
-                            tracksStatus === "pending"
-                                ? await enqueueFetchReleases(sourceId)
-                                : await enqueueRefreshReleases(sourceId);
-                        if (tracksStatus !== "pending") {
-                            const state = await job.getState();
-                            if (
-                                state === "waiting" ||
-                                state === "active" ||
-                                state === "delayed"
-                            )
-                                tracksStatus = "seeding";
-                        }
+                        const job = await enqueueFetchReleases(sourceId);
+                        const state = await job.getState();
+                        tracksStatus =
+                            state === "failed"
+                                ? "failed"
+                                : state === "completed"
+                                  ? "ready"
+                                  : "seeding";
                     } catch {
                         tracksStatus = "failed";
                     }

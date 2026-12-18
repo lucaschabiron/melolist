@@ -16,8 +16,8 @@ import {
     type Row,
 } from "@melolist/api/rankings";
 import { CoverArt, Icon } from "../_components/primitives";
-import { request } from "../release-groups/[mbid]/album-client";
-import { Modal } from "../release-groups/[mbid]/album-primitives";
+import { request } from "../albums/[mbid]/album-client";
+import { Modal } from "../albums/[mbid]/album-primitives";
 import { art, byline, Standing, label } from "./list";
 import css from "./rankings.module.css";
 

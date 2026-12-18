@@ -5,7 +5,7 @@ import { catalogKey } from "../../catalog-key";
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { apiBaseUrl } from "../../../../lib/config";
-import { request } from "../../release-groups/[mbid]/album-client";
+import { request } from "../../albums/[mbid]/album-client";
 import { Icon, StatusGlyph } from "../../_components/primitives";
 import {
     type Artist,
@@ -698,7 +698,7 @@ function Discography({ items }: { items: Release[] }) {
                         <Link
                             key={catalogKey(r)}
                             prefetch={false}
-                            href={`/release-groups/${catalogKey(r)}`}
+                            href={`/albums/${catalogKey(r)}`}
                             className={styles.release}
                         >
                             <Sleeve release={r} />

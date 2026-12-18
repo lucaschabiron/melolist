@@ -6,7 +6,7 @@ import {
     responsiveArt,
 } from "../../lib/artwork";
 import { type CSSProperties, useState } from "react";
-import type { StatusId } from "../release-groups/[mbid]/album-data";
+import type { StatusId } from "../albums/[mbid]/album-data";
 
 type IconName =
     | "search"

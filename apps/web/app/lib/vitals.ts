@@ -7,7 +7,7 @@ const labels: Record<string, string> = {
     artist: "artist",
     artists: "artist",
     album: "album",
-    "release-groups": "album",
+    albums: "album",
     track: "track",
     tracks: "track",
     profile: "profile",

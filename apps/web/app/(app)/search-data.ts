@@ -77,7 +77,7 @@ export function fromLibrary(data?: LibraryPreview): Result[] {
             ? [
                   {
                       kind: "releases" as const,
-                      href: "/release-groups/" + g.mbid,
+                      href: "/albums/" + g.mbid,
                       title: g.title,
                       subtitle: g.primaryArtistCredit,
                       label: "Release",
@@ -141,7 +141,7 @@ export function arrange(
         );
         return {
             kind: "releases",
-            href: "/release-groups/" + (r.id ?? r.mbid),
+            href: "/albums/" + (r.id ?? r.mbid),
             title: r.title,
             image: artwork(r.coverArtUrl),
             label: type,
@@ -175,7 +175,7 @@ export function arrange(
         const paths = {
             song: "/tracks/",
             artist: "/artists/",
-            album: "/release-groups/",
+            album: "/albums/",
         };
         const mixed = catalog.topResults.flatMap(
             (hit) => index.get(paths[hit.kind] + hit.id) ?? [],

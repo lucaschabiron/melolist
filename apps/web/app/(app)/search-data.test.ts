@@ -51,7 +51,7 @@ test("exact music beats a matching username and is only shown once", () => {
     const { top, sections } = arrange("radiohead", "all", catalog, people);
     expect(top?.href).toBe("/artists/a");
     expect(sections.flatMap((s) => s.results.map((r) => r.href))).toEqual([
-        "/release-groups/b",
+        "/albums/b",
         "/profile/radiohead",
     ]);
     expect(
@@ -100,7 +100,7 @@ test("library shortcuts require a navigable release", () => {
             { releaseGroup: { ...group, mbid: "b" } },
         ],
     });
-    expect(picks.map((r) => r.href)).toEqual(["/release-groups/b"]);
+    expect(picks.map((r) => r.href)).toEqual(["/albums/b"]);
 });
 
 test("artist focus reserves niche results for individual filters", () => {
@@ -132,7 +132,7 @@ test("artist focus reserves niche results for individual filters", () => {
     };
     expect(
         arrange("radiohead", "all", results, people).mixed?.map((y) => y.href),
-    ).toEqual(["/tracks/s", "/release-groups/b"]);
+    ).toEqual(["/tracks/s", "/albums/b"]);
     for (const scope of ["artists", "releases"] as const)
         expect(
             arrange("radiohead", scope, results).sections[0]?.results.length,

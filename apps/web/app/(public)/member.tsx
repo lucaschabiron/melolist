@@ -34,7 +34,7 @@ export function Member({
         : "next=" + encodeURIComponent(target);
     const action = target.startsWith("/profile/")
         ? "follow"
-        : target.startsWith("/release-groups/")
+        : target.startsWith("/albums/")
           ? "rate or review"
           : "save";
     return (

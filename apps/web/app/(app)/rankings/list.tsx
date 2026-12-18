@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import type { Kind, SharedEntry, Row } from "@melolist/api/rankings";
 import { CoverArt, Icon } from "../_components/primitives";
-import { request } from "../release-groups/[mbid]/album-client";
+import { request } from "../albums/[mbid]/album-client";
 import css from "./rankings.module.css";
 
 export const label = (kind: Kind) => (kind === "albums" ? "Albums" : "Tracks");
@@ -32,9 +32,7 @@ export function RowLink({
     return (
         <Link
             prefetch={false}
-            href={
-                (kind === "albums" ? "/release-groups/" : "/tracks/") + item.id
-            }
+            href={(kind === "albums" ? "/albums/" : "/tracks/") + item.id}
             className={css.link}
         >
             <b>{position}</b>

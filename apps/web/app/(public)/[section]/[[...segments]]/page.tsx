@@ -629,7 +629,7 @@ export default async function Page(props: Props) {
         );
     const release = album ?? review ?? (track ? albums[0] : undefined);
     const target = album
-        ? "/release-groups/" + album.id
+        ? "/albums/" + album.id
         : artist
           ? "/artists/" + artist.id
           : profile
@@ -809,6 +809,12 @@ export default async function Page(props: Props) {
             )}
             {section === "discover" && <Artists items={data.artists} />}
             {track && <p>{duration(track.ms)}</p>}
+            {album && !tracks?.length && (
+                <section>
+                    <h2>Track list</h2>
+                    <p>The track list for this album isn’t available yet.</p>
+                </section>
+            )}
             {tracks && tracks.length > 0 && (
                 <section>
                     <h2>Track list</h2>

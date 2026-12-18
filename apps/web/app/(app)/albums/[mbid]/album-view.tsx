@@ -46,7 +46,11 @@ import {
 import { Tracklist } from "./tracklist";
 import css from "./album.module.css";
 
-function useAlbum(id: string, initial: AlbumData | null) {
+function useAlbum(
+    id: string,
+    initial: AlbumData | null,
+    requested: string | null,
+) {
     const [data, setData] = useState(initial);
     const [retry, setRetry] = useState(0);
     const [paused, setPaused] = useState(false);
@@ -57,7 +61,8 @@ function useAlbum(id: string, initial: AlbumData | null) {
     useEffect(() => {
         let saved: string | null = null;
         try {
-            saved = sessionStorage.getItem("melolist.edition." + id);
+            saved =
+                requested ?? sessionStorage.getItem("melolist.edition." + id);
         } catch {
             /* Optional visit preference. */
         }
@@ -102,7 +107,7 @@ function useAlbum(id: string, initial: AlbumData | null) {
                 if (!ctl.signal.aborted) setRestoring(false);
             });
         return () => ctl.abort();
-    }, [id, initial]);
+    }, [id, initial, requested]);
     const pending =
         !data ||
         data.tracksStatus === "pending" ||
@@ -161,6 +166,11 @@ function useAlbum(id: string, initial: AlbumData | null) {
             sessionStorage.setItem("melolist.edition." + id, next);
         } catch {
             /* Keep selection in memory. */
+        }
+        if (requested) {
+            const url = new URL(window.location.href);
+            url.searchParams.set("edition", next);
+            window.history.replaceState(null, "", url);
         }
         setEditionNotice("");
         setEdition(next);
@@ -411,7 +421,7 @@ function More({
                     <Link
                         key={catalogKey(a)}
                         prefetch={false}
-                        href={`/release-groups/${catalogKey(a)}`}
+                        href={`/albums/${catalogKey(a)}`}
                     >
                         <CoverArt
                             title={a.title}
@@ -431,13 +441,16 @@ function More({
 export default function AlbumView({
     mbid,
     initial,
+    requested,
 }: {
+    requested: string | null;
     mbid: string;
     initial: AlbumData | null;
 }) {
     const { data, paused, editionNotice, reload, switchEdition } = useAlbum(
         mbid,
         initial,
+        requested,
     );
     const {
         state,

@@ -79,6 +79,13 @@ export default async function TrackPage({ params }: TrackPageProps) {
     const { mbid } = await params;
     const data = await fetchRecording(mbid);
     if (!data) notFound();
+    const albums = new Map<string, RecordingResponse["appearances"]>();
+    for (const item of data.appearances) {
+        const key = item.releaseGroup.mbid ?? item.trackId;
+        const entries = albums.get(key) ?? [];
+        entries.push(item);
+        albums.set(key, entries);
+    }
 
     return (
         <main className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 pb-24">
@@ -109,7 +116,7 @@ export default async function TrackPage({ params }: TrackPageProps) {
                         className="text-caption text-muted"
                         style={{ fontVariantNumeric: "tabular-nums" }}
                     >
-                        {data.appearances.length + (data.preview ? 1 : 0)}
+                        {albums.size + (data.preview ? 1 : 0)}
                     </span>
                 </div>
 
@@ -117,7 +124,7 @@ export default async function TrackPage({ params }: TrackPageProps) {
                     {data.preview && (
                         <Link
                             className="flex items-center gap-4 py-4 hover:underline"
-                            href={"/release-groups/" + data.preview.id}
+                            href={"/albums/" + data.preview.id}
                         >
                             <CoverArt
                                 src={data.preview.image}
@@ -131,69 +138,78 @@ export default async function TrackPage({ params }: TrackPageProps) {
                             </span>
                         </Link>
                     )}
-                    {data.appearances.map((appearance) => (
-                        <div
-                            key={appearance.trackId}
-                            className="grid grid-cols-[48px_minmax(0,1fr)_48px] md:grid-cols-[56px_minmax(0,1fr)_minmax(0,1fr)_80px] items-center gap-3 md:gap-4 px-3 md:px-5 py-3 border-b-[0.5px] border-(--hairline) last:border-b-0"
-                        >
-                            <Link
-                                href={
-                                    appearance.releaseGroup.mbid
-                                        ? `/release-groups/${appearance.releaseGroup.mbid}`
-                                        : "#"
-                                }
-                                className="block"
-                                aria-label={appearance.releaseGroup.title}
-                            >
-                                <CoverArt
-                                    src={appearance.releaseGroup.coverArtUrl}
-                                    title={appearance.releaseGroup.title}
-                                    seed={
-                                        appearance.releaseGroup.mbid ??
-                                        appearance.trackId
-                                    }
-                                    size={48}
-                                    radius={4}
-                                />
-                            </Link>
-                            <div className="min-w-0">
-                                {appearance.releaseGroup.mbid ? (
-                                    <Link
-                                        href={`/release-groups/${appearance.releaseGroup.mbid}`}
-                                        className="block truncate text-body font-medium text-ink no-underline hover:underline"
-                                    >
-                                        {appearance.releaseGroup.title}
-                                    </Link>
-                                ) : (
-                                    <div className="truncate text-body font-medium text-ink">
-                                        {appearance.releaseGroup.title}
-                                    </div>
-                                )}
-                                <div className="truncate text-caption text-muted">
-                                    {
-                                        appearance.releaseGroup
-                                            .primaryArtistCredit
-                                    }
-                                </div>
-                            </div>
-                            <div className="hidden md:block min-w-0 text-caption text-muted">
-                                <div className="truncate">
-                                    {appearance.release.title}
-                                </div>
-                                <div className="truncate">
-                                    Disc {appearance.medium.position}, track{" "}
-                                    {appearance.number ??
-                                        appearance.position.toString()}
-                                </div>
-                            </div>
+                    {Array.from(albums, ([key, entries]) => {
+                        const { releaseGroup: album } = entries[0]!;
+                        const href = (item: (typeof entries)[number]) =>
+                            `/albums/${album.mbid}?edition=${item.release.mbid}`;
+                        const label = (item: (typeof entries)[number]) =>
+                            [
+                                item.medium.format,
+                                item.release.country,
+                                item.release.releaseDate,
+                                "Disc " + item.medium.position,
+                                "Track " + (item.number || item.position),
+                            ]
+                                .filter(Boolean)
+                                .join(" · ");
+                        return (
                             <div
-                                className="text-right text-caption text-muted"
-                                style={{ fontVariantNumeric: "tabular-nums" }}
+                                key={key}
+                                className="px-3 md:px-5 py-3 border-b-[0.5px] border-(--hairline) last:border-b-0"
                             >
-                                {yearOf(appearance.release.releaseDate)}
+                                <Link
+                                    prefetch={false}
+                                    href={href(entries[0]!)}
+                                    className="flex items-center gap-3 md:gap-4 hover:underline"
+                                >
+                                    <CoverArt
+                                        src={album.coverArtUrl}
+                                        title={album.title}
+                                        seed={key}
+                                        size={48}
+                                        radius={4}
+                                    />
+                                    <div className="min-w-0 flex-1">
+                                        <div className="truncate text-body font-medium text-ink">
+                                            {album.title}
+                                        </div>
+                                        <div className="truncate text-caption text-muted">
+                                            {album.primaryArtistCredit}
+                                        </div>
+                                        {entries.length === 1 && (
+                                            <div className="text-caption text-muted">
+                                                {label(entries[0]!)}
+                                            </div>
+                                        )}
+                                    </div>
+                                    <span className="text-caption text-muted">
+                                        {album.year ??
+                                            yearOf(
+                                                entries[0]!.release.releaseDate,
+                                            )}
+                                    </span>
+                                </Link>
+                                {entries.length > 1 && (
+                                    <details className="pl-[60px] md:pl-16 mt-1 text-caption text-muted">
+                                        <summary className="cursor-pointer">
+                                            {entries.length} appearances
+                                        </summary>
+                                        {entries.map((item) => (
+                                            <Link
+                                                key={item.trackId}
+                                                prefetch={false}
+                                                className="block py-2 hover:underline"
+                                                href={href(item)}
+                                            >
+                                                {item.release.title} ·{" "}
+                                                {label(item)}
+                                            </Link>
+                                        ))}
+                                    </details>
+                                )}
                             </div>
-                        </div>
-                    ))}
+                        );
+                    })}
                 </div>
             </section>
         </main>

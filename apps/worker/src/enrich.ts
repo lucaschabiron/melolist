@@ -9,7 +9,7 @@ import { measureSongs, refreshAudience, refreshSongs } from "./audience";
 import { cacheImage, type imageStore } from "./images";
 import { refreshNewReleases } from "./new-releases";
 import { parseDate } from "./mappers";
-import { insertTracks } from "./processors/fetch-releases";
+import { insertTracks, bestEdition, hasTracks as tracks } from "./tracklists";
 
 type Store = NonNullable<ReturnType<typeof imageStore>>;
 type Pick = {
@@ -19,44 +19,12 @@ type Pick = {
     tracks: boolean;
     title: string;
 };
-const tracks = sql`EXISTS(SELECT 1 FROM release r JOIN release_medium m ON m.release_id=r.id
-                JOIN release_track t ON t.medium_id=m.id WHERE r.release_group_id=g.id
-                AND r.removed_at IS NULL AND r.merged_into_id IS NULL)`;
 const target = 10000;
-const byteLimit = 3650000000;
+export const byteLimit = 3650000000;
 export function budget(value: string | undefined) {
     const n = Number(value);
     return Number.isInteger(n) && n > 0 ? Math.min(n, 250) : 0;
 }
-export function bestEdition(rows: MbRelease[]) {
-    return rows
-        .filter(
-            (r) =>
-                r.status === "Official" &&
-                r.media?.length &&
-                r.media.every(
-                    (m) =>
-                        m.tracks?.length &&
-                        m["track-count"] === m.tracks.length &&
-                        m.tracks.every((t) => t.title && t.recording?.id),
-                ) &&
-                r.media.reduce((n, m) => n + m.tracks!.length, 0) <= 40,
-        )
-        .sort(
-            (a, b) =>
-                Number(
-                    /deluxe|bonus|expanded/i.test(
-                        a.title + " " + a.disambiguation,
-                    ),
-                ) -
-                    Number(
-                        /deluxe|bonus|expanded/i.test(
-                            b.title + " " + b.disambiguation,
-                        ),
-                    ) || (a.date || "9999").localeCompare(b.date || "9999"),
-        )[0];
-}
-
 export async function progress(base: string) {
     const {
         rows: [state],

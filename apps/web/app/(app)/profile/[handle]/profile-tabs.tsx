@@ -6,7 +6,7 @@ import Link from "next/link";
 import { useMemo, useState } from "react";
 import { apiBaseUrl } from "../../../../lib/config";
 import { CoverArt, StatusGlyph } from "../../_components/primitives";
-import type { StatusId } from "../../release-groups/[mbid]/album-data";
+import type { StatusId } from "../../albums/[mbid]/album-data";
 import type {
     ProfileSummary,
     ProfileLibraryItem,
@@ -194,7 +194,7 @@ export function AlbumListTab({
                         <div className="min-w-0">
                             {album.releaseGroup.mbid ? (
                                 <Link
-                                    href={`/release-groups/${album.releaseGroup.mbid}`}
+                                    href={`/albums/${album.releaseGroup.mbid}`}
                                     className="block truncate text-body font-medium text-ink no-underline hover:underline"
                                 >
                                     {album.releaseGroup.title}
@@ -798,7 +798,7 @@ export function ReviewsTab({
                                     <div className="min-w-0">
                                         {review.releaseGroup.mbid ? (
                                             <Link
-                                                href={`/release-groups/${review.releaseGroup.mbid}`}
+                                                href={`/albums/${review.releaseGroup.mbid}`}
                                                 className="block truncate text-body font-medium text-ink no-underline hover:underline"
                                             >
                                                 {review.releaseGroup.title}
