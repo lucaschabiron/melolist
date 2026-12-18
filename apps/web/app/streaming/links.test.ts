@@ -1,5 +1,11 @@
 import { expect, test } from "bun:test";
-import { destination, names, type Provider } from "./links";
+import {
+    destination,
+    isProvider,
+    listenPath,
+    names,
+    type Provider,
+} from "./links";
 
 test("Provider URLs address the correct entity kind", () => {
     expect(destination("apple", "track", "", "1663913997").href).toBe(
@@ -41,4 +47,31 @@ test("Missing or untrusted IDs always give an encoded service search", () => {
             expect(destination(provider, "track", query, id)).toEqual(search);
         }
     }
+});
+
+test("Only an explicit streaming service enables one-click listening", () => {
+    for (const key of Object.keys(names)) expect(isProvider(key)).toBe(true);
+    for (const invalid of [
+        "ask",
+        undefined,
+        null,
+        "",
+        "constructor",
+        "__proto__",
+        "https://example.com",
+        ["apple"],
+    ])
+        expect(isProvider(invalid)).toBe(false);
+});
+
+test("Catalog text cannot change the destination or inject redirect parameters", () => {
+    const query = "A & B #song?provider=tidal&id=other";
+    const url = new URL(
+        listenPath("apple", "track", "recording", query),
+        "https://melolist.com",
+    );
+    expect(url.pathname).toBe("/api/listen");
+    expect(url.searchParams.getAll("provider")).toEqual(["apple"]);
+    expect(url.searchParams.getAll("id")).toEqual(["recording"]);
+    expect(url.searchParams.get("q")).toBe(query);
 });

@@ -1,9 +1,11 @@
 "use client";
 import { useCallback, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { useStreamingService } from "./use-service";
 import { apiBaseUrl } from "../../lib/config";
 import {
     destination,
+    listenPath,
     names,
     type Kind,
     type Matches,
@@ -14,6 +16,8 @@ import css from "./listen.module.css";
 
 type Props = { kind: Kind; id: string; title: string; artist?: string };
 export function Listen({ kind, id, title, artist }: Props) {
+    const service = useStreamingService();
+    const preferred = service === "ask" ? null : service;
     const heading = useId();
     const [open, setOpen] = useState(false);
     const [result, setResult] = useState<{
@@ -47,24 +51,77 @@ export function Listen({ kind, id, title, artist }: Props) {
     }
     return (
         <>
-            <button
-                type="button"
-                className={css.trigger}
-                data-listen=""
-                aria-haspopup="dialog"
-                onClick={show}
-            >
-                <svg
-                    viewBox="0 0 20 20"
-                    width="16"
-                    height="16"
-                    fill="currentColor"
-                    aria-hidden="true"
+            {preferred ? (
+                <span className={css.split}>
+                    <a
+                        className={css.trigger}
+                        data-listen=""
+                        href={
+                            links
+                                ? destination(
+                                      preferred,
+                                      kind,
+                                      query,
+                                      links[preferred],
+                                  ).href
+                                : listenPath(preferred, kind, id, query)
+                        }
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        aria-label={"Listen on " + names[preferred]}
+                    >
+                        <svg
+                            viewBox="0 0 24 24"
+                            width="17"
+                            height="17"
+                            fill="currentColor"
+                            aria-hidden="true"
+                        >
+                            <path d={marks[preferred]} />
+                        </svg>
+                        {names[preferred]}
+                    </a>
+                    <button
+                        className={css.more}
+                        data-listen=""
+                        type="button"
+                        aria-label="Other streaming services"
+                        aria-haspopup="dialog"
+                        onClick={show}
+                    >
+                        <svg
+                            viewBox="0 0 20 20"
+                            fill="none"
+                            stroke="currentColor"
+                            strokeWidth="1.7"
+                            width="16"
+                            height="16"
+                            aria-hidden="true"
+                        >
+                            <path d="m5 8 5 5 5-5" />
+                        </svg>
+                    </button>
+                </span>
+            ) : (
+                <button
+                    type="button"
+                    className={css.trigger}
+                    data-listen=""
+                    aria-haspopup="dialog"
+                    onClick={show}
                 >
-                    <path d="M5 3.8a1 1 0 0 1 1.53-.85l10 6.2a1 1 0 0 1 0 1.7l-10 6.2A1 1 0 0 1 5 16.2Z" />
-                </svg>
-                Listen on
-            </button>
+                    <svg
+                        viewBox="0 0 20 20"
+                        width="16"
+                        height="16"
+                        fill="currentColor"
+                        aria-hidden="true"
+                    >
+                        <path d="M5 3.8a1 1 0 0 1 1.53-.85l10 6.2a1 1 0 0 1 0 1.7l-10 6.2A1 1 0 0 1 5 16.2Z" />
+                    </svg>
+                    Listen on
+                </button>
+            )}
             {open &&
                 createPortal(
                     <dialog

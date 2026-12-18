@@ -1,4 +1,5 @@
-button.trigger {
+.trigger,
+.more {
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -16,12 +17,28 @@ button.trigger {
     white-space: nowrap;
     pointer-events: auto;
 }
+.split {
+    display: inline-flex;
+    vertical-align: middle;
+    pointer-events: auto;
+}
+.split .trigger {
+    border-radius: var(--radius-control) 0 0 var(--radius-control);
+    padding: 0 10px;
+}
+.split .more {
+    border-radius: 0 var(--radius-control) var(--radius-control) 0;
+    border-left: 0;
+    padding: 0;
+    width: 36px;
+}
 .trigger svg,
 .dialog em,
 .list a[data-direct="true"] span {
     color: var(--color-action);
 }
-button.trigger:hover,
+.trigger:hover,
+.more:hover,
 .list a:hover,
 .inner header button:hover {
     background: var(--color-tint);
@@ -117,5 +134,12 @@ button.trigger:hover,
     .list > div {
         gap: 10px;
         font-size: 15px;
+    }
+}
+@media (max-width: 400px) {
+    .split .trigger {
+        font-size: 13px;
+        gap: 5px;
+        padding: 0 7px;
     }
 }

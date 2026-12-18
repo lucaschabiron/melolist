@@ -14,6 +14,7 @@ export const user = pgTable("user", {
         .notNull(),
     username: text("username").unique(),
     displayUsername: text("display_username"),
+    streamingService: text("streaming_service").notNull().default("ask"),
 });
 
 export const session = pgTable(

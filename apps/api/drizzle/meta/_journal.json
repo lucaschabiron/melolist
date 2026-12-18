@@ -211,6 +211,13 @@
             "when": 1797594973774,
             "tag": "0029_new_releases",
             "breakpoints": true
+        },
+        {
+            "idx": 30,
+            "version": "7",
+            "when": 1797599364221,
+            "tag": "0030_streaming_service",
+            "breakpoints": true
         }
     ]
 }

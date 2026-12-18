@@ -1,4 +1,5 @@
 import { accountEmail } from "./account-email";
+import { z } from "zod";
 import { betterAuth } from "better-auth";
 import {
     createAuthMiddleware,
@@ -233,6 +234,23 @@ export const auth = betterAuth({
               }
             : undefined,
     user: {
+        additionalFields: {
+            streamingService: {
+                type: "string",
+                required: false,
+                defaultValue: "ask",
+                validator: {
+                    input: z.enum([
+                        "ask",
+                        "apple",
+                        "spotify",
+                        "deezer",
+                        "youtube",
+                        "tidal",
+                    ]),
+                },
+            },
+        },
         deleteUser: {
             enabled: true,
             beforeDelete: async (user) => {

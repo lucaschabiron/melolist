@@ -3,6 +3,9 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { apiBaseUrl } from "../../../lib/config";
+import { useStreamingService } from "../../streaming/use-service";
+import { names, type Provider } from "../../streaming/links";
+import { marks } from "../../streaming/marks";
 import { authClient } from "../../lib/auth-client";
 import { Avatar, CoverArt, Icon } from "../_components/primitives";
 import { Modal } from "../albums/[mbid]/album-primitives";
@@ -662,6 +665,76 @@ function Privacy({ me }: { me: MeResponse }) {
         </section>
     );
 }
+function StreamingPreference() {
+    const current = useStreamingService();
+    const [saving, setSaving] = useState<Provider | "ask" | null>(null);
+    const [error, setError] = useState(false);
+    async function choose(service: Provider | "ask") {
+        setSaving(service);
+        setError(false);
+        try {
+            const result = await authClient.updateUser({
+                streamingService: service,
+            });
+            if (result.error) setError(true);
+        } catch {
+            setError(true);
+        } finally {
+            setSaving(null);
+        }
+    }
+    return (
+        <div className={css.section}>
+            <fieldset disabled={!!saving || current === undefined}>
+                <legend className="text-h2 font-semibold tracking-tight">
+                    Preferred streaming service
+                </legend>
+                <p>
+                    Open artists, albums and tracks in one click. If a direct
+                    link is missing, we’ll search your service instead.
+                </p>
+                <div className={css.services}>
+                    {(
+                        ["ask", ...Object.keys(names)] as ("ask" | Provider)[]
+                    ).map((service) => (
+                        <label key={service}>
+                            <input
+                                type="radio"
+                                name="streaming"
+                                value={service}
+                                checked={
+                                    service === (saving ?? current ?? "ask")
+                                }
+                                onChange={() => choose(service)}
+                            />
+                            {service !== "ask" && (
+                                <svg
+                                    viewBox="0 0 24 24"
+                                    width="18"
+                                    height="18"
+                                    fill="currentColor"
+                                    aria-hidden="true"
+                                >
+                                    <path d={marks[service]} />
+                                </svg>
+                            )}
+                            {service === "ask"
+                                ? "Ask every time"
+                                : names[service]}
+                        </label>
+                    ))}
+                </div>
+                {saving && <p role="status">Saving…</p>}
+                {error && (
+                    <p role="alert">
+                        Couldn’t save your streaming service. Try again.
+                    </p>
+                )}
+            </fieldset>
+        </div>
+    );
+}
+
 function Account({ me }: { me: MeResponse }) {
     const router = useRouter();
     const [busy, setBusy] = useState(false),
@@ -769,6 +842,7 @@ function Account({ me }: { me: MeResponse }) {
             <div className={css.section}>
                 <Appearance />
             </div>
+            <StreamingPreference />
             <form className={css.section} onSubmit={(e) => submit(e, "name")}>
                 <h2>Account details</h2>
                 <p>

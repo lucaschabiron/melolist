@@ -733,3 +733,26 @@
         max-width: 65%;
     }
 }
+@media (max-width: 430px) {
+    .actions:has(a[data-listen]) {
+        gap: 5px;
+    }
+    .actions:has(a[data-listen]) > button:first-child {
+        padding: 0 7px;
+    }
+    .actions:has(a[data-listen]) > button:first-child svg {
+        /* The shared icon sets its display inline. */
+        display: none !important;
+    }
+    .actions > [role="status"]:empty {
+        display: none;
+    }
+}
+
+@media (max-width: 359px) {
+    .actions a[data-listen] {
+        font-size: 0;
+        gap: 0;
+        min-width: 40px;
+    }
+}

@@ -52,3 +52,21 @@ export function destination(
     }
     return { href: href ?? search, direct: !!href };
 }
+
+export function isProvider(value: unknown): value is Provider {
+    return typeof value === "string" && Object.hasOwn(names, value);
+}
+
+// A regular link can open a new tab even when the catalog lookup takes
+// longer than the browser's user activation window.
+export function listenPath(
+    provider: Provider,
+    kind: Kind,
+    id: string,
+    query: string,
+) {
+    return (
+        "/api/listen?" +
+        new URLSearchParams({ provider, kind, id, q: query.slice(0, 512) })
+    );
+}
