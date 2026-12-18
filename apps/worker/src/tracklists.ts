@@ -197,8 +197,8 @@ export function bestEdition(rows: MbRelease[]) {
         )[0];
 }
 
-// Backfill albums that are already visible. A rolling window of attempted
-// groups keeps a missing entry from blocking the rest of the catalogue.
+// Interleave Discover with library and failed imports. If either pool runs
+// out, the other gets the unused capacity. Only touch materialized albums.
 export async function missingAlbums(limit: number, attempted: string[]) {
     const { rows } = await db.execute<{ mbid: string }>(sql`
         SELECT g.musicbrainz_id AS mbid
@@ -212,8 +212,11 @@ export async function missingAlbums(limit: number, attempted: string[]) {
           AND (n.release_group_id IS NOT NULL OR l.listeners IS NOT NULL OR g.releases_status='failed')
           AND NOT ${hasTracks}
           AND NOT (g.musicbrainz_id=ANY(${sql.param(attempted)}::uuid[]))
-        ORDER BY (g.releases_status='failed') DESC NULLS LAST, l.listeners DESC NULLS LAST,
-            l.rating DESC NULLS LAST, n.artist_listeners DESC NULLS LAST,g.id
+        ORDER BY row_number() OVER (
+            PARTITION BY (n.release_group_id IS NOT NULL)
+            ORDER BY (g.releases_status='failed') DESC NULLS LAST, n.artist_listeners DESC NULLS LAST,
+                l.listeners DESC NULLS LAST,l.rating DESC NULLS LAST,g.id
+        ), (n.release_group_id IS NOT NULL) DESC
         LIMIT ${limit}`);
     return rows.map((r) => r.mbid);
 }
@@ -240,8 +243,10 @@ export function startTracklists(daily: number, byteLimit: number) {
                 attempted,
             );
             if (!ids.length) return;
-            if (!(await redis.set("tracklists:batch", "1", "EX", 60, "NX")))
+            if (!(await redis.set("tracklists:batch", "1", "EX", 60, "NX"))) {
+                delay = 65000;
                 return;
+            }
             const cached = await cachedTracklists(ids).catch(
                 () => new Map<string, MbRelease>(),
             );

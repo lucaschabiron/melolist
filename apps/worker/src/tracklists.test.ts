@@ -1,6 +1,6 @@
 import { test, expect } from "bun:test";
 import { db, sql } from "@melolist/db";
-import { cachedEdition, savePreview } from "./tracklists";
+import { cachedEdition, savePreview, missingAlbums } from "./tracklists";
 
 function sample(rid: string) {
     return {
@@ -80,6 +80,39 @@ test.skipIf(
             await db.execute(
                 sql`DELETE FROM recording WHERE id IN (SELECT recording_id FROM catalog_identifier WHERE external_id IN (${shared},${live}))`,
             );
+        }
+    },
+);
+
+test.skipIf(
+    !url ||
+        url !== process.env.DATABASE_URL ||
+        !["localhost", "127.0.0.1", "[::1]"].includes(new URL(url).hostname),
+)(
+    "a small batch makes progress on new releases and earlier failures, then reuses spare slots",
+    async () => {
+        const artist = crypto.randomUUID(),
+            newest = crypto.randomUUID(),
+            older = crypto.randomUUID(),
+            other = crypto.randomUUID();
+        const previous = await missingAlbums(10000, []);
+        try {
+            await db.execute(
+                sql`INSERT INTO artist(id,name) VALUES(${artist},'Example')`,
+            );
+            await db.execute(sql`INSERT INTO release_group(musicbrainz_id,artist_id,title,primary_artist_credit,releases_status)
+            VALUES(${newest},${artist},'New','Example','pending'),(${older},${artist},'Old','Example','failed'),(${other},${artist},'Other','Example','failed')`);
+            await db.execute(
+                sql`INSERT INTO catalog_new_release SELECT id,5 FROM release_group WHERE musicbrainz_id=${newest}`,
+            );
+            const first = await missingAlbums(2, previous);
+            expect(first[0]).toBe(newest);
+            expect(first[1] === older || first[1] === other).toBe(true);
+            expect(
+                (await missingAlbums(2, [...previous, newest])).sort(),
+            ).toEqual([older, other].sort());
+        } finally {
+            await db.execute(sql`DELETE FROM artist WHERE id=${artist}`);
         }
     },
 );
