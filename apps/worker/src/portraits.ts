@@ -14,8 +14,25 @@ type Candidate = { mbid: string; name: string };
 
 async function findPhoto(row: Candidate) {
     // Wikidata's reverse lookup is independent of MusicBrainz uptime.
+    const hint = process.env.REDIS_URL
+        ? await getQueueRedis()
+              .get("catalog:services:" + row.mbid)
+              .catch(() => null)
+        : null;
+    const deezer = hint ? JSON.parse(hint).deezer : undefined;
+    const relations =
+        deezer && /^[1-9]\d{0,14}$/.test(deezer)
+            ? [
+                  {
+                      type: "free streaming",
+                      url: {
+                          resource: "https://www.deezer.com/artist/" + deezer,
+                      },
+                  },
+              ]
+            : [];
     const linked = await artistProfile(
-        { id: row.mbid, name: row.name },
+        { id: row.mbid, name: row.name, relations },
         true,
     ).catch(() => null);
     if (linked?.imageUrl) return linked;

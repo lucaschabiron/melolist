@@ -80,6 +80,7 @@ export function cachedEdition(data?: CachedGroup): MbRelease | undefined {
 }
 
 export async function cachedTracklists(ids: string[]) {
+    if (!ids.length) return new Map<string, MbRelease | undefined>();
     const data = await listen<Record<string, CachedGroup>>(
         "metadata/release_group/?inc=release+recording&release_group_mbids=" +
             ids.join(","),
@@ -103,35 +104,43 @@ export async function savePreview(mbid: string, edition: MbRelease) {
             WHERE g.musicbrainz_id=${mbid} AND g.merged_into_id IS NULL AND g.removed_at IS NULL
             AND NOT ${hasTracks} FOR UPDATE`);
         if (!group) return false;
-        const [row] = await tx
-            .insert(release)
-            .values({
-                musicbrainzId: edition.id,
-                releaseGroupId: group.id,
-                title: edition.title,
-                status: mapReleaseStatus(edition.status),
-                releaseDate: parseDate(edition.date),
-                country: edition.country ?? null,
-                lastFetchedAt: new Date(),
-            })
-            .onConflictDoNothing()
-            .returning({ id: release.id });
-        // The metadata-only edition may already exist from an incomplete
-        // response. Fill it only when it belongs here and has no media.
-        const target =
-            row ??
-            (
-                await tx.execute<{ id: string }>(sql`
+        return attachEdition(tx, group.id, edition);
+    });
+}
+
+export async function attachEdition(
+    tx: Parameters<Parameters<typeof db.transaction>[0]>[0],
+    groupId: string,
+    edition: MbRelease,
+) {
+    const [row] = await tx
+        .insert(release)
+        .values({
+            musicbrainzId: edition.id,
+            releaseGroupId: groupId,
+            title: edition.title,
+            status: mapReleaseStatus(edition.status),
+            releaseDate: parseDate(edition.date),
+            country: edition.country ?? null,
+            lastFetchedAt: new Date(),
+        })
+        .onConflictDoNothing()
+        .returning({ id: release.id });
+    // The metadata-only edition may already exist from an incomplete
+    // response. Fill it only when it belongs here and has no media.
+    const target =
+        row ??
+        (
+            await tx.execute<{ id: string }>(sql`
             SELECT r.id FROM release r
-            WHERE r.musicbrainz_id=${edition.id} AND r.release_group_id=${group.id}
+            WHERE r.musicbrainz_id=${edition.id} AND r.release_group_id=${groupId}
               AND r.removed_at IS NULL AND r.merged_into_id IS NULL
               AND NOT EXISTS (SELECT 1 FROM release_medium m WHERE m.release_id=r.id)
             FOR UPDATE`)
-            ).rows[0];
-        if (!target) return false;
-        await insertTracks(tx, target.id, edition);
-        return true;
-    });
+        ).rows[0];
+    if (!target) return false;
+    await insertTracks(tx, target.id, edition);
+    return true;
 }
 export async function insertTracks(
     tx: Parameters<Parameters<typeof db.transaction>[0]>[0],
@@ -209,12 +218,12 @@ export async function missingAlbums(limit: number, attempted: string[]) {
             FROM user_library_item WHERE NOT archived GROUP BY release_group_id) l ON l.release_group_id=g.id
         WHERE g.removed_at IS NULL AND g.merged_into_id IS NULL AND a.removed_at IS NULL AND a.merged_into_id IS NULL
           AND g.musicbrainz_id IS NOT NULL AND g.releases_status IS DISTINCT FROM 'seeding'
-          AND (n.release_group_id IS NOT NULL OR l.listeners IS NOT NULL OR g.releases_status='failed')
+          AND (n.release_group_id IS NOT NULL OR l.listeners IS NOT NULL OR g.releases_status='failed' OR g.release_type IN ('album','live','compilation','soundtrack','ep','mixtape'))
           AND NOT ${hasTracks}
           AND NOT (g.musicbrainz_id=ANY(${sql.param(attempted)}::uuid[]))
-        ORDER BY row_number() OVER (
+        ORDER BY (n.release_group_id IS NULL AND l.listeners IS NULL AND g.releases_status IS DISTINCT FROM 'failed'), row_number() OVER (
             PARTITION BY (n.release_group_id IS NOT NULL)
-            ORDER BY (g.releases_status='failed') DESC NULLS LAST, n.artist_listeners DESC NULLS LAST,
+            ORDER BY (l.listeners IS NOT NULL) DESC, (g.releases_status='failed') DESC NULLS LAST, n.artist_listeners DESC NULLS LAST,
                 l.listeners DESC NULLS LAST,l.rating DESC NULLS LAST,g.id
         ), (n.release_group_id IS NOT NULL) DESC
         LIMIT ${limit}`);

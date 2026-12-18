@@ -713,6 +713,9 @@ export default async function Page(props: Props) {
                             </Link>
                         </p>
                     )}
+                    {album?.genres?.length ? (
+                        <p>{album.genres.join(" · ")}</p>
+                    ) : null}
                     {artist && (
                         <p>
                             {[

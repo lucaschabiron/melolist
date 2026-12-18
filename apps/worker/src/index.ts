@@ -1,3 +1,4 @@
+import { startHealth } from "./catalog-health";
 import { startTracklists } from "./tracklists";
 import { startEnrichment, budget, byteLimit } from "./enrich";
 import { startPortraits } from "./portraits";
@@ -106,6 +107,10 @@ const stopEnrichment =
     store && process.env.CATALOG_LOCAL_ONLY !== "true"
         ? startEnrichment(store)
         : null;
+const stopHealth =
+    store && process.env.CATALOG_LOCAL_ONLY !== "true"
+        ? startHealth(store.base, budget(process.env.CATALOG_ENRICH_DAILY))
+        : null;
 const stopBackfill = store ? startImageBackfill(store.base) : null;
 images?.on("ready", () => console.info("[images] R2 worker ready"));
 images?.on("failed", (job, err) =>
@@ -134,6 +139,7 @@ if (process.env.CHECK_R2_ON_START === "true") {
 async function shutdown(signal: string) {
     console.log(`[worker] ${signal} received, closing...`);
     stopBackfill?.();
+    stopHealth?.();
     stopEnrichment?.();
     stopTracklists?.();
     await Promise.all([worker.close(), images?.close(), stopPortraits?.()]);

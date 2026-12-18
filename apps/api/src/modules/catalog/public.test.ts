@@ -196,3 +196,44 @@ test.skipIf(!isolated)(
         }
     },
 );
+
+test.skipIf(!isolated)(
+    "genre charts require several artists and distinct publicly rated album sets",
+    async () => {
+        const user = crypto.randomUUID(),
+            artists = [user, crypto.randomUUID(), crypto.randomUUID()];
+        const genre = "test-" + user;
+        try {
+            await db.execute(sql`INSERT INTO "user"(id,name,username,email,email_verified,created_at,updated_at)
+ VALUES(${user},'Example',${"test" + user.slice(0, 8)},${user + "@example.test"},true,now(),now())`);
+            for (const id of artists)
+                await db.execute(
+                    sql`INSERT INTO artist(id,name) VALUES(${id},'Example')`,
+                );
+            for (let i = 0; i < 5; i++) {
+                const id = crypto.randomUUID();
+                await db.execute(sql`INSERT INTO release_group(id,artist_id,title,primary_artist_credit,release_type)
+ VALUES(${id},${artists[i % 3]},'Example','Artist','album')`);
+                await db.execute(
+                    sql`INSERT INTO catalog_album_metadata(album_id,genres) VALUES(${id},ARRAY[${genre},${genre + " duplicate"}])`,
+                );
+                await db.execute(
+                    sql`INSERT INTO user_library_item(user_id,release_group_id,heard,rating) VALUES(${user},${id},true,90)`,
+                );
+            }
+            const page = await publicPage("charts", "genre/" + genre);
+            expect(page && "albums" in page && page.albums?.length).toBe(5);
+            expect(
+                await publicPage("charts", "genre/" + genre + " duplicate"),
+            ).toBeNull();
+            await db.execute(
+                sql`INSERT INTO user_profile("userId","isPrivate") VALUES(${user},true)`,
+            );
+            expect(await publicPage("charts", "genre/" + genre)).toBeNull();
+        } finally {
+            await db.execute(sql`DELETE FROM "user" WHERE id=${user}`);
+            for (const id of artists)
+                await db.execute(sql`DELETE FROM artist WHERE id=${id}`);
+        }
+    },
+);

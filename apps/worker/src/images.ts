@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import sharp from "sharp";
-import { db, eq, artist, releaseGroup, and } from "@melolist/db";
+import { db, eq, artist, and, sql } from "@melolist/db";
 import { coverArtUrl, MusicbrainzError } from "@melolist/musicbrainz";
 import { loadArtist } from "./processors/fetch-artist";
 import type { ImageJob } from "@melolist/queue";
@@ -212,29 +212,35 @@ export async function cacheImage(store: Store, job: ImageJob, source: string) {
 export async function processImage(store: Store, job: ImageJob) {
     const { kind, mbid } = job;
     if (kind === "covers") {
-        const [row] = await db
-            .select({ src: releaseGroup.coverArtUrl })
-            .from(releaseGroup)
-            .where(eq(releaseGroup.musicbrainzId, mbid));
-        if (!row?.src) return;
+        const {
+            rows: [row],
+        } = await db.execute<{
+            src: string | null;
+            edition: string | null;
+        }>(sql`
+           SELECT g.cover_art_url src,d.cover_edition edition FROM release_group g
+           LEFT JOIN catalog_album_metadata d ON d.album_id=g.id
+           WHERE g.musicbrainz_id=${mbid} AND g.removed_at IS NULL AND g.merged_into_id IS NULL`);
+        if (!row) return;
         const source =
-            row.src === coverArtUrl(mbid)
-                ? row.src + "-500"
+            row.src === null || row.src === coverArtUrl(mbid)
+                ? coverArtUrl(mbid) + "-500"
                 : oldObject(store, job, row.src)
                   ? row.src
                   : null;
         if (!source) return;
-        const url = await cacheImage(store, job, source);
+        let url = await cacheImage(store, job, source);
+        if (!url && row.edition)
+            url = await cacheImage(
+                store,
+                job,
+                "https://coverartarchive.org/release/" +
+                    row.edition +
+                    "/front-500",
+            );
         if (url)
-            await db
-                .update(releaseGroup)
-                .set({ coverArtUrl: url })
-                .where(
-                    and(
-                        eq(releaseGroup.musicbrainzId, mbid),
-                        eq(releaseGroup.coverArtUrl, row.src),
-                    ),
-                );
+            await db.execute(sql`UPDATE release_group SET cover_art_url=${url} WHERE musicbrainz_id=${mbid}
+           AND removed_at IS NULL AND merged_into_id IS NULL AND cover_art_url IS NOT DISTINCT FROM ${row.src}`);
     } else {
         const [row] = await db
             .select({ src: artist.imageUrl })

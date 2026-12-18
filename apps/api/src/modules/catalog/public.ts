@@ -51,7 +51,7 @@ async function charts(
     SELECT ${album},round(v.mean/10,1)::float rating,v.votes FROM ${music} JOIN ratings v ON v.release_group_id=g.id CROSS JOIN prior
     WHERE ${live} AND ${main}
     ${from ? sql`AND g.first_release_date>=make_date(${from},1,1) AND g.first_release_date<make_date(${from + (year ? 1 : 10)},1,1)` : sql``}
-    ${genre ? sql`AND EXISTS (SELECT 1 FROM jsonb_array_elements_text(a.profile->'genres') AS value WHERE lower(value)=${genre})` : sql``}
+    ${genre ? sql`AND EXISTS (SELECT 1 FROM catalog_album_metadata d WHERE d.album_id=g.id AND ${genre}=ANY(d.genres))` : sql``}
     ORDER BY (v.mean*v.votes+prior.average*5)/(v.votes+5) DESC,v.votes DESC,g.title,g.id LIMIT ${limit}`);
 }
 // Keep the last successful selections during provider outages. A release
@@ -67,19 +67,42 @@ function recent(limit = 48) {
     ) SELECT id,title,artist,"artistId",image,date,kind FROM picks
         ORDER BY score DESC, date DESC, id LIMIT ${limit}`);
 }
-async function filters() {
+async function filters(forMap = false) {
     const rated = sql`FROM ${music} JOIN user_library_item x ON x.release_group_id=g.id ${person}
         WHERE ${live} AND ${main} AND ${discoverable} AND NOT x.archived AND x.heard AND x.rating IS NOT NULL`;
     const [years, genres] = await Promise.all([
         rows(
-            sql`SELECT DISTINCT extract(year FROM g.first_release_date)::int AS year ${rated} AND g.first_release_date IS NOT NULL ORDER BY year DESC`,
+            sql`SELECT extract(year FROM g.first_release_date)::int AS year,count(DISTINCT g.id)::int AS amount ${rated} AND g.first_release_date IS NOT NULL GROUP BY 1 ORDER BY year DESC`,
         ),
         rows(
-            sql`SELECT DISTINCT lower(jsonb_array_elements_text(a.profile->'genres')) AS genre ${rated} ORDER BY genre`,
+            sql`WITH rated AS (SELECT DISTINCT g.id,g.artist_id ${rated}),
+            selections AS (
+                SELECT genre,array_agg(r.id ORDER BY r.id) ids,sum(ord) AS weight
+                FROM rated r JOIN catalog_album_metadata d ON d.album_id=r.id
+                CROSS JOIN LATERAL unnest(d.genres) WITH ORDINALITY AS tags(genre,ord)
+                GROUP BY genre HAVING count(*)>=5 AND count(DISTINCT r.artist_id)>=3
+            )
+            SELECT genre FROM (SELECT DISTINCT ON(ids) genre FROM selections ORDER BY ids,weight,genre) unique_sets ORDER BY genre`,
         ),
     ]);
+    // Keep sparse years browsable. A decade can qualify for indexing even
+    // when none of the individual years has enough public ratings.
+    const counts = new Map<number, number>();
+    for (const row of years) {
+        const decade = Math.floor(Number(row.year) / 10) * 10;
+        counts.set(decade, (counts.get(decade) ?? 0) + Number(row.amount));
+    }
     return {
-        years: years.map((v) => v.year),
+        years: years
+            .filter((v) => !forMap || Number(v.amount) >= 5)
+            .map((v) => v.year),
+        ...(forMap
+            ? {
+                  chartDecades: [...counts]
+                      .filter(([, n]) => n >= 5)
+                      .map(([d]) => d),
+              }
+            : {}),
         genres: genres.map((v) => v.genre),
     };
 }
@@ -193,14 +216,14 @@ async function albumPage(id: string) {
     }
     const [detail, tracks, related, comments] = await Promise.all([
         first(
-            sql`SELECT ${album},a.profile->'genres' genres FROM ${music} WHERE ${live} AND g.id=${local.id}`,
+            sql`SELECT ${album},d.genres FROM ${music} LEFT JOIN catalog_album_metadata d ON d.album_id=g.id WHERE ${live} AND g.id=${local.id}`,
         ),
         rows(sql`WITH choice AS (SELECT r.id FROM ${recordings} WHERE ${edition} AND g.id=${local.id} AND t.recording_id IS NOT NULL
         GROUP BY r.id ORDER BY (r.status='official') DESC NULLS LAST,r.release_date,r.id LIMIT 1)
         SELECT t.recording_id id,t.title,t.length_ms AS ms FROM release_track t JOIN release_medium m ON m.id=t.medium_id
         WHERE m.release_id=(SELECT id FROM choice) AND t.recording_id IS NOT NULL ORDER BY m.position,t.position LIMIT 500`),
         rows(sql`SELECT ${album} FROM ${music} WHERE ${live} AND g.id<>${local.id}
-        AND (a.id=${local.artistId} OR (a.profile->'genres') ?| ARRAY(SELECT jsonb_array_elements_text(profile->'genres') FROM artist WHERE id=${local.artistId}))
+        AND (a.id=${local.artistId} OR EXISTS(SELECT 1 FROM catalog_album_metadata own JOIN catalog_album_metadata rel ON rel.album_id=g.id WHERE own.album_id=${local.id} AND own.genres && rel.genres))
         AND ${main} ORDER BY (a.id=${local.artistId}) DESC,abs(g.first_release_date-${local.firstReleaseDate}::date),g.id LIMIT 6`),
         reviews(sql`g.id=${local.id}`),
     ]);
@@ -396,7 +419,7 @@ export async function sitemap(kind: string, page: number) {
                 sql` UNION ALL `,
             ),
         );
-        return { counts, ...(await filters()) };
+        return { counts, ...(await filters(true)) };
     }
     if (!Object.prototype.hasOwnProperty.call(sources, kind)) return null;
     return {

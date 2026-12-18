@@ -14,6 +14,8 @@ type Target = {
     artist?: string;
     year?: string;
     albumId?: string;
+    album?: string;
+    ms?: number | null;
     deezer?: string;
 };
 const uuid = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
@@ -31,17 +33,21 @@ async function target(kind: Kind, id: string): Promise<Target | null> {
             mbid: string;
             artist: string;
             title: string;
+            album: string;
+            year: string;
         }>(sql`
             WITH credits AS (
-                SELECT g.primary_artist_credit artist,t.title FROM release_track t
+                SELECT g.primary_artist_credit artist,t.title,g.title album,g.first_release_date issued FROM release_track t
                 JOIN release_medium m ON m.id=t.medium_id JOIN release r ON r.id=m.release_id
                 JOIN release_group g ON g.id=r.release_group_id JOIN artist a ON a.id=g.artist_id
                 WHERE t.recording_id=${rec.id} AND g.removed_at IS NULL AND g.merged_into_id IS NULL
                     AND r.removed_at IS NULL AND r.merged_into_id IS NULL AND a.removed_at IS NULL AND a.merged_into_id IS NULL
-                UNION ALL SELECT artist,title FROM chart_recording WHERE recording_id=${rec.id}
-            ) SELECT i.external_id mbid,c.artist,c.title FROM catalog_identifier i CROSS JOIN credits c
-            WHERE i.recording_id=${rec.id} AND i.provider='musicbrainz' AND i.kind='recording' LIMIT 1`);
-        return row ? { ...row, kind, title: rec.title ?? row.title } : null;
+                UNION ALL SELECT artist,title,album,issued FROM chart_recording WHERE recording_id=${rec.id}
+            ) SELECT i.external_id mbid,c.artist,c.title,c.album,left(c.issued::text,4) AS year FROM catalog_identifier i CROSS JOIN credits c
+            WHERE i.recording_id=${rec.id} AND i.provider='musicbrainz' AND i.kind='recording' ORDER BY c.issued ASC NULLS LAST,c.artist,c.album,i.external_id LIMIT 1`);
+        return row
+            ? { ...row, kind, ms: rec.lengthMs, title: rec.title ?? row.title }
+            : null;
     }
     if (kind === "artist") {
         const a = await localArtist(id);
@@ -122,8 +128,12 @@ export function fromWikidata(kind: Kind, rows: Binding[]) {
     if (new Set(rows.map((r) => r.item.value)).size !== 1) return links;
     const { source: _, ...ids } = properties[kind];
     for (const key of Object.keys(ids) as (keyof Links)[]) {
-        const hit = rows.find((r) => r.p.value.endsWith("/P" + ids[key]));
-        if (hit) links[key] = hit.id.value;
+        const hits = new Set(
+            rows
+                .filter((r) => r.p.value.endsWith("/P" + ids[key]))
+                .map((r) => r.id.value),
+        );
+        if (hits.size === 1) links[key] = hits.values().next().value;
     }
     return links;
 }
@@ -160,18 +170,51 @@ export function fromRecording(
     rows: Match[],
     service: "apple" | "spotify",
 ) {
-    const match = rows.find(
+    const matches = rows.filter(
         (r) =>
             r.recording_mbid === target.mbid &&
             normalize(r.track_name) === normalize(target.title) &&
             target.artist &&
             normalize(r.artist_name) === normalize(target.artist),
     );
-    const ids =
-        service === "apple"
-            ? match?.apple_music_track_ids
-            : match?.spotify_track_ids;
-    if (ids?.length === 1) return ids[0];
+    const ids = new Set(
+        matches.flatMap(
+            (r) =>
+                (service === "apple"
+                    ? r.apple_music_track_ids
+                    : r.spotify_track_ids) ?? [],
+        ),
+    );
+    if (ids.size === 1) return ids.values().next().value;
+}
+
+type Song = Pick<
+    Collection,
+    "artistName" | "collectionName" | "releaseDate"
+> & {
+    trackId: number;
+    trackName: string;
+    trackTimeMillis: number;
+};
+export function appleTrack(target: Target, rows: Song[]) {
+    const { artist, album, title, year, ms } = target;
+    if (!artist || !album || !year || !ms || ms <= 0) return;
+    const ids = new Set(
+        rows
+            .filter(
+                (r) =>
+                    Number.isSafeInteger(r.trackId) &&
+                    r.trackId > 0 &&
+                    normalize(r.artistName) === normalize(artist) &&
+                    normalize(r.collectionName) === normalize(album) &&
+                    normalize(r.trackName) === normalize(title) &&
+                    r.releaseDate?.slice(0, 4) === year &&
+                    Number.isSafeInteger(r.trackTimeMillis) &&
+                    Math.abs(r.trackTimeMillis - ms) <= 2000,
+            )
+            .map((r) => String(r.trackId)),
+    );
+    if (ids.size === 1) return ids.values().next().value;
 }
 
 // An album ID on Wikidata may have been retired. Check the album returned
@@ -233,9 +276,37 @@ async function lookup(item: Target) {
     if (item.kind === "track") {
         for (const provider of ["apple", "spotify"] as const) {
             jobs.push(
-                recordings(provider, item.mbid).then((data) => {
-                    links[provider] = fromRecording(item, data, provider);
-                }),
+                recordings(provider, item.mbid)
+                    .catch(() => {
+                        unavailable = true;
+                        return [];
+                    })
+                    .then(async (data) => {
+                        links[provider] = fromRecording(item, data, provider);
+                        if (
+                            provider === "apple" &&
+                            !links.apple &&
+                            item.ms &&
+                            item.album &&
+                            item.year &&
+                            item.artist
+                        ) {
+                            const term = encodeURIComponent(
+                                (
+                                    item.artist +
+                                    " " +
+                                    item.title +
+                                    " " +
+                                    item.album
+                                ).slice(0, 180),
+                            );
+                            const songs = await read<{ results: Song[] }>(
+                                "https://itunes.apple.com/search?entity=song&limit=12&term=" +
+                                    term,
+                            );
+                            links.apple = appleTrack(item, songs.results);
+                        }
+                    }),
             );
         }
     }
@@ -290,14 +361,19 @@ export async function streamingLinks(kind: Kind, id: string): Promise<Links> {
     if (active) return active;
     const task = (async () => {
         const redis = getRedis();
-        const cached = await redis.get(key);
-        if (cached) return JSON.parse(cached) as Links;
+        const [cached, hint] =
+            item.kind === "artist"
+                ? await redis.mget(key, "catalog:services:" + item.mbid)
+                : [await redis.get(key), null];
+        const verified: Links = hint ? JSON.parse(hint) : {};
+        if (item.deezer) verified.deezer = item.deezer;
+        if (cached) return { ...verified, ...JSON.parse(cached) } as Links;
         // Bound public cache misses across replicas. Searches are always
         // available even if a provider is offline or the quota runs out.
         const minute = "listen:quota:" + Math.floor(Date.now() / 60000);
         const count = await redis.incr(minute);
         if (count === 1) await redis.expire(minute, 120);
-        if (count > 18) return {};
+        if (count > 18) return verified;
         const { links, unavailable } = await lookup(item);
         const ttl = unavailable
             ? 300
@@ -305,7 +381,15 @@ export async function streamingLinks(kind: Kind, id: string): Promise<Links> {
               ? 7 * 86400
               : 21600;
         await redis.set(key, JSON.stringify(links), "EX", ttl);
-        return links;
+        const result = { ...verified, ...links };
+        console.info(
+            JSON.stringify({
+                message: "catalog.streaming",
+                entity: kind,
+                matched: Number(Object.values(result).some(Boolean)),
+            }),
+        );
+        return result;
     })();
     pending.set(key, task);
     try {

@@ -1,5 +1,10 @@
 import { expect, test } from "bun:test";
-import { appleAlbum, fromRecording, fromWikidata } from "./streaming";
+import {
+    appleAlbum,
+    appleTrack,
+    fromRecording,
+    fromWikidata,
+} from "./streaming";
 
 test("Only a unique artist, title and year match can supply the Apple album", () => {
     const target = {
@@ -68,4 +73,47 @@ test("Wikidata IDs must belong to one item and the correct entity type", () => {
     expect(
         fromWikidata("album", [row, { ...row, item: { value: "Q2" } }]),
     ).toEqual({});
+});
+
+test("Apple track fallback checks original collection, duration, year and unique ID", () => {
+    const item = {
+        kind: "track" as const,
+        mbid: "track",
+        title: "Au DD",
+        artist: "PNL",
+        year: "2019",
+        album: "Deux frères",
+        ms: 240000,
+    };
+    const song = {
+        trackName: item.title,
+        artistName: item.artist,
+        collectionName: item.album,
+        trackTimeMillis: 240800,
+        releaseDate: "2019-04-04",
+        trackId: 123,
+    };
+    expect(appleTrack(item, [song, song])).toBe("123");
+    expect(appleTrack(item, [song, { ...song, trackId: 124 }])).toBeUndefined();
+    for (const delta of [
+        { trackTimeMillis: 250000 },
+        { releaseDate: "2022" },
+        { trackName: "Au DD - Live" },
+        { collectionName: "Best of" },
+        { artistName: "Cover" },
+    ])
+        expect(appleTrack(item, [{ ...song, ...delta }])).toBeUndefined();
+    const row = {
+        recording_mbid: item.mbid,
+        artist_name: item.artist,
+        track_name: item.title,
+        apple_music_track_ids: ["123"],
+    };
+    expect(
+        fromRecording(
+            item,
+            [row, { ...row, apple_music_track_ids: ["124"] }],
+            "apple",
+        ),
+    ).toBeUndefined();
 });

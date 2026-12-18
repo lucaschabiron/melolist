@@ -69,6 +69,7 @@ export function graph(
                     url: absolute(url("artist", album.artistId, album.artist)),
                 },
                 datePublished: album.date,
+                genre: album.genres?.length ? album.genres : undefined,
                 image: album.image,
                 numTracks: data.tracks?.length || undefined,
                 track: data.tracks?.map((t) => ({

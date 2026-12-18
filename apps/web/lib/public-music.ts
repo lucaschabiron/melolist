@@ -57,7 +57,11 @@ export type Review = Album & {
 };
 export type List = { id: string; name: string; handle: string; count: number };
 export type Track = { id: string; title: string; ms: number | null };
-export type Filters = { years?: number[]; genres?: string[] };
+export type Filters = {
+    chartDecades?: number[];
+    years?: number[];
+    genres?: string[];
+};
 export type Data = Filters & {
     directory?: Directory;
     songs?: {
@@ -98,10 +102,10 @@ export const decades = (years: number[]) => [
 ];
 export const genreURL = (name: string) =>
     "/charts/genre/" + encodeURIComponent(name);
-export function chartPaths({ years = [], genres = [] }: Filters) {
+export function chartPaths({ years = [], genres = [], chartDecades }: Filters) {
     return [
         ...years.map((y) => "/charts/year/" + y),
-        ...decades(years).map((y) => "/charts/decade/" + y),
+        ...(chartDecades ?? decades(years)).map((y) => "/charts/decade/" + y),
         ...genres.map(genreURL),
     ];
 }
@@ -360,7 +364,10 @@ export function describe(section: string, key: string, data: Data) {
             !data.albums?.length &&
             !data.lists?.length
         ) &&
-        !(section === "charts" && !data.albums?.length) &&
+        !(
+            section === "charts" &&
+            (!data.albums?.length || (!!key && data.albums.length < 5))
+        ) &&
         !(
             section === "community" &&
             !data.lists?.length &&

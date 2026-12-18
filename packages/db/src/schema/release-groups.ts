@@ -67,3 +67,15 @@ export const catalogNewRelease = pgTable("catalog_new_release", {
         .references(() => releaseGroup.id, { onDelete: "cascade" }),
     artistListeners: integer("artist_listeners").notNull(),
 });
+
+// Optional observations on an existing album. No ownership or listening data.
+export const catalogAlbumMetadata = pgTable("catalog_album_metadata", {
+    albumId: uuid("album_id")
+        .primaryKey()
+        .references(() => releaseGroup.id, { onDelete: "cascade" }),
+    genres: text("genres").array().notNull().default([]),
+    coverEdition: uuid("cover_edition"),
+    checkedAt: timestamp("checked_at", { withTimezone: true })
+        .notNull()
+        .defaultNow(),
+});

@@ -1,4 +1,4 @@
-import { db, sql, release } from "@melolist/db";
+import { db, sql } from "@melolist/db";
 import { getQueueRedis, queuePortrait } from "@melolist/queue";
 import {
     coverArtUrl,
@@ -8,8 +8,12 @@ import {
 import { measureSongs, refreshAudience, refreshSongs } from "./audience";
 import { cacheImage, type imageStore } from "./images";
 import { refreshNewReleases } from "./new-releases";
-import { parseDate } from "./mappers";
-import { insertTracks, bestEdition, hasTracks as tracks } from "./tracklists";
+import {
+    attachEdition,
+    cachedTracklists,
+    bestEdition,
+    hasTracks as tracks,
+} from "./tracklists";
 
 type Store = NonNullable<ReturnType<typeof imageStore>>;
 type Pick = {
@@ -19,7 +23,7 @@ type Pick = {
     tracks: boolean;
     title: string;
 };
-const target = 10000;
+export const target = 10000;
 export const byteLimit = 3650000000;
 export function budget(value: string | undefined) {
     const n = Number(value);
@@ -87,31 +91,31 @@ export async function saveAlbum(id: string, url: string, edition?: MbRelease) {
         if (!group) throw new Error("Album unavailable");
         if (!group.complete) {
             if (!edition) throw new Error("Missing edition");
-            const [r] = await tx
-                .insert(release)
-                .values({
-                    musicbrainzId: edition.id,
-                    releaseGroupId: group.id,
-                    title: edition.title,
-                    status: "official",
-                    releaseDate: parseDate(edition.date),
-                    country: edition.country ?? null,
-                    lastFetchedAt: new Date(),
-                })
-                .onConflictDoNothing()
-                .returning({ id: release.id });
-            if (!r) throw new Error("Edition conflict");
-            await insertTracks(tx, r.id, edition);
+            if (!(await attachEdition(tx, group.id, edition)))
+                throw new Error("Edition conflict");
         }
         await tx.execute(sql`UPDATE release_group SET cover_art_url=${url} WHERE id=${group.id}
             AND (cover_art_url IS NULL OR starts_with(cover_art_url,'https://coverartarchive.org/'))`);
     });
 }
-async function enrich(store: Store, pick: Pick) {
+// ListenBrainz indexes complete pressings by the same release group ID.
+// Unknown pressing status stays null. Respect the importer's size ceiling.
+export function cachedPreview(title: string, edition?: MbRelease) {
+    if (
+        !edition ||
+        edition.title.normalize("NFC").trim().toLowerCase() !==
+            title.normalize("NFC").trim().toLowerCase()
+    )
+        return;
+    const count =
+        edition.media?.reduce((n, m) => n + (m.tracks?.length ?? 0), 0) ?? 0;
+    return count > 0 && count <= 40 ? edition : undefined;
+}
+async function enrich(store: Store, pick: Pick, cached?: MbRelease) {
     const { mbid, cover } = pick;
     const edition = pick.tracks
         ? undefined
-        : bestEdition(await sampleEditions(mbid));
+        : (cached ?? bestEdition(await sampleEditions(mbid)));
     if (!pick.tracks && !edition) return "no complete edition";
     const job = { kind: "covers" as const, mbid };
     const url = cover?.startsWith(store.base + "/")
@@ -185,9 +189,15 @@ export function startEnrichment(store: Store) {
             }
         }
         if (!(await redis.exists(refreshed))) {
-            await refreshAudience(() => stopped);
-            if (stopped || (await redis.get(lock)) !== token) return;
-            await redis.set(refreshed, "1", "EX", 7 * 86400);
+            try {
+                await refreshAudience(() => stopped);
+                if (stopped || (await redis.get(lock)) !== token) return;
+                await redis.set(refreshed, "1", "EX", 7 * 86400);
+            } catch (e) {
+                if (stopped || (await redis.get(lock)) !== token) return;
+                console.warn("[enrich] audience deferred", diagnostic(e));
+                await redis.set(refreshed, "retry", "EX", 1800);
+            }
         }
         const count = Math.min(
             state.today < 20 ? 5 : 2,
@@ -197,17 +207,27 @@ export function startEnrichment(store: Store) {
         if (count > 0) {
             delay = Math.min(delay, state.today < 20 ? 60000 : 12 * 60000);
             const picks = await shortlist(store.base, count);
+            const batch = await cachedTracklists(
+                picks.filter((p) => !p.tracks).map((p) => p.mbid),
+            ).catch(() => new Map<string, MbRelease>());
+            let busy = false;
             for (const p of picks) {
+                const preview = cachedPreview(p.title, batch.get(p.mbid));
+                if (busy && !p.tracks && !preview) continue;
                 if (stopped || (await redis.get(lock)) !== token) return;
                 const updated =
                     await db.execute(sql`UPDATE catalog_audience SET attempted_at=now() WHERE kind='album' AND mbid=${p.mbid}
                     AND (attempted_at IS NULL OR attempted_at<now()-interval '7 days')`);
                 if (!updated.rowCount) continue;
                 try {
-                    console.info("[enrich]", await enrich(store, p), p.title);
+                    console.info(
+                        "[enrich]",
+                        await enrich(store, p, preview),
+                        p.title,
+                    );
                 } catch (e) {
                     console.warn("[enrich] deferred", p.title, diagnostic(e));
-                    if ((e as { status?: number }).status === 503) break;
+                    if ((e as { status?: number }).status === 503) busy = true;
                 }
             }
         }
