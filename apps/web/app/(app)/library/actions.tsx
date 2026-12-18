@@ -36,6 +36,7 @@ export function copiesText(copies: Record<string, number> = {}) {
 }
 type List = {
     published: boolean;
+    canPublish: boolean;
     id: string;
     name: string;
     items: RecordInfo[];
@@ -156,6 +157,11 @@ export function Lists({
             {!lists && !error && <p role="status">Loading lists…</p>}
             {lists?.map((l) => {
                 const selected = l.items.some((i) => i.mbid === album);
+                const audience = !l.published
+                    ? "Private · Only you"
+                    : l.canPublish
+                      ? "Public on the web"
+                      : "Published · Hidden while your profile is private";
                 return album ? (
                     <button
                         key={l.id}
@@ -164,19 +170,33 @@ export function Lists({
                         disabled={busy}
                         onClick={() => edit(l.id, album, !selected)}
                     >
-                        {l.name}
-                        {l.published ? " · Published" : ""}
+                        <span>
+                            {l.name}
+                            <small>{audience}</small>
+                        </span>
                         <Icon name={selected ? "check" : "plus"} />
                     </button>
                 ) : (
                     <section key={l.id}>
                         <div className={css.line}>
-                            <h3>
-                                {l.name} · {l.items.length}
-                            </h3>
+                            <div className={css.listTitle}>
+                                <h3>
+                                    {l.name} · {l.items.length}
+                                </h3>
+                                <small>{audience}</small>
+                                {!l.published && (
+                                    <small>
+                                        {l.canPublish
+                                            ? "Publishing makes this list and future additions visible to anyone on the web."
+                                            : "Only public profiles can publish lists."}
+                                    </small>
+                                )}
+                            </div>
                             <button
                                 disabled={
-                                    busy || (!l.published && !l.items.length)
+                                    busy ||
+                                    (!l.published &&
+                                        (!l.canPublish || !l.items.length))
                                 }
                                 onClick={() => {
                                     if (
@@ -195,9 +215,11 @@ export function Lists({
                             >
                                 {l.published ? "Make private" : "Publish"}
                             </button>
-                            {l.published && l.items.length > 0 && (
-                                <Link href={"/list/" + l.id}>View →</Link>
-                            )}
+                            {l.published &&
+                                l.canPublish &&
+                                l.items.length > 0 && (
+                                    <Link href={"/list/" + l.id}>View →</Link>
+                                )}
                             {remove !== l.id ? (
                                 <button onClick={() => setRemove(l.id)}>
                                     Delete list…

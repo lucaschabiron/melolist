@@ -1356,7 +1356,9 @@ export const userController = new Elysia({
         "/me/lists",
         async ({ user }) => {
             const { rows } = await db.execute(sql`
- SELECT l.id,l.name,l.published,coalesce(json_agg(json_build_object('mbid',g.id,'title',g.title,'artist',g.primary_artist_credit,'artistMbid',a.id,'cover',g.cover_art_url) ORDER BY i.added DESC,g.id) FILTER(WHERE g.id IS NOT NULL),'[]') AS items
+ SELECT l.id,l.name,l.published,
+ EXISTS (SELECT 1 FROM "user" u LEFT JOIN user_profile p ON p."userId"=u.id WHERE u.id=${user.id} AND ${discoverable}) AS "canPublish",
+ coalesce(json_agg(json_build_object('mbid',g.id,'title',g.title,'artist',g.primary_artist_credit,'artistMbid',a.id,'cover',g.cover_art_url) ORDER BY i.added DESC,g.id) FILTER(WHERE g.id IS NOT NULL),'[]') AS items
  FROM music_list l LEFT JOIN music_list_item i ON i.list_id=l.id LEFT JOIN release_group g ON g.id=i.release_group_id LEFT JOIN artist a ON a.id=g.artist_id
  WHERE l.user_id=${user.id} GROUP BY l.id ORDER BY l.created_at DESC`);
             return { lists: rows };

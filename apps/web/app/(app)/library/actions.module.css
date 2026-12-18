@@ -107,9 +107,11 @@
     margin: 6px 0;
 }
 .lists form {
+    flex-wrap: wrap;
     margin: 18px 0;
 }
 .lists form input {
+    flex: 1 1 155px;
     border: 1px solid var(--color-edge);
     background: var(--color-surface);
     margin: 0;
@@ -119,9 +121,18 @@
     width: 100%;
     font-size: 16px;
 }
+.lists section > .line:first-child {
+    flex-wrap: wrap;
+    justify-content: flex-start;
+    gap: 4px 16px;
+}
+.listTitle {
+    flex: 1 1 300px;
+}
 .line button {
     flex-shrink: 0;
-    min-height: 35px;
+    min-height: 44px;
+    min-width: 44px;
 }
 .line {
     justify-content: space-between;
