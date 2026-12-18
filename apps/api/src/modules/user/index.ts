@@ -14,6 +14,7 @@ import {
     publicAlbums,
     artistsFor,
     diaryDate,
+    monthlyRecap,
 } from "./library";
 import { removal, setHidden } from "./removal";
 import { resolveAlbum } from "../catalog/hybrid";
@@ -1470,6 +1471,19 @@ export const userController = new Elysia({
         },
         { auth: true },
     )
+    .get(
+        "/me/collection/recap",
+        ({ user, query }) => monthlyRecap(user.id, query.month),
+        {
+            auth: true,
+            query: t.Object({
+                month: t.Optional(
+                    t.String({ pattern: "^\\d{4}-(0[1-9]|1[0-2])$" }),
+                ),
+            }),
+        },
+    )
+
     .get(
         "/me/collection/history",
         async ({ user, query }) => {

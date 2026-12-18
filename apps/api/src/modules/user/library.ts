@@ -42,6 +42,48 @@ export function diaryDate(input: string) {
         return null;
     return date;
 }
+// Rank the full diary before filtering by month. A January repeat may
+// have been first logged in December. Private note text never enters a recap.
+export async function monthlyRecap(userId: string, requested?: string) {
+    const dates = await db.execute<{ month: string }>(sql`
+        SELECT DISTINCT to_char(listened_at AT TIME ZONE 'UTC', 'YYYY-MM') AS month
+        FROM diary_entry WHERE user_id = ${userId} ORDER BY month DESC`);
+    const months = dates.rows.map((row) => row.month);
+    const month = requested ?? months[0];
+    if (!month || !months.includes(month))
+        return { months, month, records: [] };
+    const result = await db.execute<{
+        first: boolean;
+        at: Date;
+        title: string;
+        artist: string;
+        id: string;
+        cover: string | null;
+        excerpt: string | null;
+    }>(sql`
+        WITH diary AS (
+            SELECT release_group_id, listened_at,
+                row_number() OVER (PARTITION BY release_group_id
+                    ORDER BY listened_at, created_at, id) = 1 AS first
+            FROM diary_entry WHERE user_id = ${userId}
+        ), selected AS (
+            SELECT * FROM diary
+            WHERE to_char(listened_at AT TIME ZONE 'UTC', 'YYYY-MM') = ${month}
+        ), highlights AS (
+            (SELECT * FROM selected WHERE first ORDER BY listened_at, release_group_id LIMIT 1)
+            UNION ALL
+            (SELECT * FROM selected WHERE NOT first ORDER BY listened_at DESC, release_group_id LIMIT 1)
+        )
+        SELECT h.first, h.listened_at AS at, a.id, a.title, a.primary_artist_credit AS artist,
+            a.cover_art_url AS cover,
+            (SELECT CASE WHEN length(body) > 180 THEN left(body, 179) || '…' ELSE body END
+                FROM user_review WHERE user_id = ${userId} AND release_group_id = a.id
+                    AND is_main ORDER BY created_at DESC LIMIT 1) AS excerpt
+        FROM highlights h JOIN release_group a ON h.release_group_id = a.id
+        ORDER BY h.first DESC`);
+    return { months, month, records: result.rows };
+}
+
 async function lock(tx: Tx, userId: string, releaseGroupId: string) {
     await tx.execute(
         sql`select pg_advisory_xact_lock(hashtextextended(${userId} || ':' || ${releaseGroupId},0))`,
