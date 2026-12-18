@@ -1,3 +1,4 @@
+import { trackAction } from "../../../lib/umami";
 import { apiBaseUrl } from "../../../../lib/config";
 import type {
     AlbumData,
@@ -42,16 +43,22 @@ export async function getAlbum(
 }
 const library = (id: string) => `users/me/library/release-groups/${id}`;
 export const readLibrary = (id: string) => request<ListenerState>(library(id));
-export const updateLibrary = (id: string, fields: LibraryUpdate) =>
-    request(library(id), "PUT", fields);
-export const saveReview = (
+export async function updateLibrary(id: string, fields: LibraryUpdate) {
+    await request(library(id), "PUT", fields);
+    if (fields.rating != null) trackAction("album-rated");
+}
+export async function saveReview(
     id: string,
     reviewId: string | undefined,
     draft: ReviewDraft,
-) =>
-    reviewId
-        ? request(`users/me/reviews/${reviewId}`, "PATCH", draft)
-        : request(`users/me/reviews/release-groups/${id}`, "POST", draft);
+) {
+    if (reviewId) {
+        await request(`users/me/reviews/${reviewId}`, "PATCH", draft);
+    } else {
+        await request(`users/me/reviews/release-groups/${id}`, "POST", draft);
+        trackAction("review-created");
+    }
+}
 export const getCommunity = (
     id: string,
     sort: string,
@@ -72,12 +79,14 @@ export const getRatings = (id: string, signal: AbortSignal) =>
             rating: number;
         }[];
     }>(`users/me/track-ratings/release-groups/${id}`, "GET", undefined, signal);
-export const updateTrack = (id: string, rating: number | null) =>
-    request(
+export async function updateTrack(id: string, rating: number | null) {
+    await request(
         `users/me/track-ratings/${id}`,
         rating === null ? "DELETE" : "PUT",
         rating === null ? undefined : { rating },
     );
+    if (rating !== null) trackAction("track-rated");
+}
 export const getAlbums = (artist: string, signal: AbortSignal) =>
     request<{ releaseGroups?: Release[] }>(
         `catalog/artists/${artist}/release-groups?canonical=true`,

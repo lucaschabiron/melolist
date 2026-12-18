@@ -1,4 +1,5 @@
 "use client";
+import { trackAction } from "../../lib/umami";
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
@@ -150,6 +151,8 @@ export function Rankings({ initial }: { initial: Board }) {
                 "POST",
                 { revision: board.revision, command },
             );
+            if (command.action === "win" || command.action === "tie")
+                trackAction("duel-voted");
             const next = updated(board, command, result.revision);
             setBoard(next);
             close();

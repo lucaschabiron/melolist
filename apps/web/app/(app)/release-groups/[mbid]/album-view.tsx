@@ -1,4 +1,5 @@
 "use client";
+import { trackAction } from "../../../lib/umami";
 import { catalogKey } from "../../catalog-key";
 import { AlbumActions, type Action } from "../../library/actions";
 import { RemovalDialog } from "../../_components/removal-dialog";
@@ -148,7 +149,10 @@ function useLibrary(id: string, available: boolean) {
             throw e;
         }
         try {
-            setState(await readLibrary(id));
+            const refreshed = await readLibrary(id);
+            if (!state.libraryItem && refreshed.libraryItem)
+                trackAction("library-added");
+            setState(refreshed);
         } catch {
             setState(null);
             setError("Saved. Reload your library to see the update.");

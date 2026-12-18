@@ -1,4 +1,5 @@
 "use client";
+import { trackAction } from "../../lib/umami";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { request } from "../release-groups/[mbid]/album-client";
@@ -254,6 +255,7 @@ function Review({
                 "POST",
                 { picks, revision: rows[0]?.revision },
             );
+            if (result.imported > 0) trackAction("import-applied");
             finish(result.imported);
         } catch {
             setError(

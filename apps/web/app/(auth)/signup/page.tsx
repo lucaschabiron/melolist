@@ -1,4 +1,5 @@
 "use client";
+import { trackAction } from "../../lib/umami";
 
 import { BrandLogo } from "../../brand-logo";
 import Link from "next/link";
@@ -61,6 +62,7 @@ export default function SignupPage() {
             setErrors({ form: error.message ?? "Sign up failed." });
             return;
         }
+        trackAction("signup-requested");
         setSubmitted(true);
     };
 

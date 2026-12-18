@@ -1,3 +1,4 @@
+import { Analytics } from "./analytics";
 import { Vitals } from "./vitals";
 import { ThemeSync } from "./appearance";
 import type { Metadata } from "next";
@@ -70,6 +71,7 @@ export default function RootLayout({
             <body className={`${geistSans.variable} ${instrument.variable}`}>
                 <ThemeSync />
                 <Vitals />
+                <Analytics />
                 {children}
             </body>
         </html>
