@@ -166,7 +166,13 @@ export async function unfollow(handle: string, viewer: string) {
         WHERE f.follower_id=${viewer} AND f.following_id=u.id AND u.username=${handle}`);
 }
 
-export async function sharedRatings(id: string, viewer: string) {
+export async function sharedRatings(
+    id: string,
+    viewer: string,
+    sort: "closest" | "furthest" = "closest",
+    page = 0,
+) {
+    const size = 5;
     const { rows } = await db.execute<{
         mbid: string;
         title: string;
@@ -181,11 +187,17 @@ export async function sharedRatings(id: string, viewer: string) {
         FROM user_library_item a JOIN user_library_item b USING (release_group_id)
         JOIN release_group g ON g.id=a.release_group_id
         WHERE a.user_id=${viewer} AND b.user_id=${id}
-            AND NOT a.archived AND NOT b.archived AND a.rating IS NOT NULL AND b.rating IS NOT NULL
-        ORDER BY least(a.rating,b.rating) DESC, a.rating+b.rating DESC, g.id
-        LIMIT 5`);
+            AND a.heard AND b.heard AND NOT a.archived AND NOT b.archived
+            AND a.rating IS NOT NULL AND b.rating IS NOT NULL
+        ORDER BY abs(a.rating-b.rating) ${sort === "closest" ? sql`ASC` : sql`DESC`},
+            least(a.rating,b.rating) DESC, g.id
+        LIMIT ${size} OFFSET ${page * size}`);
+    const total = rows[0]?.total ?? 0;
     return {
-        total: rows[0]?.total ?? 0,
+        sort,
+        page,
+        total,
+        more: (page + 1) * size < total,
         items: rows.map(({ mbid, title, artist, image, mine, theirs }) => ({
             mbid,
             title,

@@ -656,6 +656,29 @@ export const userController = new Elysia({
     )
 
     .get(
+        "/:handle/shared",
+        async ({ params, user, query, status }) => {
+            const target = await visibleUserByHandle(params.handle, user.id);
+            if (!target || target.isOwnProfile || target.privateProfile)
+                return status(404, { error: "Comparison unavailable" });
+            return sharedRatings(
+                target.user.id,
+                user.id,
+                query.sort,
+                Number(query.page),
+            );
+        },
+        {
+            auth: true,
+            params: t.Object({ handle: t.String() }),
+            query: t.Object({
+                sort: t.Union([t.Literal("closest"), t.Literal("furthest")]),
+                page: t.String({ pattern: "^[0-9]{1,8}$" }),
+            }),
+        },
+    )
+
+    .get(
         "/:handle/library/summary",
         async ({ params: { handle }, user: currentUser, status }) => {
             const target = await visibleUserByHandle(handle, currentUser.id);

@@ -49,7 +49,7 @@ test.skipIf(!isolated)(
             inArray,
         } = await import("@melolist/db");
         const { feed, discover } = await import("./home");
-        const { updateProfile } = await import("./social");
+        const { updateProfile, sharedRatings } = await import("./social");
         const seed = crypto.randomUUID().slice(0, 8);
         const viewer = "home_" + seed,
             listener = "friend_" + seed;
@@ -184,6 +184,37 @@ test.skipIf(!isolated)(
                     (i) => i.handle === listener,
                 ),
             ).toBe(false);
+
+            const albums = groups.slice(1, 9);
+            await db.insert(userLibraryItem).values(
+                albums.flatMap((album, i) =>
+                    users.map((userId) => ({
+                        userId,
+                        heard: true,
+                        releaseGroupId: album.id,
+                        rating: userId === viewer ? 90 : 90 - i * 10,
+                        archived: i === 7 && userId === listener,
+                    })),
+                ),
+            );
+            const common = await sharedRatings(listener, viewer);
+            expect(common).toMatchObject({
+                total: 7,
+                more: true,
+                sort: "closest",
+            });
+            expect(common.items[0]).toMatchObject({ mine: 9, theirs: 9 });
+            const secondPage = await sharedRatings(
+                listener,
+                viewer,
+                "closest",
+                1,
+            );
+            expect(secondPage.more).toBeFalse();
+            expect(secondPage.items.map((r) => r.theirs)).toEqual([4, 3]);
+            expect(
+                (await sharedRatings(listener, viewer, "furthest")).items[0],
+            ).toMatchObject({ mine: 9, theirs: 3 });
         } finally {
             await db.delete(user).where(inArray(user.id, users));
             await db

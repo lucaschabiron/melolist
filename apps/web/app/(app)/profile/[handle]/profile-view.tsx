@@ -47,6 +47,9 @@ export type ProfileData = {
         followsYou: boolean;
     } | null;
     shared: {
+        sort: "closest" | "furthest";
+        page: number;
+        more: boolean;
         total: number;
         items: {
             mbid: string;

@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { useState } from "react";
+import { request } from "../../albums/[mbid]/album-client";
 import { CoverArt, Icon } from "../../_components/primitives";
 import type {
     ProfileData,
@@ -74,10 +76,41 @@ export function Favorites({ profile }: { profile: ProfileData }) {
 }
 
 export function Common({ profile }: { profile: ProfileData }) {
-    const { shared } = profile;
-    if (!shared?.total) return null;
+    type Shared = NonNullable<ProfileData["shared"]>;
+    const [result, setResult] = useState<Shared>();
+    const [loading, setLoading] = useState(false);
+    const [failed, setFailed] = useState(false);
+    if (!profile.shared?.total) return null;
+    const shared = result ?? profile.shared;
+    async function compare(sort: Shared["sort"], page: number) {
+        setLoading(true);
+        setFailed(false);
+        try {
+            setResult(
+                await request<Shared>(
+                    `users/${encodeURIComponent(profile.handle)}/shared?sort=${sort}&page=${page}`,
+                ),
+            );
+        } catch {
+            setFailed(true);
+        } finally {
+            setLoading(false);
+        }
+    }
+    if (failed || !shared.items.length)
+        return (
+            <section>
+                <p role="alert">This comparison is unavailable.</p>
+                <button
+                    className="min-h-11 text-action"
+                    onClick={() => compare(shared.sort, 0)}
+                >
+                    Try again
+                </button>
+            </section>
+        );
     return (
-        <section>
+        <section aria-busy={loading}>
             <div className={css.heading}>
                 <h2>Rated by both of you</h2>
                 <span>{shared.total}</span>
@@ -85,9 +118,17 @@ export function Common({ profile }: { profile: ProfileData }) {
             <div className={css.compare}>
                 <div className={css.labels}>
                     <span>
-                        {shared.total > shared.items.length
-                            ? "Top " + shared.items.length
-                            : ""}
+                        <select
+                            aria-label="Sort shared albums by score difference"
+                            value={shared.sort}
+                            disabled={loading}
+                            onChange={(e) =>
+                                compare(e.target.value as Shared["sort"], 0)
+                            }
+                        >
+                            <option value="closest">Closest scores</option>
+                            <option value="furthest">Furthest apart</option>
+                        </select>
                     </span>
                     <span>You</span>
                     <span title={profile.handle}>Them</span>
@@ -111,6 +152,27 @@ export function Common({ profile }: { profile: ProfileData }) {
                     </Link>
                 ))}
             </div>
+            {(shared.page > 0 || shared.more) && (
+                <div className="flex flex-wrap items-center justify-between gap-2 text-action">
+                    <button
+                        className="min-h-11 disabled:text-muted disabled:opacity-60"
+                        disabled={loading || shared.page === 0}
+                        onClick={() => compare(shared.sort, shared.page - 1)}
+                    >
+                        Previous
+                    </button>
+                    <span role="status" className="text-muted">
+                        Page {shared.page + 1}
+                    </span>
+                    <button
+                        className="min-h-11 disabled:text-muted disabled:opacity-60"
+                        disabled={loading || !shared.more}
+                        onClick={() => compare(shared.sort, shared.page + 1)}
+                    >
+                        Next
+                    </button>
+                </div>
+            )}
         </section>
     );
 }
