@@ -1,3 +1,4 @@
+import { Vitals } from "./vitals";
 import { ThemeSync } from "./appearance";
 import type { Metadata } from "next";
 import localFont from "next/font/local";
@@ -68,6 +69,7 @@ export default function RootLayout({
             </head>
             <body className={`${geistSans.variable} ${instrument.variable}`}>
                 <ThemeSync />
+                <Vitals />
                 {children}
             </body>
         </html>
