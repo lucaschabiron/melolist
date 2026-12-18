@@ -179,6 +179,12 @@
         padding: 9px 10px;
         font-size: 13px;
     }
+    .connection {
+        flex-wrap: wrap;
+    }
+    .connection > div {
+        flex-basis: 210px;
+    }
     .actions,
     .item {
         gap: 8px;

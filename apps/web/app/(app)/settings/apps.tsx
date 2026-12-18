@@ -121,8 +121,7 @@ export function Apps() {
             <section className={ui.section}>
                 <h2>Connected apps</h2>
                 <p>
-                    These apps can prepare drafts, suggest album matches and
-                    check import status. Only you can save albums to your
+                    Only you can approve imports and save albums to your
                     library.
                 </p>
                 {notice && (
@@ -146,7 +145,10 @@ export function Apps() {
                     <p className={css.empty}>No apps connected yet.</p>
                 ) : (
                     access.connections.map((app) => (
-                        <div key={app.id} className={css.item}>
+                        <div
+                            key={app.id}
+                            className={css.item + " " + css.connection}
+                        >
                             <div>
                                 <strong>
                                     <bdi>{app.client}</bdi>
@@ -158,10 +160,15 @@ export function Apps() {
                                         : "Access expires " +
                                           date(app.expiresAt)}
                                 </small>
+                                <p id={"access-" + app.id}>
+                                    Can prepare import drafts, suggest album
+                                    matches and check import status.
+                                </p>
                             </div>
                             <button
                                 className={ui.pill}
                                 aria-label={"Disconnect " + app.client}
+                                aria-describedby={"access-" + app.id}
                                 onClick={() => {
                                     setNotice("");
                                     setTarget(app);
