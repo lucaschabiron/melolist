@@ -44,8 +44,7 @@ const config = collector(
     process.env.NEXT_PUBLIC_UMAMI_WEBSITE_ID?.trim(),
 );
 
-// Only public catalogue links can include a detail segment. Never include a
-// listener handle, list name, review, search term, query string or fragment.
+// Keep titles, identifiers and searches out of both URLs and referrers.
 export function analyticsPath(pathname: string) {
     const path = pathname.split(/[?#]/, 1)[0]!;
     const group = pageGroup(path);
@@ -53,16 +52,6 @@ export function analyticsPath(pathname: string) {
     if (group === "home") return "/";
     if (/^\/discover\/(artists|albums|tracks)(?:\/[1-9]\d{0,4})?$/.test(path))
         return path;
-    if (group === "artist" || group === "album" || group === "track") {
-        const detail = path.split("/")[2];
-        if (
-            detail &&
-            /^(?:[a-z0-9-]{1,83}~)?[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(
-                detail,
-            )
-        )
-            return "/" + group + "/" + detail;
-    }
     return "/" + group;
 }
 

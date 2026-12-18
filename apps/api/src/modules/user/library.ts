@@ -128,8 +128,8 @@ export async function saveEntry(
                         eq(diaryEntry.releaseGroupId, releaseGroupId),
                     ),
                 );
-            return prior?.at.getTime() === change.date.getTime()
-                ? (old ?? null)
+            return old && prior?.at.getTime() === change.date.getTime()
+                ? { ...old, listenInserted: false }
                 : null;
         }
         listenedAt = await latest(tx, userId, releaseGroupId);
@@ -167,7 +167,7 @@ export async function saveEntry(
     if (change.date && !review && !posts.length)
         posts.push({ ...base, type: "revisited" });
     if (posts.length) await tx.insert(userActivity).values(posts);
-    return item!;
+    return { ...item!, listenInserted: !!change.date };
 }
 export async function editListen(
     userId: string,
@@ -269,7 +269,7 @@ export function createReview(
                             listen.releaseGroupId !== releaseGroupId))
                 )
                     return null;
-                return existing;
+                return { ...existing, listenInserted: false };
             }
             if (listen) return null;
         }
@@ -310,7 +310,7 @@ export function createReview(
             type: "reviewed",
             rating,
         });
-        return created!;
+        return { ...created!, listenInserted: item.listenInserted };
     });
 }
 

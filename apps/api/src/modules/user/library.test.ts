@@ -9,6 +9,7 @@ import {
     albumRatingChange,
     userActivity,
     eq,
+    sql,
 } from "@melolist/db";
 import {
     artistsFor,
@@ -92,7 +93,17 @@ test.skipIf(!isolated)(
                 date: diaryDate("2025-05-01")!,
                 logId: crypto.randomUUID(),
             };
-            await Promise.all([save(first), save(first)]);
+            const attempts = await Promise.all([save(first), save(first)]);
+            expect(attempts.filter((a) => a?.listenInserted)).toHaveLength(1);
+            const ratedListen = {
+                ...first,
+                rating: 0,
+                logId: crypto.randomUUID(),
+            };
+            expect((await save(ratedListen))?.listenInserted).toBeTrue();
+            expect((await save(ratedListen))?.listenInserted).toBeFalse();
+            expect(await editListen(id, ratedListen.logId, null)).toBeTrue();
+            expect((await save({ rating: 0 }))?.listenInserted).toBeFalse();
             const next = await save({ date: diaryDate("2025-04-02")! });
             expect(next?.listenedAt).toEqual(first.date);
             const events = () =>
@@ -175,6 +186,7 @@ test.skipIf(!isolated)(
                 createReview(id, group, draft),
                 createReview(id, group, draft),
             ]);
+            expect(retries.filter((r) => r?.listenInserted)).toHaveLength(1);
             expect(retries.map((r) => r?.id)).toEqual([
                 draft.requestId,
                 draft.requestId,
@@ -230,5 +242,47 @@ test.skipIf(!isolated)(
             await db.delete(releaseGroup).where(eq(releaseGroup.id, group));
             await db.delete(artist).where(eq(artist.id, aid));
         }
+    },
+);
+
+test.skipIf(!isolated)(
+    "diary returns require a later UTC date and a full observation week",
+    async () => {
+        const query = await Bun.file(
+            new URL("../../../../../docs/diary-retention.sql", import.meta.url),
+        ).text();
+        await db.transaction(async (tx) => {
+            await tx.execute(
+                sql`create temp table diary_entry(user_id text, created_at timestamptz) on commit drop`,
+            );
+            const report = async () =>
+                (await tx.execute(sql.raw(query))).rows[0];
+            expect(await report()).toEqual({
+                confirmed_listens: "0",
+                numerator: "0",
+                denominator: "0",
+                return_percent: null,
+            });
+            await tx.execute(sql`set local time zone 'UTC'`);
+            await tx.execute(sql`insert into diary_entry values
+            ('later', current_date - interval '10 days 1 minute'),
+            ('later', current_date - interval '10 days'),
+            ('later', current_date - interval '9 days'),
+            ('same', current_date - interval '11 days'),
+            ('same', current_date - interval '10 days 1 minute'),
+            ('outside', current_date - interval '10 days'),
+            ('outside', current_date - interval '3 days'),
+            ('new', now() - interval '167 hours'),
+            ('new', now()),
+            ('mature', now() - interval '168 hours'),
+            ('mature', now() - interval '1 second')`);
+            await tx.execute(sql`set local time zone 'America/Los_Angeles'`);
+            expect(await report()).toEqual({
+                confirmed_listens: "11",
+                numerator: "2",
+                denominator: "4",
+                return_percent: "50.00",
+            });
+        });
     },
 );

@@ -1846,7 +1846,11 @@ export const userController = new Elysia({
                 return status(409, {
                     error: "Check ratings, reviews and diary entries first.",
                 });
-            return { ok: true, libraryItemId: item.id };
+            return {
+                ok: true,
+                libraryItemId: item.id,
+                listenInserted: item.listenInserted,
+            };
         },
         {
             auth: true,
@@ -1910,6 +1914,7 @@ export const userController = new Elysia({
                 });
             return {
                 id: review.id,
+                listenInserted: review.listenInserted,
                 rating: ratingFromDb(review.rating)!,
                 body: review.body,
                 tags: review.tags,

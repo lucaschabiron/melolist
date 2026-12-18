@@ -307,7 +307,6 @@ export function AlbumActions({
         setError("");
         try {
             await save(fields, message);
-            if (fields.listenedAt) trackAction("listen-saved");
             close();
         } catch (e) {
             setBusy(false);
