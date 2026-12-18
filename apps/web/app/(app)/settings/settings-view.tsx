@@ -220,6 +220,7 @@ function Picker({
                                 }}
                             >
                                 <CoverArt
+                                    alt=""
                                     src={r.coverArtUrl}
                                     seed={r.mbid}
                                     title={r.title}

@@ -46,6 +46,7 @@ export function Favorites({ profile }: { profile: ProfileData }) {
                         <Link key={pin.mbid} href={`/albums/${pin.mbid}`}>
                             <div className={css.art}>
                                 <CoverArt
+                                    alt=""
                                     src={pin.coverArtUrl}
                                     title={pin.title}
                                     seed={pin.mbid}
@@ -108,6 +109,7 @@ export function Common({ profile }: { profile: ProfileData }) {
                 {shared.items.map((g) => (
                     <Link key={g.mbid} href={`/albums/${g.mbid}`}>
                         <CoverArt
+                            alt=""
                             src={g.image}
                             title={g.title}
                             seed={g.mbid}
@@ -181,6 +183,7 @@ export function RecentReviews({
                     <article className={css.review} key={r.id}>
                         <button onClick={open}>
                             <CoverArt
+                                alt=""
                                 src={g.coverArtUrl}
                                 title={g.title}
                                 seed={g.mbid ?? g.title}

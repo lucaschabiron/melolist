@@ -131,6 +131,7 @@ function Shelf({ discovery }: { discovery: HomeDiscovery }) {
                         <Link prefetch={false} href={albumLink(item.mbid)}>
                             <div className={css.art}>
                                 <CoverArt
+                                    alt=""
                                     src={art(item)}
                                     seed={item.mbid}
                                     title={item.title}
@@ -726,6 +727,7 @@ export function HomeView({
                                     className={css.personal}
                                 >
                                     <CoverArt
+                                        alt=""
                                         src={r.releaseGroup.coverArtUrl}
                                         seed={r.id}
                                         title={r.releaseGroup.title}

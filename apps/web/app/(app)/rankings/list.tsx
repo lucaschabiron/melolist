@@ -37,6 +37,7 @@ export function RowLink({
         >
             <b>{position}</b>
             <CoverArt
+                alt=""
                 src={art(item.cover)}
                 title={item.title}
                 seed={item.id}

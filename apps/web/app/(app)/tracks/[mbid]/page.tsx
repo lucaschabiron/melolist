@@ -149,6 +149,7 @@ export default async function TrackPage({ params }: TrackPageProps) {
                             href={"/albums/" + data.preview.id}
                         >
                             <CoverArt
+                                alt=""
                                 src={data.preview.image}
                                 title={data.preview.title}
                                 seed={data.preview.id}
@@ -185,6 +186,7 @@ export default async function TrackPage({ params }: TrackPageProps) {
                                     className="flex items-center gap-3 md:gap-4 hover:underline"
                                 >
                                     <CoverArt
+                                        alt=""
                                         src={album.coverArtUrl}
                                         title={album.title}
                                         seed={key}

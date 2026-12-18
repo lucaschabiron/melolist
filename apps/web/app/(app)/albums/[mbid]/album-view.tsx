@@ -410,6 +410,7 @@ function More({
                         href={`/albums/${catalogKey(a)}`}
                     >
                         <CoverArt
+                            alt=""
                             title={a.title}
                             src={cover(a)}
                             seed={catalogKey(a)}

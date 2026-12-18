@@ -99,7 +99,10 @@ textarea::placeholder {
 }
 
 /* Paint a small record in the reserved slot before the artwork arrives. */
-img[data-artwork] {
+img[data-artwork="portrait"] {
+    background: var(--color-tint);
+}
+img[data-artwork]:not([data-artwork="portrait"]) {
     background-color: var(--color-surface);
     background-image: radial-gradient(
         circle closest-side,

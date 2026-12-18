@@ -107,7 +107,7 @@ function Picture({ item, large = false }: { item: Result; large?: boolean }) {
         <img
             alt=""
             {...responsiveArt(item.image, size + "px")}
-            data-artwork=""
+            data-artwork="portrait"
             decoding="async"
             src={item.image}
             width={size}
@@ -232,6 +232,7 @@ function Start({
                                 onClick={() => open(item)}
                             >
                                 <CoverArt
+                                    alt=""
                                     className={css.art}
                                     radius={7}
                                     src={item.image}

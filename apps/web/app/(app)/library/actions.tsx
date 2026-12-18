@@ -221,6 +221,7 @@ export function Lists({
                             <div key={i.mbid} className={css.line}>
                                 <Link href={"/albums/" + i.mbid}>
                                     <CoverArt
+                                        alt=""
                                         src={art(i)}
                                         title={i.title}
                                         seed={i.mbid!}

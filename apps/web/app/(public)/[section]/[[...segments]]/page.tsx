@@ -188,6 +188,7 @@ function Art({
     return (
         <CoverArt
             priority={priority}
+            alt={priority ? undefined : ""}
             sizes={small ? "58px" : undefined}
             src={thumb(item.image)}
             title={item.title}
@@ -297,7 +298,8 @@ function Artists({ items = [] }: { items?: Artist[] }) {
                             seed={a.id}
                             title={a.name}
                             className={css.art}
-                            radius={500}
+                            portrait
+                            alt=""
                         />
                         <div>
                             <strong>{a.name}</strong>
@@ -553,7 +555,9 @@ function Results({
                                     seed={r.id}
                                     title={r.title}
                                     className={css.art}
-                                    radius={r.type === "artist" ? 500 : 3}
+                                    alt=""
+                                    portrait={r.type === "artist"}
+                                    radius={3}
                                 />
                                 <div>
                                     {all && i === 0 && (
@@ -846,10 +850,10 @@ export default async function Page(props: Props) {
                         <CoverArt
                             priority
                             src={artist.image}
+                            portrait
                             title={artist.name}
                             seed={artist.id}
                             className={css.art}
-                            radius={2}
                         />
                     ) : null}
                 </div>
