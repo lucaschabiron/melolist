@@ -222,6 +222,13 @@
     white-space: pre-line;
     margin: 20px 0;
 }
+.column {
+    text-align: right;
+    color: var(--color-muted);
+    font-size: 15px;
+    font-weight: 550;
+}
+.column,
 .chart,
 .line {
     max-width: 850px;

@@ -47,6 +47,7 @@ export type Album = {
     genres?: string[];
     rating?: number;
     votes?: number;
+    rank?: number | null;
 };
 export type Review = Album & {
     handle: string;
@@ -205,7 +206,7 @@ export const readPage = cache(
 );
 
 export const chartMethod =
-    "Rated by listeners with public profiles. Albums with fewer ratings rank closer to the community average.";
+    "Albums with at least five public listeners, ranked by average rating. Equal averages share a rank.";
 const listNames = new Intl.ListFormat("en", { type: "conjunction" });
 export function describe(section: string, key: string, data: Data) {
     const { album, artist, track, profile, review, list } = data;
@@ -226,7 +227,12 @@ export function describe(section: string, key: string, data: Data) {
             "Community",
             "Read album reviews and explore lists shared by MeloList listeners.",
         ],
-        charts: ["Top albums" + chart, chartMethod],
+        charts: data.albums?.[0]?.rank
+            ? ["Top albums" + chart, chartMethod]
+            : [
+                  "Listener picks" + chart,
+                  "An unranked selection. Rankings start when ten albums each have ratings from at least five public listeners.",
+              ],
         "new-releases": [
             "New releases",
             "A daily selection of new albums, ranked by release date and artist reach on ListenBrainz.",
@@ -245,7 +251,7 @@ export function describe(section: string, key: string, data: Data) {
             ? "/" + key.split("/").map(encodeURIComponent).join("/")
             : "");
     let picture: string | null | undefined;
-    if (section === "charts" && data.albums?.length) {
+    if (section === "charts" && data.albums?.[0]?.rank != null) {
         const picks = data.albums
             .slice(0, 2)
             .map((a) => a.title + " by " + a.artist);

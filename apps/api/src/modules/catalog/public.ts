@@ -44,15 +44,22 @@ async function charts(
 ) {
     const from = year ?? decade;
     return rows(sql`WITH ratings AS (
-        SELECT x.release_group_id,avg(x.rating) mean,count(*)::int votes
+        SELECT x.release_group_id,round(avg(x.rating)/10,1)::float rating,
+            count(DISTINCT x.user_id)::int votes,max(x.updated_at) latest
         FROM user_library_item x ${person}
         WHERE ${discoverable} AND NOT x.archived AND x.heard AND x.rating IS NOT NULL GROUP BY x.release_group_id
-    ), prior AS (SELECT sum(mean*votes)/nullif(sum(votes),0) AS average FROM ratings)
-    SELECT ${album},round(v.mean/10,1)::float rating,v.votes FROM ${music} JOIN ratings v ON v.release_group_id=g.id CROSS JOIN prior
-    WHERE ${live} AND ${main}
-    ${from ? sql`AND g.first_release_date>=make_date(${from},1,1) AND g.first_release_date<make_date(${from + (year ? 1 : 10)},1,1)` : sql``}
-    ${genre ? sql`AND EXISTS (SELECT 1 FROM catalog_album_metadata d WHERE d.album_id=g.id AND ${genre}=ANY(d.genres))` : sql``}
-    ORDER BY (v.mean*v.votes+prior.average*5)/(v.votes+5) DESC,v.votes DESC,g.title,g.id LIMIT ${limit}`);
+    ), selection AS (
+        SELECT ${album},v.rating,v.votes,v.latest,
+            count(*) FILTER (WHERE v.votes>=5) OVER () >= 10 AS supported
+        FROM ${music} JOIN ratings v ON v.release_group_id=g.id
+        WHERE ${live} AND ${main}
+        ${from ? sql`AND g.first_release_date>=make_date(${from},1,1) AND g.first_release_date<make_date(${from + (year ? 1 : 10)},1,1)` : sql``}
+        ${genre ? sql`AND EXISTS (SELECT 1 FROM catalog_album_metadata d WHERE d.album_id=g.id AND ${genre}=ANY(d.genres))` : sql``}
+    )
+    SELECT id,title,artist,"artistId",image,date,kind,rating,votes,
+        CASE WHEN supported THEN (rank() OVER (ORDER BY rating DESC))::int END AS rank
+    FROM selection WHERE NOT supported OR votes>=5
+    ORDER BY rank, CASE WHEN NOT supported THEN latest END DESC, title, id LIMIT ${limit}`);
 }
 // Keep the last successful selections during provider outages. A release
 // expires after four weeks even if the worker has been offline throughout.

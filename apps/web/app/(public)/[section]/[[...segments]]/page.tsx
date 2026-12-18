@@ -209,6 +209,7 @@ function Albums({
     viewAll?: string;
 }) {
     if (!items.length) return null;
+    const Shelf = ranked ? "ol" : "ul";
     return (
         <section>
             {viewAll ? (
@@ -224,13 +225,14 @@ function Albums({
             ) : (
                 <h2>{title}</h2>
             )}
-            <ol className={ranked ? css.chart : css.grid}>
-                {items.map((a, i) => (
+            {ranked && <div className={css.column}>Average</div>}
+            <Shelf className={ranked ? css.chart : css.grid}>
+                {items.map((a) => (
                     <li key={a.id}>
                         <Link href={albumURL(a)} prefetch={false}>
                             {ranked && (
                                 <em className="editorial">
-                                    {String(i + 1).padStart(2, "0")}
+                                    {String(a.rank).padStart(2, "0")}
                                 </em>
                             )}
                             <Art item={a} small={ranked} />
@@ -265,7 +267,7 @@ function Albums({
                         </Link>
                     </li>
                 ))}
-            </ol>
+            </Shelf>
         </section>
     );
 }
@@ -657,6 +659,7 @@ export default async function Page(props: Props) {
     const words = heading.split(" ");
     const accent = words.pop();
     const isChart = section === "charts";
+    const ranked = isChart && albums[0]?.rank != null;
     return (
         <main className={css.main}>
             <script
@@ -748,7 +751,7 @@ export default async function Page(props: Props) {
                         !list &&
                         !data.directory && (
                             <p>
-                                {isChart && albums.length
+                                {ranked
                                     ? chartMethod
                                     : (guide?.intro ?? description)}
                             </p>
@@ -880,11 +883,13 @@ export default async function Page(props: Props) {
             )}
             <Albums
                 items={albums}
-                ranked={isChart}
+                ranked={ranked}
                 recent={section === "new-releases"}
                 title={
                     isChart
-                        ? "Community ranking"
+                        ? ranked
+                            ? "Community ranking"
+                            : "Albums"
                         : artist
                           ? "Main albums"
                           : profile
@@ -899,7 +904,7 @@ export default async function Page(props: Props) {
                                     ? "Releases"
                                     : section === "new-releases"
                                       ? "Latest albums"
-                                      : "Listener favourites"
+                                      : "Listener picks"
                 }
             />
             {data.otherCount ? (
