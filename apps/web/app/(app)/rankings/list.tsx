@@ -122,21 +122,40 @@ export function ProfileRankings({
     const [error, setError] = useState(false);
     const [attempt, setAttempt] = useState(0);
     useEffect(() => {
-        const ctl = new AbortController();
-        request<Publication>(
-            "users/" + encodeURIComponent(handle) + "/rankings",
-            "GET",
-            undefined,
-            ctl.signal,
-        )
-            .then((result) => {
-                if (ctl.signal.aborted) return;
-                setLists(result);
-            })
-            .catch(() => {
-                if (!ctl.signal.aborted) setError(true);
-            });
-        return () => ctl.abort();
+        let controller: AbortController | undefined;
+        function refresh() {
+            controller?.abort();
+            controller = new AbortController();
+            const { signal } = controller;
+            void request<Publication>(
+                "users/" + encodeURIComponent(handle) + "/rankings",
+                "GET",
+                undefined,
+                signal,
+            )
+                .then((result) => {
+                    if (signal.aborted) return;
+                    setError(false);
+                    setLists(result);
+                })
+                .catch(() => {
+                    if (signal.aborted) return;
+                    setLists(null);
+                    setError(true);
+                });
+        }
+        // A shared board or profile can become private while the tab is away.
+        const restore = (e: PageTransitionEvent) => {
+            if (e.persisted) refresh();
+        };
+        refresh();
+        window.addEventListener("focus", refresh);
+        window.addEventListener("pageshow", restore);
+        return () => {
+            controller?.abort();
+            window.removeEventListener("focus", refresh);
+            window.removeEventListener("pageshow", restore);
+        };
     }, [handle, initialKind, attempt]);
     const kind = chosen ?? (lists?.albums ? "albums" : "tracks");
     const items = lists?.[kind];
