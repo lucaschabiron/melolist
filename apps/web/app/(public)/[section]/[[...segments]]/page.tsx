@@ -12,6 +12,8 @@ import {
 } from "../../../../lib/directory";
 import { notFound, permanentRedirect, redirect } from "next/navigation";
 import type { Metadata } from "next";
+import { groupTracks } from "../../../(app)/search-data";
+import { TrackMatches } from "../../../(app)/_components/track-matches";
 import { CoverArt } from "../../../(app)/_components/primitives";
 import {
     absolute,
@@ -459,10 +461,10 @@ function Results({
         })),
     ];
     const lookup = new Map(rows.map((r) => [r.type + r.id, r]));
-    const hits =
-        data.topResults?.flatMap(
-            (hit) => lookup.get(hit.kind + hit.id) ?? [],
-        ) ?? rows.slice(0, 8);
+    const { results, groups } = groupTracks(data.topResults ?? [], songs);
+    const hits = data.topResults
+        ? results.flatMap((hit) => lookup.get(hit.kind + hit.id) ?? [])
+        : rows.slice(0, 8);
     const sections = [
         ["all", "Top Results"],
         ["artists", "Artists"],
@@ -564,6 +566,12 @@ function Results({
                                 </div>
                                 <span aria-hidden>›</span>
                             </Link>
+                            {all && r.type === "album" && (
+                                <TrackMatches
+                                    tracks={groups.get(r.id)}
+                                    query={query}
+                                />
+                            )}
                         </li>
                     ))}
                     {listeners.map(({ handle }) => (

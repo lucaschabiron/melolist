@@ -505,7 +505,7 @@
     max-width: 860px;
     margin: 12px auto 60px;
 }
-.hits a {
+.hits li > a {
     display: flex;
     align-items: center;
     gap: 18px;
@@ -541,17 +541,17 @@
     font-weight: 600;
     letter-spacing: -0.02em;
 }
-.hits span {
+.hits li > a > span {
     margin-left: auto;
     color: var(--color-muted);
     font-size: 24px;
 }
 .hits a:hover strong,
-.hits a:hover span {
+.hits li > a:hover > span {
     color: var(--color-action);
 }
 @media (max-width: 690px) {
-    .hits a {
+    .hits li > a {
         gap: 12px;
         padding: 10px 0;
     }

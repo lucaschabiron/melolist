@@ -70,6 +70,7 @@ export type Data = Filters & {
         title: string;
         artist: string;
         album: string;
+        albumId?: string;
         image: string | null;
     }[];
     topResults?: { id: string; kind: "artist" | "album" | "song" }[];

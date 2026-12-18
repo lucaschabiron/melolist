@@ -48,6 +48,7 @@ export type CatalogSong = {
     title: string;
     artist: string;
     album: string;
+    albumId?: string;
     image: string | null;
 };
 export type CatalogSearchResponse = {

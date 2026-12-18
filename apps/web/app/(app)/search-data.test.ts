@@ -138,3 +138,31 @@ test("artist focus reserves niche results for individual filters", () => {
             arrange("radiohead", scope, results).sections[0]?.results.length,
         ).toBe(2);
 });
+
+test("album results collect weaker tracks, keeping exact songs first and other editions separate", () => {
+    const songs = ["1", "2", "3", "4", "5"].map((id) => ({
+        id,
+        title: "Song " + id,
+        artist: "Radiohead",
+        album: "Kid A",
+        albumId: id === "5" ? "other" : "b",
+        image: null,
+    }));
+    const tracks = songs.map(({ id }) => ({ id, kind: "song" as const }));
+    const data: Catalog = {
+        ...catalog,
+        songs,
+        topResults: [
+            tracks[0]!,
+            { kind: "album", id: "b" },
+            ...tracks.slice(1),
+        ],
+    };
+    const { top, mixed } = arrange("Song 1", "all", data);
+    expect(top?.href).toBe("/tracks/1");
+    expect(mixed?.map((r) => r.href)).toEqual(["/albums/b", "/tracks/5"]);
+    expect(mixed?.[0]?.matches?.map((s) => s.id)).toEqual(["2", "3", "4"]);
+    expect(arrange("Song 1", "songs", data).sections[0]?.results).toHaveLength(
+        5,
+    );
+});

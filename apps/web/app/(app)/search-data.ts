@@ -34,6 +34,7 @@ export type Catalog = {
         title: string;
         artist: string;
         album: string;
+        albumId?: string;
         image: string | null;
     }[];
     artists: Artist[];
@@ -54,7 +55,35 @@ export type LibraryPreview = {
     }[];
 };
 
+type Hit = NonNullable<Catalog["topResults"]>[number];
+type Song = NonNullable<Catalog["songs"]>[number];
+
+// Group only tracks that follow a release in the ranking. A stronger
+// song match keeps its own place, even when its album also matches.
+export function groupTracks(hits: Hit[], songs: Song[] = []) {
+    const groups = new Map<string, Song[]>();
+    const rank = new Map(hits.map((hit, i) => [hit.kind + hit.id, i]));
+    const nested = new Set<string>();
+    for (const song of songs) {
+        if (!song.albumId) continue;
+        const album = rank.get("album" + song.albumId);
+        if (
+            album === undefined ||
+            (rank.get("song" + song.id) ?? Infinity) < album
+        )
+            continue;
+        if (!groups.has(song.albumId)) groups.set(song.albumId, []);
+        groups.get(song.albumId)!.push(song);
+        nested.add(song.id);
+    }
+    const results = hits.filter(
+        (hit) => hit.kind !== "song" || !nested.has(hit.id),
+    );
+    return { results, groups };
+}
+
 export type Result = {
+    matches?: Song[];
     kind: Kind;
     href: string;
     title: string;
@@ -177,9 +206,17 @@ export function arrange(
             artist: "/artists/",
             album: "/albums/",
         };
-        const mixed = catalog.topResults.flatMap(
-            (hit) => index.get(paths[hit.kind] + hit.id) ?? [],
+        const { results, groups } = groupTracks(
+            catalog.topResults,
+            catalog.songs,
         );
+        const mixed: Result[] = results.flatMap((hit) => {
+            const row = index.get(paths[hit.kind] + hit.id);
+            if (!row) return [];
+            return hit.kind === "album"
+                ? { ...row, matches: groups.get(hit.id) }
+                : row;
+        });
         const handle = query.toLowerCase();
         if (!mixed.length) mixed.push(...users.slice(0, 3));
         else if (

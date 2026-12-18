@@ -348,13 +348,18 @@ export function rankResults(
     return {
         artists: a.map((h) => h.item),
         releaseGroups: b.map((h) => h.item),
-        songs: c.map(({ item: { id, title, artist, album, image } }) => ({
-            id,
-            title,
-            artist,
-            album,
-            image,
-        })),
+        songs: c.map(
+            ({ item: { id, title, artist, album, albumKey, image } }) => ({
+                id,
+                title,
+                artist,
+                album,
+                albumId:
+                    b.find((a) => a.item.mbid === albumKey)?.item.id ??
+                    albumKey,
+                image,
+            }),
+        ),
         topResults,
         releasesFirst: !!b.length && (!a.length || b[0]!.score > a[0]!.score),
     };

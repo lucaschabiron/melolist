@@ -11,6 +11,7 @@ import {
     useState,
 } from "react";
 import { apiBaseUrl } from "../../lib/config";
+import { TrackMatches } from "./_components/track-matches";
 import { Avatar, CoverArt, Icon } from "./_components/primitives";
 import {
     arrange,
@@ -122,38 +123,54 @@ type Select = (item: Result) => void;
 function Row({
     item,
     top = false,
+    query,
+    close,
     open,
 }: {
     item: Result;
     top?: boolean;
+    query?: string;
+    close?: () => void;
     open: Select;
 }) {
     return (
-        <Link
-            href={item.href}
-            prefetch={false}
-            onClick={() => open(item)}
-            className={css.row}
-            data-top={top}
-            data-kind={item.kind}
-        >
-            <span className={css.thumb} aria-hidden="true">
-                <Picture item={item} large={top} />
-            </span>
-            <span className={css.copy}>
-                {top && (
-                    <span className={css.best}>Top result · {item.label}</span>
-                )}
-                <strong title={item.title}>{item.title}</strong>
-                <span className={css.sub}>{item.subtitle}</span>
-            </span>
-            {!top && (item.kind === "releases" || item.kind === "songs") && (
-                <span className={css.type}>{item.label}</span>
+        <>
+            <Link
+                href={item.href}
+                prefetch={false}
+                onClick={() => open(item)}
+                className={css.row}
+                data-top={top}
+                data-kind={item.kind}
+            >
+                <span className={css.thumb} aria-hidden="true">
+                    <Picture item={item} large={top} />
+                </span>
+                <span className={css.copy}>
+                    {top && (
+                        <span className={css.best}>
+                            Top result · {item.label}
+                        </span>
+                    )}
+                    <strong title={item.title}>{item.title}</strong>
+                    <span className={css.sub}>{item.subtitle}</span>
+                </span>
+                {!top &&
+                    (item.kind === "releases" || item.kind === "songs") && (
+                        <span className={css.type}>{item.label}</span>
+                    )}
+                <span className={css.arrow}>
+                    <Icon name="chev-right" size={16} />
+                </span>
+            </Link>
+            {query && (
+                <TrackMatches
+                    tracks={item.matches}
+                    query={query}
+                    close={close}
+                />
             )}
-            <span className={css.arrow}>
-                <Icon name="chev-right" size={16} />
-            </span>
-        </Link>
+        </>
     );
 }
 
@@ -495,12 +512,20 @@ function SearchDialog({
                                 <Row
                                     key={top.href}
                                     item={top}
+                                    query={music}
+                                    close={close}
                                     open={open}
                                     top
                                 />
                             )}
                             {mixed?.map((item) => (
-                                <Row key={item.href} item={item} open={open} />
+                                <Row
+                                    key={item.href}
+                                    item={item}
+                                    query={music}
+                                    close={close}
+                                    open={open}
+                                />
                             ))}
                             {sections.map(
                                 ({ kind, results }) =>
