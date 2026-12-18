@@ -3,6 +3,20 @@ import { db, sql, userProfileTable, userFollow, and, eq } from "@melolist/db";
 const member = sql`u.email_verified AND u.username IS NOT NULL`;
 export const discoverable = sql`${member} AND p."isPrivate" IS NOT TRUE`;
 
+export async function albumScores(id: string, except?: string) {
+    const { rows } = await db.execute<{
+        count: number;
+        average: number | null;
+    }>(sql`
+        SELECT count(DISTINCT l.user_id)::int AS count, round(avg(l.rating)/10,1)::float AS average
+        FROM user_library_item l JOIN "user" u ON u.id=l.user_id
+        LEFT JOIN user_profile p ON p."userId"=u.id
+        WHERE l.release_group_id=${id} AND l.heard AND NOT l.archived
+        AND l.rating IS NOT NULL AND ${discoverable}
+        ${except ? sql`AND u.id <> ${except}` : sql``}`);
+    return rows[0]!;
+}
+
 type List = "followers" | "following" | "requests";
 
 function connections(id: string, type: List, owner: boolean) {

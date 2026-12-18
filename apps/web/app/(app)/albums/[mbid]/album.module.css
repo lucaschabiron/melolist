@@ -113,7 +113,6 @@
 .sources,
 .source,
 .trackRating,
-.average,
 .review > div:first-child,
 .review a,
 .page strong,
@@ -263,6 +262,7 @@ a.artist:hover {
     align-items: center;
 }
 .ratings {
+    flex-wrap: wrap;
     border-top: 1px solid var(--color-edge);
     margin-top: 24px;
     padding-top: 16px;
@@ -286,13 +286,6 @@ a.artist:hover {
 .ratings span {
     border-left: 1px solid var(--color-edge);
     padding-left: 28px;
-}
-.ratings span strong {
-    color: var(--color-ink);
-}
-.ratings small {
-    font-size: 13px;
-    font-weight: 420;
 }
 
 .copied {
@@ -519,15 +512,13 @@ a.artist:hover {
     background: var(--color-surface);
 }
 .yours strong,
-.review strong,
-.average {
+.review strong {
     font-size: 14px;
     font-weight: 550;
     gap: 5px;
 }
 .yours svg,
-.review strong svg,
-.average svg {
+.review strong svg {
     color: var(--color-action);
 }
 .yours time {
@@ -574,11 +565,6 @@ a.artist:hover {
 .reviews .sectionHead {
     justify-content: flex-start;
     gap: 15px;
-}
-.average span {
-    font-size: 13px;
-    color: var(--color-muted);
-    font-weight: 400;
 }
 .reviews select {
     margin-left: auto;
@@ -1085,9 +1071,6 @@ a.artist:hover {
     }
     .ratings span {
         padding-left: 16px;
-    }
-    .ratings small {
-        display: none;
     }
     .actions {
         gap: 6px;

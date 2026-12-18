@@ -3,6 +3,7 @@ import { Listen } from "../../../streaming/listen";
 import { trackAction } from "../../../lib/umami";
 import { catalogKey } from "../../catalog-key";
 import { AlbumActions, type Action } from "../../library/actions";
+import { ratingSummary } from "../../../../lib/ratings";
 import { RemovalDialog } from "../../_components/removal-dialog";
 
 import Link from "next/link";
@@ -292,16 +293,6 @@ function Reviews({
         <section className={css.reviews}>
             <div className={css.sectionHead}>
                 <h2>Other listeners</h2>
-                {data && data.scores.count > 0 && (
-                    <span className={css.average}>
-                        <Glyph name="star" filled size={16} />{" "}
-                        {data.scores.average?.toFixed(1)}{" "}
-                        <span>
-                            from {data.scores.count}{" "}
-                            {data.scores.count === 1 ? "rating" : "ratings"}
-                        </span>
-                    </span>
-                )}
                 {data && (data.items.length > 1 || offset > 0) && (
                     <select
                         aria-label="Sort reviews"
@@ -673,12 +664,7 @@ export default function AlbumView({
                         </button>
                         {scores && scores.count > 0 && (
                             <span>
-                                Community{" "}
-                                <strong>{scores.average?.toFixed(1)}</strong>
-                                <small>
-                                    {scores.count}{" "}
-                                    {scores.count === 1 ? "rating" : "ratings"}
-                                </small>
+                                {ratingSummary(scores.average, scores.count)}
                             </span>
                         )}
                     </div>

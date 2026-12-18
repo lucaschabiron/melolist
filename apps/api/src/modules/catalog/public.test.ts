@@ -39,7 +39,7 @@ test.skipIf(!isolated)(
                 sql`INSERT INTO release_group(id,artist_id,title,primary_artist_credit) VALUES(${id},${id},'Record','Example')`,
             );
             await db.execute(
-                sql`INSERT INTO user_library_item(user_id,release_group_id) VALUES(${id},${id})`,
+                sql`INSERT INTO user_library_item(user_id,release_group_id,heard,rating) VALUES(${id},${id},true,90)`,
             );
             await db.execute(
                 sql`INSERT INTO user_review(id,user_id,release_group_id,body,rating) VALUES(${id},${id},${id},'An excellent record',85)`,
@@ -50,12 +50,20 @@ test.skipIf(!isolated)(
             await db.execute(
                 sql`INSERT INTO music_list_item(list_id,release_group_id) VALUES(${id},${id})`,
             );
+            const scores = async (count: number) => {
+                const page = await publicPage("album", id);
+                expect(page).toMatchObject({
+                    album: { votes: count, rating: count ? 9 : null },
+                });
+            };
+            await scores(0);
             await visible("listener", false);
             await visible("review", false);
             await db.execute(
                 sql`UPDATE "user" SET email_verified=true WHERE id=${id}`,
             );
             await visible("listener", true);
+            await scores(1);
             await visible("review", true);
             await visible("list", false);
             await db.execute(
@@ -65,6 +73,7 @@ test.skipIf(!isolated)(
             await db.execute(
                 sql`UPDATE user_library_item SET archived=true WHERE user_id=${id}`,
             );
+            await scores(0);
             await visible("review", false);
             await visible("listener", true);
             await db.execute(
@@ -73,6 +82,7 @@ test.skipIf(!isolated)(
             await db.execute(
                 sql`UPDATE user_profile SET "isPrivate"=true WHERE "userId"=${id}`,
             );
+            await scores(0);
             for (const kind of ["listener", "list", "review"])
                 await visible(kind, false);
             expect(

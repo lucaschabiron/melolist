@@ -1,7 +1,7 @@
 import { Elysia, t } from "elysia";
 import { db, sql } from "@melolist/db";
 import { coverArtUrl } from "@melolist/musicbrainz";
-import { discoverable } from "../user/social";
+import { albumScores, discoverable } from "../user/social";
 import { localArtist, localAlbum, resolveRecording } from "./identity";
 import { hasCatalog } from "./hybrid";
 import { discography } from "./discography";
@@ -214,7 +214,7 @@ async function albumPage(id: string) {
             reviews: [],
         };
     }
-    const [detail, tracks, related, comments] = await Promise.all([
+    const [detail, tracks, related, comments, scores] = await Promise.all([
         first(
             sql`SELECT ${album},d.genres FROM ${music} LEFT JOIN catalog_album_metadata d ON d.album_id=g.id WHERE ${live} AND g.id=${local.id}`,
         ),
@@ -226,10 +226,11 @@ async function albumPage(id: string) {
         AND (a.id=${local.artistId} OR EXISTS(SELECT 1 FROM catalog_album_metadata own JOIN catalog_album_metadata rel ON rel.album_id=g.id WHERE own.album_id=${local.id} AND own.genres && rel.genres))
         AND ${main} ORDER BY (a.id=${local.artistId}) DESC,abs(g.first_release_date-${local.firstReleaseDate}::date),g.id LIMIT 6`),
         reviews(sql`g.id=${local.id}`),
+        albumScores(local.id),
     ]);
     if (!detail) return null;
     return {
-        album: detail,
+        album: { ...detail, rating: scores.average, votes: scores.count },
         albums: related,
         tracks,
         reviews: comments,

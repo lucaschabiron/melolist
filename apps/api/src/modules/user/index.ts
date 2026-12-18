@@ -50,6 +50,7 @@ import {
 } from "@melolist/storage";
 import { authPlugin } from "../../lib/auth-plugin";
 import {
+    albumScores,
     discoverable,
     manageFollower,
     updateProfile,
@@ -1215,7 +1216,7 @@ export const userController = new Elysia({
             const { limit, offset } = parseLimitOffset(query);
             // Match profile visibility. Do not expose private ratings via the
             // aggregate, archived reviews or account names without a handle.
-            const visible = sql`u.id <> ${user.id} AND u.username IS NOT NULL AND p."isPrivate" IS NOT TRUE`;
+            const visible = sql`u.id <> ${user.id} AND ${discoverable}`;
             const sort =
                 query.sort === "highest"
                     ? sql`r.rating DESC,`
@@ -1223,21 +1224,18 @@ export const userController = new Elysia({
                       ? sql`r.rating ASC,`
                       : sql``;
             const [scores, reviews] = await Promise.all([
-                db.execute(sql`
-                    SELECT count(*)::int AS count,round(avg(l.rating)/10,1)::float AS average
-                    FROM user_library_item l JOIN "user" u ON u.id=l.user_id
-                    LEFT JOIN user_profile p ON p."userId"=u.id
-                    WHERE l.release_group_id=${rg.id} AND l.rating IS NOT NULL AND ${visible}`),
+                albumScores(rg.id, user.id),
                 db.execute(sql`
                     SELECT r.id,r.rating/10.0::float AS rating,r.body,r.tags,r.created_at AS "createdAt",
                            u.username AS handle, u.image
                     FROM user_review r JOIN "user" u ON u.id=r.user_id
                     LEFT JOIN user_profile p ON p."userId"=u.id
-                    WHERE r.release_group_id=${rg.id} AND r.is_main AND trim(r.body)<>'' AND ${visible}
+                    LEFT JOIN user_library_item l ON l.user_id=u.id AND l.release_group_id=r.release_group_id
+                    WHERE r.release_group_id=${rg.id} AND l.archived IS NOT TRUE AND r.is_main AND trim(r.body)<>'' AND ${visible}
                     ORDER BY ${sort} r.created_at DESC,r.id DESC LIMIT ${limit + 1} OFFSET ${offset}`),
             ]);
             return {
-                scores: scores.rows[0],
+                scores,
                 items: reviews.rows.slice(0, limit),
                 hasMore: reviews.rows.length > limit,
             };

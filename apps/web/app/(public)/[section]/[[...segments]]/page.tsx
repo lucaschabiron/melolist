@@ -1,3 +1,4 @@
+import { ratingSummary } from "../../../../lib/ratings";
 import { Listen } from "../../../streaming/listen";
 import { featuredMatch } from "../../../welcome/featured";
 import { CatalogLink as Link } from "../../member";
@@ -712,6 +713,9 @@ export default async function Page(props: Props) {
                                 {release.artist} →
                             </Link>
                         </p>
+                    )}
+                    {!!album?.votes && (
+                        <p>{ratingSummary(album.rating, album.votes)}</p>
                     )}
                     {album?.genres?.length ? (
                         <p>{album.genres.join(" · ")}</p>
