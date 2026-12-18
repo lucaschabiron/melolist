@@ -218,6 +218,31 @@ function Albums({
     viewAll?: string;
 }) {
     if (!items.length) return null;
+    if (items.some((item) => item.transition)) {
+        const trail =
+            items.length === 3 &&
+            items.slice(1).every((item) => item.transition);
+        return (
+            <section>
+                <h2>{trail ? "Listening trail" : "Listening order"}</h2>
+                <ol className={css.trail}>
+                    {items.map((item, index) => (
+                        <li key={item.id}>
+                            {item.transition && <p>{item.transition}</p>}
+                            <Link prefetch={false} href={albumURL(item)}>
+                                <b>{index + 1}</b>
+                                <Art item={item} />
+                                <div>
+                                    <strong>{item.title}</strong>
+                                    <small>{item.artist}</small>
+                                </div>
+                            </Link>
+                        </li>
+                    ))}
+                </ol>
+            </section>
+        );
+    }
     const Shelf = ranked ? "ol" : "ul";
     return (
         <section>

@@ -409,9 +409,17 @@ export const musicListItem = pgTable(
         releaseGroupId: uuid("release_group_id")
             .notNull()
             .references(() => releaseGroup.id, { onDelete: "cascade" }),
+        position: integer("position"),
+        transition: text("transition"),
         added: timestamp("added", { withTimezone: true })
             .notNull()
             .defaultNow(),
     },
-    (t) => [primaryKey({ columns: [t.listId, t.releaseGroupId] })],
+    (t) => [
+        primaryKey({ columns: [t.listId, t.releaseGroupId] }),
+        check(
+            "list_transition_length",
+            sql`char_length(${t.transition}) BETWEEN 1 AND 180`,
+        ),
+    ],
 );

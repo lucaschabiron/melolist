@@ -363,10 +363,12 @@ export async function publicPage(kind: string, key: string, page = 0) {
     if (kind === "list") {
         const [list] = await lists(sql`x.id=${key}`);
         if (!list) return null;
-        const albums =
-            await rows(sql`SELECT ${album} FROM music_list x ${person} JOIN music_list_item i ON i.list_id=x.id
+        const albums = await rows(sql`SELECT ${album},
+            CASE WHEN lag(i.position) OVER (ORDER BY i.position NULLS LAST,i.added DESC,g.id) = i.position-1
+                THEN i.transition END AS transition
+            FROM music_list x ${person} JOIN music_list_item i ON i.list_id=x.id
             JOIN release_group g ON g.id=i.release_group_id JOIN artist a ON a.id=g.artist_id
-            WHERE ${published} AND ${live} AND x.id=${key} ORDER BY i.added DESC,g.id`);
+            WHERE ${published} AND ${live} AND x.id=${key} ORDER BY i.position NULLS LAST,i.added DESC,g.id`);
         return { list, albums };
     }
     return null;

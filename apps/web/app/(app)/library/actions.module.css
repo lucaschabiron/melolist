@@ -144,3 +144,34 @@
 .lists section {
     margin-top: 36px;
 }
+
+.order {
+    overflow-wrap: anywhere;
+}
+.order li > div {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 16px;
+}
+.order li span {
+    flex: 1;
+    min-width: 0;
+}
+.order li button {
+    min-height: 44px;
+    width: 44px;
+    font-size: 20px;
+    border-radius: var(--radius-control);
+    border: 1px solid var(--color-edge);
+}
+.order li label,
+.lists .transition {
+    margin-top: 16px;
+    font-size: 15px;
+    overflow-wrap: anywhere;
+}
+.lists .transition {
+    border-left: 2px solid var(--color-edge);
+    padding-left: 14px;
+}

@@ -1,3 +1,4 @@
+import { orderList, removeFromList } from "./lists";
 import { reviewFields } from "./review";
 import {
     albumDuelStatus,
@@ -1358,7 +1359,7 @@ export const userController = new Elysia({
             const { rows } = await db.execute(sql`
  SELECT l.id,l.name,l.published,
  EXISTS (SELECT 1 FROM "user" u LEFT JOIN user_profile p ON p."userId"=u.id WHERE u.id=${user.id} AND ${discoverable}) AS "canPublish",
- coalesce(json_agg(json_build_object('mbid',g.id,'title',g.title,'artist',g.primary_artist_credit,'artistMbid',a.id,'cover',g.cover_art_url) ORDER BY i.added DESC,g.id) FILTER(WHERE g.id IS NOT NULL),'[]') AS items
+ coalesce(json_agg(json_build_object('mbid',g.id,'title',g.title,'artist',g.primary_artist_credit,'artistMbid',a.id,'cover',g.cover_art_url,'transition',i.transition) ORDER BY i.position NULLS LAST,i.added DESC,g.id) FILTER(WHERE g.id IS NOT NULL),'[]') AS items
  FROM music_list l LEFT JOIN music_list_item i ON i.list_id=l.id LEFT JOIN release_group g ON g.id=i.release_group_id LEFT JOIN artist a ON a.id=g.artist_id
  WHERE l.user_id=${user.id} GROUP BY l.id ORDER BY l.created_at DESC`);
             return { lists: rows };
@@ -1378,6 +1379,32 @@ export const userController = new Elysia({
             return list ?? status(409, { error: "That name is taken" });
         },
         { auth: true, body: t.Object({ name: t.String({ maxLength: 80 }) }) },
+    )
+    .put(
+        "/me/lists/:id/order",
+        async ({ user, params, body, status }) => {
+            const result = await orderList(user.id, params.id, body.steps);
+            if (result === "missing")
+                return status(404, { error: "Unknown list" });
+            if (result === "invalid")
+                return status(400, { error: "Invalid sequence" });
+            if (result === "changed")
+                return status(409, { error: "List membership changed" });
+            return { ok: true };
+        },
+        {
+            auth: true,
+            params: t.Object({ id: t.String({ format: "uuid" }) }),
+            body: t.Object({
+                steps: t.Array(
+                    t.Object({
+                        mbid: t.String({ format: "uuid" }),
+                        transition: t.String({ maxLength: 180 }),
+                    }),
+                    { minItems: 2 },
+                ),
+            }),
+        },
     )
     .patch(
         "/me/lists/:id",
@@ -1419,15 +1446,7 @@ export const userController = new Elysia({
                     .insert(musicListItem)
                     .values({ listId: list.id, releaseGroupId: rg.id })
                     .onConflictDoNothing();
-            else
-                await db
-                    .delete(musicListItem)
-                    .where(
-                        and(
-                            eq(musicListItem.listId, list.id),
-                            eq(musicListItem.releaseGroupId, rg.id),
-                        ),
-                    );
+            else await removeFromList(list.id, rg.id);
             return { ok: true };
         },
         {

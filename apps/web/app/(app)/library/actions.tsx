@@ -13,6 +13,7 @@ import { request } from "../albums/[mbid]/album-client";
 import type { Flags, LibraryUpdate } from "../albums/[mbid]/album-data";
 import Link from "next/link";
 import { CoverArt } from "../_components/primitives";
+import { ListOrder } from "./list-order";
 import { art } from "./library-data";
 import type { RecordInfo } from "./library-data";
 import css from "./actions.module.css";
@@ -34,12 +35,12 @@ export function copiesText(copies: Record<string, number> = {}) {
         )
         .join(" · ");
 }
-type List = {
+export type List = {
     published: boolean;
     canPublish: boolean;
     id: string;
     name: string;
-    items: RecordInfo[];
+    items: (RecordInfo & { mbid: string; transition: string | null })[];
 };
 export function Lists({
     album,
@@ -53,6 +54,7 @@ export function Lists({
         [busy, setBusy] = useState(false),
         [error, setError] = useState(""),
         [remove, setRemove] = useState(""),
+        [order, setOrder] = useState(""),
         [retry, setRetry] = useState(0);
     useEffect(() => {
         const c = new AbortController();
@@ -75,6 +77,18 @@ export function Lists({
         published?: boolean,
     ) {
         if (busy) return;
+        if (id && mbid && !include) {
+            const items = lists?.find((l) => l.id === id)?.items ?? [];
+            const index = items.findIndex((item) => item.mbid === mbid);
+            if (
+                index >= 0 &&
+                (items[index]?.transition || items[index + 1]?.transition) &&
+                !window.confirm(
+                    "Remove this album and the transitions that connect it to its neighbors?",
+                )
+            )
+                return;
+        }
         setBusy(true);
         setError("");
         try {
@@ -124,6 +138,17 @@ export function Lists({
                 Lists start private. Published lists and future additions are
                 visible on the web when your profile is public.
             </p>
+            {!album && (
+                <p>
+                    Connect three albums with two short notes.{" "}
+                    <Link
+                        className="text-action underline"
+                        href="/guides/follow-a-credit"
+                    >
+                        Build a listening trail →
+                    </Link>
+                </p>
+            )}
             <form
                 onSubmit={(e) => {
                     e.preventDefault();
@@ -187,11 +212,19 @@ export function Lists({
                                 {!l.published && (
                                     <small>
                                         {l.canPublish
-                                            ? "Publishing makes this list and future additions visible to anyone on the web."
+                                            ? "Publishing makes these albums, transition notes and future additions visible to anyone on the web."
                                             : "Only public profiles can publish lists."}
                                     </small>
                                 )}
                             </div>
+                            {l.items.length > 1 && (
+                                <button
+                                    disabled={busy}
+                                    onClick={() => setOrder(l.id)}
+                                >
+                                    Order &amp; notes
+                                </button>
+                            )}
                             <button
                                 disabled={
                                     busy ||
@@ -202,7 +235,7 @@ export function Lists({
                                     if (
                                         l.published ||
                                         window.confirm(
-                                            "Publish this list and its albums on the web? Anyone can read it while your profile is public.",
+                                            "Publish this list, its albums and transition notes on the web? Anyone can read it while your profile is public.",
                                         )
                                     )
                                         void edit(
@@ -238,31 +271,60 @@ export function Lists({
                                 </div>
                             )}
                         </div>
-                        {!l.items.length && <p>No releases yet.</p>}
+                        {order === l.id && (
+                            <ListOrder
+                                list={l}
+                                audience={audience}
+                                close={() => setOrder("")}
+                                saved={(items) => {
+                                    setLists(
+                                        lists.map((other) =>
+                                            other.id === l.id
+                                                ? { ...l, items }
+                                                : other,
+                                        ),
+                                    );
+                                    setOrder("");
+                                }}
+                            />
+                        )}
+                        {!l.items.length && (
+                            <p>
+                                Choose “Add to a list” under More on an album
+                                page to get started.
+                            </p>
+                        )}
                         {l.items.map((i) => (
-                            <div key={i.mbid} className={css.line}>
-                                <Link href={"/albums/" + i.mbid}>
-                                    <CoverArt
-                                        alt=""
-                                        src={art(i)}
-                                        title={i.title}
-                                        seed={i.mbid!}
-                                        size={48}
-                                    />
-                                    <div>
-                                        <strong>{i.title}</strong>
-                                        <small>{i.artist}</small>
-                                    </div>
-                                </Link>
-                                <button
-                                    aria-label={
-                                        "Remove " + i.title + " from list"
-                                    }
-                                    disabled={busy}
-                                    onClick={() => edit(l.id, i.mbid!)}
-                                >
-                                    <Icon name="x" />
-                                </button>
+                            <div key={i.mbid}>
+                                {i.transition && (
+                                    <p className={css.transition}>
+                                        {i.transition}
+                                    </p>
+                                )}
+                                <div className={css.line}>
+                                    <Link href={"/albums/" + i.mbid}>
+                                        <CoverArt
+                                            alt=""
+                                            src={art(i)}
+                                            title={i.title}
+                                            seed={i.mbid!}
+                                            size={48}
+                                        />
+                                        <div>
+                                            <strong>{i.title}</strong>
+                                            <small>{i.artist}</small>
+                                        </div>
+                                    </Link>
+                                    <button
+                                        aria-label={
+                                            "Remove " + i.title + " from list"
+                                        }
+                                        disabled={busy}
+                                        onClick={() => edit(l.id, i.mbid!)}
+                                    >
+                                        <Icon name="x" />
+                                    </button>
+                                </div>
                             </div>
                         ))}
                     </section>

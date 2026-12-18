@@ -253,6 +253,13 @@
             "when": 1797612620208,
             "tag": "0035_pin_captions",
             "breakpoints": true
+        },
+        {
+            "idx": 36,
+            "version": "7",
+            "when": 1797613200222,
+            "tag": "0036_listening_trails",
+            "breakpoints": true
         }
     ]
 }
