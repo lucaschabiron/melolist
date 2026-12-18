@@ -90,7 +90,7 @@ function useCatalog(
 function Glyph({
     name,
 }: {
-    name: "grid" | "list" | "share" | "expand" | "sort" | "star";
+    name: "grid" | "list" | "share" | "sort" | "star";
 }) {
     return (
         <svg
@@ -123,9 +123,6 @@ function Glyph({
             ) : null}
             {name === "share" ? (
                 <path d="M12 15V3m-5 5 5-5 5 5M5 11H3v9h18v-9h-2" />
-            ) : null}
-            {name === "expand" ? (
-                <path d="M4 9V4h5M15 4h5v5M4 15v5h5m6 0h5v-5" />
             ) : null}
             {name === "sort" ? <path d="M8 20V4L4 8m12-4v16l4-4" /> : null}
             {name === "star" ? (
@@ -414,9 +411,6 @@ function Hero({ artist, releases }: { artist: Artist; releases: Release[] }) {
                         className={styles.photo}
                         onFail={() => setFailed(image)}
                     />
-                    <span>
-                        <Glyph name="expand" />
-                    </span>
                 </button>
             ) : (
                 <div className={styles.artStack} aria-hidden="true">
