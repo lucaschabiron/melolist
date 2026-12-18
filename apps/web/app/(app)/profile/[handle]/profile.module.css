@@ -72,7 +72,7 @@
 }
 .action {
     gap: 7px;
-    min-height: 40px;
+    min-height: 44px;
     padding: 0 20px;
     justify-content: center;
     min-width: 122px;
@@ -556,7 +556,9 @@
     gap: 8px;
 }
 .share {
-    height: 40px;
+    min-width: 44px;
+    min-height: 44px;
+    justify-content: center;
     padding: 0 12px;
     border: 1px solid var(--color-edge);
     border-radius: var(--radius-control);
@@ -646,12 +648,15 @@
 }
 
 .visitorNote {
-    display: block;
-    margin: 0 0 16px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
     font-size: 14px;
     color: var(--color-muted);
 }
-a.visitorNote {
+.visitorNote a {
+    padding-block: 12px;
     color: var(--color-action);
     text-decoration: underline;
     text-underline-offset: 3px;

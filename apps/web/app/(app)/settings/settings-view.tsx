@@ -12,6 +12,7 @@ import { Modal } from "../albums/[mbid]/album-primitives";
 import { Connections } from "../profile/[handle]/connections";
 import { request } from "../albums/[mbid]/album-client";
 import { Appearance } from "../../appearance";
+import { profileAudience } from "../audience";
 import { Apps } from "./apps";
 import { Imports } from "./imports";
 import css from "./settings.module.css";
@@ -425,11 +426,9 @@ function Profile({ me }: { me: MeResponse }) {
                     <h2>Pinned albums</h2>
                     <p>
                         Choose up to four albums. Select a cover to move or
-                        replace it.{" "}
-                        {me.isPrivate
-                            ? "Only approved followers can see your pins and captions."
-                            : "Anyone on the web can see your pins and captions."}
+                        replace it.
                     </p>
+                    <p>Pins and captions · {profileAudience(me.isPrivate)}</p>
                     <div className={css.covers}>
                         {Array.from({ length: 4 }, (_, i) => {
                             const pin = draft.pins[i];
@@ -628,6 +627,19 @@ function Privacy({ me }: { me: MeResponse }) {
                           ? "Your profile is private."
                           : "Your profile is public."}
                 </p>
+                {me.handle && (
+                    <Link
+                        className={css.text}
+                        prefetch={false}
+                        href={
+                            "/listener/" +
+                            encodeURIComponent(me.handle) +
+                            "?preview=1"
+                        }
+                    >
+                        View as visitor →
+                    </Link>
+                )}
                 {!confirm && error && <p role="alert">{error}</p>}
             </div>
             <div className={css.section}>

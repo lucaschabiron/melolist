@@ -21,25 +21,6 @@ export function Favorites({ profile }: { profile: ProfileData }) {
                     </Link>
                 )}
             </div>
-            {profile.isOwnProfile &&
-                (profile.isPrivate ? (
-                    <p className={css.visitorNote}>
-                        Your profile is hidden from public visitors. Approved
-                        followers can still see it.
-                    </p>
-                ) : (
-                    <Link
-                        className={css.visitorNote}
-                        prefetch={false}
-                        href={
-                            "/listener/" +
-                            encodeURIComponent(profile.handle) +
-                            "?preview=1"
-                        }
-                    >
-                        Preview as visitor →
-                    </Link>
-                ))}
             {pins.length ? (
                 <div className={css.shelf}>
                     {pins.slice(0, 4).map((pin) => (

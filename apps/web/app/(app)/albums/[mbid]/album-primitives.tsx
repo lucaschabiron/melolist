@@ -1,5 +1,6 @@
 "use client";
 
+import { profileAudience } from "../../audience";
 import { reviewFields } from "@melolist/api/reviews";
 import { request } from "./album-client";
 import {
@@ -672,9 +673,7 @@ export function ReviewEditor({
                     <p role="status">
                         {ready ? (
                             <strong>
-                                {audience === "private"
-                                    ? "Approved followers only."
-                                    : "Public on the web."}
+                                {profileAudience(audience === "private")}
                             </strong>
                         ) : audience === "loading" ? (
                             "Checking visibility…"

@@ -635,9 +635,10 @@ export function Rankings({ initial }: { initial: Board }) {
                         </label>
                         <p>
                             Changing your local display limit doesn’t affect
-                            sharing. Anyone who can view your profile can see
-                            the selected list as it changes. Your duel history
-                            stays private.
+                            sharing. Only signed-in members who can see your
+                            profile can view a shared ranking. On a private
+                            profile, that means approved followers. Your duel
+                            history stays private.
                         </p>
                         {profileLink && shareLimit === scope && (
                             <label>
