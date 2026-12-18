@@ -5,6 +5,7 @@ import {
     url,
     type Data,
 } from "../../lib/public-music";
+import { directories, directoryPath } from "../../lib/directory";
 export function graph(
     data: Data,
     path: string,
@@ -13,17 +14,28 @@ export function graph(
 ) {
     const { artist, album, profile, list, track, review, albums = [] } = data;
     const here = absolute(path);
-    const items = albums.map((item, i) => ({
-        "@type": "ListItem",
-        position: i + 1,
-        name: item.title,
-        url: absolute(albumURL(item)),
-    }));
+    const dir = data.directory;
+    const items = dir
+        ? dir.entries.map((entry, i) => ({
+              "@type": "ListItem",
+              position: i + 1,
+              name: entry.display,
+              url: absolute(url(dir.kind, entry.id, entry.label)),
+          }))
+        : albums.map((item, i) => ({
+              "@type": "ListItem",
+              position: i + 1,
+              name: item.title,
+              url: absolute(albumURL(item)),
+          }));
     const crumbs = [
         ["MeloList", "/"],
         ["Discover", "/discover"],
     ];
     if (path === "/discover") crumbs.pop();
+    if (dir && dir.page > 1)
+        crumbs.push([directories[dir.kind], directoryPath(dir.kind)]);
+    if (artist) crumbs.push(["Artists", directoryPath("artist")]);
     if (path.includes("/charts/")) crumbs.push(["Top albums", "/charts"]);
     if (path.includes("/guides/")) crumbs.push(["Listening guides", "/guides"]);
     if (album)
@@ -58,9 +70,13 @@ export function graph(
                 },
                 datePublished: album.date,
                 image: album.image,
+                numTracks: data.tracks?.length || undefined,
                 track: data.tracks?.map((t) => ({
                     "@type": "MusicRecording",
                     name: t.title,
+                    duration: t.ms
+                        ? "PT" + Math.round(t.ms / 1000) + "S"
+                        : undefined,
                     url: absolute(url("track", t.id, t.title)),
                 })),
             }

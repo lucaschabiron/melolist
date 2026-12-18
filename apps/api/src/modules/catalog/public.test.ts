@@ -1,6 +1,6 @@
 import { test, expect } from "bun:test";
 import { db, sql } from "@melolist/db";
-import { publicPage, sitemap } from "./public";
+import { directory, publicPage, sitemap } from "./public";
 
 const url = process.env.TEST_DATABASE_URL;
 const isolated =
@@ -112,6 +112,44 @@ test.skipIf(!isolated)(
             const all = [...(await page(1))!.other, ...(await page(2))!.other];
             expect(new Set(all.map((r) => r.id)).size).toBe(37);
             expect(await page(3)).toBeNull();
+        } finally {
+            await db.execute(sql`DELETE FROM artist WHERE id=${id}`);
+        }
+    },
+);
+
+test.skipIf(!isolated)(
+    "Directories use public sitemap entries, including ties across pages",
+    async () => {
+        const id = crypto.randomUUID();
+        try {
+            await db.execute(
+                sql`INSERT INTO artist(id,name) VALUES(${id},'Directory test')`,
+            );
+            await db.execute(sql`INSERT INTO release_group (artist_id,title,primary_artist_credit,release_type,first_release_date)
+            SELECT ${id},'! '||${id},'Directory test','album','2001-01-01' FROM generate_series(1,63)`);
+            const first = await directory("album", 1);
+            expect(first?.entries.length).toBe(60);
+            const ids = [];
+            for (let page = 1; page <= first!.pages; page++) {
+                const result = await directory("album", page);
+                ids.push(...result!.entries.map((r) => r.id));
+            }
+            expect(new Set(ids).size).toBe(first!.total);
+            expect(await directory("album", first!.pages + 1)).toBeNull();
+            expect(await directory("listener", 1)).toBeNull();
+            expect(await directory("track", -1)).toBeNull();
+            const map = await sitemap("album", 1);
+            if (first!.total <= 2000 && map && "items" in map)
+                expect(new Set(ids)).toEqual(
+                    new Set(map.items!.map((r) => r.id)),
+                );
+            await db.execute(
+                sql`UPDATE artist SET removed_at=now() WHERE id=${id}`,
+            );
+            expect((await directory("album", 1))?.total ?? 0).toBe(
+                first!.total - 63,
+            );
         } finally {
             await db.execute(sql`DELETE FROM artist WHERE id=${id}`);
         }

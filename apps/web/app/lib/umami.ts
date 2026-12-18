@@ -49,6 +49,8 @@ export function analyticsPath(pathname: string) {
     const group = pageGroup(path);
     if (!group) return;
     if (group === "home") return "/";
+    if (/^\/discover\/(artists|albums|tracks)(?:\/[1-9]\d{0,4})?$/.test(path))
+        return path;
     if (group === "artist" || group === "album" || group === "track") {
         const detail = path.split("/")[2];
         if (

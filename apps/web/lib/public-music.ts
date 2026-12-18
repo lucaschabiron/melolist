@@ -1,3 +1,4 @@
+import { directories, directoryPath, type Directory } from "./directory";
 import { cache } from "react";
 import { apiBaseUrl } from "./config";
 
@@ -58,6 +59,7 @@ export type List = { id: string; name: string; handle: string; count: number };
 export type Track = { id: string; title: string; ms: number | null };
 export type Filters = { years?: number[]; genres?: string[] };
 export type Data = Filters & {
+    directory?: Directory;
     snapshotOnly?: boolean;
     artist?: Artist;
     album?: Album;
@@ -189,6 +191,9 @@ export const readPage = cache(
     },
 );
 
+export const chartMethod =
+    "Rated by listeners with public profiles. Albums with fewer ratings rank closer to the community average.";
+const listNames = new Intl.ListFormat("en", { type: "conjunction" });
 export function describe(section: string, key: string, data: Data) {
     const { album, artist, track, profile, review, list } = data;
     const guide = guides.find((g) => g.slug === key);
@@ -208,10 +213,7 @@ export function describe(section: string, key: string, data: Data) {
             "Community",
             "Read album reviews and explore lists shared by MeloList listeners.",
         ],
-        charts: [
-            "Top albums" + chart,
-            "Rated by listeners with public profiles. Albums with fewer ratings rank closer to the community average.",
-        ],
+        charts: ["Top albums" + chart, chartMethod],
         "new-releases": [
             "New releases",
             "Explore the latest dated studio albums in the MeloList catalogue.",
@@ -230,32 +232,84 @@ export function describe(section: string, key: string, data: Data) {
             ? "/" + key.split("/").map(encodeURIComponent).join("/")
             : "");
     let picture: string | null | undefined;
-    if (artist) {
+    if (section === "charts" && data.albums?.length) {
+        const picks = data.albums
+            .slice(0, 2)
+            .map((a) => a.title + " by " + a.artist);
+        description =
+            title +
+            " according to MeloList listeners. " +
+            (picks.length > 1
+                ? "Leading the chart are "
+                : "Leading the chart is ") +
+            listNames.format(picks) +
+            ".";
+    }
+    if (data.directory) {
+        const { kind, page, entries } = data.directory;
+        path = directoryPath(kind, page);
+        title =
+            directories[kind] + " A–Z" + (page > 1 ? " · Page " + page : "");
+        description =
+            "Browse " +
+            kind +
+            "s from " +
+            entries[0]!.display +
+            " to " +
+            entries.at(-1)!.display +
+            " in the MeloList catalogue.";
+    } else if (artist) {
         title = artist.name;
         path = url("artist", artist.id, title);
         picture = artist.image;
+        const works = data.albums?.slice(0, 3).map((a) => a.title);
         description =
             artist.bio ||
-            "Discover " +
-                title +
-                "’s discography, albums and reviews on MeloList.";
+            (works?.length
+                ? "Explore " +
+                  artist.name +
+                  "’s discography, including " +
+                  listNames.format(works) +
+                  "."
+                : "Browse releases by " + artist.name + " on MeloList.");
     } else if (album) {
         title = album.title + " by " + album.artist;
         path = albumURL(album);
         picture = album.image;
-        description =
-            "Explore " +
-            title +
-            (album.date ? " (" + album.date.slice(0, 4) + ")" : "") +
-            ", track listings, reviews and related albums.";
+        const songs = data.tracks ?? [];
+        const date = album.date ? " (" + album.date.slice(0, 4) + ")" : "";
+        let extra = "Explore " + album.artist + "’s discography on MeloList.";
+        if (songs.length) {
+            const names = listNames.format(
+                songs.slice(0, 3).map((t) => t.title),
+            );
+            extra =
+                songs.length === 1
+                    ? "Featuring the track " + names + "."
+                    : songs.length + " tracks, including " + names + ".";
+        } else if (data.albums?.length) {
+            extra =
+                "Explore related releases including " +
+                listNames.format(data.albums.slice(0, 2).map((a) => a.title)) +
+                ".";
+        }
+        description = title + date + ". " + extra;
     } else if (track) {
         title = track.title + " by " + data.albums![0]!.artist;
         path = url("track", track.id, track.title);
         picture = data.albums![0]!.image;
         description =
-            "Find recordings and album appearances of " +
             title +
-            " on MeloList.";
+            " appears on " +
+            data
+                .albums!.slice(0, 2)
+                .map(
+                    (a) =>
+                        a.title +
+                        (a.date ? " (" + a.date.slice(0, 4) + ")" : ""),
+                )
+                .join(" and ") +
+            ". Explore the recording on MeloList.";
     } else if (profile) {
         title = "@" + profile.handle;
         path = memberURL(profile.handle);
@@ -306,8 +360,21 @@ export function describe(section: string, key: string, data: Data) {
     return {
         path,
         title,
-        description: description.replace(/\s+/g, " ").slice(0, 160),
+        description: snippet(description),
         picture,
         indexable,
     };
+}
+
+function snippet(value: string) {
+    const text = value.replace(/\s+/g, " ").trim();
+    if (text.length <= 160) return text;
+    const prefix = Array.from(text).slice(0, 156).join("");
+    const sentence = prefix.lastIndexOf(". ");
+    if (sentence >= 85) return prefix.slice(0, sentence + 1);
+    const space = prefix.lastIndexOf(" ");
+    return (
+        (space >= 95 ? prefix.slice(0, space) : prefix).replace(/[,.:]+$/, "") +
+        "…"
+    );
 }

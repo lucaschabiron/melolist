@@ -321,9 +321,9 @@ export async function publicPage(kind: string, key: string, page = 0) {
 // Sitemaps only include enriched records and visible community content.
 // The raw multi-million-row source snapshot is never enumerated by a crawler.
 const sources = {
-    artist: sql`SELECT a.id,a.name AS label FROM artist a WHERE a.removed_at IS NULL AND a.merged_into_id IS NULL AND (length(a.bio)>50 OR EXISTS(SELECT 1 FROM release_group g WHERE g.artist_id=a.id AND ${live}))`,
-    album: sql`SELECT g.id,concat(g.primary_artist_credit,' ',g.title) label FROM ${music} WHERE ${live} AND (g.first_release_date IS NOT NULL OR g.cover_art_url IS NOT NULL OR EXISTS (SELECT 1 FROM release r WHERE r.release_group_id=g.id AND r.removed_at IS NULL))`,
-    track: sql`SELECT DISTINCT b.id,b.title label FROM ${recordings} JOIN recording b ON b.id=t.recording_id WHERE ${edition}`,
+    artist: sql`SELECT a.id,a.name AS label,a.name AS display FROM artist a WHERE a.removed_at IS NULL AND a.merged_into_id IS NULL AND (length(a.bio)>50 OR EXISTS(SELECT 1 FROM release_group g WHERE g.artist_id=a.id AND ${live}))`,
+    album: sql`SELECT g.id,concat(g.primary_artist_credit,' ',g.title) label,g.title AS display FROM ${music} WHERE ${live} AND (g.first_release_date IS NOT NULL OR g.cover_art_url IS NOT NULL OR EXISTS (SELECT 1 FROM release r WHERE r.release_group_id=g.id AND r.removed_at IS NULL))`,
+    track: sql`SELECT DISTINCT b.id,b.title label,b.title AS display FROM ${recordings} JOIN recording b ON b.id=t.recording_id WHERE ${edition}`,
     review: sql`SELECT x.id,concat(g.title,' by ',u.username) label FROM ${reviewSource} WHERE ${visibleReview}`,
     list: sql`SELECT x.id,x.name label FROM music_list x ${person} WHERE ${published}`,
     listener: sql`SELECT u.username id,u.username label FROM "user" u CROSS JOIN LATERAL (SELECT u.id) owner LEFT JOIN user_profile p ON p."userId"=u.id WHERE ${discoverable}
@@ -331,13 +331,44 @@ const sources = {
         OR EXISTS (SELECT 1 FROM ${reviewSource} WHERE ${visibleReview} AND x.user_id=owner.id)
         OR EXISTS (SELECT 1 FROM music_list x ${person} WHERE ${published} AND x.user_id=owner.id))`,
 };
+const directorySize = 60;
+
+// Use exactly the sitemap population. Fetch artwork and credits only for
+// the visible slice, and break ties with the native catalogue ID.
+export async function directory(kind: string, page: number) {
+    if (kind !== "artist" && kind !== "album" && kind !== "track") return null;
+    if (!Number.isInteger(page) || page < 1 || page > 100000) return null;
+    const details =
+        kind === "artist"
+            ? sql`SELECT a.image_url image,coalesce(nullif(a.disambiguation,''),a.country) detail FROM artist a WHERE a.id=s.id`
+            : kind === "album"
+              ? sql`SELECT g.cover_art_url image,concat_ws(' · ',g.primary_artist_credit,extract(year FROM g.first_release_date)::int) detail FROM release_group g WHERE g.id=s.id`
+              : sql`SELECT g.cover_art_url image,concat_ws(' · ',g.primary_artist_credit,g.title) detail FROM ${recordings}
+                    WHERE ${edition} AND t.recording_id=s.id ORDER BY g.first_release_date,g.id LIMIT 1`;
+    const entries = await rows(sql`WITH slice AS (
+        SELECT id,label,display,count(*) OVER ()::int total FROM (${sources[kind]}) catalogue
+        ORDER BY lower(display),id LIMIT ${directorySize} OFFSET ${(page - 1) * directorySize}
+    )
+    SELECT s.*,d.image,d.detail FROM slice s CROSS JOIN LATERAL (${details}) d
+    ORDER BY lower(s.display),s.id`);
+    if (!entries.length) return null;
+    const total = Number(entries[0]!.total);
+    return {
+        kind,
+        page,
+        total,
+        pages: Math.ceil(total / directorySize),
+        entries: entries.map(({ total: _total, ...entry }) => entry),
+    };
+}
+
 export async function sitemap(kind: string, page: number) {
     if (kind === "index") {
         const counts = await rows(
             sql.join(
                 Object.entries(sources).map(
                     ([name, q]) =>
-                        sql`SELECT ${name}::text AS kind,ceil(count(*)/2000.0)::int pages FROM (${q}) s`,
+                        sql`SELECT ${name}::text AS kind,ceil(count(*)/2000.0)::int pages,ceil(count(*)::numeric/${directorySize})::int AS "directoryPages" FROM (${q}) s`,
                 ),
                 sql` UNION ALL `,
             ),
@@ -347,7 +378,7 @@ export async function sitemap(kind: string, page: number) {
     if (!Object.prototype.hasOwnProperty.call(sources, kind)) return null;
     return {
         items: await rows(
-            sql`${sources[kind as keyof typeof sources]} ORDER BY 1 LIMIT 2000 OFFSET ${(page - 1) * 2000}`,
+            sql`SELECT id,label FROM (${sources[kind as keyof typeof sources]}) entries ORDER BY 1 LIMIT 2000 OFFSET ${(page - 1) * 2000}`,
         ),
     };
 }
@@ -360,6 +391,18 @@ export const publicCatalog = new Elysia({
         set.headers["cache-control"] = "no-store";
         set.headers["x-robots-tag"] = "noindex";
     })
+    .get(
+        "/browse/:kind",
+        async ({ params, query, status }) =>
+            (await directory(params.kind, query.page ?? 1)) ?? status(404),
+        {
+            query: t.Object({
+                page: t.Optional(
+                    t.Numeric({ minimum: 1, maximum: 100000, multipleOf: 1 }),
+                ),
+            }),
+        },
+    )
     .get(
         "/map/:kind",
         async ({ params, query, status }) =>

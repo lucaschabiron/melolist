@@ -6,6 +6,7 @@ import {
     url,
     type Filters,
 } from "./public-music";
+import { directoryPath, kinds } from "./directory";
 const escape = (s: string) =>
     s.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
 function xml(paths: string[], index = false) {
@@ -41,7 +42,7 @@ function xml(paths: string[], index = false) {
 }
 const summary = async () =>
     (await readPublic("map/index")) as Filters & {
-        counts: { kind: string; pages: number }[];
+        counts: { kind: string; pages: number; directoryPages: number }[];
     };
 export async function indexMap() {
     const { counts } = await summary();
@@ -73,6 +74,16 @@ export async function segment(file: string) {
             "/guides",
             ...guides.map((g) => "/guides/" + g.slug),
             ...chartPaths(info),
+            ...kinds.flatMap((kind) =>
+                Array.from(
+                    {
+                        length:
+                            info.counts.find((c) => c.kind === kind)
+                                ?.directoryPages ?? 0,
+                    },
+                    (_, i) => directoryPath(kind, i + 1),
+                ),
+            ),
         ]);
     }
     const m =

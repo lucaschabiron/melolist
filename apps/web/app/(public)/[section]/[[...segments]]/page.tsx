@@ -1,5 +1,11 @@
 import Link from "next/link";
-import { notFound, redirect } from "next/navigation";
+import { Browse } from "../../directory";
+import {
+    directories,
+    parseDirectory,
+    directoryPath,
+} from "../../../../lib/directory";
+import { notFound, permanentRedirect, redirect } from "next/navigation";
 import type { Metadata } from "next";
 import { CoverArt } from "../../../(app)/_components/primitives";
 import {
@@ -8,7 +14,9 @@ import {
     memberURL,
     reviewURL,
     readPage,
+    readPublic,
     describe,
+    chartMethod,
     url,
     guides,
     genreURL,
@@ -31,6 +39,17 @@ type Props = {
 async function load(props: Props) {
     const { section, segments = [] } = await props.params;
     const raw = segments[0] ?? "";
+    if (section === "discover" && segments.length) {
+        const index = parseDirectory(segments);
+        if (!index) notFound();
+        if (segments[1] === "1") permanentRedirect(directoryPath(index.kind));
+        const directory = await readPublic(
+            "browse/" + index.kind + "?page=" + index.page,
+        );
+        if (!directory) notFound();
+        const data: Data = { directory };
+        return { section, key: "", raw, data, ...describe(section, "", data) };
+    }
     let key = raw;
     if (
         ["listener", "album", "artist", "track", "review", "list"].includes(
@@ -89,9 +108,10 @@ async function load(props: Props) {
     return { section, key, data, raw, ...meta };
 }
 export async function generateMetadata(props: Props): Promise<Metadata> {
-    const { title, description, path, picture, indexable } = await load(props);
+    const { title, description, path, picture, indexable, data } =
+        await load(props);
     return {
-        title: title + " · MeloList",
+        title: title + (data.artist ? " discography" : "") + " · MeloList",
         description,
         alternates: { canonical: absolute(path) },
         robots: { index: indexable, follow: true },
@@ -336,8 +356,15 @@ export default async function Page(props: Props) {
         ["artist", "track", "album", "review", "list"].includes(section) &&
         path !== "/" + section + "/" + raw &&
         (raw.includes("~") || list || review)
-    )
-        redirect(path + (data.otherPage ? "?releases=" + data.otherPage : ""));
+    ) {
+        if (list || review) redirect(path);
+        permanentRedirect(
+            path +
+                (artist && (await props.searchParams).releases
+                    ? "?releases=" + data.otherPage
+                    : ""),
+        );
+    }
     const guide =
         section === "guides" ? guides.find((g) => g.slug === key) : undefined;
     const release = album ?? review ?? (track ? albums[0] : undefined);
@@ -350,7 +377,11 @@ export default async function Page(props: Props) {
             : track
               ? "/tracks/" + track.id
               : undefined;
-    const heading = album?.title ?? track?.title ?? list?.name ?? title;
+    const heading =
+        album?.title ??
+        track?.title ??
+        list?.name ??
+        (data.directory ? directories[data.directory.kind] + " A–Z" : title);
     const words = heading.split(" ");
     const accent = words.pop();
     const isChart = section === "charts";
@@ -368,7 +399,25 @@ export default async function Page(props: Props) {
                         {guide ? (
                             <Link href="/guides">Listening guides</Link>
                         ) : release ? (
-                            release.kind + " · " + (year(release) ?? "MeloList")
+                            <>
+                                <Link
+                                    prefetch={false}
+                                    href={directoryPath(
+                                        track ? "track" : "album",
+                                    )}
+                                >
+                                    {track ? "Track" : release.kind}
+                                </Link>
+                                {" · "}
+                                {year(release) ?? "MeloList"}
+                            </>
+                        ) : artist ? (
+                            <Link
+                                prefetch={false}
+                                href={directoryPath("artist")}
+                            >
+                                Artist
+                            </Link>
                         ) : section === "listener" ? (
                             "Listener"
                         ) : (
@@ -415,9 +464,17 @@ export default async function Page(props: Props) {
                             · {list.count} releases
                         </p>
                     )}
-                    {!artist && !release && !profile && !list && (
-                        <p>{guide?.intro ?? description}</p>
-                    )}
+                    {!artist &&
+                        !release &&
+                        !profile &&
+                        !list &&
+                        !data.directory && (
+                            <p>
+                                {isChart && albums.length
+                                    ? chartMethod
+                                    : (guide?.intro ?? description)}
+                            </p>
+                        )}
                     {target && <Member target={target} />}
                     {section === "discover" && (
                         <form className={css.search} action="/discover">
@@ -448,6 +505,7 @@ export default async function Page(props: Props) {
                     />
                 ) : null}
             </div>
+            {section === "discover" && <Browse directory={data.directory} />}
             {artist?.photo?.deezerId ? (
                 <small>
                     Photo ·{" "}
