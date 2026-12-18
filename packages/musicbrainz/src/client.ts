@@ -57,6 +57,12 @@ export function getReleaseGroup(mbid: string): Promise<MbReleaseGroup> {
     return mbFetch<MbReleaseGroup>(`/release-group/${mbid}?inc=artist-credits`);
 }
 
+export function getReleaseGroupWithEditions(mbid: string) {
+    return mbFetch<MbReleaseGroup & { releases: MbRelease[] }>(
+        `/release-group/${mbid}?inc=artist-credits+releases`,
+    );
+}
+
 export async function browseReleaseGroupsByArtist(
     artistMbid: string,
 ): Promise<MbReleaseGroup[]> {

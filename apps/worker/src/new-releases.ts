@@ -1,6 +1,7 @@
 import { db, sql } from "@melolist/db";
 import {
     coverArtUrl,
+    getReleaseGroupWithEditions,
     searchReleaseGroups,
     type MbReleaseGroup,
 } from "@melolist/musicbrainz";
@@ -120,6 +121,7 @@ export async function verifyBatches(
     today: string,
     search = searchReleaseGroups,
     pause = Bun.sleep,
+    lookup = getReleaseGroupWithEditions,
 ) {
     const order = (a: Pick, b: Pick) =>
         score(b, today) - score(a, today) || a.id.localeCompare(b.id);
@@ -152,7 +154,40 @@ export async function verifyBatches(
             }
         }
     }
-    if (pending.length && !results.length) throw failure;
+    // The search index can be down while direct lookups still work.
+    // Use the same shared rate limiter and stop early on a wider outage.
+    if (pending.length && !results.length) {
+        let errors = 0;
+        const found = new Set<string>();
+        for (const pick of ranked.slice(0, 40)) {
+            if (found.has(pick.artist)) continue;
+            try {
+                const group = await lookup(pick.id);
+                errors = 0;
+                if (
+                    !group.releases.some(
+                        (r) =>
+                            r.status === "Official" &&
+                            r.date &&
+                            eligibleDate(r.date, today),
+                    )
+                )
+                    continue;
+                const [album] = verified([pick], [group], today);
+                if (album) {
+                    results.push(album);
+                    found.add(pick.artist);
+                    if (found.size >= 12) break;
+                }
+            } catch (e) {
+                if ((e as { status?: number }).status === 404) continue;
+                failure = e;
+                if (++errors >= 3) break;
+            }
+        }
+        if (!results.length) throw failure;
+        console.info("[new-releases] direct lookups", results.length);
+    }
     const seen = new Set<string>();
     const picks = results
         .sort(order)

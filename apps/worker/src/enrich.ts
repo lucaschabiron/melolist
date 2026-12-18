@@ -184,14 +184,17 @@ export function startEnrichment(store: Store) {
         }
         const today = new Date().toISOString().slice(0, 10);
         const fresh = "catalog:new-releases:v2";
-        if (!(await redis.exists(fresh))) {
+        const remaining = await redis.ttl(fresh);
+        if (remaining > 0) {
+            delay = Math.min(delay, (remaining + 1) * 1000);
+        } else {
             try {
                 const incomplete = await refreshNewReleases(today);
                 await redis.set(
                     fresh,
                     "1",
                     "EX",
-                    incomplete ? 1800 : 12 * 3600,
+                    incomplete ? 3 * 3600 : 12 * 3600,
                 );
             } catch (e) {
                 console.warn("[new-releases] deferred", diagnostic(e));

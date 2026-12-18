@@ -120,3 +120,29 @@ test("an unavailable first batch does not hide verified results or retry success
     expect(calls.filter((q) => q.includes(id))).toHaveLength(1);
     expect(calls).toHaveLength(4);
 });
+
+test("direct lookup during search outages requires an official released edition", async () => {
+    const busy = async () => {
+        throw Object.assign(new Error("Busy"), { status: 503 });
+    };
+    const run = (status: string) =>
+        verifyBatches(
+            [{ id, artist, listeners: 10, date: today }],
+            today,
+            busy,
+            async () => {},
+            async () => ({
+                ...group,
+                releases: [
+                    {
+                        id: crypto.randomUUID(),
+                        title: group.title,
+                        date: today,
+                        status,
+                    },
+                ],
+            }),
+        );
+    expect((await run("Official")).picks.map((p) => p.id)).toEqual([id]);
+    await expect(run("Bootleg")).rejects.toThrow("Busy");
+});
