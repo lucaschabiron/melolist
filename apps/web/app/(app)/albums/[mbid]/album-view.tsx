@@ -3,6 +3,7 @@ import { Listen } from "../../../streaming/listen";
 import { useSession } from "../../../lib/auth-client";
 import { trackAction } from "../../../lib/umami";
 import { catalogKey } from "../../catalog-key";
+import { ListenSaved } from "../../library/listen-editor";
 import { diaryLink } from "../../library/library-data";
 import { AlbumActions, type Action } from "../../library/actions";
 import { ratingSummary } from "../../../../lib/ratings";
@@ -466,6 +467,11 @@ export default function AlbumView({
     const [scores, setScores] = useState<Community["scores"] | null>(null);
     const [selected, setSelected] = useState<Review | null>(null);
     const [message, setMessage] = useState("");
+    const [loggedId, setLoggedId] = useState<string>();
+    function saved(message: string, id?: string) {
+        setLoggedId(id);
+        setMessage(message);
+    }
     function manage(next: Action) {
         setAction(next);
         setModal("library");
@@ -503,6 +509,7 @@ export default function AlbumView({
     const score = item?.rating ?? null;
     const credit = album.primaryArtistCredit || artist?.name;
     const history = state?.history ?? [];
+    const impression = history.find((entry) => entry.note);
     const hasHistory = !!(
         state?.reviews.length ||
         history.length ||
@@ -661,25 +668,39 @@ export default function AlbumView({
                     before making changes.
                 </p>
             )}
-            {message && !error && (
-                <p role="status" className={css.notice}>
-                    {message}{" "}
-                    {message === "Collection updated" && (
-                        <Link href="/library?view=collection">
-                            View collection →
-                        </Link>
-                    )}
-                    {(message === "Rating updated" ||
-                        message === "Marked as listened") && (
-                        <Link href="/library">View albums →</Link>
-                    )}
-                    {message === "Listen logged" && (
-                        <Link href={diaryLink(album.id)}>View diary →</Link>
-                    )}
-                    {message === "Saved to Want to listen" && (
-                        <Link href="/library?view=want">View queue →</Link>
-                    )}
-                </p>
+            {message === "Listen logged" && loggedId && !error ? (
+                <ListenSaved
+                    key={loggedId}
+                    entry={{
+                        id: loggedId,
+                        title: album.title,
+                        mbid: catalogKey(album),
+                    }}
+                    dismiss={() => setMessage("")}
+                    refresh={loadLibrary}
+                />
+            ) : (
+                message &&
+                !error && (
+                    <p role="status" className={css.notice}>
+                        {message}{" "}
+                        {message === "Collection updated" && (
+                            <Link href="/library?view=collection">
+                                View collection →
+                            </Link>
+                        )}
+                        {(message === "Rating updated" ||
+                            message === "Marked as listened") && (
+                            <Link href="/library">View albums →</Link>
+                        )}
+                        {message === "Listen logged" && (
+                            <Link href={diaryLink(album.id)}>View diary →</Link>
+                        )}
+                        {message === "Saved to Want to listen" && (
+                            <Link href="/library?view=want">View queue →</Link>
+                        )}
+                    </p>
+                )
             )}
             {error && (
                 <p role="alert" className={css.notice}>
@@ -717,6 +738,16 @@ export default function AlbumView({
                             <p className={css.listened}>
                                 Last listened {dateLabel(item.listenedAt)}
                             </p>
+                        )}
+                        {impression && (
+                            <div className="mt-4 text-body wrap-anywhere">
+                                <span className="text-caption font-medium text-muted">
+                                    Private note · {dateLabel(impression.at)}
+                                </span>
+                                <p className="mt-1 whitespace-pre-wrap">
+                                    {impression.note}
+                                </p>
+                            </div>
                         )}
                         {state?.reviews?.map((r, index) => (
                             <details
@@ -783,7 +814,7 @@ export default function AlbumView({
                     close={close}
                     save={async (fields, note) => {
                         await save(fields);
-                        setMessage(note);
+                        saved(note, fields.logId);
                     }}
                 />
             )}
@@ -795,8 +826,9 @@ export default function AlbumView({
                     close={close}
                     save={(rating, listenedAt, logId) =>
                         save({ rating, listenedAt, logId }).then(() =>
-                            setMessage(
+                            saved(
                                 listenedAt ? "Listen logged" : "Rating updated",
+                                logId,
                             ),
                         )
                     }
@@ -812,10 +844,11 @@ export default function AlbumView({
                         change(() =>
                             saveReview(mbid, selected?.id, draft),
                         ).then(() =>
-                            setMessage(
+                            saved(
                                 draft.listenedAt
                                     ? "Listen logged"
                                     : "Review saved",
+                                draft.requestId,
                             ),
                         )
                     }

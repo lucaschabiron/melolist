@@ -1393,16 +1393,29 @@ export const userController = new Elysia({
     .patch(
         "/me/diary/:id",
         async ({ user, body, params, status }) => {
-            const date = body.date === null ? null : diaryDate(body.date);
-            if (!UUID_RE.test(params.id) || (body.date !== null && !date))
+            const date =
+                typeof body.date === "string"
+                    ? diaryDate(body.date)
+                    : body.date;
+            if (
+                !UUID_RE.test(params.id) ||
+                (typeof body.date === "string" && !date) ||
+                (date === undefined && body.note === undefined) ||
+                (date === null && body.note !== undefined)
+            )
                 return status(400, { error: "Invalid entry" });
-            if (!(await editListen(user.id, params.id, date)))
+            if (!(await editListen(user.id, params.id, date, body.note)))
                 return status(404, { error: "Unknown entry" });
             return { ok: true };
         },
         {
             auth: true,
-            body: t.Object({ date: t.Union([t.String(), t.Null()]) }),
+            body: t.Object({
+                date: t.Optional(t.Union([t.String(), t.Null()])),
+                note: t.Optional(
+                    t.Union([t.String({ maxLength: 280 }), t.Null()]),
+                ),
+            }),
         },
     )
     .get(
@@ -1464,6 +1477,7 @@ export const userController = new Elysia({
                 .select({
                     id: diaryEntry.id,
                     at: diaryEntry.at,
+                    note: diaryEntry.note,
                     mbid: releaseGroup.id,
                     title: releaseGroup.title,
                     artist: releaseGroup.primaryArtistCredit,
@@ -1535,7 +1549,11 @@ export const userController = new Elysia({
                 .orderBy(desc(userReview.createdAt), desc(userReview.id));
             const mainReview = reviews.find((r) => r.isMain);
             const history = await db
-                .select({ id: diaryEntry.id, at: diaryEntry.at })
+                .select({
+                    id: diaryEntry.id,
+                    at: diaryEntry.at,
+                    note: diaryEntry.note,
+                })
                 .from(diaryEntry)
                 .where(
                     and(
@@ -1543,7 +1561,11 @@ export const userController = new Elysia({
                         eq(diaryEntry.releaseGroupId, rg.id),
                     ),
                 )
-                .orderBy(desc(diaryEntry.at));
+                .orderBy(
+                    desc(diaryEntry.at),
+                    desc(diaryEntry.createdAt),
+                    desc(diaryEntry.id),
+                );
             return {
                 history,
                 reviews: reviews.map((r) => ({

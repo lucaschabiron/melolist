@@ -172,17 +172,30 @@ export async function saveEntry(
 export async function editListen(
     userId: string,
     id: string,
-    date: Date | null,
+    date: Date | null | undefined,
+    note?: string | null,
 ) {
+    if (date === undefined && note === undefined) return false;
     return db.transaction(async (tx) => {
         const match = and(eq(diaryEntry.userId, userId), eq(diaryEntry.id, id));
         const [entry] = await tx.select().from(diaryEntry).where(match);
         if (!entry) return false;
         await lock(tx, userId, entry.releaseGroupId);
-        const result = date
-            ? await tx.update(diaryEntry).set({ at: date }).where(match)
-            : await tx.delete(diaryEntry).where(match);
+        const result =
+            date === null
+                ? await tx.delete(diaryEntry).where(match)
+                : await tx
+                      .update(diaryEntry)
+                      .set({
+                          at: date,
+                          note:
+                              note === undefined
+                                  ? undefined
+                                  : note?.trim() || null,
+                      })
+                      .where(match);
         if (!result.rowCount) return false;
+        if (date === undefined) return true;
         await tx
             .update(userLibraryItem)
             .set({ listenedAt: await latest(tx, userId, entry.releaseGroupId) })

@@ -335,11 +335,16 @@ export const diaryEntry = pgTable(
             .notNull()
             .references(() => releaseGroup.id, { onDelete: "cascade" }),
         at: timestamp("listened_at", { withTimezone: true }).notNull(),
+        note: text("note"),
         createdAt: timestamp("created_at", { withTimezone: true })
             .notNull()
             .defaultNow(),
     },
     (t) => [
+        check(
+            "diary_note_length",
+            sql`char_length(${t.note}) BETWEEN 1 AND 280`,
+        ),
         index("diary_owner_date_idx").on(t.userId, t.at, t.id),
         index("diary_album_date_idx").on(t.userId, t.releaseGroupId, t.at),
     ],

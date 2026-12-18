@@ -34,7 +34,7 @@ export function diaryLink(album?: string | null) {
 
 export type Listen = RecordInfo & {
     id: string;
-
+    note: string | null;
     at: string;
 };
 export type Filters = {

@@ -232,6 +232,13 @@
             "when": 1797611750006,
             "tag": "0032_import_batch_albums",
             "breakpoints": true
+        },
+        {
+            "idx": 33,
+            "version": "7",
+            "when": 1797611911918,
+            "tag": "0033_private_listen_notes",
+            "breakpoints": true
         }
     ]
 }

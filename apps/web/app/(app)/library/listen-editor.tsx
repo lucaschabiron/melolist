@@ -1,0 +1,192 @@
+"use client";
+
+import Link from "next/link";
+import { useState } from "react";
+import { Modal, today } from "../albums/[mbid]/album-primitives";
+import { request } from "../albums/[mbid]/album-client";
+import { diaryLink, type Listen } from "./library-data";
+import { Icon } from "../_components/primitives";
+import css from "./library.module.css";
+
+export type SavedListen = { id: string; title: string; mbid: string };
+
+export function ListenSaved({
+    entry,
+    dismiss,
+    refresh,
+}: {
+    entry: SavedListen;
+    dismiss: () => void;
+    refresh?: () => void;
+}) {
+    const [open, setOpen] = useState(false);
+    const [added, setAdded] = useState(false);
+    return (
+        <div className={css.receipt}>
+            <span role="status">
+                {added ? "Private note saved" : "Listen logged"} · {entry.title}
+            </span>
+            {!added && (
+                <button onClick={() => setOpen(true)}>What stood out?</button>
+            )}
+            <Link href={diaryLink(entry.mbid)}>View diary →</Link>
+            <button aria-label="Dismiss confirmation" onClick={dismiss}>
+                <Icon name="x" size={16} />
+            </button>
+            {open && (
+                <ListenEditor
+                    entry={entry}
+                    close={() => setOpen(false)}
+                    saved={() => {
+                        setAdded(true);
+                        setOpen(false);
+                        refresh?.();
+                    }}
+                />
+            )}
+        </div>
+    );
+}
+
+export function ListenEditor({
+    entry,
+    close,
+    saved,
+}: {
+    entry: Pick<Listen, "id" | "title"> & Partial<Pick<Listen, "at" | "note">>;
+    close: () => void;
+    saved: () => void;
+}) {
+    const original = entry.at?.slice(0, 10);
+    const [date, setDate] = useState(original);
+    const [note, setNote] = useState(entry.note ?? "");
+    const [busy, setBusy] = useState(false);
+    const [remove, setRemove] = useState(false);
+    const [failed, setFailed] = useState(false);
+    const changed = date !== original || note.trim() !== (entry.note ?? "");
+    function dismiss() {
+        if (
+            !busy &&
+            (!changed || window.confirm("Discard your changes to this listen?"))
+        )
+            close();
+    }
+    async function save() {
+        if (busy || (!remove && !changed)) return;
+        setBusy(true);
+        setFailed(false);
+        try {
+            await request(
+                "users/me/diary/" + entry.id,
+                "PATCH",
+                remove
+                    ? { date: null }
+                    : {
+                          ...(date !== original ? { date } : {}),
+                          ...(note.trim() !== (entry.note ?? "")
+                              ? { note: note.trim() || null }
+                              : {}),
+                      },
+            );
+            saved();
+        } catch {
+            setFailed(true);
+            setBusy(false);
+        }
+    }
+    return (
+        <Modal
+            label={original ? "Edit listen" : "Private note"}
+            close={dismiss}
+            busy={busy}
+        >
+            <form
+                className={css.editDate}
+                onSubmit={(e) => {
+                    e.preventDefault();
+                    void save();
+                }}
+            >
+                <h2>{original ? "Edit listen" : "What stood out?"}</h2>
+                <strong>{entry.title}</strong>
+                {remove ? (
+                    <p>
+                        Remove this listen and its private note? Your rating,
+                        reviews and social posts stay as they are.
+                    </p>
+                ) : (
+                    <>
+                        {original && (
+                            <label>
+                                Listen date
+                                <input
+                                    type="date"
+                                    disabled={busy}
+                                    required
+                                    value={date}
+                                    max={today()}
+                                    onChange={(e) => setDate(e.target.value)}
+                                />
+                            </label>
+                        )}
+                        <label>
+                            Private note (optional)
+                            <textarea
+                                data-initial-focus={!original || undefined}
+                                rows={3}
+                                maxLength={280}
+                                disabled={busy}
+                                value={note}
+                                onChange={(e) => setNote(e.target.value)}
+                            />
+                        </label>
+                        <small className="text-muted">
+                            {note.length}/280 · Only you can see your note. The
+                            listen may appear in a feed.
+                        </small>
+                        {entry.note && note && (
+                            <button
+                                className={css.textLink}
+                                type="button"
+                                disabled={busy}
+                                onClick={() => setNote("")}
+                            >
+                                Clear note
+                            </button>
+                        )}
+                    </>
+                )}
+                <div>
+                    {original ? (
+                        <button
+                            type="button"
+                            disabled={busy}
+                            onClick={() => setRemove(!remove)}
+                        >
+                            {remove ? "Back" : "Remove…"}
+                        </button>
+                    ) : (
+                        <button type="button" disabled={busy} onClick={dismiss}>
+                            Cancel
+                        </button>
+                    )}
+                    <button
+                        className={css.primary}
+                        disabled={busy || (!remove && !changed)}
+                    >
+                        {remove
+                            ? "Remove listen"
+                            : !original
+                              ? "Save private note"
+                              : note.trim() === (entry.note ?? "")
+                                ? "Save date"
+                                : "Save changes"}
+                    </button>
+                </div>
+                {failed && (
+                    <p role="alert">Couldn’t update your diary. Try again.</p>
+                )}
+            </form>
+        </Modal>
+    );
+}

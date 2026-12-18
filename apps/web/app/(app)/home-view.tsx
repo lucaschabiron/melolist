@@ -12,6 +12,7 @@ import {
     request,
     updateLibrary,
 } from "./albums/[mbid]/album-client";
+import { ListenSaved, type SavedListen } from "./library/listen-editor";
 import { AlbumActions } from "./library/actions";
 import { Listen } from "../streaming/listen";
 import css from "./home.module.css";
@@ -60,6 +61,7 @@ function NextListen({
     const [action, setAction] = useState<"listen" | "rate" | null>(null);
     const [saving, setSaving] = useState(false);
     const [notice, setNotice] = useState("");
+    const [logged, setLogged] = useState<SavedListen | null>(null);
     useEffect(() => {
         if (!first) return;
         const controller = new AbortController();
@@ -177,7 +179,17 @@ function NextListen({
                             close={() => setAction(null)}
                             save={async (fields, message) => {
                                 await updateLibrary(id, fields);
-                                setNotice(message + " · " + record.title);
+                                if (fields.listenedAt && fields.logId) {
+                                    setNotice("");
+                                    setLogged({
+                                        id: fields.logId,
+                                        mbid: id,
+                                        title: record.title,
+                                    });
+                                } else {
+                                    setLogged(null);
+                                    setNotice(message + " · " + record.title);
+                                }
                                 router.refresh();
                             }}
                         />
@@ -205,6 +217,13 @@ function NextListen({
                     Already keep a list?{" "}
                     <Link href="/settings?tab=imports">Import albums</Link>
                 </p>
+            )}
+            {logged && (
+                <ListenSaved
+                    key={logged.id}
+                    entry={logged}
+                    dismiss={() => setLogged(null)}
+                />
             )}
             {notice && <p role="status">{notice}</p>}
         </section>

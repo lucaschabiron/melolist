@@ -12,7 +12,8 @@ import {
     useTransition,
 } from "react";
 import { Avatar, CoverArt, Icon, StatusGlyph } from "../_components/primitives";
-import { Glyph, Modal, today } from "../albums/[mbid]/album-primitives";
+import { Glyph } from "../albums/[mbid]/album-primitives";
+import { ListenEditor, ListenSaved, type SavedListen } from "./listen-editor";
 import { QuickDuel } from "../rankings/duel";
 import { RatingDistribution } from "./rating-distribution";
 import { AlbumActions, Lists, formats, copiesText } from "./actions";
@@ -209,29 +210,7 @@ function RecordCard({ item, edit }: { item: Item; edit: () => void }) {
 
 function History({ album }: { album: string }) {
     const router = useRouter();
-    const [edit, setEdit] = useState<Listen | null>(null),
-        [date, setDate] = useState(""),
-        [busy, setBusy] = useState(false),
-        [remove, setRemove] = useState(false),
-        [failed, setFailed] = useState(false);
-    async function save() {
-        if (busy || !edit) return;
-        setBusy(true);
-        setFailed(false);
-        try {
-            await request("users/me/diary/" + edit.id, "PATCH", {
-                date: remove ? null : date,
-            });
-            setEdit(null);
-            setOffset(0);
-            setRetry((n) => n + 1);
-            router.refresh();
-        } catch {
-            setFailed(true);
-        } finally {
-            setBusy(false);
-        }
-    }
+    const [edit, setEdit] = useState<Listen | null>(null);
     const [events, setEvents] = useState<Listen[]>([]);
     const [offset, setOffset] = useState(0);
     const [more, setMore] = useState(false);
@@ -285,16 +264,19 @@ function History({ album }: { album: string }) {
                     )}
                     <article>
                         <Sleeve item={event} />
-                        <Identity item={event} />
+                        <div className="min-w-0">
+                            <Identity item={event} />
+                            {event.note && (
+                                <p className={css.diaryNote}>
+                                    <small>Private note</small>
+                                    {event.note}
+                                </p>
+                            )}
+                        </div>
                         <button
                             className={css.outline}
                             aria-label={"Edit listen for " + event.title}
-                            onClick={() => {
-                                setDate(event.at.slice(0, 10));
-                                setRemove(false);
-                                setFailed(false);
-                                setEdit(event);
-                            }}
+                            onClick={() => setEdit(event)}
                         >
                             Edit
                         </button>
@@ -328,55 +310,16 @@ function History({ album }: { album: string }) {
                 </div>
             ) : null}
             {edit && (
-                <Modal
-                    label="Edit listen"
+                <ListenEditor
+                    entry={edit}
                     close={() => setEdit(null)}
-                    busy={busy}
-                >
-                    <form
-                        className={css.editDate}
-                        onSubmit={(e) => {
-                            e.preventDefault();
-                            void save();
-                        }}
-                    >
-                        <h3>{edit.title}</h3>
-                        {!remove && (
-                            <input
-                                aria-label="Listen date"
-                                type="date"
-                                required
-                                value={date}
-                                max={today()}
-                                onChange={(e) => setDate(e.target.value)}
-                            />
-                        )}
-                        <p>
-                            {remove
-                                ? "Remove this listen from your diary? "
-                                : ""}
-                            Changes affect your diary only. Your rating, reviews
-                            and social posts stay as they are.
-                        </p>
-                        <div>
-                            <button
-                                type="button"
-                                disabled={busy}
-                                onClick={() => setRemove(!remove)}
-                            >
-                                {remove ? "Back" : "Remove…"}
-                            </button>
-                            <button className={css.primary} disabled={busy}>
-                                {remove ? "Remove listen" : "Save date"}
-                            </button>
-                        </div>
-                        {failed && (
-                            <p role="alert">
-                                Couldn’t update your diary. Try again.
-                            </p>
-                        )}
-                    </form>
-                </Modal>
+                    saved={() => {
+                        setEdit(null);
+                        setOffset(0);
+                        setRetry((n) => n + 1);
+                        router.refresh();
+                    }}
+                />
             )}
         </section>
     );
@@ -672,6 +615,7 @@ export default function Library({
     const [list, setList] = useState(false);
     const records = useRef<HTMLElement>(null);
     const [editing, setEditing] = useState<Item | null>(null);
+    const [logged, setLogged] = useState<SavedListen | null>(null);
     const [notice, setNotice] = useState("");
     const [saving, startTransition] = useTransition();
     useEffect(() => {
@@ -1257,9 +1201,28 @@ export default function Library({
                     close={() => setEditing(null)}
                     save={async (fields, message) => {
                         await updateLibrary(editing.mbid!, fields);
-                        onSave(message);
+                        const dated = fields.listenedAt && fields.logId;
+                        setLogged(
+                            dated
+                                ? {
+                                      id: dated,
+                                      mbid: editing.mbid!,
+                                      title: editing.title,
+                                  }
+                                : null,
+                        );
+                        onSave(dated ? "" : message);
                     }}
                 />
+            )}
+            {logged && view !== "diary" && (
+                <div className={css.logToast}>
+                    <ListenSaved
+                        entry={logged}
+                        key={logged.id}
+                        dismiss={() => setLogged(null)}
+                    />
+                </div>
             )}
             {notice && (
                 <div className={css.toast} role="status">
@@ -1272,9 +1235,6 @@ export default function Library({
                     )}
                     {notice === "Saved to Want to listen" && (
                         <Link href="/library?view=want">View queue →</Link>
-                    )}
-                    {notice === "Listen logged" && (
-                        <Link href="/library?view=diary">View diary →</Link>
                     )}
                 </div>
             )}

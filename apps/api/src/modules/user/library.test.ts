@@ -97,12 +97,44 @@ test.skipIf(!isolated)(
             const events = () =>
                 db.select().from(diaryEntry).where(eq(diaryEntry.userId, id));
             expect(await events()).toHaveLength(2);
+            const note = async () =>
+                (await events()).find((e) => e.id === first.logId)?.note;
+            expect(
+                await editListen(
+                    id,
+                    first.logId,
+                    undefined,
+                    "  A private thought  ",
+                ),
+            ).toBeTrue();
+            expect(
+                await editListen(
+                    "someone-else",
+                    first.logId,
+                    undefined,
+                    "overwrite",
+                ),
+            ).toBeFalse();
+            expect(
+                await editListen("someone-else", first.logId, undefined, null),
+            ).toBeFalse();
+            await save(first);
+            expect(await note()).toBe("A private thought");
             expect(await editListen("someone-else", first.logId, null)).toBe(
                 false,
             );
             expect(
                 await editListen(id, first.logId, diaryDate("2024-01-01")),
             ).toBe(true);
+            expect(await note()).toBe("A private thought");
+            expect(
+                await editListen(id, first.logId, undefined, "Updated"),
+            ).toBeTrue();
+            expect(await note()).toBe("Updated");
+            expect(
+                await editListen(id, first.logId, undefined, null),
+            ).toBeTrue();
+            expect(await note()).toBeNull();
             expect(await editListen(id, first.logId, null)).toBe(true);
             expect(await events()).toHaveLength(1);
             expect(await save({ heard: false })).toBeNull();
