@@ -1,3 +1,4 @@
+import { TrackRating } from "./track-rating";
 import { Listen } from "../../../streaming/listen";
 import { cookies } from "next/headers";
 import Link from "next/link";
@@ -7,6 +8,7 @@ import { CoverArt } from "../../_components/primitives";
 
 type RecordingResponse = {
     recording: {
+        id: string;
         mbid: string;
         title: string;
         primaryArtistCredit: string;
@@ -117,6 +119,13 @@ export default async function TrackPage({ params }: TrackPageProps) {
                         </>
                     )}
                     <span>{formatDuration(data.recording.lengthMs)}</span>
+                </div>
+                <div className="mt-5 flex flex-wrap items-center gap-3">
+                    <TrackRating
+                        key={data.recording.id}
+                        id={data.recording.id}
+                        title={data.recording.title}
+                    />
                     <Listen
                         kind="track"
                         id={data.recording.mbid}

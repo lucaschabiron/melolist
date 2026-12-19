@@ -7,6 +7,7 @@ import {
 } from "../rankings/store";
 import { resolveRecording, localArtist } from "../catalog/identity";
 import {
+    recordingRating,
     saveEntry,
     createReview,
     editReview,
@@ -1618,6 +1619,22 @@ export const userController = new Elysia({
         {
             auth: true,
             params: t.Object({ mbid: t.String() }),
+        },
+    )
+
+    .get(
+        "/me/track-ratings/:recordingMbid",
+        async ({ params: { recordingMbid }, user, status, set }) => {
+            if (!UUID_RE.test(recordingMbid))
+                return status(400, { error: "invalid recording mbid" });
+            const track = await resolveRecording(recordingMbid);
+            if (!track) return status(404, { error: "recording not found" });
+            set.headers["cache-control"] = "private, no-store";
+            return { rating: await recordingRating(user.id, track.id) };
+        },
+        {
+            auth: true,
+            params: t.Object({ recordingMbid: t.String() }),
         },
     )
 
