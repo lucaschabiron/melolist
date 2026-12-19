@@ -20,10 +20,11 @@ const instrument = localFont({
 
 export const metadata: Metadata = {
     metadataBase: new URL("https://melolist.com"),
-    // Distinct URLs keep Chrome from reusing a cached bitmap after a theme change.
     icons: {
         apple: { url: "/apple-icon.png", sizes: "180x180", type: "image/png" },
         icon: [
+            // Stable, unqualified icon for crawlers. Chrome uses the matching SVG below.
+            { url: "/favicon.png", type: "image/png", sizes: "192x192" },
             {
                 url: "/icon.svg?accord-light",
                 type: "image/svg+xml",

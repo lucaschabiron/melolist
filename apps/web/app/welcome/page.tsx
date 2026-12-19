@@ -11,7 +11,10 @@ export const dynamic = "force-dynamic";
 export const metadata: Metadata = {
     title: "MeloList — Your life in albums",
     description:
-        "Keep a listening diary, rate and review albums, and discover music through the people you follow.",
+        "Keep a listening diary, rate and review albums, organize your record collection and discover music through friends on MeloList.",
+    // A rotating album cover is not representative of the whole site.
+    // Keep this directive off catalog pages and preserve social sharing cards.
+    robots: { googleBot: { "max-image-preview": "none" } },
     alternates: { canonical: "https://melolist.com/" },
 };
 
@@ -46,6 +49,13 @@ export default function Welcome() {
                             "@context": "https://schema.org",
                             "@type": "WebSite",
                             name: "MeloList",
+                            alternateName: "Melo List",
+                            publisher: {
+                                "@type": "Organization",
+                                name: "MeloList",
+                                url: "https://melolist.com/",
+                                logo: "https://melolist.com/favicon.png",
+                            },
                             url: "https://melolist.com/",
                             description: metadata.description,
                         }),
@@ -65,12 +75,17 @@ export default function Welcome() {
                     <RecordShelf>
                         <Join />
                     </RecordShelf>
-                    <nav aria-label="Explore MeloList" className={css.explore}>
-                        <Link href="/discover">Browse music →</Link>
-                        <Link href="/charts">Charts →</Link>
-                        <Link href="/new-releases">New releases →</Link>
-                        <Link href="/guides">Listening guides →</Link>
-                    </nav>
+                    <div data-nosnippet>
+                        <nav
+                            aria-label="Explore MeloList"
+                            className={css.explore}
+                        >
+                            <Link href="/discover">Browse music →</Link>
+                            <Link href="/charts">Charts →</Link>
+                            <Link href="/new-releases">New releases →</Link>
+                            <Link href="/guides">Listening guides →</Link>
+                        </nav>
+                    </div>
                     <section className={css.end}>
                         <h2>
                             What did you <em>play today?</em>

@@ -140,7 +140,11 @@ function Preview({ selection }: { selection: number }) {
                     </div>
                 ))}
             </div>
-            <div className={css.preview} aria-label="Example library">
+            <div
+                className={css.preview}
+                aria-label="Example library"
+                data-nosnippet
+            >
                 <div className={css.sample} key={active}>
                     <div className={css.sampleTitle}>
                         <strong>
@@ -255,7 +259,7 @@ export function RecordShelf({ children }: { children: ReactNode }) {
                         </div>
                     </div>
 
-                    <div className={css.player}>
+                    <div className={css.player} data-nosnippet>
                         <div
                             className={css.stage}
                             aria-hidden="true"
