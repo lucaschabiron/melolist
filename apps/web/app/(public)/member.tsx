@@ -167,6 +167,8 @@ export function Catalogue({
     const preview =
         pathname.startsWith("/listener/") && params.get("preview") === "1";
     const member = !!data?.user && !preview;
+    const searching =
+        pathname === "/discover" && (params.get("q")?.trim().length ?? 0) >= 2;
     return (
         <VisitorPreview.Provider value={preview}>
             <SignedIn.Provider value={member}>
@@ -181,9 +183,11 @@ export function Catalogue({
                 {member ? (
                     <>
                         <Header />
-                        <div className={css.site}>
-                            <Explore member />
-                        </div>
+                        {!searching && (
+                            <div className={css.site}>
+                                <Explore member />
+                            </div>
+                        )}
                     </>
                 ) : (
                     <div className={css.guest}>

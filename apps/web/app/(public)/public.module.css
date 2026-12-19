@@ -501,41 +501,37 @@
         right: 0;
     }
 }
-.resultsBar {
-    display: flex;
-    justify-content: space-between;
+.searchResults {
+    max-width: 860px;
+    margin: 0 auto;
+    padding-top: clamp(24px, 4vw, 44px);
+}
+.searchResults .search {
+    max-width: none;
+    margin: 0 0 16px;
+    align-items: stretch;
+}
+.searchResults input {
+    font-size: 16px;
+}
+.emptySearch p {
+    color: var(--color-muted);
+}
+.emptySearch a {
+    display: inline-flex;
     align-items: center;
-    flex-wrap: wrap;
-    gap: 16px;
-    padding: 22px 0 14px;
-}
-.resultsBar h1 {
-    font-size: clamp(32px, 4vw, 40px);
-    font-weight: 620;
-    letter-spacing: -0.045em;
-    line-height: 1.15;
-}
-.resultsBar h1 span {
+    min-height: 44px;
     color: var(--color-action);
-}
-.resultsBar form {
-    margin: 0;
-    flex: 1 1 345px;
-}
-.resultsBar a {
-    color: var(--color-action);
-    font-size: 14px;
     font-weight: 600;
-    display: inline-block;
-    margin-bottom: 8px;
 }
-
 .suggestion {
     margin-top: 20px;
     color: var(--color-muted);
     font-size: 15px;
 }
 .suggestion a {
+    display: inline-block;
+    max-width: 100%;
     color: var(--color-action);
     font-weight: 600;
     text-decoration: underline;
@@ -545,8 +541,7 @@
 .hits {
     list-style: none;
     padding: 0;
-    max-width: 860px;
-    margin: 12px auto 60px;
+    margin: 12px 0 60px;
 }
 .hits li > a {
     display: flex;
@@ -575,9 +570,7 @@
 .hits strong,
 .hits small {
     display: block;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
+    text-wrap: pretty;
 }
 .hits strong {
     font-size: 18px;
@@ -604,33 +597,21 @@
     .hits strong {
         font-size: 16px;
     }
-    .resultsBar {
-        padding: 20px 0;
-    }
-    .resultsBar form {
-        max-width: 100%;
-    }
-    .resultsBar h1 {
-        font-size: 32px;
-    }
 }
-.resultTabs {
-    flex-wrap: nowrap;
-    overflow-x: auto;
-    white-space: nowrap;
+.resultTabs a {
+    display: inline-flex;
+    align-items: center;
+    white-space: pre;
+    outline-offset: -2px;
 }
-@media (max-width: 440px) {
+@media (max-width: 540px) {
+    .tabSuffix {
+        display: none;
+    }
     .resultTabs {
-        font-size: 0.9375rem;
-        column-gap: 12px;
-        flex-wrap: wrap;
-        row-gap: 0;
-    }
-    .resultTabs a {
-        display: inline-flex;
-        align-items: center;
-        min-height: 44px;
-        outline-offset: -2px;
+        justify-content: space-between;
+        font-size: 14px;
+        column-gap: 8px;
     }
 }
 
