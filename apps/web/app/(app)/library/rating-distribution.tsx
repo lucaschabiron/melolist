@@ -54,25 +54,6 @@ export function RatingDistribution({
                       bins[range] +
                       (bins[range] === 1 ? " release" : " releases")}
             </p>
-            <details className={css.distribution}>
-                <summary>View rating table</summary>
-                <table>
-                    <thead>
-                        <tr>
-                            <th>Rating</th>
-                            <th>Releases</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        {bins.map((n, i) => (
-                            <tr key={i}>
-                                <th scope="row">{interval(i)}</th>
-                                <td>{n}</td>
-                            </tr>
-                        ))}
-                    </tbody>
-                </table>
-            </details>
         </div>
     );
 }

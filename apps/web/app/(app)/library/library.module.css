@@ -1013,8 +1013,7 @@
 }
 
 .textLink,
-.heroActions a,
-.distribution summary {
+.heroActions a {
     color: var(--color-action);
     text-decoration: underline;
     text-underline-offset: 3px;
@@ -1027,19 +1026,6 @@
 }
 .heroActions a {
     font-size: 14px;
-}
-.distribution {
-    margin-top: 14px;
-}
-.distribution table {
-    width: 100%;
-    margin-top: 12px;
-    text-align: left;
-}
-.distribution td,
-.distribution th {
-    padding: 6px;
-    border-bottom: 1px solid var(--color-line);
 }
 .histogram button {
     min-width: 44px;
