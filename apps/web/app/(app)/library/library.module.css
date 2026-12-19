@@ -470,7 +470,7 @@
     max-width: 900px;
     margin: 0 auto;
 }
-.history > h2 {
+.history h2 {
     margin: 38px 0 10px;
     font-size: 20px;
     letter-spacing: -0.035em;
@@ -675,7 +675,7 @@
     .history time {
         font-size: 12px;
     }
-    .history > h2 {
+    .history h2 {
         font-size: 18px;
     }
     .hero {
@@ -1314,32 +1314,4 @@
 .editDate button {
     min-height: 44px;
     cursor: pointer;
-}
-
-.recap {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    gap: 16px;
-    overflow-wrap: anywhere;
-}
-.page .recap label {
-    display: flex;
-    font-size: 15px;
-    min-height: 44px;
-    margin-top: 0;
-    cursor: pointer;
-}
-.recap input[type="radio"] {
-    width: 18px;
-    height: 18px;
-    margin-top: 3px;
-    padding: 0;
-    accent-color: var(--color-action);
-}
-.page .recap p {
-    margin-top: 0;
-}
-.page .recap h2 {
-    font-weight: 600;
-    line-height: 1.15;
 }

@@ -14,7 +14,6 @@ import {
 import { Avatar, CoverArt, Icon, StatusGlyph } from "../_components/primitives";
 import { Glyph } from "../albums/[mbid]/album-primitives";
 import { ListenEditor, ListenSaved, type SavedListen } from "./listen-editor";
-import { MonthlyRecap } from "./monthly-recap";
 import { QuickDuel } from "../rankings/duel";
 import { RatingDistribution } from "./rating-distribution";
 import { AlbumActions, Lists, formats, copiesText } from "./actions";
@@ -212,7 +211,6 @@ function RecordCard({ item, edit }: { item: Item; edit: () => void }) {
 function History({ album }: { album: string }) {
     const router = useRouter();
     const [edit, setEdit] = useState<Listen | null>(null);
-    const [recap, setRecap] = useState(false);
     const [events, setEvents] = useState<Listen[]>([]);
     const [offset, setOffset] = useState(0);
     const [more, setMore] = useState(false);
@@ -259,12 +257,6 @@ function History({ album }: { album: string }) {
                     ← All diary entries
                 </Link>
             )}
-            {!album && events.length > 0 && (
-                <button className={css.outline} onClick={() => setRecap(true)}>
-                    A month in records
-                </button>
-            )}
-            {recap && <MonthlyRecap close={() => setRecap(false)} />}
             {events.map((event, i) => (
                 <Fragment key={event.id}>
                     {(!i || day(events[i - 1]!.at) !== day(event.at)) && (
