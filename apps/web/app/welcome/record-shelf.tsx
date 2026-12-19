@@ -91,7 +91,7 @@ const features = [
     ],
     [
         "Organize your collection",
-        "Save albums for later, make your own lists and keep track of the records, CDs and tapes on your shelves.",
+        "Save albums for later and keep track of the records, CDs and tapes on your shelves.",
     ],
     [
         "Share your taste",

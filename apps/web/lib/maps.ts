@@ -63,7 +63,7 @@ export async function segment(file: string) {
     if (file === "pages.xml") {
         const info = await summary();
         const community = info.counts.some(
-            (c) => ["list", "review"].includes(c.kind) && c.pages > 0,
+            (c) => c.kind === "review" && c.pages > 0,
         );
         return xml([
             "/",
@@ -86,10 +86,9 @@ export async function segment(file: string) {
             ),
         ]);
     }
-    const m =
-        /^(artist|album|track|listener|list|review)-([1-9]\d{0,4})\.xml$/.exec(
-            file,
-        );
+    const m = /^(artist|album|track|listener|review)-([1-9]\d{0,4})\.xml$/.exec(
+        file,
+    );
     if (m) {
         const { items } = (await readPublic(
             "map/" + m[1] + "?page=" + m[2],

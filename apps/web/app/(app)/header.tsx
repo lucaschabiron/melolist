@@ -225,7 +225,7 @@ export function Header() {
                 ? pathname === "/"
                 : pathname.startsWith(link.href) ||
                   (link.href === "/discover" &&
-                      /^\/(charts|community|guides|new-releases|artist|album|track|listener|list|review)(?:\/|$)/.test(
+                      /^\/(charts|community|guides|new-releases|artist|album|track|listener|review)(?:\/|$)/.test(
                           pathname,
                       ));
         return (

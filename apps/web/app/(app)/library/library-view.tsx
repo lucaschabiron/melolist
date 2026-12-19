@@ -16,7 +16,7 @@ import { Glyph } from "../albums/[mbid]/album-primitives";
 import { ListenEditor, ListenSaved, type SavedListen } from "./listen-editor";
 import { QuickDuel } from "../rankings/duel";
 import { RatingDistribution } from "./rating-distribution";
-import { AlbumActions, Lists, formats, copiesText } from "./actions";
+import { AlbumActions, formats, copiesText } from "./actions";
 import { request, updateLibrary } from "../albums/[mbid]/album-client";
 import {
     art,
@@ -341,7 +341,6 @@ const views = {
     favorites: "Favorites",
     diary: "Diary",
     collection: "Collection",
-    lists: "Lists",
     stats: "Stats",
 };
 type View = keyof typeof views | "archive";
@@ -830,8 +829,6 @@ export default function Library({
                 <History key={album} album={album} />
             ) : view === "stats" ? (
                 <Insights items={all} />
-            ) : view === "lists" ? (
-                <Lists />
             ) : (
                 <>
                     {view === "archive" && (

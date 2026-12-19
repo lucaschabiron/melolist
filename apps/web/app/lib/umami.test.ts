@@ -32,7 +32,7 @@ test("Page views redact music titles, identifiers, personal routes and searches"
     expect(analyticsPath("/welcome")).toBe("/");
     for (const path of ["/listener/alice", "/profile/alice"])
         expect(analyticsPath(path)).toBe("/profile");
-    expect(analyticsPath("/list/private~" + id)).toBe("/community");
+    expect(analyticsPath("/review/private~" + id)).toBe("/community");
     for (const path of [
         "/login",
         "/signup",
@@ -40,6 +40,7 @@ test("Page views redact music titles, identifiers, personal routes and searches"
         "/reset-password?token=secret",
         "/connect/mcp",
         "/settings",
+        "/list/private~" + id,
         "/unknown",
     ]) {
         expect(analyticsPath(path)).toBeUndefined();

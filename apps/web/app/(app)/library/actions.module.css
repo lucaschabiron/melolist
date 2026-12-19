@@ -3,21 +3,14 @@
     min-width: 0;
 }
 .controls > button,
-.option,
 .step,
-.line,
-.lists form,
-.lists footer,
-.controls footer,
-.line a {
+.controls footer {
     display: flex;
     align-items: center;
     gap: 12px;
 }
 .controls > button,
-.option,
-.step,
-.line {
+.step {
     width: 100%;
     padding: 12px 0;
     min-height: 44px;
@@ -25,16 +18,12 @@
     text-align: left;
     overflow-wrap: anywhere;
 }
-.controls button,
-.lists button {
+.controls button {
     font-size: 15px;
     cursor: pointer;
 }
 .controls > button > :nth-child(2),
-.option svg,
-.step strong,
-.line a,
-.line h3 {
+.step strong {
     margin-right: auto;
 }
 .controls > button > :nth-child(2) {
@@ -47,13 +36,10 @@
     color: var(--color-muted);
 }
 .controls button[aria-pressed="true"],
-.option[aria-pressed="true"],
-.controls > button:hover,
-.line a:hover {
+.controls > button:hover {
     color: var(--color-action);
 }
-.controls footer,
-.lists footer {
+.controls footer {
     justify-content: flex-end;
     margin-top: 24px;
     gap: 20px;
@@ -69,13 +55,11 @@
     width: 2em;
     text-align: center;
 }
-.controls button:disabled,
-.lists button:disabled {
+.controls button:disabled {
     opacity: 0.5;
     cursor: default;
 }
-.controls .save,
-.lists .save {
+.controls .save {
     background: var(--color-action);
     color: var(--color-on-action);
     font-weight: 600;
@@ -84,98 +68,6 @@
     white-space: nowrap;
     justify-content: center;
 }
-.lists {
-    max-width: 800px;
-    margin: 24px 0;
-}
-.lists h2 {
-    font-size: 24px;
-    font-weight: 600;
-    letter-spacing: -0.03em;
-}
-.lists h3 {
-    font-size: 18px;
-    font-weight: 600;
-    letter-spacing: -0.02em;
-}
-.lists p,
-.lists small,
-.line button {
-    color: var(--color-muted);
-    font-size: 14px;
-    display: block;
-    margin: 6px 0;
-}
-.lists form {
-    flex-wrap: wrap;
-    margin: 18px 0;
-}
-.lists form input {
-    flex: 1 1 155px;
-    border: 1px solid var(--color-edge);
-    background: var(--color-surface);
-    margin: 0;
-    padding: 10px 12px;
-    border-radius: 9px;
-    min-width: 0;
-    width: 100%;
-    font-size: 16px;
-}
-.lists section > .line:first-child {
-    flex-wrap: wrap;
-    justify-content: flex-start;
-    gap: 4px 16px;
-}
-.listTitle {
-    flex: 1 1 300px;
-}
-.line button {
-    flex-shrink: 0;
-    min-height: 44px;
-    min-width: 44px;
-}
-.line {
-    justify-content: space-between;
-}
-.line a {
-    min-width: 0;
-    font-size: 14px;
-}
-.lists section {
-    margin-top: 36px;
-}
-
-.order {
-    overflow-wrap: anywhere;
-}
-.order li > div {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    margin-top: 16px;
-}
-.order li span {
-    flex: 1;
-    min-width: 0;
-}
-.order li button {
-    min-height: 44px;
-    width: 44px;
-    font-size: 20px;
-    border-radius: var(--radius-control);
-    border: 1px solid var(--color-edge);
-}
-.order li label,
-.lists .transition {
-    margin-top: 16px;
-    font-size: 15px;
-    overflow-wrap: anywhere;
-}
-.lists .transition {
-    border-left: 2px solid var(--color-edge);
-    padding-left: 14px;
-}
-
 .editionCopies summary {
     padding: 14px 0;
     min-height: 44px;

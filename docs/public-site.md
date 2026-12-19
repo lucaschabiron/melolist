@@ -4,7 +4,7 @@ Anonymous visitors can use /discover, /charts, /new-releases, /community and /gu
 
 Public reads use the read-only /catalog/public routes. They never need session cookies or a live provider import. Member pages and actions still require authentication. After each chart filter, at least ten albums must each have five distinct public raters. Only those albums rank, by the displayed one-decimal average with shared places for ties. Smaller samples show unranked Listener picks, ordered by recent library activity. Year and decade use the first release date. Genres come from the artist profile. New releases cover dated albums in the local catalogue.
 
-Only verified, named, public accounts can appear. A list is private by default. Publishing also publishes future additions while the profile stays public. Switching to private removes reviews, lists and the profile from public responses and sitemaps. Search engines may retain copies until they recrawl.
+Only verified, named, public accounts can appear. Switching to private removes reviews and the profile from public responses and sitemaps. Search engines may retain copies until they recrawl.
 
 ## Registering the production site
 

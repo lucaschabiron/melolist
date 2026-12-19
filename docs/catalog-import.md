@@ -7,7 +7,7 @@ The application owns the UUIDs of artists, albums (`release_group`), editions
 (`release_track`) belongs to a medium of an edition. A new tracklist may
 replace every appearance. Use `recording.id` for durable recording data and
 `release_group.id` for album data. Track ratings are unique per user and
-recording. Existing reviews, diary entries, lists and library records retain
+recording. Existing reviews, diary entries and library records retain
 their album IDs.
 
 For each source, store the opaque key in `catalog_identifier` under a

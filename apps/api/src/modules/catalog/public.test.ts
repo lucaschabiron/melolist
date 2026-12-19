@@ -9,7 +9,7 @@ const isolated =
     ["localhost", "127.0.0.1", "[::1]"].includes(new URL(url).hostname);
 
 test.skipIf(!isolated)(
-    "Public pages and sitemaps respect publication, archiving, account verification and privacy",
+    "Public pages and sitemaps exclude retired lists and respect review and profile visibility",
     async () => {
         const id = crypto.randomUUID();
         const handle = "seo" + id.slice(0, 8);
@@ -65,17 +65,29 @@ test.skipIf(!isolated)(
             await visible("listener", true);
             await scores(1);
             await visible("review", true);
-            await visible("list", false);
             await db.execute(
                 sql`UPDATE music_list SET published=true WHERE id=${id}`,
             );
-            await visible("list", true);
+            expect(await publicPage("list", id)).toBeNull();
+            expect(await sitemap("list", 1)).toBeNull();
+            expect(await publicPage("community", "")).not.toHaveProperty(
+                "lists",
+            );
+            expect(await publicPage("listener", handle)).not.toHaveProperty(
+                "lists",
+            );
             await db.execute(
                 sql`UPDATE user_library_item SET archived=true WHERE user_id=${id}`,
             );
             await scores(0);
             await visible("review", false);
-            await visible("listener", true);
+            // A historical published list alone cannot put a profile in the sitemap.
+            const profiles = await sitemap("listener", 1);
+            expect(
+                profiles &&
+                    "items" in profiles &&
+                    profiles.items?.some((r) => r.id === handle),
+            ).toBeFalse();
             await db.execute(
                 sql`UPDATE user_library_item SET archived=false WHERE user_id=${id}`,
             );
@@ -83,7 +95,7 @@ test.skipIf(!isolated)(
                 sql`UPDATE user_profile SET "isPrivate"=true WHERE "userId"=${id}`,
             );
             await scores(0);
-            for (const kind of ["listener", "list", "review"])
+            for (const kind of ["listener", "review"])
                 await visible(kind, false);
             expect(
                 JSON.stringify(await publicPage("community", "")),
