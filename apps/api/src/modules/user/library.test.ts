@@ -19,7 +19,6 @@ import {
     editReview,
     editListen,
     diaryDate,
-    monthlyRecap,
     type EntryChange,
 } from "./library";
 
@@ -155,18 +154,6 @@ test.skipIf(!isolated)(
             ).toBeFalse();
             await save(first);
             expect(await note()).toBe("A private thought");
-            const may = await monthlyRecap(id);
-            expect(may.months).toEqual(["2025-05", "2025-04"]);
-            expect(may.records).toMatchObject([
-                { first: false, id: group, excerpt: null },
-            ]);
-            expect(JSON.stringify(may)).not.toContain("A private thought");
-            expect((await monthlyRecap(id, "2025-04")).records).toMatchObject([
-                { first: true },
-            ]);
-            expect((await monthlyRecap("someone-else")).records).toHaveLength(
-                0,
-            );
             expect(await editListen("someone-else", first.logId, null)).toBe(
                 false,
             );
@@ -255,9 +242,6 @@ test.skipIf(!isolated)(
             });
             expect((await save({}))?.rating).toBe(85);
             await editReview(id, main!, changes);
-            expect((await monthlyRecap(id, "2025-05")).records).toMatchObject([
-                { first: false, excerpt: changes.body },
-            ]);
             expect((await save({ rating: 78 }))?.rating).toBe(78);
             await save({ rating: null });
             expect(await events()).toHaveLength(3);

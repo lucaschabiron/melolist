@@ -12,7 +12,7 @@ export function graph(
     title: string,
     description: string,
 ) {
-    const { artist, album, profile, list, track, review, albums = [] } = data;
+    const { artist, album, profile, track, review, albums = [] } = data;
     const here = absolute(path);
     const dir = data.directory;
     const items = dir
@@ -45,7 +45,6 @@ export function graph(
         ]);
     if (track && albums[0]) crumbs.push([albums[0].title, albumURL(albums[0])]);
     if (review) crumbs.push([review.title, albumURL(review)]);
-    if (list) crumbs.push(["@" + list.handle, memberURL(list.handle)]);
     crumbs.push([title, path]);
     const entity = artist
         ? {

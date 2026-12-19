@@ -15,7 +15,6 @@ const labels: Record<string, string> = {
     rankings: "rankings",
     charts: "charts",
     community: "community",
-    list: "community",
     review: "community",
     guides: "guides",
     "new-releases": "releases",

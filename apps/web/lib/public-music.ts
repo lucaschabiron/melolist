@@ -38,7 +38,6 @@ export type Artist = {
 };
 export type Album = {
     caption?: string | null;
-    transition?: string | null;
     id: string;
     title: string;
     artist: string;
@@ -58,7 +57,6 @@ export type Review = Album & {
     posted: string;
     rating: number;
 };
-export type List = { id: string; name: string; handle: string; count: number };
 export type Track = { id: string; title: string; ms: number | null };
 export type Filters = {
     chartDecades?: number[];
@@ -81,7 +79,6 @@ export type Data = Filters & {
     artist?: Artist;
     album?: Album;
     track?: Track;
-    list?: List;
     review?: Review;
     profile?: { handle: string; bio: string | null };
     other?: Album[];
@@ -92,7 +89,6 @@ export type Data = Filters & {
     albums?: Album[];
     artists?: Artist[];
     reviews?: Review[];
-    lists?: List[];
     tracks?: Track[];
     people?: { handle: string }[];
 };
@@ -154,8 +150,8 @@ export const guides = [
     },
     {
         slug: "follow-a-credit",
-        title: "Build a listening trail from one album",
-        intro: "Pick three albums. Give the next listener a sentence about what to listen for as one record leads to the next.",
+        title: "Follow a credit to your next album",
+        intro: "Start with a favorite record and find three more to hear.",
         sections: [
             [
                 "Go back one release",
@@ -166,12 +162,8 @@ export const guides = [
                 "Choose a name from a song credit or a guest appearance. Search for an album they released under their own name and compare the role they take on each recording.",
             ],
             [
-                "Connect your three records",
-                "On each album, open More and choose Add to a list. Use the same private list for all three. In Library, open Lists and choose Order & notes. Put the albums in playing order and add one sentence between each pair. Try a cue like “Listen for the same offbeat guitar, this time behind the piano.”",
-            ],
-            [
-                "Play it through",
-                "Read each transition before starting the next record. Keep the trail private or choose Publish to share all three albums and both notes on the web.",
+                "Ask another listener",
+                "Open a review of your starting album and visit the writer’s profile. Choose a pinned record you’ve never played. Save your discoveries to Want to listen so you can find them again.",
             ],
         ],
     },
@@ -196,7 +188,6 @@ export const sections = [
     "artist",
     "track",
     "review",
-    "list",
 ];
 export const readPage = cache(
     async (section: string, key: string, page = 0): Promise<Data | null> => {
@@ -216,7 +207,7 @@ export const chartMethod =
     "Albums with at least five public listeners, ranked by average rating. Equal averages share a rank.";
 const listNames = new Intl.ListFormat("en", { type: "conjunction" });
 export function describe(section: string, key: string, data: Data) {
-    const { album, artist, track, profile, review, list } = data;
+    const { album, artist, track, profile, review } = data;
     const guide = guides.find((g) => g.slug === key);
     const chart = key.startsWith("decade/")
         ? " of the " + key.slice(7) + "s"
@@ -230,10 +221,7 @@ export function describe(section: string, key: string, data: Data) {
             key ? "Results for “" + key + "”" : "Discover",
             "Search the catalogue, browse artists and find a record for your next listen.",
         ],
-        community: [
-            "Community",
-            "Read album reviews and explore lists shared by MeloList listeners.",
-        ],
+        community: ["Community", "Read album reviews from MeloList listeners."],
         charts: data.albums?.[0]?.rank
             ? ["Top albums" + chart, chartMethod]
             : [
@@ -340,17 +328,12 @@ export function describe(section: string, key: string, data: Data) {
         title = "@" + profile.handle;
         path = memberURL(profile.handle);
         description =
-            profile.bio ||
-            "Pinned albums, reviews and public lists from " + title + ".";
+            profile.bio || "Pinned albums and reviews from " + title + ".";
     } else if (review) {
         title = review.title + " reviewed by @" + review.handle;
         description = review.body;
         picture = review.image;
         path = reviewURL(review);
-    } else if (list) {
-        title = list.name + " by @" + list.handle;
-        path = url("list", list.id, list.name);
-        description = "Explore " + list.count + " records in " + title + ".";
     }
     if (section === "charts" && key.startsWith("genre/"))
         path = genreURL(key.slice(6));
@@ -374,18 +357,13 @@ export function describe(section: string, key: string, data: Data) {
             profile &&
             !profile.bio &&
             !data.reviews?.length &&
-            !data.albums?.length &&
-            !data.lists?.length
+            !data.albums?.length
         ) &&
         !(
             section === "charts" &&
             (!data.albums?.length || (!!key && data.albums.length < 5))
         ) &&
-        !(
-            section === "community" &&
-            !data.lists?.length &&
-            !data.reviews?.length
-        );
+        !(section === "community" && !data.reviews?.length);
     return {
         path,
         title,

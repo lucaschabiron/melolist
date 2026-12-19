@@ -129,7 +129,7 @@ test("count artists once and exclude unrated releases from the mean", () => {
     ).toEndWith("/b.webp");
 });
 
-test("the accessible table and chart share precise ranges including the upper endpoint", () => {
+test("the rating chart uses precise ranges including the upper endpoint", () => {
     expect(
         ratingBins([0, null, 8, 8.9, 9, 10].map((rating) => ({ rating }))),
     ).toEqual([1, 0, 0, 0, 0, 0, 0, 0, 2, 2]);

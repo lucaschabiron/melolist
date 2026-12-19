@@ -31,7 +31,6 @@ import {
     type Album,
     type Artist,
     type Review,
-    type List,
     type Data,
 } from "../../../../lib/public-music";
 import { Member } from "../../member";
@@ -65,11 +64,7 @@ async function load(props: Props) {
         return { section, key: "", raw, data, ...describe(section, "", data) };
     }
     let key = raw;
-    if (
-        ["listener", "album", "artist", "track", "review", "list"].includes(
-            section,
-        )
-    ) {
+    if (["listener", "album", "artist", "track", "review"].includes(section)) {
         if (segments.length !== 1) notFound();
         key = (raw.split("~").pop() ?? "").toLowerCase();
         if (section === "listener" && !/^[a-z0-9._]{2,30}$/.test(key))
@@ -218,31 +213,6 @@ function Albums({
     viewAll?: string;
 }) {
     if (!items.length) return null;
-    if (items.some((item) => item.transition)) {
-        const trail =
-            items.length === 3 &&
-            items.slice(1).every((item) => item.transition);
-        return (
-            <section>
-                <h2>{trail ? "Listening trail" : "Listening order"}</h2>
-                <ol className={css.trail}>
-                    {items.map((item, index) => (
-                        <li key={item.id}>
-                            {item.transition && <p>{item.transition}</p>}
-                            <Link prefetch={false} href={albumURL(item)}>
-                                <b>{index + 1}</b>
-                                <Art item={item} />
-                                <div>
-                                    <strong>{item.title}</strong>
-                                    <small>{item.artist}</small>
-                                </div>
-                            </Link>
-                        </li>
-                    ))}
-                </ol>
-            </section>
-        );
-    }
     const Shelf = ranked ? "ol" : "ul";
     return (
         <section>
@@ -368,26 +338,6 @@ function Reviews({ items = [] }: { items?: Review[] }) {
                     </article>
                 ))}
             </div>
-        </section>
-    );
-}
-function Lists({ items = [] }: { items?: List[] }) {
-    if (!items.length) return null;
-    return (
-        <section>
-            <h2>Community lists</h2>
-            {items.map((l) => (
-                <Link
-                    key={l.id}
-                    className={css.line}
-                    href={url("list", l.id, l.name)}
-                >
-                    <strong>{l.name}</strong>
-                    <small>
-                        @{l.handle} · {l.count} releases →
-                    </small>
-                </Link>
-            ))}
         </section>
     );
 }
@@ -652,17 +602,15 @@ export default async function Page(props: Props) {
         track,
         albums = [],
         reviews,
-        lists,
         tracks,
         review,
-        list,
     } = data;
     if (
-        ["artist", "track", "album", "review", "list"].includes(section) &&
+        ["artist", "track", "album", "review"].includes(section) &&
         path !== "/" + section + "/" + raw &&
-        (raw.includes("~") || list || review)
+        (raw.includes("~") || review)
     ) {
-        if (list || review) redirect(path);
+        if (review) redirect(path);
         permanentRedirect(
             path +
                 (artist && (await props.searchParams).releases
@@ -702,7 +650,6 @@ export default async function Page(props: Props) {
     const heading =
         album?.title ??
         track?.title ??
-        list?.name ??
         (data.directory ? directories[data.directory.kind] + " A–Z" : title);
     const identity = !!(artist || release);
     const isChart = section === "charts";
@@ -824,26 +771,13 @@ export default async function Page(props: Props) {
                             </p>
                         )}
                         {profile && <p>{profile.bio}</p>}
-                        {list && (
+                        {!artist && !release && !profile && !data.directory && (
                             <p>
-                                By{" "}
-                                <Link href={memberURL(list.handle)}>
-                                    @{list.handle}
-                                </Link>{" "}
-                                · {list.count} releases
+                                {ranked
+                                    ? chartMethod
+                                    : (guide?.intro ?? description)}
                             </p>
                         )}
-                        {!artist &&
-                            !release &&
-                            !profile &&
-                            !list &&
-                            !data.directory && (
-                                <p>
-                                    {ranked
-                                        ? chartMethod
-                                        : (guide?.intro ?? description)}
-                                </p>
-                            )}
                         {target && (
                             <div className={css.heroActions}>
                                 <Member
@@ -989,13 +923,11 @@ export default async function Page(props: Props) {
                               ? "Also appears on"
                               : album
                                 ? "Keep listening"
-                                : list
-                                  ? "On this list"
-                                  : key
-                                    ? "Releases"
-                                    : section === "new-releases"
-                                      ? "Latest albums"
-                                      : "Listener picks"
+                                : key
+                                  ? "Releases"
+                                  : section === "new-releases"
+                                    ? "Latest albums"
+                                    : "Listener picks"
                 }
             />
             {data.otherCount ? (
@@ -1074,14 +1006,13 @@ export default async function Page(props: Props) {
                 </p>
             )}
             {section === "discover" && <Artists items={data.artists} />}
-            <Lists items={lists} />
             <Reviews items={reviews} />
             {section === "discover" && !data.directory && (
                 <Link className={css.line} href="/community">
-                    <b>Community reviews and lists →</b>
+                    <b>Community reviews →</b>
                 </Link>
             )}
-            {section === "community" && !reviews?.length && !lists?.length && (
+            {section === "community" && !reviews?.length && (
                 <section className={css.prose}>
                     <h2>Write the first review</h2>
                     <p>

@@ -9,14 +9,9 @@ import {
     Share,
     today,
 } from "../albums/[mbid]/album-primitives";
-import { getAlbum, request } from "../albums/[mbid]/album-client";
+import { getAlbum } from "../albums/[mbid]/album-client";
 import { editionDetails, type Edition } from "../albums/[mbid]/album-data";
 import type { Flags, LibraryUpdate } from "../albums/[mbid]/album-data";
-import Link from "next/link";
-import { CoverArt } from "../_components/primitives";
-import { ListOrder } from "./list-order";
-import { art } from "./library-data";
-import type { RecordInfo } from "./library-data";
 import css from "./actions.module.css";
 
 export const formats = {
@@ -36,311 +31,7 @@ export function copiesText(copies: Record<string, number> = {}) {
         )
         .join(" · ");
 }
-export type List = {
-    published: boolean;
-    canPublish: boolean;
-    id: string;
-    name: string;
-    items: (RecordInfo & { mbid: string; transition: string | null })[];
-};
-export function Lists({
-    album,
-    close,
-}: {
-    album?: string;
-    close?: () => void;
-}) {
-    const [lists, setLists] = useState<List[] | null>(null),
-        [name, setName] = useState(""),
-        [busy, setBusy] = useState(false),
-        [error, setError] = useState(""),
-        [remove, setRemove] = useState(""),
-        [order, setOrder] = useState(""),
-        [retry, setRetry] = useState(0);
-    useEffect(() => {
-        const c = new AbortController();
-        void request<{ lists: List[] }>(
-            "users/me/lists",
-            "GET",
-            undefined,
-            c.signal,
-        )
-            .then((r) => setLists(r.lists))
-            .catch(() => {
-                if (!c.signal.aborted) setError("Couldn’t load your lists.");
-            });
-        return () => c.abort();
-    }, [retry]);
-    async function edit(
-        id?: string,
-        mbid?: string,
-        include = false,
-        published?: boolean,
-    ) {
-        if (busy) return;
-        if (id && mbid && !include) {
-            const items = lists?.find((l) => l.id === id)?.items ?? [];
-            const index = items.findIndex((item) => item.mbid === mbid);
-            if (
-                index >= 0 &&
-                (items[index]?.transition || items[index + 1]?.transition) &&
-                !window.confirm(
-                    "Remove this album and the transitions that connect it to its neighbors?",
-                )
-            )
-                return;
-        }
-        setBusy(true);
-        setError("");
-        try {
-            if (!id) {
-                const r = await request<{ id: string }>(
-                    "users/me/lists",
-                    "POST",
-                    { name: name.trim() },
-                );
-                setName("");
-                if (album) {
-                    id = r.id;
-                    mbid = album;
-                    include = true;
-                }
-            }
-            if (id)
-                await request(
-                    "users/me/lists/" + id,
-                    "PATCH",
-                    published !== undefined
-                        ? { published }
-                        : mbid
-                          ? { mbid, include }
-                          : { remove: true },
-                );
-            setRemove("");
-            setLists(
-                (await request<{ lists: List[] }>("users/me/lists")).lists,
-            );
-        } catch (e) {
-            setError(
-                e instanceof Error && e.message.includes("409")
-                    ? "You already have a list with that name."
-                    : e instanceof Error && e.message.includes("403")
-                      ? "Only public profiles can publish lists."
-                      : "Couldn’t update your lists. Try again.",
-            );
-        } finally {
-            setBusy(false);
-        }
-    }
-    return (
-        <div className={css.lists}>
-            <h2>{album ? "Add to a list" : "Your lists"}</h2>
-            <p>
-                Lists start private. Published lists and future additions are
-                visible on the web when your profile is public.
-            </p>
-            {!album && (
-                <p>
-                    Connect three albums with two short notes.{" "}
-                    <Link
-                        className="text-action underline"
-                        href="/guides/follow-a-credit"
-                    >
-                        Build a listening trail →
-                    </Link>
-                </p>
-            )}
-            <form
-                onSubmit={(e) => {
-                    e.preventDefault();
-                    if (name.trim()) void edit();
-                }}
-            >
-                <input
-                    aria-label="List name"
-                    placeholder="New list name"
-                    maxLength={80}
-                    value={name}
-                    onChange={(e) => setName(e.target.value)}
-                />
-                <button className={css.save} disabled={busy || !name.trim()}>
-                    {album ? "Create & add" : "Create list"}
-                </button>
-            </form>
-            {error && (
-                <p role="alert">
-                    {error}{" "}
-                    <button
-                        onClick={() => {
-                            setError("");
-                            setRetry((n) => n + 1);
-                        }}
-                    >
-                        Reload
-                    </button>
-                </p>
-            )}
-            {!lists && !error && <p role="status">Loading lists…</p>}
-            {lists?.map((l) => {
-                const selected = l.items.some((i) => i.mbid === album);
-                const audience = !l.published
-                    ? "Private · Only you"
-                    : l.canPublish
-                      ? "Public on the web"
-                      : "Published · Hidden while your profile is private";
-                return album ? (
-                    <button
-                        key={l.id}
-                        className={css.option}
-                        aria-pressed={selected}
-                        disabled={busy}
-                        onClick={() => edit(l.id, album, !selected)}
-                    >
-                        <span>
-                            {l.name}
-                            <small>{audience}</small>
-                        </span>
-                        <Icon name={selected ? "check" : "plus"} />
-                    </button>
-                ) : (
-                    <section key={l.id}>
-                        <div className={css.line}>
-                            <div className={css.listTitle}>
-                                <h3>
-                                    {l.name} · {l.items.length}
-                                </h3>
-                                <small>{audience}</small>
-                                {!l.published && (
-                                    <small>
-                                        {l.canPublish
-                                            ? "Publishing makes these albums, transition notes and future additions visible to anyone on the web."
-                                            : "Only public profiles can publish lists."}
-                                    </small>
-                                )}
-                            </div>
-                            {l.items.length > 1 && (
-                                <button
-                                    disabled={busy}
-                                    onClick={() => setOrder(l.id)}
-                                >
-                                    Order &amp; notes
-                                </button>
-                            )}
-                            <button
-                                disabled={
-                                    busy ||
-                                    (!l.published &&
-                                        (!l.canPublish || !l.items.length))
-                                }
-                                onClick={() => {
-                                    if (
-                                        l.published ||
-                                        window.confirm(
-                                            "Publish this list, its albums and transition notes on the web? Anyone can read it while your profile is public.",
-                                        )
-                                    )
-                                        void edit(
-                                            l.id,
-                                            undefined,
-                                            false,
-                                            !l.published,
-                                        );
-                                }}
-                            >
-                                {l.published ? "Make private" : "Publish"}
-                            </button>
-                            {l.published &&
-                                l.canPublish &&
-                                l.items.length > 0 && (
-                                    <Link href={"/list/" + l.id}>View →</Link>
-                                )}
-                            {remove !== l.id ? (
-                                <button onClick={() => setRemove(l.id)}>
-                                    Delete list…
-                                </button>
-                            ) : (
-                                <div>
-                                    <button onClick={() => setRemove("")}>
-                                        Cancel
-                                    </button>{" "}
-                                    <button
-                                        disabled={busy}
-                                        onClick={() => edit(l.id)}
-                                    >
-                                        Confirm deletion
-                                    </button>
-                                </div>
-                            )}
-                        </div>
-                        {order === l.id && (
-                            <ListOrder
-                                list={l}
-                                audience={audience}
-                                close={() => setOrder("")}
-                                saved={(items) => {
-                                    setLists(
-                                        lists.map((other) =>
-                                            other.id === l.id
-                                                ? { ...l, items }
-                                                : other,
-                                        ),
-                                    );
-                                    setOrder("");
-                                }}
-                            />
-                        )}
-                        {!l.items.length && (
-                            <p>
-                                Choose “Add to a list” under More on an album
-                                page to get started.
-                            </p>
-                        )}
-                        {l.items.map((i) => (
-                            <div key={i.mbid}>
-                                {i.transition && (
-                                    <p className={css.transition}>
-                                        {i.transition}
-                                    </p>
-                                )}
-                                <div className={css.line}>
-                                    <Link href={"/albums/" + i.mbid}>
-                                        <CoverArt
-                                            alt=""
-                                            src={art(i)}
-                                            title={i.title}
-                                            seed={i.mbid!}
-                                            size={48}
-                                        />
-                                        <div>
-                                            <strong>{i.title}</strong>
-                                            <small>{i.artist}</small>
-                                        </div>
-                                    </Link>
-                                    <button
-                                        aria-label={
-                                            "Remove " + i.title + " from list"
-                                        }
-                                        disabled={busy}
-                                        onClick={() => edit(l.id, i.mbid!)}
-                                    >
-                                        <Icon name="x" />
-                                    </button>
-                                </div>
-                            </div>
-                        ))}
-                    </section>
-                );
-            })}
-            {close && (
-                <footer>
-                    <button className={css.save} onClick={close}>
-                        Done
-                    </button>
-                </footer>
-            )}
-        </div>
-    );
-}
+
 function PhysicalEditions({
     album,
     editions,
@@ -443,13 +134,7 @@ function PhysicalEditions({
     );
 }
 
-export type Action =
-    | "menu"
-    | "listen"
-    | "copies"
-    | "rate"
-    | "lists"
-    | "archive";
+export type Action = "menu" | "listen" | "copies" | "rate" | "archive";
 export function AlbumActions({
     initial = "menu",
     albumPage = false,
@@ -538,12 +223,6 @@ export function AlbumActions({
                 }
                 close={close}
             />
-        );
-    if (mode === "lists")
-        return (
-            <Modal label="Add to a list" close={close}>
-                <Lists album={mbid} close={close} />
-            </Modal>
         );
     const hasShelf =
         item?.heard || item?.favorite || item?.wanted || item?.owned;
@@ -661,10 +340,6 @@ export function AlbumActions({
                                 <Glyph name="album" />
                                 Collection{" "}
                                 <small>{copiesText(item?.copies)}</small>
-                            </button>
-                            <button onClick={() => setMode("lists")}>
-                                <Icon name="plus" />
-                                Add to a list
                             </button>
                             {albumPage && <Share />}
                             {hasShelf && (

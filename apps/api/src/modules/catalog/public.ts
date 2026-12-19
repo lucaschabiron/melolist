@@ -23,17 +23,11 @@ const first = async (q: ReturnType<typeof sql>) => (await rows(q))[0];
 const reviewSource = sql`user_review x ${person} JOIN release_group g ON g.id=x.release_group_id JOIN artist a ON a.id=g.artist_id
     LEFT JOIN user_library_item item ON item.user_id=u.id AND item.release_group_id=g.id`;
 const visibleReview = sql`${discoverable} AND ${live} AND item.archived IS NOT TRUE AND btrim(x.body)<>''`;
-const published = sql`${discoverable} AND x.published AND EXISTS (SELECT 1 FROM music_list_item i JOIN release_group g ON g.id=i.release_group_id
-    JOIN artist a ON a.id=g.artist_id WHERE i.list_id=x.id AND ${live})`;
 
 function reviews(where = sql`true`, full = false, limit = 16) {
     return rows(sql`SELECT x.id AS "reviewId",u.username handle,${album},x.rating/10.0::float AS rating,
         ${full ? sql`x.body` : sql`left(x.body,350)`} AS body,x.created_at::date::text AS posted FROM ${reviewSource}
         WHERE ${visibleReview} AND ${where} ORDER BY x.created_at DESC,x.id LIMIT ${limit}`);
-}
-function lists(where = sql`true`) {
-    return rows(sql`SELECT x.id,x.name,u.username handle,(SELECT count(*)::int FROM music_list_item i WHERE i.list_id=x.id) AS count
-        FROM music_list x ${person} WHERE ${published} AND ${where} ORDER BY x.created_at DESC,x.id LIMIT 24`);
 }
 const main = sql`g.release_type='album' AND coalesce(cardinality(g.secondary_types),0)=0`;
 async function charts(
@@ -305,10 +299,7 @@ export async function publicPage(kind: string, key: string, page = 0) {
         return { artists, albums, recent: latest, reviews: comments };
     }
     if (kind === "new-releases") return { albums: await recent() };
-    if (kind === "community") {
-        const [comments, shared] = await Promise.all([reviews(), lists()]);
-        return { reviews: comments, lists: shared };
-    }
+    if (kind === "community") return { reviews: await reviews() };
     if (kind === "charts") {
         if (!key) {
             const [f, albums] = await Promise.all([filters(), charts()]);
@@ -349,7 +340,6 @@ export async function publicPage(kind: string, key: string, page = 0) {
             profile,
             albums,
             reviews: await reviews(sql`u.username=${key}`),
-            lists: await lists(sql`u.username=${key}`),
         };
     }
     if (!uuid.test(key)) return null;
@@ -359,17 +349,6 @@ export async function publicPage(kind: string, key: string, page = 0) {
     if (kind === "review") {
         const [review] = await reviews(sql`x.id=${key}`, true);
         return review ? { review } : null;
-    }
-    if (kind === "list") {
-        const [list] = await lists(sql`x.id=${key}`);
-        if (!list) return null;
-        const albums = await rows(sql`SELECT ${album},
-            CASE WHEN lag(i.position) OVER (ORDER BY i.position NULLS LAST,i.added DESC,g.id) = i.position-1
-                THEN i.transition END AS transition
-            FROM music_list x ${person} JOIN music_list_item i ON i.list_id=x.id
-            JOIN release_group g ON g.id=i.release_group_id JOIN artist a ON a.id=g.artist_id
-            WHERE ${published} AND ${live} AND x.id=${key} ORDER BY i.position NULLS LAST,i.added DESC,g.id`);
-        return { list, albums };
     }
     return null;
 }
@@ -381,11 +360,9 @@ const sources = {
     album: sql`SELECT g.id,concat(g.primary_artist_credit,' ',g.title) label,g.title AS display FROM ${music} WHERE ${live} AND (g.first_release_date IS NOT NULL OR g.cover_art_url IS NOT NULL OR EXISTS (SELECT 1 FROM release r WHERE r.release_group_id=g.id AND r.removed_at IS NULL))`,
     track: sql`SELECT DISTINCT b.id,b.title label,b.title AS display FROM ${recordings} JOIN recording b ON b.id=t.recording_id WHERE ${edition}`,
     review: sql`SELECT x.id,concat(g.title,' by ',u.username) label FROM ${reviewSource} WHERE ${visibleReview}`,
-    list: sql`SELECT x.id,x.name label FROM music_list x ${person} WHERE ${published}`,
     listener: sql`SELECT u.username id,u.username label FROM "user" u CROSS JOIN LATERAL (SELECT u.id) owner LEFT JOIN user_profile p ON p."userId"=u.id WHERE ${discoverable}
         AND (coalesce(length(p.bio),0)>0 OR EXISTS(SELECT 1 FROM ${music} WHERE ${live} AND g.id=ANY(p.pinned_album_ids))
-        OR EXISTS (SELECT 1 FROM ${reviewSource} WHERE ${visibleReview} AND x.user_id=owner.id)
-        OR EXISTS (SELECT 1 FROM music_list x ${person} WHERE ${published} AND x.user_id=owner.id))`,
+        OR EXISTS (SELECT 1 FROM ${reviewSource} WHERE ${visibleReview} AND x.user_id=owner.id))`,
 };
 const directorySize = 60;
 
