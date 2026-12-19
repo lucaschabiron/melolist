@@ -52,6 +52,7 @@ export type CatalogSong = {
     image: string | null;
 };
 export type CatalogSearchResponse = {
+    suggestion?: string;
     topResults?: { id: string; kind: "artist" | "album" | "song" }[];
     songs?: CatalogSong[];
     releasesFirst?: boolean;

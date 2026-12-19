@@ -509,11 +509,21 @@ function SearchDialog({
                         </div>
                     ) : (
                         <>
+                            {catalog.data?.suggestion &&
+                                hasResults &&
+                                top?.kind !== "users" && (
+                                    <p className={css.loading} role="status">
+                                        Showing results for{" "}
+                                        <strong>
+                                            {catalog.data.suggestion}
+                                        </strong>
+                                    </p>
+                                )}
                             {top && (
                                 <Row
                                     key={top.href}
                                     item={top}
-                                    query={music}
+                                    query={catalog.data?.suggestion ?? music}
                                     close={close}
                                     open={open}
                                     top
@@ -523,7 +533,7 @@ function SearchDialog({
                                 <Row
                                     key={item.href}
                                     item={item}
-                                    query={music}
+                                    query={catalog.data?.suggestion ?? music}
                                     close={close}
                                     open={open}
                                 />

@@ -365,12 +365,39 @@ export function rankResults(
     };
 }
 
+// Only suggest real catalogue names. Compare the entire phrase before the
+// category limits or popularity scores can hide a less common title.
+export function closestLabel(query: string, labels: string[]) {
+    const q = fold(query);
+    const tokens = words(query).split(" ");
+    let limit = Math.min(4, Math.floor(q.length / 4));
+    let best: string | undefined;
+    for (const label of labels) {
+        const key = fold(label);
+        if (Math.abs(q.length - key.length) > limit) continue;
+        const target = words(label).split(" ");
+        if (
+            tokens.length === 1
+                ? !key.startsWith(q.slice(0, 3))
+                : !tokens.some((t) => t.length >= 4 && target.includes(t))
+        )
+            continue;
+        const distance = edits(q, key, limit);
+        if (distance <= limit) {
+            best = label;
+            limit = distance - 1;
+        }
+    }
+    return best;
+}
+
 export async function mergeCatalog(
     query: string,
     nativeArtists: Artist[],
     nativeAlbums: Album[],
     snapshot: Signals | null,
     withSongs = false,
+    originalQuery = query,
 ) {
     const artists = unique([...nativeArtists, ...(snapshot?.artists ?? [])]);
     const releaseGroups = unique([
@@ -403,7 +430,31 @@ export async function mergeCatalog(
               )
             : [],
     ]);
-    return rankResults(query, { ...snapshot, artists, releaseGroups }, counts, [
+    const signals = { ...snapshot, artists, releaseGroups };
+    const tracks = [
         ...new Map([...chart, ...songs].map((s) => [s.id, s])).values(),
+    ];
+    const results = rankResults(query, signals, counts, tracks);
+    const broader = query !== originalQuery;
+    if (
+        !withSongs ||
+        query.startsWith("@") ||
+        (!broader && results.topResults.length)
+    )
+        return { ...results, suggestion: undefined };
+
+    const suggestion = closestLabel(originalQuery, [
+        ...artists.map((a) => a.name),
+        ...releaseGroups.map((r) => r.title),
+        ...tracks.map((t) => t.title),
     ]);
+    if (suggestion)
+        return {
+            ...rankResults(suggestion, signals, counts, tracks),
+            suggestion,
+        };
+    return {
+        ...results,
+        suggestion: broader && results.topResults.length ? query : undefined,
+    };
 }

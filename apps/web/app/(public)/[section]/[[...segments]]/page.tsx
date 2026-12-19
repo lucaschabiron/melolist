@@ -126,7 +126,7 @@ async function load(props: Props) {
         };
     }
     if (!data) notFound();
-    if (section === "discover" && data.albums) {
+    if (section === "discover" && data.albums && !data.suggestion) {
         const { featured, start } = await props.searchParams;
         if (typeof featured === "string") {
             const match = featuredMatch(data.albums, featured, key);
@@ -478,15 +478,8 @@ function Results({
     const empty = !list.length && !listeners.length;
     return (
         <>
-            <div className={css.resultsBar}>
-                <div>
-                    <Link href="/discover">← Discover</Link>
-                    <h1>
-                        Results for <span>{query}</span>
-                    </h1>
-                </div>
-                <Search query={query} />
-            </div>
+            <h1 className="sr-only">Search results for {query}</h1>
+            <Search query={query} />
             <nav
                 className={css.browse + " " + css.resultTabs}
                 aria-label="Filter results"
@@ -502,16 +495,57 @@ function Results({
                             (key === "all" ? "" : "&type=" + key)
                         }
                     >
-                        {label}
+                        {key === "all" ? (
+                            <>
+                                Top
+                                <span className={css.tabSuffix}> Results</span>
+                            </>
+                        ) : (
+                            label
+                        )}
                     </Link>
                 ))}
             </nav>
+            {data.suggestion && list.length > 0 && (
+                <p className={css.suggestion}>
+                    Showing results for{" "}
+                    <Link
+                        href={
+                            "/discover?q=" +
+                            encodeURIComponent(data.suggestion) +
+                            (all ? "" : "&type=" + active)
+                        }
+                    >
+                        {data.suggestion}
+                    </Link>
+                </p>
+            )}
             {empty && (
-                <section>
-                    <p>
-                        No matches here. Try a different category or a shorter
-                        search.
-                    </p>
+                <section className={css.emptySearch}>
+                    {all || (!rows.length && !people.length) ? (
+                        <>
+                            <h2>No results found</h2>
+                            <p>Check the spelling or try fewer words.</p>
+                            <Link href="/discover">Browse Discover →</Link>
+                        </>
+                    ) : (
+                        <>
+                            <h2>
+                                No{" "}
+                                {sections
+                                    .find(([key]) => key === active)?.[1]
+                                    .toLowerCase()}{" "}
+                                found
+                            </h2>
+                            <Link
+                                href={
+                                    "/discover?q=" + encodeURIComponent(query)
+                                }
+                            >
+                                See all results →
+                            </Link>
+                        </>
+                    )}
                 </section>
             )}
             {active === "albums" ? (
@@ -553,7 +587,7 @@ function Results({
                             {all && r.type === "album" && (
                                 <TrackMatches
                                     tracks={groups.get(r.id)}
-                                    query={query}
+                                    query={data.suggestion ?? query}
                                 />
                             )}
                         </li>
@@ -639,7 +673,7 @@ export default async function Page(props: Props) {
               : undefined;
     if (section === "discover" && key)
         return (
-            <main className={css.main}>
+            <main className={css.main + " " + css.searchResults}>
                 <Results
                     query={key}
                     data={data}

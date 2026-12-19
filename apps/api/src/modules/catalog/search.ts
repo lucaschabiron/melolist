@@ -243,6 +243,27 @@ async function fallback<T>(source: Promise<T[]>): Promise<T[]> {
     }
 }
 
+async function searchLocal(
+    normalizedQuery: string,
+    originalQuery = normalizedQuery,
+) {
+    const snapshot = await searchSnapshot(normalizedQuery);
+    const hit =
+        snapshot && (snapshot.artists.length || snapshot.releaseGroups.length);
+    const [nativeArtists, nativeAlbums] = await Promise.all([
+        searchLocalArtists(normalizedQuery, !!hit),
+        searchLocalReleaseGroups(normalizedQuery, !!hit),
+    ]);
+    return mergeCatalog(
+        normalizedQuery,
+        nativeArtists,
+        nativeAlbums,
+        snapshot,
+        true,
+        originalQuery,
+    );
+}
+
 export async function searchCatalog(
     query: string,
     allowRemote = true,
@@ -253,26 +274,27 @@ export async function searchCatalog(
         .replace(/(?<=\p{Script=Latin})\p{M}+/gu, "")
         .normalize("NFC");
 
-    const snapshot = await searchSnapshot(normalizedQuery);
-    const hit =
-        snapshot && (snapshot.artists.length || snapshot.releaseGroups.length);
-    const [nativeArtists, nativeAlbums] = await Promise.all([
-        searchLocalArtists(normalizedQuery, !!hit),
-        searchLocalReleaseGroups(normalizedQuery, !!hit),
-    ]);
+    let local = await searchLocal(normalizedQuery);
+    if (
+        !local.topResults.length &&
+        !normalizedQuery.startsWith("@") &&
+        normalizedQuery.includes(" ")
+    ) {
+        // One bounded retry, never a request per word.
+        const [anchor] =
+            normalizedQuery
+                .match(/[\p{L}\p{N}]{4,}/gu)
+                ?.sort((a, b) => b.length - a.length) ?? [];
+        if (anchor) local = await searchLocal(anchor, normalizedQuery);
+    }
     const {
         artists: localArtists,
         releaseGroups: localReleaseGroups,
         releasesFirst,
         songs,
         topResults,
-    } = await mergeCatalog(
-        normalizedQuery,
-        nativeArtists,
-        nativeAlbums,
-        snapshot,
-        true,
-    );
+        suggestion,
+    } = local;
     // A native hit must not wait on a remote provider or its cache.
     const remote =
         allowRemote &&
@@ -303,6 +325,7 @@ export async function searchCatalog(
 
     return {
         query: trimmedQuery,
+        suggestion,
         artists,
         topResults: remote ? undefined : topResults,
         songs,
