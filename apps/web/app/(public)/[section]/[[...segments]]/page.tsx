@@ -126,7 +126,7 @@ async function load(props: Props) {
         };
     }
     if (!data) notFound();
-    if (section === "discover" && data.albums) {
+    if (section === "discover" && data.albums && !data.suggestion) {
         const { featured, start } = await props.searchParams;
         if (typeof featured === "string") {
             const match = featuredMatch(data.albums, featured, key);
@@ -506,6 +506,20 @@ function Results({
                     </Link>
                 ))}
             </nav>
+            {data.suggestion && list.length > 0 && (
+                <p className={css.suggestion}>
+                    Showing results for{" "}
+                    <Link
+                        href={
+                            "/discover?q=" +
+                            encodeURIComponent(data.suggestion) +
+                            (all ? "" : "&type=" + active)
+                        }
+                    >
+                        {data.suggestion}
+                    </Link>
+                </p>
+            )}
             {empty && (
                 <section>
                     <p>
@@ -553,7 +567,7 @@ function Results({
                             {all && r.type === "album" && (
                                 <TrackMatches
                                     tracks={groups.get(r.id)}
-                                    query={query}
+                                    query={data.suggestion ?? query}
                                 />
                             )}
                         </li>

@@ -73,6 +73,7 @@ export type Data = Filters & {
         albumId?: string;
         image: string | null;
     }[];
+    suggestion?: string;
     topResults?: { id: string; kind: "artist" | "album" | "song" }[];
     releasesFirst?: boolean;
     snapshotOnly?: boolean;

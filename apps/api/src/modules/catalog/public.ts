@@ -269,6 +269,7 @@ export async function publicPage(kind: string, key: string, page = 0) {
             ]);
             return {
                 people,
+                suggestion: data.suggestion,
                 songs: data.songs,
                 topResults: data.topResults,
                 releasesFirst: data.releasesFirst,

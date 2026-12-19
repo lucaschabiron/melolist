@@ -1,5 +1,10 @@
 import { test, expect } from "bun:test";
-import { rankResults, textRelevance, type Signals } from "./relevance";
+import {
+    closestLabel,
+    rankResults,
+    textRelevance,
+    type Signals,
+} from "./relevance";
 const band = (name: string) => ({
     id: name,
     name,
@@ -23,6 +28,20 @@ const album = (title: string, name = "Radiohead") => ({
     source: "local" as const,
     seeded: true,
 });
+test("suggestions require shared words or a close spelling and prefer the smallest edit", () => {
+    const names = [
+        "Midnight Orchestra",
+        "Midnight Orchestral",
+        "Orchard Music",
+    ];
+    expect(closestLabel("midnight orcestrul", names)).toBe(
+        "Midnight Orchestral",
+    );
+    expect(closestLabel("orchestriall", ["Orchestral"])).toBe("Orchestral");
+    expect(closestLabel("other music", names)).toBeUndefined();
+    expect(closestLabel("xyz", names)).toBeUndefined();
+});
+
 const sample: Signals = {
     artists: [
         band("Radiohead Local"),

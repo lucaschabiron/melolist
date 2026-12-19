@@ -143,3 +143,57 @@ test.skipIf(!isolated)(
         }
     },
 );
+
+test.skipIf(!isolated)(
+    "interactive search suggests catalogue titles only after a miss",
+    async () => {
+        const { searchCatalog, searchCatalogReleaseGroups } =
+            await import("./search");
+        const { publicPage } = await import("./public");
+        const artist = crypto.randomUUID();
+        const album = crypto.randomUUID();
+        try {
+            await db.execute(
+                sql`INSERT INTO artist(id,name) VALUES (${artist},'Various Artists')`,
+            );
+            await db.execute(sql`INSERT INTO release_group (id,artist_id,title,primary_artist_credit)
+                VALUES (${album},${artist},'EVANGELION FINALLY','Various Artists'),
+                (${artist},${artist},'Evangelion','Behemoth')`);
+            const query = "evangelion family";
+            const result = await searchCatalog(query, false);
+            expect(result.query).toBe(query);
+            expect(result.suggestion).toBe("EVANGELION FINALLY");
+            expect(result.topResults?.[0]).toEqual({
+                kind: "album",
+                id: album,
+            });
+            expect(result.releaseGroups[0]?.id).toBe(album);
+            expect(await publicPage("discover", query)).toMatchObject({
+                suggestion: "EVANGELION FINALLY",
+            });
+            expect(
+                (await searchCatalogReleaseGroups(query)).releaseGroups,
+            ).toEqual([]);
+            expect(
+                (await searchCatalog("evangelion unknown", false)).suggestion,
+            ).toBe("evangelion");
+            for (const q of [
+                "zzzzzz xxxxxx",
+                "@evangelion family",
+                "evangelion finally",
+            ]) {
+                expect(
+                    (await searchCatalog(q, false)).suggestion,
+                ).toBeUndefined();
+            }
+            await db.execute(
+                sql`UPDATE release_group SET title='Evangelion Family' WHERE id=${artist}`,
+            );
+            const exact = await searchCatalog(query, false);
+            expect(exact.suggestion).toBeUndefined();
+            expect(exact.topResults?.[0]?.id).toBe(artist);
+        } finally {
+            await db.execute(sql`DELETE FROM artist WHERE id=${artist}`);
+        }
+    },
+);

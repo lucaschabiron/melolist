@@ -28,6 +28,7 @@ type Release = {
     coverArtUrl: string | null;
 };
 export type Catalog = {
+    suggestion?: string;
     topResults?: { id: string; kind: "artist" | "album" | "song" }[];
     songs?: {
         id: string;
