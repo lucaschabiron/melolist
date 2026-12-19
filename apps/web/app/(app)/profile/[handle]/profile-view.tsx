@@ -19,6 +19,7 @@ import {
 } from "./profile-tabs";
 
 export type PinnedReleaseGroup = {
+    caption: string | null;
     mbid: string;
     title: string;
     primaryArtistCredit: string;
@@ -45,7 +46,17 @@ export type ProfileData = {
         isFollowing: boolean;
         followsYou: boolean;
     } | null;
+    shelf: {
+        mbid: string;
+        title: string;
+        artist: string;
+        image: string | null;
+        rating: number;
+    }[];
     shared: {
+        sort: "closest" | "furthest";
+        page: number;
+        more: boolean;
         total: number;
         items: {
             mbid: string;
@@ -141,7 +152,7 @@ type TabId = (typeof TABS)[number]["id"];
 
 function IdentityBar({ profile }: { profile: ProfileData }) {
     return (
-        <section className={css.identity + " index-band"}>
+        <section className={css.identity}>
             <div className={css.photo}>
                 <Avatar
                     imageUrl={profile.imageUrl}
@@ -378,7 +389,7 @@ export default function ProfileView({
     initialKind,
 }: {
     initialTab?: string;
-    initialKind: "albums" | "tracks";
+    initialKind?: "albums" | "tracks";
     profile: ProfileData;
     summary: ProfileSummary | null;
     activity: ProfileActivityItem[];

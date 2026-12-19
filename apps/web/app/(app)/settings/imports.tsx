@@ -2,6 +2,7 @@
 import { trackAction } from "../../lib/umami";
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { QuickDuel } from "../rankings/duel";
 import { request } from "../albums/[mbid]/album-client";
 import { Modal } from "../albums/[mbid]/album-primitives";
 import {
@@ -25,6 +26,7 @@ type Draft = {
     source: string;
     expiresAt: string;
     imported: number | null;
+    hasBatch: boolean;
     skipSummary?: Record<string, number> | null;
 };
 type Inbox = { drafts: Draft[] };
@@ -85,9 +87,7 @@ function orderedDrafts(drafts: Draft[]) {
 function Instructions() {
     return (
         <section className={ui.section}>
-            <h2>
-                Import from <em className="editorial">an app</em>
-            </h2>
+            <h2>Import from an app</h2>
             <p>
                 Connect an MCP app to send album lists and ratings here for
                 review.
@@ -281,7 +281,7 @@ function Review({
                         !duplicates(data, match.id) &&
                         [
                             "Add rating",
-                            "Mark listened",
+                            "Mark as listened",
                             "Want to listen",
                         ].includes(decision(album, match))
                             ? [i]
@@ -584,8 +584,94 @@ function Review({
     );
 }
 
+const batchLink = (id: string) => "/settings?tab=imports&draft=" + id;
+
+function Batch({ id, expanded = false }: { id: string; expanded?: boolean }) {
+    const [data, setData] = useState<{ albums: Match[]; eligible: boolean }>();
+    const [failed, setFailed] = useState(false);
+    useEffect(() => {
+        const ctl = new AbortController();
+        request<{ albums: Match[]; eligible: boolean }>(
+            path + "/" + id + "/batch",
+            "GET",
+            undefined,
+            ctl.signal,
+        )
+            .then((r) => {
+                if (!ctl.signal.aborted) setData(r);
+            })
+            .catch(() => {
+                if (!ctl.signal.aborted) setFailed(true);
+            });
+        return () => ctl.abort();
+    }, [id]);
+    if (failed)
+        return (
+            <p role="alert">
+                This batch couldn’t be opened. Check the account and expiry
+                date.
+            </p>
+        );
+    if (!data) return <p role="status">Loading imported albums…</p>;
+    return (
+        <>
+            <div className={ui.row}>
+                {!expanded && (
+                    <Link className={ui.pill} href={batchLink(id)}>
+                        View this batch
+                    </Link>
+                )}
+                <Link className={ui.text} href="/settings?tab=profile#pins">
+                    Pin four favorites
+                </Link>
+            </div>
+            {data.eligible && (
+                <>
+                    <div className={ui.row}>
+                        <QuickDuel batch={data.albums.map((a) => a.id)} />
+                        <Link className={ui.text} href="/rankings">
+                            Start a round →
+                        </Link>
+                    </div>
+                    <p>Your ratings stay the same.</p>
+                </>
+            )}
+            {expanded && (
+                <ul aria-label="Imported albums">
+                    {data.albums.map((album) => (
+                        <li key={album.id}>
+                            <Link
+                                className={css.item}
+                                href={"/albums/" + album.id}
+                                prefetch={false}
+                            >
+                                <div>
+                                    <strong>{album.title}</strong>
+                                    <small>{album.artist}</small>
+                                </div>
+                                <span>
+                                    {album.archived
+                                        ? "Archived"
+                                        : album.rating !== null
+                                          ? score(album.rating)
+                                          : album.wanted
+                                            ? "Want to listen"
+                                            : album.heard
+                                              ? "Listened"
+                                              : "Open album"}
+                                </span>
+                            </Link>
+                        </li>
+                    ))}
+                </ul>
+            )}
+        </>
+    );
+}
+
 export function Imports({ draftId }: { draftId: string | null }) {
     const [inbox, setInbox] = useState<Inbox | null>(null);
+    const [recent, setRecent] = useState("");
     const [loading, setLoading] = useState(true);
     const [notice, setNotice] = useState("");
     const [attempt, refresh] = useState(0);
@@ -613,10 +699,24 @@ export function Imports({ draftId }: { draftId: string | null }) {
             "/settings?tab=imports" + (id ? "&draft=" + id : ""),
         );
     }
-    const draft = inbox?.drafts.find(
-        (d) => d.id === draftId && d.imported === null,
-    );
-    if (draftId && draft)
+    const draft = inbox?.drafts.find((d) => d.id === draftId);
+    if (draft?.hasBatch)
+        return (
+            <section className={ui.section + " " + css.review}>
+                <Link className={ui.text} href="/settings?tab=imports">
+                    ← All imports
+                </Link>
+                <h2>{draft.source}</h2>
+                <p>
+                    {draft.imported} of {draft.count} imported · No diary
+                    entries added. This batch link expires{" "}
+                    {date(draft.expiresAt)}.
+                </p>
+                {draft.skipSummary && <Summary counts={draft.skipSummary} />}
+                <Batch id={draft.id} key={draft.id} expanded />
+            </section>
+        );
+    if (draft && draft.imported === null)
         return (
             <div className={css.review}>
                 <Review
@@ -625,6 +725,7 @@ export function Imports({ draftId }: { draftId: string | null }) {
                     back={() => open()}
                     finish={(count) => {
                         setInbox(null);
+                        setRecent(draft.id);
                         open();
                         setNotice(
                             count +
@@ -639,9 +740,7 @@ export function Imports({ draftId }: { draftId: string | null }) {
     return (
         <div className={css.wrap}>
             <section className={ui.section}>
-                <h2>
-                    Album <em className="editorial">imports</em>
-                </h2>
+                <h2>Album imports</h2>
                 <p>
                     Review lists and ratings before adding them to your library.
                     Drafts expire after seven days.
@@ -651,6 +750,7 @@ export function Imports({ draftId }: { draftId: string | null }) {
                         {notice}
                     </p>
                 )}
+                {recent && !draftId && <Batch key={recent} id={recent} />}
                 {!loading && draftId && !draft && (
                     <p>
                         This draft is no longer available. Check the account
@@ -707,6 +807,11 @@ export function Imports({ draftId }: { draftId: string | null }) {
                                 </>
                             )}
                         </div>
+                        {item.hasBatch && (
+                            <Link className={ui.text} href={batchLink(item.id)}>
+                                View batch
+                            </Link>
+                        )}
                         {item.imported === null && (
                             <>
                                 <button

@@ -65,8 +65,14 @@
     justify-content: center;
     letter-spacing: -0.02em;
 }
+.top nav a {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 44px;
+    min-width: 44px;
+}
 .join {
-    height: 43px;
     padding: 0 21px;
     border: 1px solid var(--color-edge);
     background: var(--color-surface);
@@ -116,7 +122,9 @@
 .cta {
     width: fit-content;
     background: var(--color-action);
-    height: 56px;
+    min-height: 56px;
+    max-width: 100%;
+    overflow-wrap: anywhere;
     gap: 21px;
     padding: 0 25px;
     color: var(--color-on-action);
@@ -558,7 +566,6 @@
     }
     .join {
         padding: 0 15px;
-        height: 37px;
     }
     .hero,
     .guide {
@@ -581,7 +588,7 @@
         font-size: 16px;
     }
     .cta {
-        height: 49px;
+        min-height: 49px;
         font-size: 16px;
         margin: auto;
         gap: 16px;

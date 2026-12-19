@@ -64,7 +64,9 @@ function Entries({ directory }: { directory: Directory }) {
                                 src={item.image}
                                 seed={item.id}
                                 title={item.display}
-                                radius={kind === "artist" ? 500 : 2}
+                                portrait={kind === "artist"}
+                                alt=""
+                                radius={2}
                                 className={css.art}
                             />
                             <div>

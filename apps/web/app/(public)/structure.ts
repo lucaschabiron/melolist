@@ -24,7 +24,7 @@ export function graph(
           }))
         : albums.map((item, i) => ({
               "@type": "ListItem",
-              position: i + 1,
+              position: "rank" in item ? (item.rank ?? undefined) : i + 1,
               name: item.title,
               url: absolute(albumURL(item)),
           }));
@@ -36,7 +36,7 @@ export function graph(
     if (dir && dir.page > 1)
         crumbs.push([directories[dir.kind], directoryPath(dir.kind)]);
     if (artist) crumbs.push(["Artists", directoryPath("artist")]);
-    if (path.includes("/charts/")) crumbs.push(["Top albums", "/charts"]);
+    if (path.includes("/charts/")) crumbs.push(["Charts", "/charts"]);
     if (path.includes("/guides/")) crumbs.push(["Listening guides", "/guides"]);
     if (album)
         crumbs.push([

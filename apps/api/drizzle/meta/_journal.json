@@ -225,6 +225,48 @@
             "when": 1797601757730,
             "tag": "0031_album_metadata",
             "breakpoints": true
+        },
+        {
+            "idx": 32,
+            "version": "7",
+            "when": 1797611750006,
+            "tag": "0032_import_batch_albums",
+            "breakpoints": true
+        },
+        {
+            "idx": 33,
+            "version": "7",
+            "when": 1797611911918,
+            "tag": "0033_private_listen_notes",
+            "breakpoints": true
+        },
+        {
+            "idx": 34,
+            "version": "7",
+            "when": 1797612286462,
+            "tag": "0034_album_rating_history",
+            "breakpoints": true
+        },
+        {
+            "idx": 35,
+            "version": "7",
+            "when": 1797612620208,
+            "tag": "0035_pin_captions",
+            "breakpoints": true
+        },
+        {
+            "idx": 36,
+            "version": "7",
+            "when": 1797613200222,
+            "tag": "0036_listening_trails",
+            "breakpoints": true
+        },
+        {
+            "idx": 37,
+            "version": "7",
+            "when": 1797613827790,
+            "tag": "0037_physical_copy_editions",
+            "breakpoints": true
         }
     ]
 }

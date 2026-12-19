@@ -1,4 +1,6 @@
+import { ratingSummary } from "../../../../lib/ratings";
 import { Listen } from "../../../streaming/listen";
+import { authReturn } from "../../../(auth)/return-path";
 import { featuredMatch } from "../../../welcome/featured";
 import { CatalogLink as Link } from "../../member";
 import Form from "next/form";
@@ -10,6 +12,8 @@ import {
 } from "../../../../lib/directory";
 import { notFound, permanentRedirect, redirect } from "next/navigation";
 import type { Metadata } from "next";
+import { groupTracks } from "../../../(app)/search-data";
+import { TrackMatches } from "../../../(app)/_components/track-matches";
 import { CoverArt } from "../../../(app)/_components/primitives";
 import {
     absolute,
@@ -43,6 +47,7 @@ type Props = {
         releases?: string;
         preview?: string;
         featured?: string;
+        start?: string;
     }>;
 };
 async function load(props: Props) {
@@ -127,9 +132,13 @@ async function load(props: Props) {
     }
     if (!data) notFound();
     if (section === "discover" && data.albums) {
-        const { featured } = await props.searchParams;
+        const { featured, start } = await props.searchParams;
         if (typeof featured === "string") {
             const match = featuredMatch(data.albums, featured, key);
+            if (match && (start === "signup" || start === "login")) {
+                const next = "/albums/" + match.id;
+                redirect(authReturn(new URLSearchParams({ next }))[start]);
+            }
             if (match) redirect(albumURL(match));
         }
     }
@@ -179,6 +188,7 @@ function Art({
     return (
         <CoverArt
             priority={priority}
+            alt={priority ? undefined : ""}
             sizes={small ? "58px" : undefined}
             src={thumb(item.image)}
             title={item.title}
@@ -208,6 +218,32 @@ function Albums({
     viewAll?: string;
 }) {
     if (!items.length) return null;
+    if (items.some((item) => item.transition)) {
+        const trail =
+            items.length === 3 &&
+            items.slice(1).every((item) => item.transition);
+        return (
+            <section>
+                <h2>{trail ? "Listening trail" : "Listening order"}</h2>
+                <ol className={css.trail}>
+                    {items.map((item, index) => (
+                        <li key={item.id}>
+                            {item.transition && <p>{item.transition}</p>}
+                            <Link prefetch={false} href={albumURL(item)}>
+                                <b>{index + 1}</b>
+                                <Art item={item} />
+                                <div>
+                                    <strong>{item.title}</strong>
+                                    <small>{item.artist}</small>
+                                </div>
+                            </Link>
+                        </li>
+                    ))}
+                </ol>
+            </section>
+        );
+    }
+    const Shelf = ranked ? "ol" : "ul";
     return (
         <section>
             {viewAll ? (
@@ -223,14 +259,15 @@ function Albums({
             ) : (
                 <h2>{title}</h2>
             )}
-            <ol className={ranked ? css.chart : css.grid}>
-                {items.map((a, i) => (
+            {ranked && <div className={css.column}>Average</div>}
+            <Shelf className={ranked ? css.chart : css.grid}>
+                {items.map((a) => (
                     <li key={a.id}>
                         <Link href={albumURL(a)} prefetch={false}>
                             {ranked && (
-                                <em className="editorial">
-                                    {String(i + 1).padStart(2, "0")}
-                                </em>
+                                <span className={css.rank}>
+                                    {String(a.rank).padStart(2, "0")}
+                                </span>
                             )}
                             <Art item={a} small={ranked} />
                             <div>
@@ -262,9 +299,14 @@ function Albums({
                                 </div>
                             )}
                         </Link>
+                        {a.caption && (
+                            <q className="mt-2 block text-body wrap-anywhere">
+                                {a.caption}
+                            </q>
+                        )}
                     </li>
                 ))}
-            </ol>
+            </Shelf>
         </section>
     );
 }
@@ -286,7 +328,8 @@ function Artists({ items = [] }: { items?: Artist[] }) {
                             seed={a.id}
                             title={a.name}
                             className={css.art}
-                            radius={500}
+                            portrait
+                            alt=""
                         />
                         <div>
                             <strong>{a.name}</strong>
@@ -450,10 +493,10 @@ function Results({
         })),
     ];
     const lookup = new Map(rows.map((r) => [r.type + r.id, r]));
-    const hits =
-        data.topResults?.flatMap(
-            (hit) => lookup.get(hit.kind + hit.id) ?? [],
-        ) ?? rows.slice(0, 8);
+    const { results, groups } = groupTracks(data.topResults ?? [], songs);
+    const hits = data.topResults
+        ? results.flatMap((hit) => lookup.get(hit.kind + hit.id) ?? [])
+        : rows.slice(0, 8);
     const sections = [
         ["all", "Top Results"],
         ["artists", "Artists"],
@@ -489,7 +532,7 @@ function Results({
                 <div>
                     <Link href="/discover">← Discover</Link>
                     <h1>
-                        Results for <em className="editorial">{query}</em>
+                        Results for <span>{query}</span>
                     </h1>
                 </div>
                 <Search query={query} />
@@ -542,7 +585,9 @@ function Results({
                                     seed={r.id}
                                     title={r.title}
                                     className={css.art}
-                                    radius={r.type === "artist" ? 500 : 3}
+                                    alt=""
+                                    portrait={r.type === "artist"}
+                                    radius={3}
                                 />
                                 <div>
                                     {all && i === 0 && (
@@ -555,6 +600,12 @@ function Results({
                                 </div>
                                 <span aria-hidden>›</span>
                             </Link>
+                            {all && r.type === "album" && (
+                                <TrackMatches
+                                    tracks={groups.get(r.id)}
+                                    query={query}
+                                />
+                            )}
                         </li>
                     ))}
                     {listeners.map(({ handle }) => (
@@ -583,7 +634,7 @@ function Search({ query }: { query: string }) {
                 name="q"
                 defaultValue={query}
                 aria-label="Search music and listeners"
-                placeholder="Artist, album, track or @listener"
+                placeholder="Music or @user"
                 required
             />
             <button className={css.cta}>Search</button>
@@ -653,9 +704,9 @@ export default async function Page(props: Props) {
         track?.title ??
         list?.name ??
         (data.directory ? directories[data.directory.kind] + " A–Z" : title);
-    const words = heading.split(" ");
-    const accent = words.pop();
+    const identity = !!(artist || release);
     const isChart = section === "charts";
+    const ranked = isChart && albums[0]?.rank != null;
     return (
         <main className={css.main}>
             <script
@@ -664,133 +715,190 @@ export default async function Page(props: Props) {
                     __html: graph(data, path, title, description),
                 }}
             />
-            <div className={"index-band " + css.hero}>
-                <div className={css.heroText}>
-                    <span className={css.kicker}>
-                        {guide ? (
-                            <Link href="/guides">Listening guides</Link>
-                        ) : release ? (
-                            <>
+            {section === "discover" ? (
+                <div className={css.resultsBar}>
+                    <h1>{data.directory ? heading : "Discover"}</h1>
+                    <Search query={key} />
+                </div>
+            ) : (
+                <div
+                    className={
+                        identity
+                            ? css.hero + " index-band " + css.identity
+                            : css.hero
+                    }
+                >
+                    <div className={css.heroText}>
+                        {(guide || identity) && (
+                            <span className={css.kicker}>
+                                {guide ? (
+                                    <Link href="/guides">Listening guides</Link>
+                                ) : release ? (
+                                    <>
+                                        <Link
+                                            prefetch={false}
+                                            href={directoryPath(
+                                                track ? "track" : "album",
+                                            )}
+                                        >
+                                            {track ? "Track" : release.kind}
+                                        </Link>
+                                        {" · "}
+                                        {year(release) ?? "MeloList"}
+                                        {track?.ms
+                                            ? " · " + duration(track.ms)
+                                            : ""}
+                                        {album && !!tracks?.length && (
+                                            <>
+                                                {" "}
+                                                · {tracks.length}{" "}
+                                                {tracks.length === 1
+                                                    ? "track"
+                                                    : "tracks"}
+                                                {tracks.every(
+                                                    (t) => t.ms != null,
+                                                ) &&
+                                                    " · " +
+                                                        duration(
+                                                            tracks.reduce(
+                                                                (total, t) =>
+                                                                    total +
+                                                                    t.ms!,
+                                                                0,
+                                                            ),
+                                                        )}
+                                            </>
+                                        )}
+                                    </>
+                                ) : artist ? (
+                                    <Link
+                                        prefetch={false}
+                                        href={directoryPath("artist")}
+                                    >
+                                        Artist
+                                    </Link>
+                                ) : null}
+                            </span>
+                        )}
+                        <h1 className="index-title">{heading}</h1>
+                        {release && (
+                            <p>
                                 <Link
-                                    prefetch={false}
-                                    href={directoryPath(
-                                        track ? "track" : "album",
+                                    href={url(
+                                        "artist",
+                                        release.artistId,
+                                        release.artist,
                                     )}
                                 >
-                                    {track ? "Track" : release.kind}
+                                    <em className="editorial">
+                                        {release.artist}
+                                    </em>{" "}
+                                    →
                                 </Link>
-                                {" · "}
-                                {year(release) ?? "MeloList"}
-                            </>
-                        ) : artist ? (
-                            <Link
-                                prefetch={false}
-                                href={directoryPath("artist")}
-                            >
-                                Artist
-                            </Link>
-                        ) : section === "listener" ? (
-                            "Listener"
-                        ) : (
-                            section.replace("-", " ")
-                        )}
-                    </span>
-                    <h1 className="index-title">
-                        {words.join(" ")}
-                        {words.length ? " " : ""}
-                        <em>{accent}</em>
-                    </h1>
-                    {release && (
-                        <p>
-                            <Link
-                                href={url(
-                                    "artist",
-                                    release.artistId,
-                                    release.artist,
-                                )}
-                            >
-                                {release.artist} →
-                            </Link>
-                        </p>
-                    )}
-                    {album?.genres?.length ? (
-                        <p>{album.genres.join(" · ")}</p>
-                    ) : null}
-                    {artist && (
-                        <p>
-                            {[
-                                artist.detail,
-                                artist.country,
-                                artist.year,
-                                ...(artist.genres ?? []),
-                            ]
-                                .filter(Boolean)
-                                .join(" · ")}
-                        </p>
-                    )}
-                    {profile && <p>{profile.bio}</p>}
-                    {list && (
-                        <p>
-                            By{" "}
-                            <Link href={memberURL(list.handle)}>
-                                @{list.handle}
-                            </Link>{" "}
-                            · {list.count} releases
-                        </p>
-                    )}
-                    {!artist &&
-                        !release &&
-                        !profile &&
-                        !list &&
-                        !data.directory && (
-                            <p>
-                                {isChart && albums.length
-                                    ? chartMethod
-                                    : (guide?.intro ?? description)}
                             </p>
                         )}
-                    {target && (
-                        <div className={css.heroActions}>
-                            <Member target={target} albumTitle={album?.title} />
-                            {artist ? (
-                                <Listen
-                                    kind="artist"
-                                    id={artist.id}
-                                    title={artist.name}
+                        {track && release && (
+                            <p>
+                                On{" "}
+                                <Link href={albumURL(release)}>
+                                    {release.title}
+                                </Link>
+                            </p>
+                        )}
+                        {!!album?.votes && (
+                            <p>{ratingSummary(album.rating, album.votes)}</p>
+                        )}
+                        {album?.genres?.length ? (
+                            <p>{album.genres.join(" · ")}</p>
+                        ) : null}
+                        {artist && (
+                            <p>
+                                {[
+                                    artist.detail,
+                                    artist.country,
+                                    artist.year,
+                                    ...(artist.genres ?? []),
+                                ]
+                                    .filter(Boolean)
+                                    .join(" · ")}
+                            </p>
+                        )}
+                        {profile && <p>{profile.bio}</p>}
+                        {list && (
+                            <p>
+                                By{" "}
+                                <Link href={memberURL(list.handle)}>
+                                    @{list.handle}
+                                </Link>{" "}
+                                · {list.count} releases
+                            </p>
+                        )}
+                        {!artist &&
+                            !release &&
+                            !profile &&
+                            !list &&
+                            !data.directory && (
+                                <p>
+                                    {ranked
+                                        ? chartMethod
+                                        : (guide?.intro ?? description)}
+                                </p>
+                            )}
+                        {target && (
+                            <div className={css.heroActions}>
+                                <Member
+                                    target={target}
+                                    albumTitle={album?.title}
                                 />
-                            ) : album ? (
-                                <Listen
-                                    kind="album"
-                                    id={album.id}
-                                    title={album.title}
-                                    artist={album.artist}
-                                />
-                            ) : track ? (
-                                <Listen
-                                    kind="track"
-                                    id={track.id}
-                                    title={track.title}
-                                    artist={release?.artist}
-                                />
-                            ) : null}
-                        </div>
-                    )}
-                    {section === "discover" && <Search query={key} />}
+                                {artist ? (
+                                    <Listen
+                                        kind="artist"
+                                        id={artist.id}
+                                        title={artist.name}
+                                    />
+                                ) : album ? (
+                                    <Listen
+                                        kind="album"
+                                        id={album.id}
+                                        title={album.title}
+                                        artist={album.artist}
+                                    />
+                                ) : track ? (
+                                    <Listen
+                                        kind="track"
+                                        id={track.id}
+                                        title={track.title}
+                                        artist={release?.artist}
+                                    />
+                                ) : null}
+                            </div>
+                        )}
+                    </div>
+                    {release ? (
+                        <Art item={release} priority />
+                    ) : artist?.image ? (
+                        <CoverArt
+                            priority
+                            src={artist.image}
+                            portrait
+                            title={artist.name}
+                            seed={artist.id}
+                            className={css.art}
+                        />
+                    ) : null}
                 </div>
-                {release ? (
-                    <Art item={release} priority />
-                ) : artist?.image ? (
-                    <CoverArt
-                        priority
-                        src={artist.image}
-                        title={artist.name}
-                        seed={artist.id}
-                        className={css.art}
-                        radius={2}
+            )}
+            {section === "discover" && (
+                <>
+                    <Browse directory={data.directory} />
+                    <Albums
+                        title="New releases"
+                        items={data.recent}
+                        recent
+                        viewAll="/new-releases"
                     />
-                ) : null}
-            </div>
-            {section === "discover" && <Browse directory={data.directory} />}
+                </>
+            )}
             {artist?.photo?.deezerId ? (
                 <small>
                     Photo ·{" "}
@@ -819,23 +927,13 @@ export default async function Page(props: Props) {
                     </small>
                 )
             )}
-            {artist?.bio && (
-                <section className={css.prose}>
-                    <h2>About {artist.name}</h2>
-                    <p>{artist.bio}</p>
-                    {artist.article?.startsWith("https://") && (
-                        <a href={artist.article}>Wikipedia · CC BY-SA ↗</a>
-                    )}
-                </section>
-            )}
             {isChart && <Filters data={data} keyName={path} />}
             {isChart && !albums.length && (
                 <p>
                     Charts appear as listeners rate albums on public profiles.
                 </p>
             )}
-            {section === "discover" && <Artists items={data.artists} />}
-            {track && <p>{duration(track.ms)}</p>}
+
             {album && !tracks?.length && (
                 <section>
                     <h2>Track list</h2>
@@ -875,18 +973,20 @@ export default async function Page(props: Props) {
                 </article>
             )}
             <Albums
-                items={albums}
-                ranked={isChart}
+                items={track ? albums.slice(1) : albums}
+                ranked={ranked}
                 recent={section === "new-releases"}
                 title={
                     isChart
-                        ? "Community ranking"
+                        ? ranked
+                            ? "Community ranking"
+                            : "Albums"
                         : artist
                           ? "Main albums"
                           : profile
                             ? "Pinned albums"
                             : track
-                              ? "Appears on"
+                              ? "Also appears on"
                               : album
                                 ? "Keep listening"
                                 : list
@@ -895,7 +995,7 @@ export default async function Page(props: Props) {
                                     ? "Releases"
                                     : section === "new-releases"
                                       ? "Latest albums"
-                                      : "Listener favourites"
+                                      : "Listener picks"
                 }
             />
             {data.otherCount ? (
@@ -958,22 +1058,45 @@ export default async function Page(props: Props) {
                     )}
                 </div>
             ) : null}
+            {artist?.bio && (
+                <details className={css.prose}>
+                    <summary>About {artist.name}</summary>
+                    <p>{artist.bio}</p>
+                    {artist.article?.startsWith("https://") && (
+                        <a href={artist.article}>Wikipedia · CC BY-SA ↗</a>
+                    )}
+                </details>
+            )}
             {section === "new-releases" && !albums.length && (
                 <p>
                     No recent albums are available right now.{" "}
                     <Link href="/discover">Explore the catalogue →</Link>
                 </p>
             )}
-            <Albums
-                title="New releases"
-                items={data.recent}
-                recent
-                viewAll="/new-releases"
-            />
+            {section === "discover" && <Artists items={data.artists} />}
             <Lists items={lists} />
             <Reviews items={reviews} />
+            {section === "discover" && !data.directory && (
+                <Link className={css.line} href="/community">
+                    <b>Community reviews and lists →</b>
+                </Link>
+            )}
             {section === "community" && !reviews?.length && !lists?.length && (
-                <p>Public reviews and published lists will appear here.</p>
+                <section className={css.prose}>
+                    <h2>Write the first review</h2>
+                    <p>
+                        Choose an album and tell other listeners what stayed
+                        with you.
+                    </p>
+                    <div className={css.heroActions}>
+                        <Link className={css.cta} href="/discover">
+                            Find an album to review
+                        </Link>
+                        <Link href="/guides/first-listen">
+                            A listening diary in three sentences →
+                        </Link>
+                    </div>
+                </section>
             )}
             {section === "guides" &&
                 (guide ? (

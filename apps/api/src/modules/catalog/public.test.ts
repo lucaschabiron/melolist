@@ -39,7 +39,7 @@ test.skipIf(!isolated)(
                 sql`INSERT INTO release_group(id,artist_id,title,primary_artist_credit) VALUES(${id},${id},'Record','Example')`,
             );
             await db.execute(
-                sql`INSERT INTO user_library_item(user_id,release_group_id) VALUES(${id},${id})`,
+                sql`INSERT INTO user_library_item(user_id,release_group_id,heard,rating) VALUES(${id},${id},true,90)`,
             );
             await db.execute(
                 sql`INSERT INTO user_review(id,user_id,release_group_id,body,rating) VALUES(${id},${id},${id},'An excellent record',85)`,
@@ -50,12 +50,20 @@ test.skipIf(!isolated)(
             await db.execute(
                 sql`INSERT INTO music_list_item(list_id,release_group_id) VALUES(${id},${id})`,
             );
+            const scores = async (count: number) => {
+                const page = await publicPage("album", id);
+                expect(page).toMatchObject({
+                    album: { votes: count, rating: count ? 9 : null },
+                });
+            };
+            await scores(0);
             await visible("listener", false);
             await visible("review", false);
             await db.execute(
                 sql`UPDATE "user" SET email_verified=true WHERE id=${id}`,
             );
             await visible("listener", true);
+            await scores(1);
             await visible("review", true);
             await visible("list", false);
             await db.execute(
@@ -65,6 +73,7 @@ test.skipIf(!isolated)(
             await db.execute(
                 sql`UPDATE user_library_item SET archived=true WHERE user_id=${id}`,
             );
+            await scores(0);
             await visible("review", false);
             await visible("listener", true);
             await db.execute(
@@ -73,6 +82,7 @@ test.skipIf(!isolated)(
             await db.execute(
                 sql`UPDATE user_profile SET "isPrivate"=true WHERE "userId"=${id}`,
             );
+            await scores(0);
             for (const kind of ["listener", "list", "review"])
                 await visible(kind, false);
             expect(
@@ -234,6 +244,57 @@ test.skipIf(!isolated)(
             await db.execute(sql`DELETE FROM "user" WHERE id=${user}`);
             for (const id of artists)
                 await db.execute(sql`DELETE FROM artist WHERE id=${id}`);
+        }
+    },
+);
+
+test.skipIf(!isolated)(
+    "rank only with ten supported albums in this view and share equal places",
+    async () => {
+        const id = crypto.randomUUID();
+        const chart = async (key: string) => {
+            const result = await publicPage("charts", key);
+            return (
+                result as { albums: { votes: number; rank: number | null }[] }
+            ).albums;
+        };
+        try {
+            await db.execute(
+                sql`INSERT INTO artist(id,name) VALUES(${id},'Example')`,
+            );
+            await db.execute(sql`INSERT INTO "user"(id,name,username,email,email_verified,created_at,updated_at)
+                SELECT ${id}::text||n,'Rater',${id.slice(0, 8)}::text||n,${id}::text||n||'@example.test',true,now(),now()
+                FROM generate_series(1,5) n`);
+            await db.execute(sql`WITH albums AS (
+                INSERT INTO release_group(artist_id,title,primary_artist_credit,release_type,first_release_date)
+                SELECT ${id},n::text,'Example','album',make_date(CASE WHEN n<=9 THEN 1980 ELSE 1981 END,1,1)
+                FROM generate_series(1,11) n RETURNING id,title
+            ) INSERT INTO user_library_item(user_id,release_group_id,heard,rating)
+                SELECT ${id}::text||n,albums.id,true,CASE WHEN title IN ('1','2') THEN 100 ELSE 85 END
+                FROM albums CROSS JOIN generate_series(1,5) n WHERE title<>'11' OR n=1`);
+            const ranked = await chart("decade/1980");
+            expect(ranked).toHaveLength(10);
+            expect(ranked.slice(0, 3).map((a) => a.rank)).toEqual([1, 1, 3]);
+            expect(ranked.every((a) => a.votes >= 5)).toBe(true);
+            const year = await chart("year/1980");
+            expect(year).toHaveLength(9);
+            expect(year.every((a) => a.rank === null)).toBe(true);
+            await db.execute(
+                sql`INSERT INTO user_profile("userId","isPrivate") VALUES(${id + "5"},true)`,
+            );
+            const sparse = await chart("decade/1980");
+            expect(sparse).toHaveLength(11);
+            expect(sparse.every((a) => a.rank === null)).toBe(true);
+            expect(await publicPage("discover", "")).toMatchObject({
+                albums: expect.arrayContaining([
+                    expect.objectContaining({ rank: null }),
+                ]),
+            });
+        } finally {
+            await db.execute(
+                sql`DELETE FROM "user" WHERE starts_with(id,${id})`,
+            );
+            await db.execute(sql`DELETE FROM artist WHERE id=${id}`);
         }
     },
 );

@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { rank, type Entry, type Event } from "@melolist/api/rankings";
-import { roundChanges } from "./round-changes";
+import { roundChanges, headlineMove } from "./round-changes";
 
 test("round recap follows comparisons still in history and preserves manual positions", () => {
     const entries: Entry[] = ["a", "b", "c"].map((id, i) => ({
@@ -28,4 +28,21 @@ test("round recap follows comparisons still in history and preserves manual posi
     expect(changes([vote, skip], 2)).toEqual(changes([vote]));
     expect(changes([])).toEqual([]);
     expect(entries[1]?.rating).toBe(79);
+});
+
+test("the result features a top-ten entry, a new leader or the biggest rise, in that order", () => {
+    const move = (from: number, to: number) => ({
+        id: String(to),
+        title: "Test",
+        from,
+        to,
+    });
+    const leader = move(2, 1),
+        top = move(11, 10),
+        climb = move(32, 16),
+        fall = move(1, 32);
+    expect(headlineMove([leader, top, climb, fall])).toEqual(top);
+    expect(headlineMove([leader, climb, fall])).toEqual(leader);
+    expect(headlineMove([move(5, 4), fall, climb])).toEqual(climb);
+    expect(headlineMove([])).toBeUndefined();
 });

@@ -22,13 +22,11 @@ test("Umami needs both a public HTTPS base and a website ID", () => {
     }
 });
 
-test("Page views retain music links and redact personal routes and searches", () => {
-    expect(analyticsPath("/artist/celeste~" + id)).toBe(
-        "/artist/celeste~" + id,
-    );
-    expect(analyticsPath("/albums/" + id + "?edition=test")).toBe(
-        "/album/" + id,
-    );
+test("Page views redact music titles, identifiers, personal routes and searches", () => {
+    expect(analyticsPath("/artist/celeste~" + id)).toBe("/artist");
+    expect(analyticsPath("/albums/" + id + "?edition=test")).toBe("/album");
+    expect(analyticsPath("/album/in-rainbows~" + id)).toBe("/album");
+    expect(analyticsPath("/track/nights~" + id)).toBe("/track");
     expect(analyticsPath("/track/private")).toBe("/track");
     expect(analyticsPath("/discover?q=private#secret")).toBe("/discover");
     expect(analyticsPath("/welcome")).toBe("/");

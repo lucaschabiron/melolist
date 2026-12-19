@@ -12,7 +12,13 @@ type RecordingResponse = {
         primaryArtistCredit: string;
         lengthMs: number | null;
     };
-    preview?: { id: string; title: string; artist: string; image: string };
+    preview?: {
+        id: string;
+        title: string;
+        artist: string;
+        image: string;
+        date?: string;
+    };
     appearances: Array<{
         trackId: string;
         title: string;
@@ -88,6 +94,9 @@ export default async function TrackPage({ params }: TrackPageProps) {
         albums.set(key, entries);
     }
 
+    const year =
+        data.appearances[0]?.releaseGroup.year ??
+        data.preview?.date?.slice(0, 4);
     return (
         <main className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 pb-24">
             <section className="pt-12 md:pt-18">
@@ -101,6 +110,12 @@ export default async function TrackPage({ params }: TrackPageProps) {
                 <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-caption text-muted">
                     <span>{data.recording.primaryArtistCredit}</span>
                     <span aria-hidden="true">·</span>
+                    {year && (
+                        <>
+                            <span>{year}</span>
+                            <span aria-hidden="true">·</span>
+                        </>
+                    )}
                     <span>{formatDuration(data.recording.lengthMs)}</span>
                     <Listen
                         kind="track"
@@ -134,6 +149,7 @@ export default async function TrackPage({ params }: TrackPageProps) {
                             href={"/albums/" + data.preview.id}
                         >
                             <CoverArt
+                                alt=""
                                 src={data.preview.image}
                                 title={data.preview.title}
                                 seed={data.preview.id}
@@ -170,6 +186,7 @@ export default async function TrackPage({ params }: TrackPageProps) {
                                     className="flex items-center gap-3 md:gap-4 hover:underline"
                                 >
                                     <CoverArt
+                                        alt=""
                                         src={album.coverArtUrl}
                                         title={album.title}
                                         seed={key}

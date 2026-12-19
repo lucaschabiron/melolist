@@ -84,3 +84,16 @@ export function featuredMatch<
     );
     if (matches.length === 1) return matches[0];
 }
+
+export function featuredPath(
+    record: (typeof records)[number],
+    start?: "login" | "signup",
+) {
+    const query = new URLSearchParams({
+        q: featuredQuery(record),
+        type: "albums",
+        featured: record.slug,
+    });
+    if (start) query.set("start", start);
+    return "/discover?" + query;
+}

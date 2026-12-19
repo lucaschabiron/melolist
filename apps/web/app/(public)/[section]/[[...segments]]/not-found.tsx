@@ -10,11 +10,9 @@ export default function MissingPage() {
     )?.[1];
     return (
         <main className={css.main}>
-            <div className={"index-band " + css.hero}>
+            <div className={css.hero}>
                 <div className={css.heroText}>
-                    <h1 className="index-title">
-                        Page <em>unavailable</em>
-                    </h1>
+                    <h1 className="index-title">Page unavailable</h1>
                     {handle && (
                         <p>
                             This profile may be private. Sign in to check your

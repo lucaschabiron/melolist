@@ -37,6 +37,7 @@ export function RowLink({
         >
             <b>{position}</b>
             <CoverArt
+                alt=""
                 src={art(item.cover)}
                 title={item.title}
                 seed={item.id}
@@ -114,36 +115,49 @@ export function ProfileRankings({
 }: {
     handle: string;
     own: boolean;
-    initialKind: Kind;
+    initialKind?: Kind;
 }) {
     const [lists, setLists] = useState<Publication | null>(null);
-    const [kind, setKind] = useState(initialKind);
+    const [chosen, setKind] = useState(initialKind);
     const [error, setError] = useState(false);
     const [attempt, setAttempt] = useState(0);
     useEffect(() => {
-        const ctl = new AbortController();
-        request<Publication>(
-            "users/" + encodeURIComponent(handle) + "/rankings",
-            "GET",
-            undefined,
-            ctl.signal,
-        )
-            .then((result) => {
-                if (ctl.signal.aborted) return;
-                setLists(result);
-                setKind(
-                    result[initialKind]
-                        ? initialKind
-                        : result.albums
-                          ? "albums"
-                          : "tracks",
-                );
-            })
-            .catch(() => {
-                if (!ctl.signal.aborted) setError(true);
-            });
-        return () => ctl.abort();
+        let controller: AbortController | undefined;
+        function refresh() {
+            controller?.abort();
+            controller = new AbortController();
+            const { signal } = controller;
+            void request<Publication>(
+                "users/" + encodeURIComponent(handle) + "/rankings",
+                "GET",
+                undefined,
+                signal,
+            )
+                .then((result) => {
+                    if (signal.aborted) return;
+                    setError(false);
+                    setLists(result);
+                })
+                .catch(() => {
+                    if (signal.aborted) return;
+                    setLists(null);
+                    setError(true);
+                });
+        }
+        // A shared board or profile can become private while the tab is away.
+        const restore = (e: PageTransitionEvent) => {
+            if (e.persisted) refresh();
+        };
+        refresh();
+        window.addEventListener("focus", refresh);
+        window.addEventListener("pageshow", restore);
+        return () => {
+            controller?.abort();
+            window.removeEventListener("focus", refresh);
+            window.removeEventListener("pageshow", restore);
+        };
     }, [handle, initialKind, attempt]);
+    const kind = chosen ?? (lists?.albums ? "albums" : "tracks");
     const items = lists?.[kind];
     return (
         <section className={css.profile}>
@@ -170,7 +184,7 @@ export function ProfileRankings({
                 </p>
             ) : !lists ? (
                 <p role="status">Loading rankings…</p>
-            ) : !items ? (
+            ) : !lists.albums && !lists.tracks ? (
                 <p>
                     {own
                         ? "Your rankings are private. Choose a top list to share from Rankings."
@@ -181,7 +195,7 @@ export function ProfileRankings({
                     <nav className={css.tabs} aria-label="Published rankings">
                         {(["albums", "tracks"] as const).map(
                             (k) =>
-                                lists[k] && (
+                                (lists[k] || k === kind) && (
                                     <button
                                         key={k}
                                         aria-pressed={kind === k}
@@ -201,7 +215,12 @@ export function ProfileRankings({
                                 ),
                         )}
                     </nav>
-                    {items.length ? (
+                    {!items ? (
+                        <p>
+                            This {kind === "tracks" ? "track" : "album"} ranking
+                            isn’t shared.
+                        </p>
+                    ) : items.length ? (
                         <ol>
                             {items.map((item, i) => (
                                 <li className={css.row} key={item.id}>

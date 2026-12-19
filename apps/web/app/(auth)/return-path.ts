@@ -1,3 +1,9 @@
+export function rankingKind(tab: unknown, kind: unknown) {
+    return tab === "rankings" && (kind === "albums" || kind === "tracks")
+        ? kind
+        : undefined;
+}
+
 // Keep only destinations supported by the login flow across account creation.
 export function authReturn(params: Pick<URLSearchParams, "get">) {
     const next = params.get("next");
@@ -22,8 +28,14 @@ export function authReturn(params: Pick<URLSearchParams, "get">) {
         /^[a-z0-9_.]{2,30}$/i.test(profile) &&
         profile !== ".."
     ) {
-        destination = "/profile/" + profile;
+        destination = "/profile/" + profile.toLowerCase();
         query.set("profile", profile);
+        const kind = rankingKind(params.get("tab"), params.get("kind"));
+        if (kind) {
+            destination += "?tab=rankings&kind=" + kind;
+            query.set("tab", "rankings");
+            query.set("kind", kind);
+        }
     }
     const suffix = query.size ? "?" + query.toString() : "";
     return {

@@ -1,5 +1,7 @@
 "use client";
 
+import { profileAudience } from "../../audience";
+import { reviewFields } from "@melolist/api/reviews";
 import { request } from "./album-client";
 import {
     useLayoutEffect,
@@ -234,7 +236,6 @@ export function Share() {
         <>
             <button
                 type="button"
-                className={css.share}
                 aria-label="Copy album link"
                 title="Copy album link"
                 onClick={async () => {
@@ -253,13 +254,8 @@ export function Share() {
                 ) : (
                     <Glyph name="share" />
                 )}{" "}
-                Copy link
+                {state === "copied" ? "Link copied" : "Copy album link"}
             </button>
-            {state === "copied" && (
-                <span role="status" className={css.copied}>
-                    Link copied
-                </span>
-            )}
             {state === "manual" && (
                 <Modal close={() => setState(null)} label="Copy link">
                     <h2>Copy link</h2>
@@ -275,14 +271,12 @@ export function Share() {
     );
 }
 
-export function RatingBar({
+function RatingBar({
     value,
     onChange,
-    disabled = false,
 }: {
     value: number | null;
     onChange: (rating: number) => void;
-    disabled?: boolean;
 }) {
     const [hover, setHover] = useState<number | null>(null);
     const [active, setActive] = useState<number | null>(null);
@@ -322,7 +316,6 @@ export function RatingBar({
                     aria-pressed={value === i + 1}
                     aria-label={"Rate " + (i + 1) + " out of 10"}
                     title={String(i + 1)}
-                    disabled={disabled}
                     onMouseEnter={() => setHover(i + 1)}
                     onFocus={() => {
                         setActive(i + 1);
@@ -411,12 +404,10 @@ export function RatingEditor({
     save,
     close,
     diary = false,
-    preset,
 }: {
     title: string;
     initial: number | null;
     diary?: boolean;
-    preset?: number | null;
     save: (
         rating: number | null,
         date?: string,
@@ -424,7 +415,7 @@ export function RatingEditor({
     ) => Promise<void>;
     close: () => void;
 }) {
-    const [draft, setDraft] = useState((preset ?? initial)?.toFixed(1) ?? "");
+    const [draft, setDraft] = useState(initial?.toFixed(1) ?? "");
     const [date, setDate] = useState("");
     const [logId] = useState(() => crypto.randomUUID());
     const [busy, setBusy] = useState(false);
@@ -525,7 +516,7 @@ export function ReviewEditor({
     save,
     close,
 }: {
-    album: Album;
+    album: Pick<Album, "title" | "primaryArtistCredit">;
     review: Review | null;
     initial: number | null;
     save: (draft: ReviewDraft) => Promise<void>;
@@ -540,17 +531,14 @@ export function ReviewEditor({
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState("");
     const rating = parseRating(draft);
-    const labels = Array.from(
-        new Set(
-            tags
-                .split(",")
-                .map((t) => t.trim())
-                .filter(Boolean),
-        ),
-    );
+    const fields = reviewFields(rating, body, tags.split(","));
     const label = review ? "Edit review" : "Write a review";
     const [requestId] = useState(() => crypto.randomUUID());
     const [confirmDiscard, setConfirmDiscard] = useState(false);
+    const submit = useRef<HTMLButtonElement>(null);
+    useLayoutEffect(() => {
+        if (error) submit.current?.focus();
+    }, [error]);
     const [audience, setAudience] = useState<
         "public" | "private" | "loading" | "error"
     >("loading");
@@ -603,9 +591,27 @@ export function ReviewEditor({
             e.preventDefault();
             e.returnValue = true;
         }
+        // Browser Back within the app does not fire beforeunload. Keep the
+        // current route underneath the dialog until the draft is resolved.
+        function guard() {
+            history.pushState(
+                { ...history.state, reviewEditor: requestId },
+                "",
+            );
+        }
+        function back() {
+            guard();
+            setConfirmDiscard(true);
+        }
+        guard();
+        window.addEventListener("popstate", back);
         window.addEventListener("beforeunload", warn);
-        return () => window.removeEventListener("beforeunload", warn);
-    }, [dirty]);
+        return () => {
+            window.removeEventListener("popstate", back);
+            window.removeEventListener("beforeunload", warn);
+            if (history.state?.reviewEditor === requestId) history.back();
+        };
+    }, [dirty, requestId]);
     function dismiss() {
         if (busy) return;
         if (dirty) setConfirmDiscard(true);
@@ -617,22 +623,14 @@ export function ReviewEditor({
                 className={css.reviewForm}
                 onSubmit={async (e) => {
                     e.preventDefault();
-                    if (
-                        busy ||
-                        !ready ||
-                        confirmDiscard ||
-                        rating === null ||
-                        !body.trim() ||
-                        labels.length > 12
-                    )
+                    if (busy || !ready || confirmDiscard || "error" in fields)
                         return;
+                    setError("");
                     setBusy(true);
                     try {
                         await save({
                             ...(!review ? { requestId } : {}),
-                            body: body.trim(),
-                            rating,
-                            tags: labels,
+                            ...fields,
                             ...(date ? { listenedAt: date } : {}),
                         });
                         close();
@@ -646,7 +644,7 @@ export function ReviewEditor({
                     }
                 }}
             >
-                <div className={css.reviewFields}>
+                <fieldset disabled={busy} className={css.reviewFields}>
                     <h2>{label}</h2>
                     <p>
                         {album.title} · {album.primaryArtistCredit}
@@ -670,18 +668,16 @@ export function ReviewEditor({
                             onChange={(e) => setTags(e.target.value)}
                         />
                     </label>
-                    {labels.length > 12 && (
-                        <p role="alert">Use up to 12 tags.</p>
+                    {"error" in fields && rating !== null && (body || tags) && (
+                        <p role="alert">{fields.error}</p>
                     )}
                     {!review && <DiaryChoice date={date} change={setDate} />}
-                </div>
+                </fieldset>
                 <div className={css.reviewFooter}>
                     <p role="status">
                         {ready ? (
                             <strong>
-                                {audience === "private"
-                                    ? "Approved followers only."
-                                    : "Public on the web."}
+                                {profileAudience(audience === "private")}
                             </strong>
                         ) : audience === "loading" ? (
                             "Checking visibility…"
@@ -712,14 +708,13 @@ export function ReviewEditor({
                             Cancel
                         </button>
                         <button
+                            ref={submit}
                             className={css.primary}
                             disabled={
                                 busy ||
                                 !ready ||
                                 confirmDiscard ||
-                                rating === null ||
-                                !body.trim() ||
-                                labels.length > 12
+                                "error" in fields
                             }
                         >
                             {busy
@@ -731,12 +726,12 @@ export function ReviewEditor({
                     </div>
                 </div>
             </form>
-            {confirmDiscard && (
+            {confirmDiscard && !busy && (
                 <Modal
                     label="Discard draft?"
                     close={() => setConfirmDiscard(false)}
                 >
-                    <h2>Discard draft?</h2>
+                    <h2>Keep editing your review of {album.title}?</h2>
                     <p>Your unsaved changes will be lost.</p>
                     <div className={css.formButtons}>
                         <button
@@ -747,7 +742,7 @@ export function ReviewEditor({
                             Keep writing
                         </button>
                         <button className={css.quiet} onClick={close}>
-                            Discard draft
+                            Discard changes
                         </button>
                     </div>
                 </Modal>

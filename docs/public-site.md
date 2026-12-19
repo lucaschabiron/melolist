@@ -2,7 +2,7 @@
 
 Anonymous visitors can use /discover, /charts, /new-releases, /community and /guides. Music detail URLs use a readable label and a stable identifier so two works with the same title remain distinct. The member URLs are also valid entry points. Anonymous readers get public HTML at those addresses, with a canonical link to the public URL.
 
-Public reads use the read-only /catalog/public routes. They never need session cookies or a live provider import. Member pages and actions still require authentication. Charts use an album's public listener ratings with five votes at the global mean as a prior. Year and decade use the first release date. Genres come from the artist profile. New releases cover dated albums in the local catalogue.
+Public reads use the read-only /catalog/public routes. They never need session cookies or a live provider import. Member pages and actions still require authentication. After each chart filter, at least ten albums must each have five distinct public raters. Only those albums rank, by the displayed one-decimal average with shared places for ties. Smaller samples show unranked Listener picks, ordered by recent library activity. Year and decade use the first release date. Genres come from the artist profile. New releases cover dated albums in the local catalogue.
 
 Only verified, named, public accounts can appear. A list is private by default. Publishing also publishes future additions while the profile stays public. Switching to private removes reviews, lists and the profile from public responses and sitemaps. Search engines may retain copies until they recrawl.
 

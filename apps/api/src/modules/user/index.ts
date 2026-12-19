@@ -1,12 +1,21 @@
-import { getBoard, published, saveCommand } from "../rankings/store";
+import { orderList, removeFromList } from "./lists";
+import { reviewFields } from "./review";
+import {
+    albumDuelStatus,
+    getBoard,
+    published,
+    saveCommand,
+} from "../rankings/store";
 import { resolveRecording, localArtist } from "../catalog/identity";
 import {
     saveEntry,
     createReview,
+    editReview,
     editListen,
     publicAlbums,
     artistsFor,
     diaryDate,
+    monthlyRecap,
 } from "./library";
 import { removal, setHidden } from "./removal";
 import { resolveAlbum } from "../catalog/hybrid";
@@ -28,6 +37,7 @@ import {
     userFollow,
     userLibraryItem,
     diaryEntry,
+    albumRatingChange,
     favoriteArtist,
     musicList,
     musicListItem,
@@ -48,6 +58,7 @@ import {
 } from "@melolist/storage";
 import { authPlugin } from "../../lib/auth-plugin";
 import {
+    albumScores,
     discoverable,
     manageFollower,
     updateProfile,
@@ -57,6 +68,7 @@ import {
     socialSummary,
     listConnections,
     sharedRatings,
+    shelfPicks,
 } from "./social";
 import { setLike, comments, postComment, deleteComment } from "./interactions";
 import { feed, parseCursor, discover } from "./home";
@@ -209,7 +221,10 @@ async function visibleActivityRows(
     return rows;
 }
 
-async function hydratePins(ids: string[]) {
+async function hydratePins(
+    ids: string[],
+    captions: Record<string, string> = {},
+) {
     if (!ids.length) return [];
     const rows = await db
         .select({
@@ -222,13 +237,21 @@ async function hydratePins(ids: string[]) {
         })
         .from(releaseGroup)
         .where(inArray(releaseGroup.id, ids));
-    const byId = new Map(rows.map((row) => [row.id, row]));
+    const byId = new Map(
+        rows.map((row) => [
+            row.id,
+            { ...row, caption: captions[row.id] ?? null },
+        ]),
+    );
     return ids.flatMap((id) => byId.get(id) ?? []);
 }
 
 const rankingParams = t.Object({
     kind: t.Union([t.Literal("albums"), t.Literal("tracks")]),
 });
+const editionIds = t.Optional(
+    t.Array(t.String({ format: "uuid" }), { maxItems: 999 }),
+);
 const rankingId = t.String({ format: "uuid" });
 export const userController = new Elysia({
     name: "user",
@@ -486,7 +509,10 @@ export const userController = new Elysia({
                 location: profile?.location ?? null,
                 isPrivate: profile?.isPrivate ?? false,
                 pinnedReleaseGroupIds: profile?.pinnedAlbumIds ?? [],
-                pins: await hydratePins(profile?.pinnedAlbumIds ?? []),
+                pins: await hydratePins(
+                    profile?.pinnedAlbumIds ?? [],
+                    profile?.pinCaptions,
+                ),
                 requests: await requestCount(user.id),
             };
         },
@@ -597,13 +623,20 @@ export const userController = new Elysia({
                 await Promise.all([
                     hidePrivateFields
                         ? []
-                        : hydratePins(profile?.pinnedAlbumIds ?? []),
+                        : hydratePins(
+                              profile?.pinnedAlbumIds ?? [],
+                              profile?.pinCaptions,
+                          ),
                     hidePrivateFields
                         ? null
                         : socialSummary(targetUser.id, currentUser.id),
                     hidePrivateFields || isOwnProfile
                         ? null
-                        : sharedRatings(targetUser.id, currentUser.id),
+                        : sharedRatings(
+                              targetUser.id,
+                              currentUser.id,
+                              "furthest",
+                          ),
                     isOwnProfile && isPrivate ? requestCount(targetUser.id) : 0,
                 ]);
             return {
@@ -621,6 +654,10 @@ export const userController = new Elysia({
                 pinnedReleaseGroups,
                 social,
                 shared,
+                shelf:
+                    shared?.total && !isPrivate
+                        ? await shelfPicks(targetUser.id, currentUser.id)
+                        : [],
                 requested: target.pending === true,
                 requests,
             };
@@ -628,6 +665,29 @@ export const userController = new Elysia({
         {
             auth: true,
             params: t.Object({ handle: t.String() }),
+        },
+    )
+
+    .get(
+        "/:handle/shared",
+        async ({ params, user, query, status }) => {
+            const target = await visibleUserByHandle(params.handle, user.id);
+            if (!target || target.isOwnProfile || target.privateProfile)
+                return status(404, { error: "Comparison unavailable" });
+            return sharedRatings(
+                target.user.id,
+                user.id,
+                query.sort,
+                Number(query.page),
+            );
+        },
+        {
+            auth: true,
+            params: t.Object({ handle: t.String() }),
+            query: t.Object({
+                sort: t.Union([t.Literal("closest"), t.Literal("furthest")]),
+                page: t.String({ pattern: "^[0-9]{1,8}$" }),
+            }),
         },
     )
 
@@ -1213,7 +1273,7 @@ export const userController = new Elysia({
             const { limit, offset } = parseLimitOffset(query);
             // Match profile visibility. Do not expose private ratings via the
             // aggregate, archived reviews or account names without a handle.
-            const visible = sql`u.id <> ${user.id} AND u.username IS NOT NULL AND p."isPrivate" IS NOT TRUE`;
+            const visible = sql`u.id <> ${user.id} AND ${discoverable}`;
             const sort =
                 query.sort === "highest"
                     ? sql`r.rating DESC,`
@@ -1221,21 +1281,18 @@ export const userController = new Elysia({
                       ? sql`r.rating ASC,`
                       : sql``;
             const [scores, reviews] = await Promise.all([
-                db.execute(sql`
-                    SELECT count(*)::int AS count,round(avg(l.rating)/10,1)::float AS average
-                    FROM user_library_item l JOIN "user" u ON u.id=l.user_id
-                    LEFT JOIN user_profile p ON p."userId"=u.id
-                    WHERE l.release_group_id=${rg.id} AND l.rating IS NOT NULL AND ${visible}`),
+                albumScores(rg.id, user.id),
                 db.execute(sql`
                     SELECT r.id,r.rating/10.0::float AS rating,r.body,r.tags,r.created_at AS "createdAt",
                            u.username AS handle, u.image
                     FROM user_review r JOIN "user" u ON u.id=r.user_id
                     LEFT JOIN user_profile p ON p."userId"=u.id
-                    WHERE r.release_group_id=${rg.id} AND r.is_main AND trim(r.body)<>'' AND ${visible}
+                    LEFT JOIN user_library_item l ON l.user_id=u.id AND l.release_group_id=r.release_group_id
+                    WHERE r.release_group_id=${rg.id} AND l.archived IS NOT TRUE AND r.is_main AND trim(r.body)<>'' AND ${visible}
                     ORDER BY ${sort} r.created_at DESC,r.id DESC LIMIT ${limit + 1} OFFSET ${offset}`),
             ]);
             return {
-                scores: scores.rows[0],
+                scores,
                 items: reviews.rows.slice(0, limit),
                 hasMore: reviews.rows.length > limit,
             };
@@ -1303,7 +1360,9 @@ export const userController = new Elysia({
         "/me/lists",
         async ({ user }) => {
             const { rows } = await db.execute(sql`
- SELECT l.id,l.name,l.published,coalesce(json_agg(json_build_object('mbid',g.id,'title',g.title,'artist',g.primary_artist_credit,'artistMbid',a.id,'cover',g.cover_art_url) ORDER BY i.added DESC,g.id) FILTER(WHERE g.id IS NOT NULL),'[]') AS items
+ SELECT l.id,l.name,l.published,
+ EXISTS (SELECT 1 FROM "user" u LEFT JOIN user_profile p ON p."userId"=u.id WHERE u.id=${user.id} AND ${discoverable}) AS "canPublish",
+ coalesce(json_agg(json_build_object('mbid',g.id,'title',g.title,'artist',g.primary_artist_credit,'artistMbid',a.id,'cover',g.cover_art_url,'transition',i.transition) ORDER BY i.position NULLS LAST,i.added DESC,g.id) FILTER(WHERE g.id IS NOT NULL),'[]') AS items
  FROM music_list l LEFT JOIN music_list_item i ON i.list_id=l.id LEFT JOIN release_group g ON g.id=i.release_group_id LEFT JOIN artist a ON a.id=g.artist_id
  WHERE l.user_id=${user.id} GROUP BY l.id ORDER BY l.created_at DESC`);
             return { lists: rows };
@@ -1323,6 +1382,32 @@ export const userController = new Elysia({
             return list ?? status(409, { error: "That name is taken" });
         },
         { auth: true, body: t.Object({ name: t.String({ maxLength: 80 }) }) },
+    )
+    .put(
+        "/me/lists/:id/order",
+        async ({ user, params, body, status }) => {
+            const result = await orderList(user.id, params.id, body.steps);
+            if (result === "missing")
+                return status(404, { error: "Unknown list" });
+            if (result === "invalid")
+                return status(400, { error: "Invalid sequence" });
+            if (result === "changed")
+                return status(409, { error: "List membership changed" });
+            return { ok: true };
+        },
+        {
+            auth: true,
+            params: t.Object({ id: t.String({ format: "uuid" }) }),
+            body: t.Object({
+                steps: t.Array(
+                    t.Object({
+                        mbid: t.String({ format: "uuid" }),
+                        transition: t.String({ maxLength: 180 }),
+                    }),
+                    { minItems: 2 },
+                ),
+            }),
+        },
     )
     .patch(
         "/me/lists/:id",
@@ -1364,15 +1449,7 @@ export const userController = new Elysia({
                     .insert(musicListItem)
                     .values({ listId: list.id, releaseGroupId: rg.id })
                     .onConflictDoNothing();
-            else
-                await db
-                    .delete(musicListItem)
-                    .where(
-                        and(
-                            eq(musicListItem.listId, list.id),
-                            eq(musicListItem.releaseGroupId, rg.id),
-                        ),
-                    );
+            else await removeFromList(list.id, rg.id);
             return { ok: true };
         },
         {
@@ -1388,16 +1465,29 @@ export const userController = new Elysia({
     .patch(
         "/me/diary/:id",
         async ({ user, body, params, status }) => {
-            const date = body.date === null ? null : diaryDate(body.date);
-            if (!UUID_RE.test(params.id) || (body.date !== null && !date))
+            const date =
+                typeof body.date === "string"
+                    ? diaryDate(body.date)
+                    : body.date;
+            if (
+                !UUID_RE.test(params.id) ||
+                (typeof body.date === "string" && !date) ||
+                (date === undefined && body.note === undefined) ||
+                (date === null && body.note !== undefined)
+            )
                 return status(400, { error: "Invalid entry" });
-            if (!(await editListen(user.id, params.id, date)))
+            if (!(await editListen(user.id, params.id, date, body.note)))
                 return status(404, { error: "Unknown entry" });
             return { ok: true };
         },
         {
             auth: true,
-            body: t.Object({ date: t.Union([t.String(), t.Null()]) }),
+            body: t.Object({
+                date: t.Optional(t.Union([t.String(), t.Null()])),
+                note: t.Optional(
+                    t.Union([t.String({ maxLength: 280 }), t.Null()]),
+                ),
+            }),
         },
     )
     .get(
@@ -1424,6 +1514,7 @@ export const userController = new Elysia({
                     wanted: userLibraryItem.wanted,
                     archived: userLibraryItem.archived,
                     copies: userLibraryItem.copies,
+                    copyEditions: userLibraryItem.copyEditions,
                     reviewed: sql<boolean>`exists(select 1 from user_review r where r.user_id=${user.id} and r.release_group_id=${releaseGroup.id})`,
                     plays: sql<number>`(select count(*)::int from diary_entry d where d.user_id=${user.id} and d.release_group_id=${releaseGroup.id})`,
                 })
@@ -1439,15 +1530,34 @@ export const userController = new Elysia({
                     desc(userLibraryItem.updatedAt),
                     desc(userLibraryItem.id),
                 );
+            const duel =
+                items.length >= 2 ? await albumDuelStatus(user.id) : null;
             return {
+                firstDuel: !!(duel?.eligible && duel.first),
                 items: items.map((r) => ({
                     ...r,
+                    copyEditions: Object.keys(r.copyEditions).length
+                        ? r.copyEditions
+                        : undefined,
                     rating: ratingFromDb(r.rating),
                 })),
             };
         },
         { auth: true },
     )
+    .get(
+        "/me/collection/recap",
+        ({ user, query }) => monthlyRecap(user.id, query.month),
+        {
+            auth: true,
+            query: t.Object({
+                month: t.Optional(
+                    t.String({ pattern: "^\\d{4}-(0[1-9]|1[0-2])$" }),
+                ),
+            }),
+        },
+    )
+
     .get(
         "/me/collection/history",
         async ({ user, query }) => {
@@ -1456,6 +1566,7 @@ export const userController = new Elysia({
                 .select({
                     id: diaryEntry.id,
                     at: diaryEntry.at,
+                    note: diaryEntry.note,
                     mbid: releaseGroup.id,
                     title: releaseGroup.title,
                     artist: releaseGroup.primaryArtistCredit,
@@ -1527,7 +1638,11 @@ export const userController = new Elysia({
                 .orderBy(desc(userReview.createdAt), desc(userReview.id));
             const mainReview = reviews.find((r) => r.isMain);
             const history = await db
-                .select({ id: diaryEntry.id, at: diaryEntry.at })
+                .select({
+                    id: diaryEntry.id,
+                    at: diaryEntry.at,
+                    note: diaryEntry.note,
+                })
                 .from(diaryEntry)
                 .where(
                     and(
@@ -1535,9 +1650,29 @@ export const userController = new Elysia({
                         eq(diaryEntry.releaseGroupId, rg.id),
                     ),
                 )
-                .orderBy(desc(diaryEntry.at));
+                .orderBy(
+                    desc(diaryEntry.at),
+                    desc(diaryEntry.createdAt),
+                    desc(diaryEntry.id),
+                );
+            const changes = libraryItem
+                ? await db
+                      .select({
+                          at: albumRatingChange.changedAt,
+                          previous: albumRatingChange.previous,
+                          rating: albumRatingChange.rating,
+                      })
+                      .from(albumRatingChange)
+                      .where(eq(albumRatingChange.itemId, libraryItem.id))
+                      .orderBy(desc(albumRatingChange.id))
+                : [];
             return {
                 history,
+                ratingChanges: changes.map((change) => ({
+                    at: change.at,
+                    previous: ratingFromDb(change.previous),
+                    rating: ratingFromDb(change.rating),
+                })),
                 reviews: reviews.map((r) => ({
                     ...r,
                     rating: ratingFromDb(r.rating),
@@ -1551,6 +1686,7 @@ export const userController = new Elysia({
                           favorite: libraryItem.favorite,
                           archived: libraryItem.archived,
                           copies: libraryItem.copies,
+                          copyEditions: libraryItem.copyEditions,
                           rating: ratingFromDb(libraryItem.rating),
                           owned: libraryItem.owned,
                           listenedAt:
@@ -1786,6 +1922,7 @@ export const userController = new Elysia({
                     archived:
                         body.archived ??
                         (body.status === "shelved" ? true : undefined),
+                    copyEditions: body.copyEditions,
                     copies:
                         body.copies ??
                         (body.owned === undefined
@@ -1797,9 +1934,15 @@ export const userController = new Elysia({
             );
             if (!item)
                 return status(409, {
-                    error: "Check ratings, reviews and diary entries first.",
+                    error: body.copyEditions
+                        ? "Check copy counts and editions."
+                        : "Check ratings, reviews and diary entries first.",
                 });
-            return { ok: true, libraryItemId: item.id };
+            return {
+                ok: true,
+                libraryItemId: item.id,
+                listenInserted: item.listenInserted,
+            };
         },
         {
             auth: true,
@@ -1809,6 +1952,16 @@ export const userController = new Elysia({
                 heard: t.Optional(t.Boolean()),
                 wanted: t.Optional(t.Boolean()),
                 archived: t.Optional(t.Boolean()),
+                copyEditions: t.Optional(
+                    t.Object(
+                        {
+                            vinyl: editionIds,
+                            cd: editionIds,
+                            cassette: editionIds,
+                        },
+                        { additionalProperties: false },
+                    ),
+                ),
                 copies: t.Optional(
                     t.Object(
                         {
@@ -1839,18 +1992,12 @@ export const userController = new Elysia({
             const rg = await albumByRef(mbid);
             if (!rg) return status(404, { error: "release group not found" });
 
-            const rating = ratingToDb(body.rating);
-            if (rating === null) {
-                return status(400, {
-                    error: "rating must be between 0.0 and 10.0",
-                });
-            }
-
-            const trimmedBody = body.body.trim();
-            const tags = (body.tags ?? [])
-                .map((tag) => tag.trim())
-                .filter((tag) => tag.length > 0)
-                .slice(0, 12);
+            const fields = reviewFields(
+                body.rating,
+                body.body,
+                body.tags ?? [],
+            );
+            if ("error" in fields) return status(400, fields);
             const date = body.listenedAt
                 ? diaryDate(body.listenedAt)
                 : undefined;
@@ -1858,10 +2005,10 @@ export const userController = new Elysia({
                 return status(400, { error: "Invalid listen date" });
             const review = await createReview(user.id, rg.id, {
                 requestId: body.requestId,
-                rating,
+                rating: fields.rating * 10,
                 date,
-                body: trimmedBody,
-                tags,
+                body: fields.body,
+                tags: fields.tags,
             });
             if (!review)
                 return status(409, {
@@ -1869,6 +2016,7 @@ export const userController = new Elysia({
                 });
             return {
                 id: review.id,
+                listenInserted: review.listenInserted,
                 rating: ratingFromDb(review.rating)!,
                 body: review.body,
                 tags: review.tags,
@@ -1915,63 +2063,26 @@ export const userController = new Elysia({
 
             if (!existing) return status(404, { error: "review not found" });
 
-            const rating =
-                body.rating === undefined
-                    ? existing.review.rating
-                    : ratingToDb(body.rating);
-            if (rating === null) {
-                return status(400, {
-                    error: "rating must be between 0.0 and 10.0",
-                });
-            }
-
-            const tags =
-                body.tags === undefined
-                    ? existing.review.tags
-                    : body.tags
-                          .map((tag) => tag.trim())
-                          .filter((tag) => tag.length > 0)
-                          .slice(0, 12);
-            const reviewBody =
-                body.body === undefined
-                    ? existing.review.body
-                    : body.body.trim();
-            const now = new Date();
-
-            const [updated] = await db
-                .update(userReview)
-                .set({
-                    rating,
-                    body: reviewBody,
-                    tags,
-                    updatedAt: now,
-                })
-                .where(eq(userReview.id, id))
-                .returning();
-
-            if (updated?.isMain) {
-                await db
-                    .update(userLibraryItem)
-                    .set({ rating, heard: true, wanted: false, updatedAt: now })
-                    .where(
-                        and(
-                            eq(userLibraryItem.userId, user.id),
-                            eq(
-                                userLibraryItem.releaseGroupId,
-                                updated.releaseGroupId,
-                            ),
-                        ),
-                    );
-            }
+            const fields = reviewFields(
+                body.rating ?? existing.review.rating / 10,
+                body.body ?? existing.review.body,
+                body.tags ?? existing.review.tags,
+            );
+            if ("error" in fields) return status(400, fields);
+            const updated = await editReview(user.id, existing.review, {
+                ...fields,
+                rating: fields.rating * 10,
+            });
+            if (!updated) return status(404, { error: "review not found" });
 
             return {
-                id: updated!.id,
-                rating: ratingFromDb(updated!.rating)!,
-                body: updated!.body,
-                tags: updated!.tags,
-                isMain: updated!.isMain,
-                createdAt: updated!.createdAt.toISOString(),
-                updatedAt: updated!.updatedAt.toISOString(),
+                id: updated.id,
+                rating: ratingFromDb(updated.rating)!,
+                body: updated.body,
+                tags: updated.tags,
+                isMain: updated.isMain,
+                createdAt: updated.createdAt.toISOString(),
+                updatedAt: updated.updatedAt.toISOString(),
                 releaseGroup: serializeReleaseGroup({
                     ...existing.releaseGroup,
                     artistMbid: existing.artistMbid,
@@ -1994,6 +2105,13 @@ export const userController = new Elysia({
     .patch(
         "/me",
         async ({ body, user, status }) => {
+            if (
+                body.pinCaptions &&
+                body.pinCaptions.length !== body.pinnedReleaseGroupIds?.length
+            )
+                return status(400, {
+                    error: "Match each caption to a pinned album.",
+                });
             if (body.pinnedReleaseGroupIds) {
                 if (
                     new Set(body.pinnedReleaseGroupIds).size !==
@@ -2030,8 +2148,17 @@ export const userController = new Elysia({
             if (body.location !== undefined) updates.location = body.location;
             if (body.isPrivate !== undefined)
                 updates.isPrivate = body.isPrivate;
-            if (body.pinnedReleaseGroupIds !== undefined)
+            if (body.pinnedReleaseGroupIds !== undefined) {
                 updates.pinnedReleaseGroupIds = body.pinnedReleaseGroupIds;
+                const captions = body.pinCaptions;
+                if (captions) {
+                    updates.pinCaptions = Object.fromEntries(
+                        body.pinnedReleaseGroupIds
+                            .map((id, i) => [id, captions[i]!.trim()])
+                            .filter(([, text]) => text),
+                    );
+                }
+            }
 
             if (Object.keys(updates).length === 0) return { ok: true };
 
@@ -2047,6 +2174,9 @@ export const userController = new Elysia({
                     location: t.Union([t.String(), t.Null()]),
                     isPrivate: t.Boolean(),
                     pinnedReleaseGroupIds: t.Array(t.String()),
+                    pinCaptions: t.Array(t.String({ maxLength: 160 }), {
+                        maxItems: MAX_PINNED_ALBUMS,
+                    }),
                 }),
             ),
         },

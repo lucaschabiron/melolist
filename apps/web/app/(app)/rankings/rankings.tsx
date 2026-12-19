@@ -1,6 +1,6 @@
 "use client";
-import { roundChanges } from "./round-changes";
-import { trackAction } from "../../lib/umami";
+import { roundChanges, headlineMove } from "./round-changes";
+import { Choice, saveRanking } from "./duel";
 
 import { type KeyboardEvent, useMemo, useRef, useState } from "react";
 import Link from "next/link";
@@ -18,51 +18,8 @@ import {
 import { CoverArt, Icon } from "../_components/primitives";
 import { request } from "../albums/[mbid]/album-client";
 import { Modal } from "../albums/[mbid]/album-primitives";
-import { art, byline, Standing, label } from "./list";
+import { art, Standing, label } from "./list";
 import css from "./rankings.module.css";
-
-function Choice({
-    row,
-    kind,
-    pick,
-    disabled,
-}: {
-    row: Row;
-    kind: Kind;
-    pick: () => void;
-    disabled: boolean;
-}) {
-    return (
-        <button
-            className={css.choice}
-            onClick={pick}
-            aria-disabled={disabled}
-            aria-label={"Choose " + row.title + " by " + row.artist}
-        >
-            <CoverArt
-                key={row.id}
-                priority
-                sizes="(max-width:690px) 43vw, 300px"
-                src={art(row.cover)}
-                title={row.title}
-                seed={row.id}
-                radius={2}
-                className={css.jacket}
-            />
-            <strong title={row.title}>{row.title}</strong>
-            <small title={byline(row, kind)}>{byline(row, kind)}</small>
-        </button>
-    );
-}
-function updated(board: Board, command: Command, revision: number): Board {
-    if (command.action === "share")
-        return { ...board, shareLimit: command.limit, revision };
-    const history =
-        command.action === "undo"
-            ? board.history.slice(0, -1)
-            : [...board.history, command];
-    return { ...board, revision, history };
-}
 
 export function Rankings({ initial }: { initial: Board }) {
     const { data: session } = useSession();
@@ -106,6 +63,8 @@ export function Rankings({ initial }: { initial: Board }) {
             finished ? roundChanges(entries, history, rows, sessionSize) : [],
         [finished, entries, history, rows, sessionSize],
     );
+    const move = headlineMove(changes);
+    const feature = move ? rows[move.to - 1] : rows[0];
     const term = query.trim().toLowerCase();
     const results = term
         ? rows.filter((r) =>
@@ -152,14 +111,7 @@ export function Rankings({ initial }: { initial: Board }) {
         lock.current = true;
         setBusy(true);
         try {
-            const result = await request<{ revision: number }>(
-                "users/me/rankings/" + kind,
-                "POST",
-                { revision: board.revision, command },
-            );
-            if (command.action === "win" || command.action === "tie")
-                trackAction("duel-voted");
-            const next = updated(board, command, result.revision);
+            const next = await saveRanking(board, command);
             setBoard(next);
             close();
             if (command.action === "share") {
@@ -176,9 +128,13 @@ export function Rankings({ initial }: { initial: Board }) {
             }
             const before = new Map(rows.map((r) => [r.id, r.rank]));
             setPrevious(before);
-            setFinished(
-                "otherId" in command && (rounds.length + 1) % sessionSize === 0,
-            );
+            const complete =
+                "otherId" in command && (rounds.length + 1) % sessionSize === 0;
+            setFinished(complete);
+            if (complete) {
+                setMessage("");
+                return;
+            }
             if (command.action === "win" || command.action === "move") {
                 const winner = rank(entries, next.history).find(
                     (r) => r.id === command.itemId,
@@ -257,10 +213,8 @@ export function Rankings({ initial }: { initial: Board }) {
     );
     return (
         <main className={css.page}>
-            <header className={css.hero + " index-band"}>
-                <h1 className="index-title">
-                    Your <em>rankings</em>
-                </h1>
+            <header className={css.hero}>
+                <h1 className="index-title">Your rankings</h1>
                 <nav className={css.tabs} aria-label="Ranking type">
                     {(["albums", "tracks"] as const).map((k) => (
                         <button
@@ -298,14 +252,14 @@ export function Rankings({ initial }: { initial: Board }) {
                     {pair && !finished ? (
                         <>
                             <div className={css.line}>
-                                <h2>
-                                    Which do you{" "}
-                                    <em className="editorial">prefer?</em>
-                                </h2>
+                                <h2>Which do you prefer?</h2>
                                 <span>
                                     Duel {progress + 1} / {sessionSize}
                                 </span>
                             </div>
+                            <p className={css.meta}>
+                                Choose a cover. Your ratings stay the same.
+                            </p>
                             <div className={css.meter} aria-hidden>
                                 {Array.from({ length: sessionSize }, (_, i) => (
                                     <i key={i} data-done={i < progress} />
@@ -355,23 +309,38 @@ export function Rankings({ initial }: { initial: Board }) {
                                 </button>
                             </div>
                         </>
-                    ) : finished && rows[0] ? (
-                        <section className={css.end}>
+                    ) : finished && feature ? (
+                        <section className={css.end} aria-live="polite">
                             <CoverArt
-                                src={art(rows[0].cover)}
-                                title={rows[0].title}
-                                seed={rows[0].id}
+                                src={art(feature.cover)}
+                                title={feature.title}
+                                alt=""
+                                seed={feature.id}
                                 radius={2}
-                                size={172}
+                                size={148}
                             />
                             <h2>
-                                Round <em className="editorial">complete.</em>
+                                {!move
+                                    ? "Your order stayed the same"
+                                    : move.from > 10 && move.to <= 10
+                                      ? "New in your top ten"
+                                      : move.to === 1
+                                        ? "Your new number one"
+                                        : "Your biggest move"}
                             </h2>
                             <p>
-                                <strong>{rows[0].title}</strong> by{" "}
-                                {rows[0].artist} is your current #1.
+                                <strong>{feature.title}</strong> by{" "}
+                                {feature.artist}
+                                {move ? (
+                                    <>
+                                        {" "}
+                                        · #{move.from} → #{move.to}
+                                    </>
+                                ) : (
+                                    " is still your #1."
+                                )}
                             </p>
-                            {changes.length ? (
+                            {changes.length > 0 && (
                                 <details className={css.changes}>
                                     <summary>
                                         View changes ({changes.length})
@@ -388,22 +357,22 @@ export function Rankings({ initial }: { initial: Board }) {
                                         ))}
                                     </ul>
                                 </details>
-                            ) : (
-                                <p>No positions changed this round.</p>
                             )}
                             <div className={css.actions}>
+                                <Link href="/library" className={css.primary}>
+                                    Done
+                                </Link>
+                                {undo}
                                 <button
-                                    className={css.primary}
+                                    disabled={blocked}
                                     onClick={() => {
                                         setFinished(false);
                                         setMessage("");
                                     }}
                                 >
-                                    {sessionSize === 1
-                                        ? "Compare again"
-                                        : "Another " + sessionSize + " duels"}
+                                    Continue{" "}
+                                    <Icon name="chev-right" size={15} />
                                 </button>
-                                {undo}
                             </div>
                         </section>
                     ) : (
@@ -439,10 +408,7 @@ export function Rankings({ initial }: { initial: Board }) {
                         </section>
                     )}
                     <p className={css.feedback} role="status">
-                        {message ||
-                            (pair
-                                ? "Choose a cover. Your ratings stay the same."
-                                : "")}
+                        {message}
                     </p>
                     {board.pending > 0 && (
                         <p className={css.pending}>
@@ -669,13 +635,14 @@ export function Rankings({ initial }: { initial: Board }) {
                         </label>
                         <p>
                             Changing your local display limit doesn’t affect
-                            sharing. Anyone who can view your profile can see
-                            the selected list as it changes. Your duel history
-                            stays private.
+                            sharing. Only signed-in members who can see your
+                            profile can view a shared ranking. On a private
+                            profile, that means approved followers. Your duel
+                            history stays private.
                         </p>
                         {profileLink && shareLimit === scope && (
                             <label>
-                                Profile link
+                                Member link · Sign-in required
                                 <input
                                     readOnly
                                     value={window.location.origin + profileLink}
@@ -697,7 +664,9 @@ export function Rankings({ initial }: { initial: Board }) {
                                             }
                                         }}
                                     >
-                                        {copied ? "Link copied" : "Copy link"}
+                                        {copied
+                                            ? "Link copied"
+                                            : "Copy member link"}
                                     </button>
                                 )}
                             </label>

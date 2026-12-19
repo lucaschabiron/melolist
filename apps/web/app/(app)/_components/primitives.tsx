@@ -349,12 +349,14 @@ export function GenericCover({
     radius = 8,
     palette,
     label,
+    alt,
     className,
 }: {
     size?: number;
     radius?: number;
     palette: [string, string, string];
     label: string;
+    alt: string;
     className?: string;
 }) {
     const [hover, setHover] = useState(false);
@@ -364,6 +366,9 @@ export function GenericCover({
         size != null ? { width: size, height: size } : {};
     return (
         <div
+            role={alt ? "img" : undefined}
+            aria-label={alt || undefined}
+            aria-hidden={!alt}
             onMouseEnter={() => setHover(true)}
             onMouseLeave={() => setHover(false)}
             className={`relative overflow-hidden shrink-0 ${className ?? ""}`}
@@ -418,6 +423,8 @@ export function CoverArt({
     sizes,
     src,
     title,
+    portrait = false,
+    alt = portrait ? title : `${title} cover`,
     seed,
     size,
     radius = 8,
@@ -428,6 +435,8 @@ export function CoverArt({
     priority?: boolean;
     sizes?: string;
     title: string;
+    alt?: string;
+    portrait?: boolean;
     seed: string;
     size?: number;
     radius?: number;
@@ -439,11 +448,24 @@ export function CoverArt({
     const fallback = archiveFallback(src);
     const primary = archivePreview(src);
     const displayed = primary === failedSrc ? fallback : primary;
+    const sizeStyle: CSSProperties =
+        size != null ? { width: size, height: size } : {};
     if (!displayed || failedFallback === displayed) {
+        if (portrait)
+            return (
+                <span
+                    role={alt ? "img" : undefined}
+                    aria-label={alt || undefined}
+                    aria-hidden={!alt}
+                    className={`block shrink-0 rounded-full bg-tint ${className}`}
+                    style={sizeStyle}
+                />
+            );
         return (
             <GenericCover
                 size={size}
                 radius={radius}
+                alt={alt}
                 palette={coverPalette(seed)}
                 label={title.trim()[0]?.toUpperCase() ?? "?"}
                 className={className}
@@ -474,20 +496,17 @@ export function CoverArt({
         } else if (displayed === primary) setFailedSrc(displayed);
         else setFailedFallback(displayed);
     }
-    const sizeStyle: CSSProperties =
-        size != null ? { width: size, height: size } : {};
-
     return (
         // eslint-disable-next-line @next/next/no-img-element
         <img
             key={displayed + (responsive.srcSet ? "-responsive" : "-original")}
             {...responsive}
             src={displayed}
-            data-artwork=""
+            data-artwork={portrait ? "portrait" : "cover"}
             decoding="async"
             fetchPriority={priority ? "high" : "auto"}
             loading={priority ? "eager" : loading}
-            alt={`${title} cover`}
+            alt={alt}
             width={size}
             height={size}
             ref={(image) => {
@@ -497,7 +516,7 @@ export function CoverArt({
             }}
             onError={(e) => fail(e.currentTarget)}
             className={`shrink-0 object-cover ${className}`}
-            style={{ ...sizeStyle, borderRadius: radius }}
+            style={{ ...sizeStyle, borderRadius: portrait ? "50%" : radius }}
         />
     );
 }

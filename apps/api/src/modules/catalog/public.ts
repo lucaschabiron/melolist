@@ -1,7 +1,7 @@
 import { Elysia, t } from "elysia";
 import { db, sql } from "@melolist/db";
 import { coverArtUrl } from "@melolist/musicbrainz";
-import { discoverable } from "../user/social";
+import { albumScores, discoverable } from "../user/social";
 import { localArtist, localAlbum, resolveRecording } from "./identity";
 import { hasCatalog } from "./hybrid";
 import { discography } from "./discography";
@@ -44,15 +44,22 @@ async function charts(
 ) {
     const from = year ?? decade;
     return rows(sql`WITH ratings AS (
-        SELECT x.release_group_id,avg(x.rating) mean,count(*)::int votes
+        SELECT x.release_group_id,round(avg(x.rating)/10,1)::float rating,
+            count(DISTINCT x.user_id)::int votes,max(x.updated_at) latest
         FROM user_library_item x ${person}
         WHERE ${discoverable} AND NOT x.archived AND x.heard AND x.rating IS NOT NULL GROUP BY x.release_group_id
-    ), prior AS (SELECT sum(mean*votes)/nullif(sum(votes),0) AS average FROM ratings)
-    SELECT ${album},round(v.mean/10,1)::float rating,v.votes FROM ${music} JOIN ratings v ON v.release_group_id=g.id CROSS JOIN prior
-    WHERE ${live} AND ${main}
-    ${from ? sql`AND g.first_release_date>=make_date(${from},1,1) AND g.first_release_date<make_date(${from + (year ? 1 : 10)},1,1)` : sql``}
-    ${genre ? sql`AND EXISTS (SELECT 1 FROM catalog_album_metadata d WHERE d.album_id=g.id AND ${genre}=ANY(d.genres))` : sql``}
-    ORDER BY (v.mean*v.votes+prior.average*5)/(v.votes+5) DESC,v.votes DESC,g.title,g.id LIMIT ${limit}`);
+    ), selection AS (
+        SELECT ${album},v.rating,v.votes,v.latest,
+            count(*) FILTER (WHERE v.votes>=5) OVER () >= 10 AS supported
+        FROM ${music} JOIN ratings v ON v.release_group_id=g.id
+        WHERE ${live} AND ${main}
+        ${from ? sql`AND g.first_release_date>=make_date(${from},1,1) AND g.first_release_date<make_date(${from + (year ? 1 : 10)},1,1)` : sql``}
+        ${genre ? sql`AND EXISTS (SELECT 1 FROM catalog_album_metadata d WHERE d.album_id=g.id AND ${genre}=ANY(d.genres))` : sql``}
+    )
+    SELECT id,title,artist,"artistId",image,date,kind,rating,votes,
+        CASE WHEN supported THEN (rank() OVER (ORDER BY rating DESC))::int END AS rank
+    FROM selection WHERE NOT supported OR votes>=5
+    ORDER BY rank, CASE WHEN NOT supported THEN latest END DESC, title, id LIMIT ${limit}`);
 }
 // Keep the last successful selections during provider outages. A release
 // expires after four weeks even if the worker has been offline throughout.
@@ -214,7 +221,7 @@ async function albumPage(id: string) {
             reviews: [],
         };
     }
-    const [detail, tracks, related, comments] = await Promise.all([
+    const [detail, tracks, related, comments, scores] = await Promise.all([
         first(
             sql`SELECT ${album},d.genres FROM ${music} LEFT JOIN catalog_album_metadata d ON d.album_id=g.id WHERE ${live} AND g.id=${local.id}`,
         ),
@@ -226,10 +233,11 @@ async function albumPage(id: string) {
         AND (a.id=${local.artistId} OR EXISTS(SELECT 1 FROM catalog_album_metadata own JOIN catalog_album_metadata rel ON rel.album_id=g.id WHERE own.album_id=${local.id} AND own.genres && rel.genres))
         AND ${main} ORDER BY (a.id=${local.artistId}) DESC,abs(g.first_release_date-${local.firstReleaseDate}::date),g.id LIMIT 6`),
         reviews(sql`g.id=${local.id}`),
+        albumScores(local.id),
     ]);
     if (!detail) return null;
     return {
-        album: detail,
+        album: { ...detail, rating: scores.average, votes: scores.count },
         albums: related,
         tracks,
         reviews: comments,
@@ -335,8 +343,8 @@ export async function publicPage(kind: string, key: string, page = 0) {
         );
         if (!profile) return null;
         const albums =
-            await rows(sql`WITH pins AS (SELECT unnest(p.pinned_album_ids) AS id,generate_subscripts(p.pinned_album_ids,1) AS pos ${member})
-            SELECT ${album} FROM ${music} JOIN pins ON pins.id=g.id WHERE ${live} ORDER BY pins.pos LIMIT 4`);
+            await rows(sql`WITH pins AS (SELECT p.pin_captions AS captions, unnest(p.pinned_album_ids) AS id,generate_subscripts(p.pinned_album_ids,1) AS pos ${member})
+            SELECT ${album}, pins.captions->>g.id::text AS caption FROM ${music} JOIN pins ON pins.id=g.id WHERE ${live} ORDER BY pins.pos LIMIT 4`);
         return {
             profile,
             albums,
@@ -355,10 +363,12 @@ export async function publicPage(kind: string, key: string, page = 0) {
     if (kind === "list") {
         const [list] = await lists(sql`x.id=${key}`);
         if (!list) return null;
-        const albums =
-            await rows(sql`SELECT ${album} FROM music_list x ${person} JOIN music_list_item i ON i.list_id=x.id
+        const albums = await rows(sql`SELECT ${album},
+            CASE WHEN lag(i.position) OVER (ORDER BY i.position NULLS LAST,i.added DESC,g.id) = i.position-1
+                THEN i.transition END AS transition
+            FROM music_list x ${person} JOIN music_list_item i ON i.list_id=x.id
             JOIN release_group g ON g.id=i.release_group_id JOIN artist a ON a.id=g.artist_id
-            WHERE ${published} AND ${live} AND x.id=${key} ORDER BY i.added DESC,g.id`);
+            WHERE ${published} AND ${live} AND x.id=${key} ORDER BY i.position NULLS LAST,i.added DESC,g.id`);
         return { list, albums };
     }
     return null;

@@ -49,7 +49,8 @@ test.skipIf(!isolated)(
             inArray,
         } = await import("@melolist/db");
         const { feed, discover } = await import("./home");
-        const { updateProfile } = await import("./social");
+        const { updateProfile, sharedRatings, shelfPicks } =
+            await import("./social");
         const seed = crypto.randomUUID().slice(0, 8);
         const viewer = "home_" + seed,
             listener = "friend_" + seed;
@@ -75,7 +76,13 @@ test.skipIf(!isolated)(
             );
             await db.insert(artist).values({ id: artistId, name: seed });
             await db.insert(releaseGroup).values(groups);
-            await updateProfile(listener, { isPrivate: true });
+            const { publicPage } = await import("../catalog/public");
+            await updateProfile(listener, {
+                isPrivate: true,
+                pinnedReleaseGroupIds: [first.id, groups[1]!.id],
+                pinCaptions: { [first.id]: "For the drums." },
+            });
+            expect(await publicPage("listener", listener)).toBeNull();
             await db.insert(userFollow).values({
                 followerId: viewer,
                 followingId: listener,
@@ -155,7 +162,16 @@ test.skipIf(!isolated)(
                 .delete(userFollow)
                 .where(eq(userFollow.followerId, viewer));
             expect((await feed(viewer, "following")).items).toHaveLength(0);
-            await updateProfile(listener, { isPrivate: false });
+            await updateProfile(listener, {
+                isPrivate: false,
+                pinnedReleaseGroupIds: [groups[1]!.id, first.id],
+            });
+            expect(await publicPage("listener", listener)).toMatchObject({
+                albums: [
+                    { id: groups[1]!.id, caption: null },
+                    { id: first.id, caption: "For the drums." },
+                ],
+            });
             expect(
                 (await feed(viewer, "community", true)).items.some(
                     (i) => i.handle === listener,
@@ -169,6 +185,69 @@ test.skipIf(!isolated)(
                     (i) => i.handle === listener,
                 ),
             ).toBe(false);
+
+            const albums = groups.slice(1, 9);
+            await db.insert(userLibraryItem).values(
+                albums.flatMap((album, i) =>
+                    users.map((userId) => ({
+                        userId,
+                        heard: true,
+                        releaseGroupId: album.id,
+                        rating: userId === viewer ? 90 : 90 - i * 10,
+                        archived: i === 7 && userId === listener,
+                    })),
+                ),
+            );
+            const common = await sharedRatings(listener, viewer);
+            expect(common).toMatchObject({
+                total: 7,
+                more: true,
+                sort: "closest",
+            });
+            expect(common.items[0]).toMatchObject({ mine: 9, theirs: 9 });
+            const pick = groups[9]!.id;
+            await db.insert(userLibraryItem).values([
+                {
+                    userId: listener,
+                    releaseGroupId: pick,
+                    heard: true,
+                    rating: 98,
+                },
+                {
+                    userId: listener,
+                    releaseGroupId: groups[10]!.id,
+                    heard: true,
+                    rating: 100,
+                },
+                {
+                    userId: viewer,
+                    releaseGroupId: groups[10]!.id,
+                    wanted: true,
+                },
+                {
+                    userId: listener,
+                    releaseGroupId: groups[11]!.id,
+                    heard: true,
+                    rating: 100,
+                    archived: true,
+                },
+            ]);
+            expect(await shelfPicks(listener, viewer)).toMatchObject([
+                { mbid: pick, rating: 9.8 },
+            ]);
+            await updateProfile(listener, { isPrivate: true });
+            expect(await shelfPicks(listener, viewer)).toEqual([]);
+            const secondPage = await sharedRatings(
+                listener,
+                viewer,
+                "closest",
+                1,
+            );
+            expect(secondPage.more).toBeFalse();
+            expect(secondPage.items.map((r) => r.theirs)).toEqual([4, 3]);
+            expect(
+                (await sharedRatings(listener, viewer, "furthest")).items[0],
+            ).toMatchObject({ mine: 9, theirs: 3 });
         } finally {
             await db.delete(user).where(inArray(user.id, users));
             await db

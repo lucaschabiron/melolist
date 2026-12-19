@@ -27,6 +27,10 @@ export const userProfileTable = pgTable("user_profile", {
     isPrivate: boolean().notNull().default(false),
     pinnedAlbumIds: uuid("pinned_album_ids").array().notNull().default([]),
     pinnedReleaseGroupIds: uuid().array().notNull().default([]),
+    pinCaptions: jsonb("pin_captions")
+        .$type<Record<string, string>>()
+        .notNull()
+        .default({}),
 });
 
 export const userFollow = pgTable(
@@ -93,6 +97,10 @@ export const userLibraryItem = pgTable(
             .$type<Record<string, number>>()
             .notNull()
             .default({}),
+        copyEditions: jsonb("copy_editions")
+            .$type<Record<string, string[]>>()
+            .notNull()
+            .default({}),
         owned: boolean("owned").notNull().default(false),
         listenedAt: timestamp("listened_at", { withTimezone: true }),
         createdAt: timestamp("created_at", { withTimezone: true })
@@ -116,6 +124,24 @@ export const userLibraryItem = pgTable(
             table.userId,
             table.updatedAt,
         ),
+    ],
+);
+
+export const albumRatingChange = pgTable(
+    "album_rating_change",
+    {
+        id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+        itemId: uuid("item_id")
+            .notNull()
+            .references(() => userLibraryItem.id, { onDelete: "cascade" }),
+        previous: integer("previous"),
+        rating: integer("rating"),
+        changedAt: timestamp("changed_at", { withTimezone: true })
+            .defaultNow()
+            .notNull(),
+    },
+    (table) => [
+        index("album_rating_change_item_idx").on(table.itemId, table.id),
     ],
 );
 
@@ -335,11 +361,16 @@ export const diaryEntry = pgTable(
             .notNull()
             .references(() => releaseGroup.id, { onDelete: "cascade" }),
         at: timestamp("listened_at", { withTimezone: true }).notNull(),
+        note: text("note"),
         createdAt: timestamp("created_at", { withTimezone: true })
             .notNull()
             .defaultNow(),
     },
     (t) => [
+        check(
+            "diary_note_length",
+            sql`char_length(${t.note}) BETWEEN 1 AND 280`,
+        ),
         index("diary_owner_date_idx").on(t.userId, t.at, t.id),
         index("diary_album_date_idx").on(t.userId, t.releaseGroupId, t.at),
     ],
@@ -382,9 +413,17 @@ export const musicListItem = pgTable(
         releaseGroupId: uuid("release_group_id")
             .notNull()
             .references(() => releaseGroup.id, { onDelete: "cascade" }),
+        position: integer("position"),
+        transition: text("transition"),
         added: timestamp("added", { withTimezone: true })
             .notNull()
             .defaultNow(),
     },
-    (t) => [primaryKey({ columns: [t.listId, t.releaseGroupId] })],
+    (t) => [
+        primaryKey({ columns: [t.listId, t.releaseGroupId] }),
+        check(
+            "list_transition_length",
+            sql`char_length(${t.transition}) BETWEEN 1 AND 180`,
+        ),
+    ],
 );

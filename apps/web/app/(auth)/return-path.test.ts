@@ -33,3 +33,21 @@ test("login, signup and email callback preserve only supported internal paths", 
         "client_id=abc&state=a%2Bb%3D&redirect_uri=https%3A%2F%2Fapp.example%2Fcb";
     expect(roundTrip({ connect })).toBe("/connect/mcp?" + connect);
 });
+
+test("member ranking links preserve only a complete supported tab and kind", () => {
+    const profile = "listener.1";
+    for (const kind of ["albums", "tracks"])
+        expect(roundTrip({ profile, tab: "rankings", kind })).toBe(
+            "/profile/listener.1?tab=rankings&kind=" + kind,
+        );
+    for (const [tab, kind] of [
+        ["rankings", "tracks&next=bad"],
+        ["reviews", "tracks"],
+        ["rankings", ""],
+        ["", "albums"],
+    ] as const)
+        expect(roundTrip({ profile, tab, kind })).toBe("/profile/listener.1");
+    expect(roundTrip({ profile: "..", tab: "rankings", kind: "albums" })).toBe(
+        "/",
+    );
+});

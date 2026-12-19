@@ -84,7 +84,10 @@ function ProfileMenu({
             }
         };
         const onKey = (event: globalThis.KeyboardEvent) => {
-            if (event.key === "Escape") setOpen(false);
+            if (event.key === "Escape") {
+                setOpen(false);
+                containerRef.current?.querySelector("button")?.focus();
+            }
         };
         document.addEventListener("mousedown", onDocClick);
         document.addEventListener("keydown", onKey);
@@ -105,7 +108,7 @@ function ProfileMenu({
                 aria-label="Open profile menu"
                 aria-expanded={open}
                 onClick={() => setOpen((v) => !v)}
-                className="flex h-9 w-9 items-center justify-center rounded-full border-[0.5px] border-(--hairline) bg-transparent transition-colors duration-120 hover:border-ink/30"
+                className="flex size-11 items-center justify-center rounded-full border-[0.5px] border-(--hairline) bg-transparent transition-colors duration-120 hover:border-ink/30"
             >
                 <Avatar
                     imageUrl={user.image ?? null}
@@ -142,7 +145,7 @@ function ProfileMenu({
                         <button
                             type="button"
                             role="menuitem"
-                            className="w-full flex items-center justify-between gap-2 rounded-sm px-3 py-2 text-caption text-action hover:bg-ink/5 cursor-pointer"
+                            className="w-full flex items-center justify-between gap-2 rounded-sm px-3 py-2 min-h-11 text-body text-action hover:bg-ink/5 cursor-pointer"
                             onClick={() => {
                                 setOpen(false);
                                 setInbox(true);
@@ -171,7 +174,7 @@ function ProfileMenu({
                             setOpen(false);
                             void onSignOut();
                         }}
-                        className="mt-0.5 flex w-full items-center gap-2.5 rounded-sm px-3 py-2 text-caption font-medium text-muted transition-colors duration-120 hover:bg-ink/4 hover:text-ink"
+                        className="mt-0.5 flex w-full items-center gap-2.5 rounded-sm px-3 py-2 min-h-11 text-body font-medium text-muted transition-colors duration-120 hover:bg-ink/4 hover:text-ink"
                     >
                         <Icon name="logout" size={14} stroke={1.5} />
                         <span>Log out</span>
@@ -198,7 +201,7 @@ function MenuItem({
             href={href}
             role="menuitem"
             onClick={onSelect}
-            className="flex items-center gap-2.5 rounded-sm px-3 py-2 text-caption font-medium text-muted no-underline transition-colors duration-120 hover:bg-ink/4 hover:text-ink"
+            className="flex items-center gap-2.5 rounded-sm px-3 py-2 min-h-11 text-body font-medium text-muted no-underline transition-colors duration-120 hover:bg-ink/4 hover:text-ink"
         >
             <Icon name={icon} size={14} stroke={1.5} />
             <span>{label}</span>
@@ -216,64 +219,65 @@ export function Header() {
         router.replace("/login");
     };
 
-    const renderLinks = (variant: "desktop" | "mobile") =>
-        NAV_LINKS.map((link) => {
-            const active =
-                link.href === "/"
-                    ? pathname === "/"
-                    : pathname.startsWith(link.href) ||
-                      (link.href === "/discover" &&
-                          /^\/(charts|community|guides|new-releases|artist|album|track|listener|list|review)(?:\/|$)/.test(
-                              pathname,
-                          ));
-            return (
-                <Link
-                    key={`${variant}-${link.href}`}
-                    href={link.href}
-                    aria-current={active ? "page" : undefined}
-                    className={`shrink-0 text-[15px] py-2 border-b-2 transition-colors duration-120 ${
-                        active
-                            ? "text-ink font-semibold border-action"
-                            : "text-muted font-medium hover:text-ink border-transparent"
-                    }`}
-                >
-                    {link.label}
-                </Link>
-            );
-        });
+    const links = NAV_LINKS.map((link) => {
+        const active =
+            link.href === "/"
+                ? pathname === "/"
+                : pathname.startsWith(link.href) ||
+                  (link.href === "/discover" &&
+                      /^\/(charts|community|guides|new-releases|artist|album|track|listener|list|review)(?:\/|$)/.test(
+                          pathname,
+                      ));
+        return (
+            <Link
+                key={link.href}
+                href={link.href}
+                aria-current={active ? "page" : undefined}
+                className={`inline-flex items-center justify-center min-h-11 min-w-11 shrink-0 border-b-2 transition-colors duration-120 ${
+                    active
+                        ? "text-ink font-semibold border-action"
+                        : "text-muted font-medium hover:text-ink border-transparent"
+                }`}
+            >
+                {link.label}
+            </Link>
+        );
+    });
 
     return (
         <header className="sticky top-0 z-30 bg-(--color-canvas) border-b-[0.5px] border-(--hairline)">
-            <div className="max-w-[1184px] mx-auto px-4 sm:px-6 lg:px-8 pt-3 md:py-4">
-                <div className="flex items-center gap-4 lg:gap-12">
-                    <Link href="/" aria-label="Home" className="shrink-0">
-                        <BrandLogo width={130} className="w-28 md:w-[130px]" />
-                    </Link>
-                    <nav className="hidden md:flex md:gap-4 lg:gap-6 md:flex-1">
-                        {renderLinks("desktop")}
-                    </nav>
-                    <div className="flex shrink-0 items-center gap-3 lg:gap-6 ml-auto md:ml-0">
-                        <SearchOverlay handle={session?.user.username} />
-                        {isPending ? (
-                            <span className="size-9" aria-hidden="true" />
-                        ) : session?.user ? (
-                            <ProfileMenu
-                                user={session.user as SessionUser}
-                                onSignOut={handleSignOut}
-                            />
-                        ) : (
-                            <button
-                                onClick={() => router.replace("/login")}
-                                className="shrink-0 text-caption text-muted hover:text-ink transition-colors duration-120"
-                            >
-                                Sign in
-                            </button>
-                        )}
-                    </div>
-                </div>
-                <nav className="md:hidden flex items-center gap-6 mt-1 -mx-4 px-4 overflow-x-auto h-scroll">
-                    {renderLinks("mobile")}
+            <div className="max-w-[1184px] flex items-center mx-auto gap-1 min-[360px]:gap-3 sm:gap-4 lg:gap-12 px-1 min-[360px]:px-4 sm:px-6 lg:px-8 py-1 md:py-3">
+                <Link
+                    href="/"
+                    aria-label="MeloList home"
+                    className="shrink-0 hidden min-[560px]:inline-flex items-center min-h-11"
+                >
+                    <BrandLogo width={130} className="w-28 md:w-[130px]" />
+                </Link>
+                <nav
+                    aria-label="Main"
+                    className="flex flex-1 items-center flex-wrap justify-between min-[560px]:justify-start gap-x-0.5 min-[360px]:gap-x-1.5 min-[560px]:gap-x-4 lg:gap-x-6 text-[0.875rem] max-[350px]:tracking-tight min-[350px]:text-[0.9375rem]"
+                >
+                    {links}
                 </nav>
+                <div className="flex shrink-0 items-center sm:gap-3 lg:gap-6">
+                    <SearchOverlay handle={session?.user.username} />
+                    {isPending ? (
+                        <span className="size-11" aria-hidden="true" />
+                    ) : session?.user ? (
+                        <ProfileMenu
+                            user={session.user as SessionUser}
+                            onSignOut={handleSignOut}
+                        />
+                    ) : (
+                        <button
+                            onClick={() => router.replace("/login")}
+                            className="shrink-0 text-caption text-muted hover:text-ink transition-colors duration-120"
+                        >
+                            Sign in
+                        </button>
+                    )}
+                </div>
             </div>
         </header>
     );

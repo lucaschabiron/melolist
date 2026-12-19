@@ -6,22 +6,28 @@ import {
     Fragment,
     useRef,
     useEffect,
+    useLayoutEffect,
     useMemo,
     useState,
     useTransition,
 } from "react";
 import { Avatar, CoverArt, Icon, StatusGlyph } from "../_components/primitives";
-import { Glyph, Modal, today } from "../albums/[mbid]/album-primitives";
+import { Glyph } from "../albums/[mbid]/album-primitives";
+import { ListenEditor, ListenSaved, type SavedListen } from "./listen-editor";
+import { MonthlyRecap } from "./monthly-recap";
+import { QuickDuel } from "../rankings/duel";
+import { RatingDistribution } from "./rating-distribution";
 import { AlbumActions, Lists, formats, copiesText } from "./actions";
 import { request, updateLibrary } from "../albums/[mbid]/album-client";
 import {
     art,
     collection,
+    diaryLink,
     formatType,
     initial,
     sorts,
     ratingBins,
-    ratingInterval as interval,
+    copyCounts,
     stats,
     type Filters,
     type Item,
@@ -205,29 +211,8 @@ function RecordCard({ item, edit }: { item: Item; edit: () => void }) {
 
 function History({ album }: { album: string }) {
     const router = useRouter();
-    const [edit, setEdit] = useState<Listen | null>(null),
-        [date, setDate] = useState(""),
-        [busy, setBusy] = useState(false),
-        [remove, setRemove] = useState(false),
-        [failed, setFailed] = useState(false);
-    async function save() {
-        if (busy || !edit) return;
-        setBusy(true);
-        setFailed(false);
-        try {
-            await request("users/me/diary/" + edit.id, "PATCH", {
-                date: remove ? null : date,
-            });
-            setEdit(null);
-            setOffset(0);
-            setRetry((n) => n + 1);
-            router.refresh();
-        } catch {
-            setFailed(true);
-        } finally {
-            setBusy(false);
-        }
-    }
+    const [edit, setEdit] = useState<Listen | null>(null);
+    const [recap, setRecap] = useState(false);
     const [events, setEvents] = useState<Listen[]>([]);
     const [offset, setOffset] = useState(0);
     const [more, setMore] = useState(false);
@@ -274,6 +259,12 @@ function History({ album }: { album: string }) {
                     ← All diary entries
                 </Link>
             )}
+            {!album && events.length > 0 && (
+                <button className={css.outline} onClick={() => setRecap(true)}>
+                    A month in records
+                </button>
+            )}
+            {recap && <MonthlyRecap close={() => setRecap(false)} />}
             {events.map((event, i) => (
                 <Fragment key={event.id}>
                     {(!i || day(events[i - 1]!.at) !== day(event.at)) && (
@@ -281,16 +272,19 @@ function History({ album }: { album: string }) {
                     )}
                     <article>
                         <Sleeve item={event} />
-                        <Identity item={event} />
+                        <div className="min-w-0">
+                            <Identity item={event} />
+                            {event.note && (
+                                <p className={css.diaryNote}>
+                                    <small>Private note</small>
+                                    {event.note}
+                                </p>
+                            )}
+                        </div>
                         <button
                             className={css.outline}
                             aria-label={"Edit listen for " + event.title}
-                            onClick={() => {
-                                setDate(event.at.slice(0, 10));
-                                setRemove(false);
-                                setFailed(false);
-                                setEdit(event);
-                            }}
+                            onClick={() => setEdit(event)}
                         >
                             Edit
                         </button>
@@ -324,55 +318,16 @@ function History({ album }: { album: string }) {
                 </div>
             ) : null}
             {edit && (
-                <Modal
-                    label="Edit listen"
+                <ListenEditor
+                    entry={edit}
                     close={() => setEdit(null)}
-                    busy={busy}
-                >
-                    <form
-                        className={css.editDate}
-                        onSubmit={(e) => {
-                            e.preventDefault();
-                            void save();
-                        }}
-                    >
-                        <h3>{edit.title}</h3>
-                        {!remove && (
-                            <input
-                                aria-label="Listen date"
-                                type="date"
-                                required
-                                value={date}
-                                max={today()}
-                                onChange={(e) => setDate(e.target.value)}
-                            />
-                        )}
-                        <p>
-                            {remove
-                                ? "Remove this listen from your diary? "
-                                : ""}
-                            Changes affect your diary only. Your rating, reviews
-                            and social posts stay as they are.
-                        </p>
-                        <div>
-                            <button
-                                type="button"
-                                disabled={busy}
-                                onClick={() => setRemove(!remove)}
-                            >
-                                {remove ? "Back" : "Remove…"}
-                            </button>
-                            <button className={css.primary} disabled={busy}>
-                                {remove ? "Remove listen" : "Save date"}
-                            </button>
-                        </div>
-                        {failed && (
-                            <p role="alert">
-                                Couldn’t update your diary. Try again.
-                            </p>
-                        )}
-                    </form>
-                </Modal>
+                    saved={() => {
+                        setEdit(null);
+                        setOffset(0);
+                        setRetry((n) => n + 1);
+                        router.refresh();
+                    }}
+                />
             )}
         </section>
     );
@@ -482,14 +437,24 @@ function ArtistShelf() {
         </section>
     );
 }
+function CollectionSummary({ items }: { items: Item[] }) {
+    const { releases, physical, digital, other } = copyCounts(items);
+    return (
+        <p className="mt-4 text-body text-muted">
+            {releases} distinct {releases === 1 ? "release" : "releases"} ·{" "}
+            {physical} physical {physical === 1 ? "copy" : "copies"} · {digital}{" "}
+            digital {digital === 1 ? "copy" : "copies"}
+            {other > 0 && ` · ${other} other or unspecified`}
+        </p>
+    );
+}
+
 function Insights({ items }: { items: Item[] }) {
-    const [range, setRange] = useState<number | null>(null);
     const active = subset(items, "albums");
     const plays = items
         .filter((i) => i.plays)
         .sort((a, b) => b.plays! - a.plays!);
-    const scores = active.filter((i) => i.rating !== null);
-    const bins = ratingBins(scores);
+    const owned = subset(items, "collection");
     const artists = new Map<string, number>();
     active.forEach((i) =>
         artists.set(i.artist, (artists.get(i.artist) ?? 0) + 1),
@@ -498,57 +463,10 @@ function Insights({ items }: { items: Item[] }) {
         <div className={css.insights}>
             <section>
                 <h2>Rating distribution</h2>
-                <p>
-                    {scores.length} rated releases ·{" "}
-                    {stats(active).average ?? "—"} average
-                </p>
-                <div className={css.histogram}>
-                    {bins.map((n, i) => (
-                        <button
-                            key={i}
-                            title={interval(i)}
-                            aria-label={interval(i) + ", " + n + " releases"}
-                            aria-pressed={i === range}
-                            onFocus={() => setRange(i)}
-                            onClick={() => setRange(i)}
-                        >
-                            <small>{n}</small>
-                            <span
-                                style={{
-                                    height: Math.max(
-                                        2,
-                                        (104 * n) / Math.max(1, ...bins),
-                                    ),
-                                }}
-                            />
-                            <small>{i === 9 ? "9–10" : i}</small>
-                        </button>
-                    ))}
-                </div>
-                <p role="status">
-                    {range === null
-                        ? "Select a bar to see its rating range."
-                        : interval(range) + " · " + bins[range] + " releases"}
-                </p>
-                <details className={css.distribution}>
-                    <summary>View rating table</summary>
-                    <table>
-                        <thead>
-                            <tr>
-                                <th>Rating</th>
-                                <th>Releases</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            {bins.map((n, i) => (
-                                <tr key={i}>
-                                    <th scope="row">{interval(i)}</th>
-                                    <td>{n}</td>
-                                </tr>
-                            ))}
-                        </tbody>
-                    </table>
-                </details>
+                <RatingDistribution
+                    bins={ratingBins(active)}
+                    average={stats(active).average}
+                />
             </section>
             <section>
                 <h2>Most logged</h2>
@@ -568,10 +486,7 @@ function Insights({ items }: { items: Item[] }) {
                                 " diary entries for " +
                                 i.title
                             }
-                            href={
-                                "/library?view=diary&album=" +
-                                encodeURIComponent(i.mbid ?? "")
-                            }
+                            href={diaryLink(i.mbid)}
                         >
                             {i.plays} →
                         </Link>
@@ -599,12 +514,12 @@ function Insights({ items }: { items: Item[] }) {
             </section>
             <section>
                 <h2>Collection by format</h2>
-                <p>All copies, including repeated purchases</p>
+                <CollectionSummary items={owned} />
                 {Object.entries(formats).map(([key, title]) => (
                     <p key={key}>
                         {title}
                         <b>
-                            {subset(items, "collection").reduce(
+                            {owned.reduce(
                                 (n, i) => n + (i.copies?.[key] ?? 0),
                                 0,
                             )}
@@ -616,7 +531,13 @@ function Insights({ items }: { items: Item[] }) {
     );
 }
 
-export default function Library({ items: all }: { items: Item[] }) {
+export default function Library({
+    items: all,
+    firstDuel,
+}: {
+    items: Item[];
+    firstDuel: boolean;
+}) {
     const router = useRouter();
     const params = useSearchParams();
     const current = params.get("view") ?? "albums";
@@ -700,7 +621,9 @@ export default function Library({ items: all }: { items: Item[] }) {
     }
 
     const [list, setList] = useState(false);
+    const records = useRef<HTMLElement>(null);
     const [editing, setEditing] = useState<Item | null>(null);
+    const [logged, setLogged] = useState<SavedListen | null>(null);
     const [notice, setNotice] = useState("");
     const [saving, startTransition] = useTransition();
     useEffect(() => {
@@ -708,12 +631,38 @@ export default function Library({ items: all }: { items: Item[] }) {
         const timer = window.setTimeout(() => setNotice(""), 8000);
         return () => window.clearTimeout(timer);
     }, [notice]);
-    useEffect(() => {
-        try {
-            setList(localStorage.getItem("melolist-library-view") === "list");
-        } catch {
-            /* Storage can be disabled. Keep the grid for this visit. */
+    useLayoutEffect(() => {
+        const saved = history.state?.libraryReturn;
+        if (saved) setList(saved.list);
+        else {
+            try {
+                setList(
+                    localStorage.getItem("melolist-library-view") === "list",
+                );
+            } catch {
+                /* Storage can be disabled. Keep the grid for this visit. */
+            }
+            return;
         }
+        // Wait for the saved layout and the URL's expanded batch to render.
+        const frame = requestAnimationFrame(() => {
+            const link = Array.from(
+                records.current?.querySelectorAll<HTMLAnchorElement>(
+                    "a[href]",
+                ) ?? [],
+            ).find((a) => a.tabIndex >= 0 && a.pathname === saved.path);
+            if (link) {
+                link.focus({ preventScroll: true });
+                window.scrollBy(
+                    0,
+                    link.getBoundingClientRect().top - saved.top,
+                );
+            }
+            const next = { ...history.state };
+            delete next.libraryReturn;
+            history.replaceState(next, "");
+        });
+        return () => cancelAnimationFrame(frame);
     }, []);
     const summary = useMemo(() => stats(items), [items]);
     const stack = useMemo(
@@ -763,20 +712,12 @@ export default function Library({ items: all }: { items: Item[] }) {
     }
     return (
         <main className={css.page}>
-            <header
-                className={css.hero + " index-band"}
-                data-compact={heard.length > 0}
-            >
+            <header className={css.hero} data-compact={heard.length > 0}>
                 <div>
-                    <h1 className="index-title">
-                        Your <em>library</em>
-                    </h1>
+                    <h1 className="index-title">Your library</h1>
                     {heard.length > 0 && (
                         <div className={css.summary}>
-                            <span>
-                                {heard.length}{" "}
-                                {heard.length === 1 ? "release" : "releases"}
-                            </span>
+                            <span>Albums heard · {heard.length}</span>
                             <span>
                                 {totals.artists}{" "}
                                 {totals.artists === 1 ? "artist" : "artists"}
@@ -884,6 +825,14 @@ export default function Library({ items: all }: { items: Item[] }) {
                     </div>
                 </nav>
             </div>
+            {firstDuel && view === "albums" && (
+                <div className="flex items-center flex-wrap gap-x-3 mt-3 text-body">
+                    <QuickDuel />
+                    <span className="text-muted">
+                        Your ratings stay the same.
+                    </span>
+                </div>
+            )}
             {view === "favorites" && <ArtistShelf />}
             {view === "diary" ? (
                 <History key={album} album={album} />
@@ -897,27 +846,31 @@ export default function Library({ items: all }: { items: Item[] }) {
                         <h2 className={css.archTitle}>Archive</h2>
                     )}
                     {view === "collection" && (
-                        <div className={css.formats}>
-                            {Object.entries(formats).map(([k, label]) => {
-                                const n = items.reduce(
-                                    (s, i) => s + (i.copies?.[k] ?? 0),
-                                    0,
-                                );
-                                return (
-                                    <button
-                                        key={k}
-                                        aria-pressed={format === k}
-                                        onClick={() =>
-                                            navigate({
-                                                format: k === format ? "" : k,
-                                            })
-                                        }
-                                    >
-                                        {label} <strong>{n}</strong>
-                                    </button>
-                                );
-                            })}
-                        </div>
+                        <>
+                            <CollectionSummary items={items} />
+                            <div className={css.formats}>
+                                {Object.entries(formats).map(([k, label]) => {
+                                    const n = items.reduce(
+                                        (s, i) => s + (i.copies?.[k] ?? 0),
+                                        0,
+                                    );
+                                    return (
+                                        <button
+                                            key={k}
+                                            aria-pressed={format === k}
+                                            onClick={() =>
+                                                navigate({
+                                                    format:
+                                                        k === format ? "" : k,
+                                                })
+                                            }
+                                        >
+                                            {label} <strong>{n}</strong>
+                                        </button>
+                                    );
+                                })}
+                            </div>
+                        </>
                     )}
                     {!items.length ? (
                         <div className={css.empty}>
@@ -1168,6 +1121,41 @@ export default function Library({ items: all }: { items: Item[] }) {
                             ) : (
                                 <section
                                     className={list ? css.list : css.grid}
+                                    ref={records}
+                                    onClickCapture={(e) => {
+                                        if (
+                                            e.metaKey ||
+                                            e.ctrlKey ||
+                                            e.shiftKey ||
+                                            e.altKey ||
+                                            !(e.target instanceof Element)
+                                        )
+                                            return;
+                                        const link =
+                                            e.target.closest<HTMLAnchorElement>(
+                                                "a[href^='/albums/']",
+                                            );
+                                        if (!link) return;
+                                        const title = link
+                                            .closest("article")
+                                            ?.querySelector(
+                                                "a[href^='/albums/']:not([aria-hidden])",
+                                            );
+                                        history.replaceState(
+                                            {
+                                                ...history.state,
+                                                libraryReturn: {
+                                                    list,
+                                                    path: link.pathname,
+                                                    top: (
+                                                        title ?? link
+                                                    ).getBoundingClientRect()
+                                                        .top,
+                                                },
+                                            },
+                                            "",
+                                        );
+                                    }}
                                     aria-label="Saved releases"
                                     aria-busy={saving}
                                 >
@@ -1221,9 +1209,28 @@ export default function Library({ items: all }: { items: Item[] }) {
                     close={() => setEditing(null)}
                     save={async (fields, message) => {
                         await updateLibrary(editing.mbid!, fields);
-                        onSave(message);
+                        const dated = fields.listenedAt && fields.logId;
+                        setLogged(
+                            dated
+                                ? {
+                                      id: dated,
+                                      mbid: editing.mbid!,
+                                      title: editing.title,
+                                  }
+                                : null,
+                        );
+                        onSave(dated ? "" : message);
                     }}
                 />
+            )}
+            {logged && view !== "diary" && (
+                <div className={css.logToast}>
+                    <ListenSaved
+                        entry={logged}
+                        key={logged.id}
+                        dismiss={() => setLogged(null)}
+                    />
+                </div>
             )}
             {notice && (
                 <div className={css.toast} role="status">
@@ -1236,9 +1243,6 @@ export default function Library({ items: all }: { items: Item[] }) {
                     )}
                     {notice === "Saved to Want to listen" && (
                         <Link href="/library?view=want">View queue →</Link>
-                    )}
-                    {notice === "Listen logged" && (
-                        <Link href="/library?view=diary">View diary →</Link>
                     )}
                 </div>
             )}

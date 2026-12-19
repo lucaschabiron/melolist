@@ -72,8 +72,7 @@
     box-shadow: 0 8px 26px #0007;
 }
 .expand,
-.close,
-.share {
+.close {
     display: grid;
     place-items: center;
     border-radius: 50%;
@@ -106,14 +105,11 @@
 .sectionHead,
 .edition,
 .edition a,
-.scoreHead,
-.scoreHead button,
 .personal button,
 .formButtons,
 .sources,
 .source,
 .trackRating,
-.average,
 .review > div:first-child,
 .review a,
 .page strong,
@@ -199,7 +195,6 @@ a.artist:hover {
 }
 .primary,
 .secondary,
-.share,
 .danger {
     height: 42px;
     border-radius: var(--radius-control);
@@ -223,22 +218,12 @@ a.artist:hover {
     background: transparent;
 }
 .secondary:not(:disabled):hover,
-.share:hover,
 .selector:hover,
 .close:hover,
 .personal button:not(:disabled):hover,
 .statuses button:hover,
 .editions button:not(:disabled):hover {
     background: var(--color-tint);
-}
-.quick {
-    position: relative;
-}
-.quick .share {
-    border: 0;
-    background: transparent;
-    width: auto;
-    padding: 0;
 }
 .actions .secondary {
     padding-inline: 10px;
@@ -257,50 +242,39 @@ a.artist:hover {
 .shortcut[aria-pressed="true"] {
     color: var(--color-love);
 }
-.ratings,
-.ratings > * {
+.actions button {
+    min-height: 44px;
+    height: auto;
+    font-size: 15px;
+    white-space: normal;
+    line-height: 1.3;
+    padding-block: 8px;
+}
+.rate {
     display: flex;
     align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding-inline: 14px;
+    border: 1px solid var(--color-edge);
+    border-radius: var(--radius-control);
+    background: var(--color-surface);
+    font-weight: 550;
 }
-.ratings {
-    border-top: 1px solid var(--color-edge);
-    margin-top: 24px;
-    padding-top: 16px;
-    gap: 28px;
-}
-.ratings > * {
-    font-size: 14px;
-    font-weight: 510;
-    color: var(--color-muted);
-    gap: 10px;
-}
-.ratings button {
-    min-height: 44px;
-}
-.ratings strong {
-    font-size: 26px;
-    font-weight: 600;
-    letter-spacing: -0.04em;
+.rate strong {
     color: var(--color-action);
+    font-variant-numeric: tabular-nums;
 }
-.ratings span {
-    border-left: 1px solid var(--color-edge);
-    padding-left: 28px;
+.rate:hover,
+.actions [aria-pressed="true"] {
+    background: var(--color-tint);
 }
-.ratings span strong {
-    color: var(--color-ink);
-}
-.ratings small {
-    font-size: 13px;
-    font-weight: 420;
+.evidence {
+    margin-top: 14px;
+    font-size: 15px;
+    font-weight: 500;
 }
 
-.copied {
-    position: absolute;
-    top: calc(100% + 6px);
-    left: 0;
-    font-size: 12px;
-}
 .columns {
     display: grid;
     grid-template-columns: minmax(0, 1fr) clamp(300px, 28vw, 360px);
@@ -416,39 +390,13 @@ a.artist:hover {
     margin: 20px 0 10px;
     font-weight: 550;
 }
-.panel,
 .yours {
     background: var(--color-tint);
     padding: 24px;
     border-radius: var(--radius-control);
     border: 0;
 }
-.scoreHead {
-    justify-content: space-between;
-    gap: 10px;
-}
-.scoreHead h2 {
-    font-size: 19px;
-    letter-spacing: -0.025em;
-    font-weight: 550;
-}
-.scoreHead button {
-    gap: 6px;
-    color: var(--color-muted);
-    font-size: 13px;
-    min-height: 36px;
-}
-.scoreHead button strong {
-    font-size: 27px;
-    color: var(--color-ink);
-    line-height: 1;
-    letter-spacing: -0.04em;
-}
-.scoreHead button svg {
-    margin-left: 3px;
-}
 .bars,
-.scale,
 .personal {
     display: flex;
     align-items: center;
@@ -482,11 +430,6 @@ a.artist:hover {
 .bars button span {
     background: var(--color-action);
 }
-.scale {
-    font-size: 11px;
-    color: var(--color-muted);
-    padding: 0 5px;
-}
 .personal {
     margin-top: 19px;
     padding-top: 13px;
@@ -506,7 +449,6 @@ a.artist:hover {
     color: var(--color-action);
 }
 .listened,
-.yours time,
 .review time {
     font-size: 12px;
     color: var(--color-muted);
@@ -518,21 +460,40 @@ a.artist:hover {
     margin-top: 16px;
     background: var(--color-surface);
 }
-.yours strong,
-.review strong,
-.average {
+.aside .sectionHead a {
+    color: var(--color-action);
+    font-weight: 550;
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+}
+.yours summary {
+    cursor: pointer;
+    font-size: 14px;
+    font-weight: 550;
+}
+.yours summary q {
+    display: -webkit-box;
+    -webkit-line-clamp: 3;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    overflow-wrap: anywhere;
+    font:
+        italic 22px/1.3 var(--display-serif),
+        Georgia,
+        serif;
+    margin-top: 12px;
+}
+.yours[open] summary q {
+    display: none;
+}
+.review strong {
     font-size: 14px;
     font-weight: 550;
     gap: 5px;
 }
-.yours svg,
-.review strong svg,
-.average svg {
+.review strong svg {
     color: var(--color-action);
-}
-.yours time {
-    display: block;
-    margin-top: 6px;
 }
 .manage {
     gap: 14px;
@@ -574,11 +535,6 @@ a.artist:hover {
 .reviews .sectionHead {
     justify-content: flex-start;
     gap: 15px;
-}
-.average span {
-    font-size: 13px;
-    color: var(--color-muted);
-    font-weight: 400;
 }
 .reviews select {
     margin-left: auto;
@@ -828,7 +784,6 @@ a.artist:hover {
         grid-template-columns: minmax(0, 1fr) 278px;
         gap: 26px;
     }
-    .panel,
     .yours {
         padding: 17px;
     }
@@ -865,11 +820,8 @@ a.artist:hover {
         width: 100%;
     }
 
-    .aside .source {
-        display: none;
-    }
-    .panel {
-        padding: 16px 20px;
+    .aside {
+        order: -1;
     }
     .personal {
         margin-top: 12px;
@@ -887,16 +839,11 @@ a.artist:hover {
     }
     .primary,
     .secondary,
-    .share,
     .danger {
         font-size: 13px;
         height: 40px;
         padding: 0 13px;
         gap: 6px;
-    }
-    .share {
-        padding: 0;
-        width: 40px;
     }
     .hero {
         padding-block: 34px;
@@ -974,21 +921,8 @@ a.artist:hover {
     .danger {
         padding: 0 12px;
     }
-    .copied {
-        left: 0;
-        right: 0;
-    }
     .page h2 {
         font-size: 24px;
-    }
-    .scoreHead h2 {
-        font-size: 18px;
-    }
-    .scoreHead button strong {
-        font-size: 23px;
-    }
-    .scoreHead button {
-        min-height: 30px;
     }
     .track,
     .columnLabels {
@@ -1022,103 +956,6 @@ a.artist:hover {
         font-size: 16px;
     }
 }
-@media (max-width: 385px) {
-    .actions {
-        gap: 5px;
-    }
-    .actions button {
-        font-size: 12px;
-        gap: 4px;
-    }
-    .actions .secondary,
-    .actions .primary {
-        padding: 0 10px;
-    }
-    .actions .secondary svg {
-        display: none;
-    }
-    .share {
-        width: 36px;
-        height: 36px;
-    }
-    .panel {
-        padding-inline: 14px;
-    }
-}
-
-.quick {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 6px;
-    margin: 17px 0 12px;
-    border-top: 1px solid var(--color-line);
-    padding-top: 12px;
-}
-.quick button {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 7px;
-    min-height: 40px;
-    font-size: 13px;
-    font-weight: 550;
-    border-radius: 12px;
-    color: var(--color-muted);
-}
-.quick button[aria-pressed="true"] {
-    color: var(--color-action);
-    background: var(--color-tint);
-}
-.quick button:hover {
-    background: var(--color-tint);
-}
-@media (max-width: 360px) {
-    .quick button {
-        font-size: 12px;
-        gap: 4px;
-    }
-}
-
-@media (max-width: 960px) {
-    .ratings {
-        gap: 16px;
-    }
-    .ratings span {
-        padding-left: 16px;
-    }
-    .ratings small {
-        display: none;
-    }
-    .actions {
-        gap: 6px;
-    }
-    .actions .primary {
-        padding-inline: 12px;
-    }
-}
-@media (max-width: 785px) {
-    .actions .primary,
-    .actions .secondary {
-        font-size: 13px;
-        padding: 0 10px;
-    }
-    .actions .secondary svg {
-        display: none;
-    }
-    .ratings,
-    .ratings > * {
-        gap: 8px;
-    }
-    .ratings span {
-        padding-left: 12px;
-    }
-    .ratings > * {
-        font-size: 13px;
-    }
-    .ratings strong {
-        font-size: 22px;
-    }
-}
 @media (max-width: 680px) {
     .hero {
         margin-bottom: 20px;
@@ -1127,31 +964,23 @@ a.artist:hover {
         font-size: clamp(38px, 12vw, 65px);
         margin: 8px 0 3px;
     }
-    .ratings {
-        justify-content: center;
-        margin-top: 14px;
-        padding-top: 10px;
-    }
     .actions {
-        margin-top: 18px;
-        gap: 4px;
-    }
-    .actions .secondary {
-        padding-inline: 5px;
+        margin: 18px auto 0;
+        gap: 6px;
+        max-width: 410px;
     }
 }
-@media (max-width: 368px) {
-    .actions .primary svg {
-        display: none;
-    }
+@media (max-width: 460px) {
     .actions {
-        gap: 1px;
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
     }
-    .ratings > * {
-        font-size: 12px;
+    .actions button {
+        padding-inline: 6px;
+        gap: 5px;
     }
-    .ratings strong {
-        font-size: 19px;
+    .actions button:last-child:nth-child(odd) {
+        grid-column: 1 / -1;
     }
 }
 
@@ -1192,6 +1021,10 @@ a.artist:hover {
 .dialog .formButtons {
     flex-wrap: wrap;
 }
+.dialog .formButtons button {
+    min-height: 44px;
+    font-size: 15px;
+}
 .scoreEditor small {
     color: var(--color-muted);
     font-size: 13px;
@@ -1229,25 +1062,6 @@ a.artist:hover {
     }
 }
 
-.intent,
-.heard {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    flex-wrap: wrap;
-}
-.heard {
-    font-size: 13px;
-    font-weight: 550;
-    color: var(--color-action);
-}
-.intent button {
-    min-height: 44px;
-}
-.intent [aria-pressed="true"]:not(.shortcut) {
-    background: var(--color-tint);
-    color: var(--color-action);
-}
 .editionHint {
     font-size: 13px;
     line-height: 1.5;
@@ -1259,21 +1073,10 @@ a.artist:hover {
     text-underline-offset: 3px;
 }
 @media (max-width: 785px) {
-    .actions {
-        flex-direction: column;
-        gap: 4px;
-    }
-    .intent {
-        justify-content: center;
-        gap: 3px;
-    }
-    .intent button {
-        white-space: normal;
-    }
     .tracklist .selector {
         padding-inline: 7px;
         min-height: 44px;
-        font-size: 12px;
+        font-size: 14px;
     }
 }
 
@@ -1299,17 +1102,4 @@ a.artist:hover {
 }
 .bars button:has(.ratingPreview):before {
     box-shadow: inset 0 0 0 2px var(--color-ink);
-}
-@media (max-width: 385px) {
-    .actions .intent:first-child {
-        display: grid;
-        grid-template-columns: 1fr 1.12fr auto;
-        width: 100%;
-    }
-    .actions .intent:first-child button {
-        font-size: 12px;
-        padding-inline: 5px;
-        height: auto;
-        line-height: 1.2;
-    }
 }

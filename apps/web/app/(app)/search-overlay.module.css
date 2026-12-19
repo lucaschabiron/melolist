@@ -79,7 +79,7 @@
     color: var(--color-muted);
 }
 .bar input {
-    outline: none !important;
+    border-radius: 2px;
     flex: 1;
     min-width: 0;
     background: transparent;
@@ -90,6 +90,10 @@
     color: var(--color-ink);
     caret-color: var(--color-action);
     appearance: none;
+}
+.bar input:focus {
+    outline: 2px solid var(--focus-ring);
+    outline-offset: 2px;
 }
 .bar input::-webkit-search-cancel-button,
 .bar input::-webkit-search-decoration {
@@ -103,10 +107,10 @@
 .close {
     display: grid;
     place-items: center;
-    min-height: 32px;
+    min-height: 44px;
+    min-width: 44px;
 }
 .clear {
-    width: 32px;
     border-radius: 50%;
     background: var(--color-tint);
     color: var(--color-muted);
@@ -418,17 +422,12 @@
 }
 @media (max-width: 850px) {
     .trigger {
-        width: 150px;
+        width: 44px;
+        justify-content: center;
+        padding: 0;
     }
-}
-@media (max-width: 767px) {
-    .trigger {
-        width: auto;
-        padding: 0 13px;
-        height: 35px;
-        gap: 6px;
-    }
-    .trigger kbd {
+    .trigger kbd,
+    .trigger span {
         display: none;
     }
 }
@@ -460,10 +459,6 @@
     }
     .bar input::placeholder {
         font-size: 16px;
-    }
-    .clear {
-        width: 26px;
-        min-height: 26px;
     }
     .close span:first-child,
     .footer {
@@ -527,7 +522,10 @@
 }
 @media (max-width: 369px) {
     .tabs {
-        gap: 18px;
+        padding-inline: 8px;
+        justify-content: space-between;
+        gap: 6px;
+        flex-wrap: wrap;
     }
     .tabs button {
         font-size: 13px;
@@ -538,9 +536,6 @@
     .bar {
         gap: 7px;
         padding-inline: 12px;
-    }
-    .trigger {
-        padding-inline: 9px;
     }
     .row[data-top="true"] .arrow {
         display: none;

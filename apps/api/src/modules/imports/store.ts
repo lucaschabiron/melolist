@@ -150,6 +150,17 @@ export async function preview(
     });
 }
 
+export async function appliedBatch(userId: string, id: string) {
+    const [batch] = await db
+        .select({ ids: albumImport.albumIds })
+        .from(albumImport)
+        .where(owned(userId, id));
+    if (!batch?.ids.length) return null;
+    const saved = await matches(userId, batch.ids);
+    const byId = new Map(saved.map((m) => [m.id, m]));
+    return batch.ids.flatMap((key) => byId.get(key) ?? []);
+}
+
 export async function applyImport(
     userId: string,
     id: string,
@@ -206,7 +217,13 @@ export async function applyImport(
  wanted=excluded.wanted,status=excluded.status,updated_at=now()`);
         await tx
             .update(albumImport)
-            .set({ rows: [], choices: {}, imported: picks.length, skipSummary })
+            .set({
+                rows: [],
+                choices: {},
+                albumIds: ids,
+                imported: picks.length,
+                skipSummary,
+            })
             .where(eq(albumImport.id, id));
         return current
             .map((m) => m.external)

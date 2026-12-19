@@ -185,3 +185,40 @@ export function nextPair(
     }
     return pair;
 }
+
+// Ratings are stored in tenths. Prefer two albums from the batch, then
+// one, then the rest of the library, within half a point.
+export function closePair(rows: Row[], batch: string[]): [Row, Row] | null {
+    const imported = new Set(batch);
+    const rated = rows
+        .filter((r) => !r.manual && r.rating !== null)
+        .sort(
+            (a, b) =>
+                b.rating! - a.rating! ||
+                Number(imported.has(b.id)) - Number(imported.has(a.id)),
+        );
+    // A close imported album can have another release between it and its
+    // batch mate when sorted by score.
+    for (const pool of [rated.filter((r) => imported.has(r.id)), rated]) {
+        let best: [Row, Row] | null = null;
+        let gap = 6;
+        let preferred = false;
+        for (let i = 1; i < pool.length; i++) {
+            const a = pool[i - 1]!,
+                b = pool[i]!;
+            const delta = a.rating! - b.rating!;
+            const fromBatch = imported.has(a.id) || imported.has(b.id);
+            if (
+                delta > 5 ||
+                (preferred && !fromBatch) ||
+                (preferred === fromBatch && delta >= gap)
+            )
+                continue;
+            best = [a, b];
+            gap = delta;
+            preferred = fromBatch;
+        }
+        if (best) return best;
+    }
+    return null;
+}

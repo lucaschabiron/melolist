@@ -24,7 +24,7 @@ export function decision(album: ImportedAlbum, match: Match) {
         album.rating !== match.rating
     )
         return "Replace rating";
-    if (album.heard && !match.heard) return "Mark listened";
+    if (album.heard && !match.heard) return "Mark as listened";
     if (album.rating !== null && match.rating === null) return "Add rating";
     if (!album.heard && !match.heard && !match.wanted) return "Want to listen";
     return "Already saved";

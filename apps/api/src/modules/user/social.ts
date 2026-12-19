@@ -3,6 +3,20 @@ import { db, sql, userProfileTable, userFollow, and, eq } from "@melolist/db";
 const member = sql`u.email_verified AND u.username IS NOT NULL`;
 export const discoverable = sql`${member} AND p."isPrivate" IS NOT TRUE`;
 
+export async function albumScores(id: string, except?: string) {
+    const { rows } = await db.execute<{
+        count: number;
+        average: number | null;
+    }>(sql`
+        SELECT count(DISTINCT l.user_id)::int AS count, round(avg(l.rating)/10,1)::float AS average
+        FROM user_library_item l JOIN "user" u ON u.id=l.user_id
+        LEFT JOIN user_profile p ON p."userId"=u.id
+        WHERE l.release_group_id=${id} AND l.heard AND NOT l.archived
+        AND l.rating IS NOT NULL AND ${discoverable}
+        ${except ? sql`AND u.id <> ${except}` : sql``}`);
+    return rows[0]!;
+}
+
 type List = "followers" | "following" | "requests";
 
 function connections(id: string, type: List, owner: boolean) {
@@ -152,7 +166,13 @@ export async function unfollow(handle: string, viewer: string) {
         WHERE f.follower_id=${viewer} AND f.following_id=u.id AND u.username=${handle}`);
 }
 
-export async function sharedRatings(id: string, viewer: string) {
+export async function sharedRatings(
+    id: string,
+    viewer: string,
+    sort: "closest" | "furthest" = "closest",
+    page = 0,
+) {
+    const size = 5;
     const { rows } = await db.execute<{
         mbid: string;
         title: string;
@@ -167,11 +187,17 @@ export async function sharedRatings(id: string, viewer: string) {
         FROM user_library_item a JOIN user_library_item b USING (release_group_id)
         JOIN release_group g ON g.id=a.release_group_id
         WHERE a.user_id=${viewer} AND b.user_id=${id}
-            AND NOT a.archived AND NOT b.archived AND a.rating IS NOT NULL AND b.rating IS NOT NULL
-        ORDER BY least(a.rating,b.rating) DESC, a.rating+b.rating DESC, g.id
-        LIMIT 5`);
+            AND a.heard AND b.heard AND NOT a.archived AND NOT b.archived
+            AND a.rating IS NOT NULL AND b.rating IS NOT NULL
+        ORDER BY abs(a.rating-b.rating) ${sort === "closest" ? sql`ASC` : sql`DESC`},
+            least(a.rating,b.rating) DESC, g.id
+        LIMIT ${size} OFFSET ${page * size}`);
+    const total = rows[0]?.total ?? 0;
     return {
-        total: rows[0]?.total ?? 0,
+        sort,
+        page,
+        total,
+        more: (page + 1) * size < total,
         items: rows.map(({ mbid, title, artist, image, mine, theirs }) => ({
             mbid,
             title,
@@ -181,4 +207,26 @@ export async function sharedRatings(id: string, viewer: string) {
             theirs,
         })),
     };
+}
+
+export async function shelfPicks(id: string, viewer: string) {
+    const { rows } = await db.execute<{
+        mbid: string;
+        title: string;
+        artist: string;
+        image: string | null;
+        rating: number;
+    }>(sql`SELECT g.id AS mbid, g.title, g.primary_artist_credit AS artist,
+            g.cover_art_url AS image, l.rating/10.0::float AS rating
+        FROM user_library_item l JOIN release_group g ON g.id=l.release_group_id
+        JOIN "user" u ON u.id=l.user_id LEFT JOIN user_profile p ON p."userId"=u.id
+        WHERE l.user_id=${id} AND ${discoverable}
+            AND l.heard AND NOT l.archived AND l.rating IS NOT NULL
+            AND g.removed_at IS NULL AND g.merged_into_id IS NULL
+            AND NOT EXISTS (SELECT 1 FROM user_library_item mine
+                WHERE mine.user_id=${viewer} AND mine.release_group_id=g.id
+                    AND (mine.heard OR mine.archived OR mine.wanted))
+        ORDER BY l.rating DESC, l.favorite DESC, g.id
+        LIMIT 3`);
+    return rows;
 }

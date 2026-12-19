@@ -37,6 +37,8 @@ export type Artist = {
     article?: string;
 };
 export type Album = {
+    caption?: string | null;
+    transition?: string | null;
     id: string;
     title: string;
     artist: string;
@@ -47,6 +49,7 @@ export type Album = {
     genres?: string[];
     rating?: number;
     votes?: number;
+    rank?: number | null;
 };
 export type Review = Album & {
     handle: string;
@@ -69,6 +72,7 @@ export type Data = Filters & {
         title: string;
         artist: string;
         album: string;
+        albumId?: string;
         image: string | null;
     }[];
     topResults?: { id: string; kind: "artist" | "album" | "song" }[];
@@ -151,7 +155,7 @@ export const guides = [
     {
         slug: "follow-a-credit",
         title: "Build a listening trail from one album",
-        intro: "Start with a record you know by heart and make a short list of three more to hear.",
+        intro: "Pick three albums. Give the next listener a sentence about what to listen for as one record leads to the next.",
         sections: [
             [
                 "Go back one release",
@@ -162,8 +166,12 @@ export const guides = [
                 "Choose a name from a song credit or a guest appearance. Search for an album they released under their own name and compare the role they take on each recording.",
             ],
             [
-                "Ask another listener",
-                "Open a review of your starting album and visit the writer’s public profile. Choose one of their pinned records that you have never played. Save all three discoveries together and give the list a name you will remember.",
+                "Connect your three records",
+                "On each album, open More and choose Add to a list. Use the same private list for all three. In Library, open Lists and choose Order & notes. Put the albums in playing order and add one sentence between each pair. Try a cue like “Listen for the same offbeat guitar, this time behind the piano.”",
+            ],
+            [
+                "Play it through",
+                "Read each transition before starting the next record. Keep the trail private or choose Publish to share all three albums and both notes on the web.",
             ],
         ],
     },
@@ -205,7 +213,7 @@ export const readPage = cache(
 );
 
 export const chartMethod =
-    "Rated by listeners with public profiles. Albums with fewer ratings rank closer to the community average.";
+    "Albums with at least five public listeners, ranked by average rating. Equal averages share a rank.";
 const listNames = new Intl.ListFormat("en", { type: "conjunction" });
 export function describe(section: string, key: string, data: Data) {
     const { album, artist, track, profile, review, list } = data;
@@ -219,14 +227,19 @@ export function describe(section: string, key: string, data: Data) {
             : "";
     const text: Record<string, [string, string]> = {
         discover: [
-            key ? "Results for “" + key + "”" : "Discover music",
+            key ? "Results for “" + key + "”" : "Discover",
             "Search the catalogue, browse artists and find a record for your next listen.",
         ],
         community: [
             "Community",
             "Read album reviews and explore lists shared by MeloList listeners.",
         ],
-        charts: ["Top albums" + chart, chartMethod],
+        charts: data.albums?.[0]?.rank
+            ? ["Top albums" + chart, chartMethod]
+            : [
+                  "Listener picks" + chart,
+                  "An unranked selection. Rankings start when ten albums each have ratings from at least five public listeners.",
+              ],
         "new-releases": [
             "New releases",
             "A daily selection of new albums, ranked by release date and artist reach on ListenBrainz.",
@@ -245,7 +258,7 @@ export function describe(section: string, key: string, data: Data) {
             ? "/" + key.split("/").map(encodeURIComponent).join("/")
             : "");
     let picture: string | null | undefined;
-    if (section === "charts" && data.albums?.length) {
+    if (section === "charts" && data.albums?.[0]?.rank != null) {
         const picks = data.albums
             .slice(0, 2)
             .map((a) => a.title + " by " + a.artist);

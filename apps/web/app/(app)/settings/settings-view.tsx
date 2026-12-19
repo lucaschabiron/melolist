@@ -12,11 +12,13 @@ import { Modal } from "../albums/[mbid]/album-primitives";
 import { Connections } from "../profile/[handle]/connections";
 import { request } from "../albums/[mbid]/album-client";
 import { Appearance } from "../../appearance";
+import { profileAudience } from "../audience";
 import { Apps } from "./apps";
 import { Imports } from "./imports";
 import css from "./settings.module.css";
 
 type Pin = {
+    caption?: string | null;
     mbid: string;
     title: string;
     primaryArtistCredit: string;
@@ -220,6 +222,7 @@ function Picker({
                                 }}
                             >
                                 <CoverArt
+                                    alt=""
                                     src={r.coverArtUrl}
                                     seed={r.mbid}
                                     title={r.title}
@@ -264,8 +267,12 @@ function Profile({ me }: { me: MeResponse }) {
         photo !== undefined ||
         draft.bio !== saved.bio ||
         draft.location !== saved.location ||
-        draft.pins.map((p) => p.mbid).join() !==
-            saved.pins.map((p) => p.mbid).join();
+        draft.pins.length !== saved.pins.length ||
+        draft.pins.some(
+            (pin, i) =>
+                pin.mbid !== saved.pins[i]?.mbid ||
+                pin.caption !== saved.pins[i]?.caption,
+        );
     useEffect(() => {
         if (!preview) return;
         return () => URL.revokeObjectURL(preview);
@@ -330,12 +337,17 @@ function Profile({ me }: { me: MeResponse }) {
             ...draft,
             location: draft.location.trim(),
             bio: draft.bio.trim(),
+            pins: draft.pins.map((pin) => ({
+                ...pin,
+                caption: pin.caption?.trim() || null,
+            })),
         };
         try {
             await patchMe({
                 bio: values.bio || null,
                 location: values.location || null,
                 pinnedReleaseGroupIds: values.pins.map((p) => p.mbid),
+                pinCaptions: values.pins.map((p) => p.caption ?? ""),
             });
             setSaved(values);
             setDraft(values);
@@ -416,41 +428,71 @@ function Profile({ me }: { me: MeResponse }) {
                         Choose up to four albums. Select a cover to move or
                         replace it.
                     </p>
+                    <p>Pins and captions · {profileAudience(me.isPrivate)}</p>
                     <div className={css.covers}>
                         {Array.from({ length: 4 }, (_, i) => {
                             const pin = draft.pins[i];
                             return (
-                                <button
-                                    key={i}
-                                    className={css.cover}
-                                    aria-label={
-                                        pin
-                                            ? "Edit " + pin.title
-                                            : "Add album " + (i + 1)
-                                    }
-                                    onClick={() =>
-                                        setSlot(pin ? i : draft.pins.length)
-                                    }
-                                >
-                                    {pin ? (
-                                        <>
-                                            <CoverArt
-                                                className={css.art}
-                                                src={pin.coverArtUrl}
-                                                title={pin.title}
-                                                seed={pin.mbid}
+                                <div key={pin?.mbid ?? i} className="min-w-0">
+                                    <button
+                                        className={css.cover}
+                                        aria-label={
+                                            pin
+                                                ? "Edit " + pin.title
+                                                : "Add album " + (i + 1)
+                                        }
+                                        onClick={() =>
+                                            setSlot(pin ? i : draft.pins.length)
+                                        }
+                                    >
+                                        {pin ? (
+                                            <>
+                                                <CoverArt
+                                                    alt=""
+                                                    className={css.art}
+                                                    src={pin.coverArtUrl}
+                                                    title={pin.title}
+                                                    seed={pin.mbid}
+                                                />
+                                                <strong>{pin.title}</strong>
+                                                <small>
+                                                    {pin.primaryArtistCredit}
+                                                </small>
+                                            </>
+                                        ) : (
+                                            <span className={css.empty}>
+                                                <Icon name="plus" size={24} />
+                                            </span>
+                                        )}
+                                    </button>
+                                    {pin && (
+                                        <label className={css.field}>
+                                            Caption{" "}
+                                            <span className="text-muted">
+                                                (optional)
+                                            </span>
+                                            <textarea
+                                                aria-label={
+                                                    "Caption for " + pin.title
+                                                }
+                                                rows={3}
+                                                maxLength={160}
+                                                value={pin.caption ?? ""}
+                                                onChange={(e) => {
+                                                    const pins =
+                                                        draft.pins.slice();
+                                                    pins[i] = {
+                                                        ...pin,
+                                                        caption:
+                                                            e.target.value ||
+                                                            null,
+                                                    };
+                                                    change({ pins });
+                                                }}
                                             />
-                                            <strong>{pin.title}</strong>
-                                            <small>
-                                                {pin.primaryArtistCredit}
-                                            </small>
-                                        </>
-                                    ) : (
-                                        <span className={css.empty}>
-                                            <Icon name="plus" size={24} />
-                                        </span>
+                                        </label>
                                     )}
-                                </button>
+                                </div>
                             );
                         })}
                     </div>
@@ -585,6 +627,19 @@ function Privacy({ me }: { me: MeResponse }) {
                           ? "Your profile is private."
                           : "Your profile is public."}
                 </p>
+                {me.handle && (
+                    <Link
+                        className={css.text}
+                        prefetch={false}
+                        href={
+                            "/listener/" +
+                            encodeURIComponent(me.handle) +
+                            "?preview=1"
+                        }
+                    >
+                        View as visitor →
+                    </Link>
+                )}
                 {!confirm && error && <p role="alert">{error}</p>}
             </div>
             <div className={css.section}>
@@ -920,8 +975,8 @@ function Account({ me }: { me: MeResponse }) {
                     </Link>
                 </div>
             </form>
-            <div className={css.section}>
-                <h2>Delete account</h2>
+            <details className={css.deletion}>
+                <summary>Delete account</summary>
                 <p>
                     Permanently remove your library, reviews, activity,
                     conversations and uploaded images.
@@ -935,7 +990,7 @@ function Account({ me }: { me: MeResponse }) {
                         Delete account…
                     </button>
                 </div>
-            </div>
+            </details>
             {deleting && (
                 <Modal label="Delete account" close={close} busy={busy}>
                     <h2>Delete your account?</h2>
@@ -998,11 +1053,9 @@ export default function SettingsView({ me }: { me: MeResponse }) {
     );
     return (
         <main className={css.page}>
-            <header className="index-band">
+            <header>
                 <div className={css.title}>
-                    <h1 className="index-title">
-                        Your <em>settings</em>
-                    </h1>
+                    <h1 className="index-title">Your settings</h1>
                     {me.handle && (
                         <Link
                             className={css.pill}

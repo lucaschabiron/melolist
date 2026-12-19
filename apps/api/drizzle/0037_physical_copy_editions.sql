@@ -1,0 +1,1 @@
+ALTER TABLE "user_library_item" ADD COLUMN "copy_editions" jsonb DEFAULT '{}'::jsonb NOT NULL;

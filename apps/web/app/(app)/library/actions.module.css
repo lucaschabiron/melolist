@@ -27,7 +27,7 @@
 }
 .controls button,
 .lists button {
-    font-size: 14px;
+    font-size: 15px;
     cursor: pointer;
 }
 .controls > button > :nth-child(2),
@@ -60,8 +60,8 @@
 }
 .step button {
     font-size: 20px;
-    height: 34px;
-    width: 34px;
+    height: 44px;
+    width: 44px;
     border-radius: 50%;
     border: 1px solid var(--color-edge);
 }
@@ -107,9 +107,11 @@
     margin: 6px 0;
 }
 .lists form {
+    flex-wrap: wrap;
     margin: 18px 0;
 }
 .lists form input {
+    flex: 1 1 155px;
     border: 1px solid var(--color-edge);
     background: var(--color-surface);
     margin: 0;
@@ -119,9 +121,18 @@
     width: 100%;
     font-size: 16px;
 }
+.lists section > .line:first-child {
+    flex-wrap: wrap;
+    justify-content: flex-start;
+    gap: 4px 16px;
+}
+.listTitle {
+    flex: 1 1 300px;
+}
 .line button {
     flex-shrink: 0;
-    min-height: 35px;
+    min-height: 44px;
+    min-width: 44px;
 }
 .line {
     justify-content: space-between;
@@ -132,4 +143,54 @@
 }
 .lists section {
     margin-top: 36px;
+}
+
+.order {
+    overflow-wrap: anywhere;
+}
+.order li > div {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 16px;
+}
+.order li span {
+    flex: 1;
+    min-width: 0;
+}
+.order li button {
+    min-height: 44px;
+    width: 44px;
+    font-size: 20px;
+    border-radius: var(--radius-control);
+    border: 1px solid var(--color-edge);
+}
+.order li label,
+.lists .transition {
+    margin-top: 16px;
+    font-size: 15px;
+    overflow-wrap: anywhere;
+}
+.lists .transition {
+    border-left: 2px solid var(--color-edge);
+    padding-left: 14px;
+}
+
+.editionCopies summary {
+    padding: 14px 0;
+    min-height: 44px;
+    color: var(--color-action);
+    cursor: pointer;
+}
+.editionCopies select {
+    display: block;
+    margin-top: 6px;
+    min-height: 44px;
+    width: 100%;
+    font-size: 16px;
+    border-radius: var(--radius-control);
+    border: 1px solid var(--color-edge);
+    padding: 6px;
+    background: var(--color-surface);
+    color: var(--color-ink);
 }

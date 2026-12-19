@@ -42,9 +42,16 @@ export async function getAlbum(
     return "jobId" in data ? null : data;
 }
 const library = (id: string) => `users/me/library/release-groups/${id}`;
+export const addToQueue = (id: string) =>
+    request<{ added: boolean }>("users/me/backlog/" + id, "PUT");
 export const readLibrary = (id: string) => request<ListenerState>(library(id));
 export async function updateLibrary(id: string, fields: LibraryUpdate) {
-    await request(library(id), "PUT", fields);
+    const { listenInserted } = await request<{ listenInserted: boolean }>(
+        library(id),
+        "PUT",
+        fields,
+    );
+    if (listenInserted) trackAction("listen-saved");
     if (fields.rating != null) trackAction("album-rated");
 }
 export async function saveReview(
@@ -55,7 +62,12 @@ export async function saveReview(
     if (reviewId) {
         await request(`users/me/reviews/${reviewId}`, "PATCH", draft);
     } else {
-        await request(`users/me/reviews/release-groups/${id}`, "POST", draft);
+        const { listenInserted } = await request<{ listenInserted: boolean }>(
+            `users/me/reviews/release-groups/${id}`,
+            "POST",
+            draft,
+        );
+        if (listenInserted) trackAction("listen-saved");
         trackAction("review-created");
     }
 }

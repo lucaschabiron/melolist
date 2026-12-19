@@ -3,6 +3,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { apiBaseUrl } from "../../../../lib/config";
+import { profileAudience } from "../../audience";
 import { Avatar, Icon } from "../../_components/primitives";
 import type { ProfileData } from "./profile-view";
 import css from "./profile.module.css";
@@ -353,6 +354,21 @@ export function ProfileLinks({ profile }: { profile: ProfileData }) {
                         <b>{social.following}</b> Following
                     </button>
                 </div>
+            )}
+            {profile.isOwnProfile && (
+                <p className={css.visitorNote}>
+                    {profileAudience(profile.isPrivate)}{" "}
+                    <Link
+                        prefetch={false}
+                        href={
+                            "/listener/" +
+                            encodeURIComponent(handle) +
+                            "?preview=1"
+                        }
+                    >
+                        View as visitor →
+                    </Link>
+                </p>
             )}
             {profile.isOwnProfile && profile.isPrivate && (
                 <button

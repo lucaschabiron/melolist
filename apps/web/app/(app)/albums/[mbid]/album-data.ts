@@ -71,12 +71,18 @@ export type Flags = {
     favorite: boolean;
     archived: boolean;
     copies: Copies;
+    copyEditions?: Record<string, string[]>;
     owned: boolean;
     rating: number | null;
 };
 export type ListenerState = {
     reviews: Review[];
-    history: { id: string; at: string }[];
+    history: { id: string; at: string; note: string | null }[];
+    ratingChanges: {
+        at: string;
+        previous: number | null;
+        rating: number | null;
+    }[];
 
     libraryItem:
         | (Flags & {
