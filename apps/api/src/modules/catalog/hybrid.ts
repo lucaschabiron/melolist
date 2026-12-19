@@ -226,8 +226,8 @@ export async function cacheSnapshotAlbums(ids: string[]) {
 }
 
 export async function snapshotPicks(
-    viewer: string,
-    favorites: ReturnType<typeof sql>,
+    interests: ReturnType<typeof sql>,
+    sample: boolean,
 ) {
     if (localOnly()) return [];
     const {
@@ -248,22 +248,35 @@ export async function snapshotPicks(
         image: string | null;
         year: number | null;
         familiar: boolean;
+        artistId: string;
+        genre: null;
+        reason: "artist" | "explore";
     }>(sql`
-        WITH favorites AS (SELECT a.musicbrainz_id AS artist_mbid FROM (${favorites}) f JOIN artist a ON a.id=f.artist_id), candidates AS (
+        WITH interests AS (${interests}), favorites AS (
+            SELECT a.musicbrainz_id AS artist_mbid FROM interests i JOIN artist a ON a.id=i.artist_id
+            WHERE i.affinity>0 AND a.musicbrainz_id IS NOT NULL AND a.removed_at IS NULL AND a.merged_into_id IS NULL
+            ORDER BY i.affinity DESC,i.artist_id LIMIT 8
+        ), candidates AS (
             SELECT x.*,true AS familiar FROM favorites f CROSS JOIN LATERAL (
                 SELECT m.* FROM mb_catalog.album m WHERE m.artist_mbid=f.artist_mbid AND ${studio}
                 ORDER BY m.editions DESC,m.mbid LIMIT 16
             ) x
             UNION ALL
             (SELECT m.*,false AS familiar FROM mb_catalog.album m TABLESAMPLE SYSTEM (${percent}) REPEATABLE (${day})
-             WHERE ${studio} AND m.editions>=5 ORDER BY m.editions DESC,m.mbid LIMIT 100)
+             WHERE ${sample} AND ${studio} AND m.editions>=5 ORDER BY m.editions DESC,m.mbid LIMIT 100)
         )
-        SELECT coalesce(g.id,c.mbid) AS mbid,c.title,coalesce(c.credit,a.name) AS artist,coalesce(g.cover_art_url,'https://coverartarchive.org/release-group/'||c.mbid||'/front') AS image,
-            extract(year from c.issued)::int AS year,c.familiar
+        SELECT c.mbid,c.title,coalesce(c.credit,a.name) AS artist,coalesce(ar.id,c.artist_mbid) AS "artistId",
+            'https://coverartarchive.org/release-group/'||c.mbid||'/front' AS image,
+            extract(year from c.issued)::int AS year,c.familiar,null AS genre,
+            CASE WHEN c.familiar THEN 'artist' ELSE 'explore' END AS reason
         FROM candidates c JOIN mb_catalog.artist a ON a.mbid=c.artist_mbid
-        LEFT JOIN release_group g ON g.musicbrainz_id=c.mbid
-        WHERE g.removed_at IS NULL AND g.merged_into_id IS NULL
-          AND NOT EXISTS(SELECT 1 FROM user_library_item l WHERE l.user_id=${viewer} AND l.release_group_id=g.id AND (l.heard OR l.wanted OR l.archived OR l.owned OR l.favorite))
+        LEFT JOIN catalog_identifier ref ON ref.provider='musicbrainz' AND ref.kind='artist' AND ref.external_id=c.artist_mbid::text
+        LEFT JOIN artist ar ON ar.id=ref.artist_id
+        LEFT JOIN interests i ON i.artist_id=ar.id
+        WHERE ar.removed_at IS NULL AND ar.merged_into_id IS NULL
+          AND (c.familiar OR i.artist_id IS NULL)
+          AND NOT EXISTS(SELECT 1 FROM catalog_identifier ref WHERE ref.provider='musicbrainz'
+              AND ref.kind='album' AND ref.external_id=c.mbid::text)
         ORDER BY c.familiar DESC,c.editions DESC,c.mbid`);
     return rows;
 }

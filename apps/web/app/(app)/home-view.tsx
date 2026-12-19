@@ -230,8 +230,37 @@ function NextListen({
     );
 }
 
+type Suggestion = HomeDiscovery["picks"][number];
+
+function explainPick(item: Suggestion) {
+    switch (item.reason) {
+        case "artist":
+            return "Artist you like";
+        case "listeners":
+            return "Liked by similar listeners";
+        case "genre":
+            return "More " + item.genre;
+        case "recent":
+            return "New release";
+        case "explore":
+            return "Catalog pick";
+    }
+}
+function feedback(item: Suggestion, action: "open" | "hide" | "undo") {
+    return request(
+        "users/me/discover/" + item.mbid,
+        "PUT",
+        action === "undo" ? { action } : { action, reason: item.reason },
+    );
+}
+
 function Shelf({ discovery }: { discovery: HomeDiscovery }) {
-    const { picks, charts } = discovery;
+    const { charts } = discovery;
+    const [hidden, setHidden] = useState<string[]>([]);
+    const [undo, setUndo] = useState<Suggestion[]>([]);
+    const [pending, setPending] = useState(false);
+    const picks = discovery.picks.filter((p) => !hidden.includes(p.mbid));
+    const last = undo.at(-1);
     const [showPopular, setPopular] = useState(!picks.length);
     const popular = !!charts.length && (showPopular || !picks.length);
     const [saved, setSaved] = useState<Record<string, string>>({});
@@ -242,17 +271,46 @@ function Shelf({ discovery }: { discovery: HomeDiscovery }) {
         const timer = window.setTimeout(() => setNotice(""), 6000);
         return () => window.clearTimeout(timer);
     }, [notice]);
+    useEffect(() => {
+        if (!last || pending) return;
+        const timer = window.setTimeout(() => setUndo([]), 12000);
+        return () => window.clearTimeout(timer);
+    }, [last, pending]);
     const router = useRouter();
+    async function changePick(item: Suggestion, restore = false) {
+        if (pending) return;
+        setPending(true);
+        setNotice("");
+        try {
+            await feedback(item, restore ? "undo" : "hide");
+            setHidden((old) =>
+                restore
+                    ? old.filter((id) => id !== item.mbid)
+                    : [...old, item.mbid],
+            );
+            setUndo((old) => (restore ? old.slice(0, -1) : [...old, item]));
+            router.refresh();
+        } catch {
+            setNotice(
+                restore
+                    ? "Couldn’t restore this pick. Try again."
+                    : "Couldn’t hide this pick. Try again.",
+            );
+        } finally {
+            setPending(false);
+        }
+    }
     const records = popular ? charts : picks;
     const start = Math.min(
         page * 4,
         Math.max(0, Math.floor((records.length - 1) / 4) * 4),
     );
-    async function save(item: HomeDiscovery["picks"][number]) {
+    async function save(item: Suggestion) {
         setNotice("");
         setSaved((old) => ({ ...old, [item.mbid]: "Saving" }));
         try {
             const r = await addToQueue(item.mbid);
+            if (r.added) void feedback(item, "open").catch(() => {});
             setSaved((old) => ({ ...old, [item.mbid]: "Saved" }));
             setNotice(
                 r.added
@@ -265,7 +323,7 @@ function Shelf({ discovery }: { discovery: HomeDiscovery }) {
             setNotice("Couldn’t save " + item.title + ". Try again.");
         }
     }
-    if (!records.length) return null;
+    if (!records.length && !last && !notice) return null;
     return (
         <section className={css.discovery} aria-label="Album recommendations">
             <div className={css.heading}>
@@ -317,14 +375,26 @@ function Shelf({ discovery }: { discovery: HomeDiscovery }) {
             <p className={css.hint}>
                 {popular
                     ? "Most listeners over the last 30 days · Public profiles"
-                    : picks.some((p) => p.familiar)
-                      ? "More from artists you love, plus new discoveries."
-                      : "Albums to explore from the MeloList catalog."}
+                    : picks.some(
+                            (p) =>
+                                p.reason === "artist" ||
+                                p.reason === "genre" ||
+                                p.reason === "listeners",
+                        )
+                      ? "Based on your listening and favorites."
+                      : "Rate albums or add favorites to tune your picks."}
             </p>
             <div aria-live="polite" className={css.rail}>
                 {records.slice(start, start + 4).map((item, i) => (
                     <div key={item.mbid} className={css.tile}>
-                        <Link prefetch={false} href={albumLink(item.mbid)}>
+                        <Link
+                            prefetch={false}
+                            href={albumLink(item.mbid)}
+                            onClick={() => {
+                                if ("reason" in item)
+                                    void feedback(item, "open").catch(() => {});
+                            }}
+                        >
                             <div className={css.art}>
                                 <CoverArt
                                     alt=""
@@ -345,41 +415,78 @@ function Shelf({ discovery }: { discovery: HomeDiscovery }) {
                                         {item.artist}
                                         {item.year && " · " + item.year}
                                     </small>
+                                    {"reason" in item && (
+                                        <small
+                                            className={css.why}
+                                            title={explainPick(item)}
+                                        >
+                                            {explainPick(item)}
+                                        </small>
+                                    )}
                                 </div>
                             </div>
                         </Link>
-                        {"familiar" in item && (
-                            <button
-                                className={css.save}
-                                disabled={!!saved[item.mbid]}
-                                aria-label={
-                                    (saved[item.mbid] || "Want to listen") +
-                                    " · " +
-                                    item.title
-                                }
-                                title="Want to listen"
-                                onClick={() => save(item)}
-                            >
-                                <Icon
-                                    name={
-                                        saved[item.mbid] === "Saved"
-                                            ? "check"
-                                            : saved[item.mbid]
-                                              ? "rotate"
-                                              : "plus"
+                        {"reason" in item && (
+                            <>
+                                <button
+                                    className={css.skipPick}
+                                    disabled={pending || !!saved[item.mbid]}
+                                    aria-label={
+                                        "Not interested in " +
+                                        item.title +
+                                        " by " +
+                                        item.artist
                                     }
-                                    size={17}
-                                    stroke={2}
-                                />
-                            </button>
+                                    onClick={() => changePick(item)}
+                                >
+                                    Not interested
+                                </button>
+                                <button
+                                    className={css.save}
+                                    disabled={!!saved[item.mbid]}
+                                    aria-label={
+                                        (saved[item.mbid] || "Want to listen") +
+                                        " · " +
+                                        item.title
+                                    }
+                                    title="Want to listen"
+                                    onClick={() => save(item)}
+                                >
+                                    <Icon
+                                        name={
+                                            saved[item.mbid] === "Saved"
+                                                ? "check"
+                                                : saved[item.mbid]
+                                                  ? "rotate"
+                                                  : "plus"
+                                        }
+                                        size={17}
+                                        stroke={2}
+                                    />
+                                </button>
+                            </>
                         )}
                     </div>
                 ))}
             </div>
-            {notice && (
+            {(notice || last) && (
                 <div className={css.toast} role="status">
-                    <span>{notice}</span>
-                    <button aria-label="Dismiss" onClick={() => setNotice("")}>
+                    <span>
+                        {notice || last?.title + " hidden from For you."}
+                    </span>
+                    {last && !notice && (
+                        <button
+                            className={css.undoPick}
+                            disabled={pending}
+                            onClick={() => changePick(last, true)}
+                        >
+                            Undo
+                        </button>
+                    )}
+                    <button
+                        aria-label="Dismiss"
+                        onClick={() => (notice ? setNotice("") : setUndo([]))}
+                    >
                         <Icon name="x" size={15} />
                     </button>
                 </div>
@@ -898,8 +1005,8 @@ function Library({ handle, data }: { handle: string; data: Dashboard }) {
             ) : (
                 <>
                     <p className={css.hint}>
-                        Save an album for later or rate a favorite to get
-                        recommendations.
+                        Rate an album or add a favorite to personalize your
+                        picks.
                     </p>
                     <button className={css.find} onClick={() => search()}>
                         <Icon name="search" size={16} /> Find music

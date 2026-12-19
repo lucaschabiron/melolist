@@ -1,5 +1,6 @@
 import { test, expect } from "bun:test";
-import { mixPicks, parseCursor } from "./home";
+import { parseCursor } from "./home";
+import { mixPicks } from "./recommendations";
 
 test("recommendations spread the first slots across artists and never repeat an album", () => {
     const record = (mbid: string, artist: string) => ({
@@ -9,6 +10,9 @@ test("recommendations spread the first slots across artists and never repeat an 
         year: null,
         image: null,
         familiar: true,
+        artistId: artist,
+        reason: "artist" as const,
+        genre: null,
     });
     const a = record("a", "One"),
         b = record("b", "One"),
@@ -254,6 +258,147 @@ test.skipIf(!isolated)(
                 .delete(releaseGroup)
                 .where(eq(releaseGroup.artistId, artistId));
             await db.delete(artist).where(eq(artist.id, artistId));
+        }
+    },
+);
+
+test("every page reserves two discoveries even when familiar artists dominate", () => {
+    const pool = Array.from({ length: 24 }, (_, i) => ({
+        mbid: String(i),
+        artistId: String(i),
+        artist: "Same name",
+        title: String(i),
+        image: null,
+        year: null,
+        familiar: i < 18,
+        genre: null,
+        reason: i < 18 ? ("artist" as const) : ("explore" as const),
+    }));
+    const result = mixPicks(pool);
+    for (const offset of [0, 4, 8]) {
+        expect(
+            result.slice(offset, offset + 4).filter((r) => !r.familiar),
+        ).toHaveLength(2);
+    }
+    expect(new Set(result.map((r) => r.artistId)).size).toBe(12);
+    expect(
+        mixPicks(pool.slice(0, 19))
+            .slice(0, 4)
+            .map((r) => r.mbid),
+    ).toEqual(["0", "1", "18", "2"]);
+    expect(mixPicks(pool.slice(18))).toHaveLength(6);
+});
+
+test.skipIf(!isolated)(
+    "taste stays private, favors matching genres and excludes saved, pinned and unreleased albums",
+    async () => {
+        const {
+            db,
+            sql,
+            user,
+            artist,
+            releaseGroup,
+            userLibraryItem,
+            userProfileTable,
+            favoriteArtist,
+            inArray,
+            eq,
+        } = await import("@melolist/db");
+        const { recommendations } = await import("./recommendations");
+        const viewer = crypto.randomUUID();
+        const artists = Array.from({ length: 10 }, () => ({
+            id: crypto.randomUUID(),
+            name: crypto.randomUUID(),
+        }));
+        const groups = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 0, 1, 2, 3].map(
+            (n, i) => ({
+                id: crypto.randomUUID(),
+                artistId: artists[n]!.id,
+                primaryArtistCredit: artists[n]!.name,
+                title: "Studio " + i,
+                releaseType: "album" as const,
+                firstReleaseDate: i === 9 ? "2999-01-01" : "2001-01-01",
+                coverArtUrl: "https://example.test/cover.jpg",
+            }),
+        );
+        const id = (i: number) => groups[i]!.id;
+        const tag = "genre-" + viewer;
+        try {
+            await db.insert(user).values({
+                id: viewer,
+                name: "Listener",
+                email: viewer + "@example.test",
+            });
+            await db.insert(artist).values(artists);
+            await db.insert(releaseGroup).values(groups);
+            await db.insert(userProfileTable).values({
+                userId: viewer,
+                pinnedReleaseGroupIds: [id(0)],
+                isPrivate: true,
+            });
+            await db
+                .insert(favoriteArtist)
+                .values({ userId: viewer, artistId: artists[4]!.id });
+            await db.insert(userLibraryItem).values([
+                {
+                    userId: viewer,
+                    releaseGroupId: id(1),
+                    heard: true,
+                    rating: 0,
+                },
+                { userId: viewer, releaseGroupId: id(2), wanted: true },
+                {
+                    userId: viewer,
+                    releaseGroupId: id(3),
+                    archived: true,
+                    favorite: true,
+                },
+                { userId: viewer, releaseGroupId: id(5), owned: true },
+                {
+                    userId: viewer,
+                    releaseGroupId: id(6),
+                    heard: true,
+                    rating: 95,
+                },
+            ]);
+            for (const i of [0, 6, 7, 9])
+                await db.execute(
+                    sql`INSERT INTO catalog_album_metadata(album_id,genres) VALUES(${id(i)},ARRAY[${tag}]::text[])`,
+                );
+            const picks = await recommendations(viewer);
+            expect(await recommendations(viewer)).toEqual(picks);
+            const pick = (i: number) => picks.find((p) => p.mbid === id(i));
+            for (const i of [0, 1, 2, 3, 5, 6, 9, 11])
+                expect(pick(i)).toBeUndefined();
+            expect(pick(7)).toMatchObject({
+                reason: "genre",
+                genre: tag,
+                familiar: false,
+            });
+            expect(picks.slice(0, 4)).toContainEqual(pick(7)!);
+            expect(pick(4)).toMatchObject({ reason: "artist", familiar: true });
+            expect(pick(10)).toMatchObject({
+                reason: "artist",
+                familiar: true,
+            });
+            for (const i of [12, 13])
+                expect(pick(i)).toMatchObject({
+                    reason: "explore",
+                    familiar: true,
+                });
+            const cold = await recommendations(crypto.randomUUID());
+            expect(cold.length).toBeGreaterThan(0);
+            expect(
+                cold.every((p) => !p.familiar && p.genre === null),
+            ).toBeTrue();
+        } finally {
+            await db.delete(user).where(eq(user.id, viewer));
+            await db.delete(artist).where(
+                inArray(
+                    artist.id,
+                    artists.map((a) => a.id),
+                ),
+            );
         }
     },
 );

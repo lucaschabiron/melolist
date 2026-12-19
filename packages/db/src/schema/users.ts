@@ -427,3 +427,30 @@ export const musicListItem = pgTable(
         ),
     ],
 );
+
+// Private, one row per album. No impression log or public activity.
+export const recommendationFeedback = pgTable(
+    "recommendation_feedback",
+    {
+        userId: text("user_id")
+            .notNull()
+            .references(() => user.id, { onDelete: "cascade" }),
+        albumId: uuid("album_id")
+            .notNull()
+            .references(() => releaseGroup.id, { onDelete: "cascade" }),
+        reason: text("reason").notNull(),
+        openedAt: timestamp("opened_at", { withTimezone: true }),
+        hiddenAt: timestamp("hidden_at", { withTimezone: true }),
+    },
+    (t) => [
+        primaryKey({ columns: [t.userId, t.albumId] }),
+        check(
+            "recommendation_reason",
+            sql`${t.reason} IN ('genre','artist','listeners','recent','explore')`,
+        ),
+        check(
+            "recommendation_action",
+            sql`${t.openedAt} IS NOT NULL OR ${t.hiddenAt} IS NOT NULL`,
+        ),
+    ],
+);

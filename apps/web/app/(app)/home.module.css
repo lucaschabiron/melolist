@@ -494,6 +494,25 @@
     font-size: 13px;
     margin-top: 2px;
 }
+.skipPick {
+    font-size: 13px;
+    color: var(--color-muted);
+    min-height: 32px;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+    text-decoration-color: var(--color-edge);
+}
+.skipPick:hover,
+.undoPick {
+    color: var(--color-action);
+}
+.undoPick {
+    font-weight: 600;
+    min-height: 32px;
+}
+.copy .why {
+    color: var(--color-action);
+}
 .person,
 .personal {
     margin-top: 18px;

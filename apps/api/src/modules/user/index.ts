@@ -68,6 +68,7 @@ import {
 } from "./social";
 import { setLike, comments, postComment, deleteComment } from "./interactions";
 import { feed, parseCursor, discover } from "./home";
+import { recordFeedback } from "./recommendation-feedback";
 import { libraryStats } from "./stats";
 
 const MAX_PINNED_ALBUMS = 4;
@@ -424,6 +425,32 @@ export const userController = new Elysia({
         },
     )
     .get("/me/discover", ({ user }) => discover(user.id), { auth: true })
+    .put(
+        "/me/discover/:mbid",
+        async ({ user, params, body, status }) => {
+            const album = await albumByRef(params.mbid);
+            if (!album || album.removedAt || album.mergedIntoId)
+                return status(404, { error: "Album not found" });
+            await recordFeedback(user.id, album.id, body);
+            return { ok: true };
+        },
+        {
+            auth: true,
+            body: t.Union([
+                t.Object({ action: t.Literal("undo") }),
+                t.Object({
+                    action: t.Union([t.Literal("open"), t.Literal("hide")]),
+                    reason: t.Union([
+                        t.Literal("artist"),
+                        t.Literal("genre"),
+                        t.Literal("listeners"),
+                        t.Literal("recent"),
+                        t.Literal("explore"),
+                    ]),
+                }),
+            ]),
+        },
+    )
     .put(
         "/me/backlog/:mbid",
         async ({ user, params, status }) => {

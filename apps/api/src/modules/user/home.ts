@@ -1,4 +1,4 @@
-import { snapshotPicks } from "../catalog/hybrid";
+import { recommendations } from "./recommendations";
 import { db, sql } from "@melolist/db";
 import {
     visibleActivity,
@@ -146,47 +146,6 @@ async function suggestions(viewer: string) {
         AND NOT EXISTS(SELECT 1 FROM user_follow f WHERE f.follower_id=${viewer} AND f.following_id=u.id)
         GROUP BY u.id ORDER BY shared DESC,max(l.updated_at) DESC,u.id LIMIT 4`);
     return rows;
-}
-
-type Pick = Album & { familiar: boolean };
-
-export function mixPicks(candidates: Pick[]) {
-    const ids = new Set<string>();
-    const artists = new Set<string>();
-    const picks: Pick[] = [];
-    for (const requireNewArtist of [true, false]) {
-        for (const candidate of candidates) {
-            if (
-                ids.has(candidate.mbid) ||
-                (requireNewArtist && artists.has(candidate.artist))
-            )
-                continue;
-            picks.push(candidate);
-            ids.add(candidate.mbid);
-            artists.add(candidate.artist);
-            if (picks.length === 12) return picks;
-        }
-    }
-    return picks;
-}
-
-async function recommendations(viewer: string) {
-    const favorites = sql`
-        SELECT picks.artist_id FROM (
- SELECT g.artist_id,0 AS priority,l.updated_at AS updated FROM user_library_item l JOIN release_group g ON g.id=l.release_group_id
- WHERE l.user_id=${viewer} AND NOT l.archived AND (l.favorite OR l.rating>=70)
- UNION ALL SELECT f.artist_id,1,NULL FROM favorite_artist f WHERE f.user_id=${viewer}
- ) picks
- GROUP BY picks.artist_id
- ORDER BY max(priority) DESC,count(*) DESC,max(updated) DESC,picks.artist_id LIMIT 8`;
-    const imported = await snapshotPicks(viewer, favorites);
-    const { rows } = await db.execute<Pick>(sql`WITH favorites AS (${favorites})
-            SELECT ${album}, f.artist_id IS NOT NULL AS familiar
-            FROM release_group g LEFT JOIN favorites f ON f.artist_id=g.artist_id
-            WHERE ${eligible} AND g.release_type='album' AND coalesce(cardinality(g.secondary_types),0)=0
-            AND NOT EXISTS(SELECT 1 FROM user_library_item l WHERE l.user_id=${viewer} AND l.release_group_id=g.id AND (l.heard OR l.wanted OR l.archived OR l.owned OR l.favorite))
-            ORDER BY familiar DESC,g.cover_art_url IS NOT NULL DESC,g.id LIMIT 48`);
-    return mixPicks([...rows.filter((r) => r.familiar), ...imported, ...rows]);
 }
 
 export async function discover(viewer: string) {
