@@ -11,7 +11,7 @@ import { Header } from "../(app)/header";
 import { authReturn } from "../(auth)/return-path";
 import { memberPath } from "../../lib/catalog-links";
 import Link from "next/link";
-import { useSession } from "../lib/auth-client";
+import { useHydratedSession } from "../lib/auth-client";
 import css from "./public.module.css";
 
 export function Member({
@@ -21,7 +21,7 @@ export function Member({
     target?: string;
     albumTitle?: string;
 }) {
-    const { data } = useSession();
+    const { data } = useHydratedSession();
     const preview = useContext(VisitorPreview);
     const path = memberPath(usePathname());
     const links = authReturn(
@@ -159,7 +159,7 @@ export function Catalogue({
     children: React.ReactNode;
     guest: React.ReactNode;
 }) {
-    const { data } = useSession();
+    const { data } = useHydratedSession();
     const pathname = usePathname();
     // A visitor sees the same anonymous /listener payload and public links.
     // Preview only changes the chrome, never which data the API returns.

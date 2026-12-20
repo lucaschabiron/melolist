@@ -269,11 +269,6 @@ function Albums({
                                 </div>
                             )}
                         </Link>
-                        {a.caption && (
-                            <q className="mt-2 block text-body wrap-anywhere">
-                                {a.caption}
-                            </q>
-                        )}
                     </li>
                 ))}
             </Shelf>
@@ -698,7 +693,9 @@ export default async function Page(props: Props) {
             />
             {section === "discover" ? (
                 <div className={css.resultsBar}>
-                    <h1>{data.directory ? heading : "Discover"}</h1>
+                    <h1 className="index-title">
+                        {data.directory ? heading : "Discover"}
+                    </h1>
                     <Search query={key} />
                 </div>
             ) : (

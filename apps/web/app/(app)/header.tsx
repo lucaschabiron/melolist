@@ -7,7 +7,7 @@ import { apiBaseUrl } from "../../lib/config";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { signOut, useSession } from "../lib/auth-client";
+import { signOut, useHydratedSession } from "../lib/auth-client";
 import { Avatar, Icon } from "./_components/primitives";
 import { SearchOverlay } from "./search-overlay";
 
@@ -212,7 +212,7 @@ function MenuItem({
 export function Header() {
     const router = useRouter();
     const pathname = usePathname();
-    const { data: session, isPending } = useSession();
+    const { data: session, isPending } = useHydratedSession();
 
     const handleSignOut = async () => {
         await signOut();

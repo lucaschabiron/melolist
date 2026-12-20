@@ -46,11 +46,6 @@ export function Favorites({ profile }: { profile: ProfileData }) {
                                             pin.firstReleaseDate.slice(0, 4)}
                                 </small>
                             </span>
-                            {pin.caption && (
-                                <q className="mt-2 block text-body wrap-anywhere">
-                                    {pin.caption}
-                                </q>
-                            )}
                         </Link>
                     ))}
                     {profile.isOwnProfile && pins.length < 4 && (

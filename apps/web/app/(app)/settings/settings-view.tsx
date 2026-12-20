@@ -18,7 +18,6 @@ import { Imports } from "./imports";
 import css from "./settings.module.css";
 
 type Pin = {
-    caption?: string | null;
     mbid: string;
     title: string;
     primaryArtistCredit: string;
@@ -268,11 +267,7 @@ function Profile({ me }: { me: MeResponse }) {
         draft.bio !== saved.bio ||
         draft.location !== saved.location ||
         draft.pins.length !== saved.pins.length ||
-        draft.pins.some(
-            (pin, i) =>
-                pin.mbid !== saved.pins[i]?.mbid ||
-                pin.caption !== saved.pins[i]?.caption,
-        );
+        draft.pins.some((pin, i) => pin.mbid !== saved.pins[i]?.mbid);
     useEffect(() => {
         if (!preview) return;
         return () => URL.revokeObjectURL(preview);
@@ -337,17 +332,12 @@ function Profile({ me }: { me: MeResponse }) {
             ...draft,
             location: draft.location.trim(),
             bio: draft.bio.trim(),
-            pins: draft.pins.map((pin) => ({
-                ...pin,
-                caption: pin.caption?.trim() || null,
-            })),
         };
         try {
             await patchMe({
                 bio: values.bio || null,
                 location: values.location || null,
                 pinnedReleaseGroupIds: values.pins.map((p) => p.mbid),
-                pinCaptions: values.pins.map((p) => p.caption ?? ""),
             });
             setSaved(values);
             setDraft(values);
@@ -428,71 +418,43 @@ function Profile({ me }: { me: MeResponse }) {
                         Choose up to four albums. Select a cover to move or
                         replace it.
                     </p>
-                    <p>Pins and captions · {profileAudience(me.isPrivate)}</p>
+                    <p>{profileAudience(me.isPrivate)}</p>
                     <div className={css.covers}>
                         {Array.from({ length: 4 }, (_, i) => {
                             const pin = draft.pins[i];
                             return (
-                                <div key={pin?.mbid ?? i} className="min-w-0">
-                                    <button
-                                        className={css.cover}
-                                        aria-label={
-                                            pin
-                                                ? "Edit " + pin.title
-                                                : "Add album " + (i + 1)
-                                        }
-                                        onClick={() =>
-                                            setSlot(pin ? i : draft.pins.length)
-                                        }
-                                    >
-                                        {pin ? (
-                                            <>
-                                                <CoverArt
-                                                    alt=""
-                                                    className={css.art}
-                                                    src={pin.coverArtUrl}
-                                                    title={pin.title}
-                                                    seed={pin.mbid}
-                                                />
-                                                <strong>{pin.title}</strong>
-                                                <small>
-                                                    {pin.primaryArtistCredit}
-                                                </small>
-                                            </>
-                                        ) : (
-                                            <span className={css.empty}>
-                                                <Icon name="plus" size={24} />
-                                            </span>
-                                        )}
-                                    </button>
-                                    {pin && (
-                                        <label className={css.field}>
-                                            Caption{" "}
-                                            <span className="text-muted">
-                                                (optional)
-                                            </span>
-                                            <textarea
-                                                aria-label={
-                                                    "Caption for " + pin.title
-                                                }
-                                                rows={3}
-                                                maxLength={160}
-                                                value={pin.caption ?? ""}
-                                                onChange={(e) => {
-                                                    const pins =
-                                                        draft.pins.slice();
-                                                    pins[i] = {
-                                                        ...pin,
-                                                        caption:
-                                                            e.target.value ||
-                                                            null,
-                                                    };
-                                                    change({ pins });
-                                                }}
+                                <button
+                                    key={pin?.mbid ?? i}
+                                    className={css.cover}
+                                    aria-label={
+                                        pin
+                                            ? "Edit " + pin.title
+                                            : "Add album " + (i + 1)
+                                    }
+                                    onClick={() =>
+                                        setSlot(pin ? i : draft.pins.length)
+                                    }
+                                >
+                                    {pin ? (
+                                        <>
+                                            <CoverArt
+                                                alt=""
+                                                className={css.art}
+                                                src={pin.coverArtUrl}
+                                                title={pin.title}
+                                                seed={pin.mbid}
                                             />
-                                        </label>
+                                            <strong>{pin.title}</strong>
+                                            <small>
+                                                {pin.primaryArtistCredit}
+                                            </small>
+                                        </>
+                                    ) : (
+                                        <span className={css.empty}>
+                                            <Icon name="plus" size={24} />
+                                        </span>
                                     )}
-                                </div>
+                                </button>
                             );
                         })}
                     </div>

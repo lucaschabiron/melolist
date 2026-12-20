@@ -170,12 +170,13 @@ test.skipIf(!isolated)(
                 isPrivate: false,
                 pinnedReleaseGroupIds: [groups[1]!.id, first.id],
             });
-            expect(await publicPage("listener", listener)).toMatchObject({
-                albums: [
-                    { id: groups[1]!.id, caption: null },
-                    { id: first.id, caption: "For the drums." },
-                ],
+            const listenerPage = await publicPage("listener", listener);
+            expect(listenerPage).toMatchObject({
+                albums: [{ id: groups[1]!.id }, { id: first.id }],
             });
+            expect(JSON.stringify(listenerPage)).not.toContain(
+                "For the drums.",
+            );
             expect(
                 (await feed(viewer, "community", true)).items.some(
                     (i) => i.handle === listener,

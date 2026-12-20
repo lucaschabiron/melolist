@@ -1,3 +1,4 @@
+import { useSyncExternalStore } from "react";
 import { createAuthClient } from "better-auth/react";
 import {
     inferAdditionalFields,
@@ -16,3 +17,17 @@ export const authClient = createAuthClient({
 });
 
 export const { signIn, signUp, signOut, useSession } = authClient;
+
+const subscribe = () => () => {};
+
+// A streamed component can hydrate after the session has already loaded.
+// Match its server-rendered placeholder until React takes over.
+export function useHydratedSession() {
+    const { data, isPending } = useSession();
+    const hydrated = useSyncExternalStore(
+        subscribe,
+        () => true,
+        () => false,
+    );
+    return { data: hydrated ? data : null, isPending: !hydrated || isPending };
+}
