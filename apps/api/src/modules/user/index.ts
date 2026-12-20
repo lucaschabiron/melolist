@@ -1,3 +1,4 @@
+import { profileTrackPage } from "./profile-tracks";
 import { reviewFields } from "./review";
 import {
     albumDuelStatus,
@@ -41,7 +42,6 @@ import {
     userProfileTable,
     userReview,
     userTrackRating,
-    recording,
     user as userTable,
 } from "@melolist/db";
 import {
@@ -1043,29 +1043,11 @@ export const userController = new Elysia({
             }
 
             const { limit, offset } = parseLimitOffset(query);
-            const ratingRows = await db
-                .select({
-                    id: userTrackRating.id,
-                    title: recording.title,
-                    lengthMs: recording.lengthMs,
-                    recordingId: userTrackRating.recordingId,
-                    recordingMbid: userTrackRating.recordingMbid,
-                    rating: userTrackRating.rating,
-                    updatedAt: userTrackRating.updatedAt,
-                })
-                .from(userTrackRating)
-                .innerJoin(
-                    recording,
-                    eq(recording.id, userTrackRating.recordingId),
-                )
-                .where(eq(userTrackRating.userId, target.user.id))
-                .orderBy(
-                    desc(userTrackRating.rating),
-                    desc(userTrackRating.updatedAt),
-                )
-                .limit(limit)
-                .offset(offset);
-
+            const { ratingRows, total, revision } = await profileTrackPage(
+                target.user.id,
+                limit,
+                offset,
+            );
             const recordingIds = ratingRows.map((row) => row.recordingId);
             const appearanceRows =
                 recordingIds.length > 0
@@ -1107,6 +1089,8 @@ export const userController = new Elysia({
 
             return {
                 privateProfile: false,
+                total,
+                revision,
                 items: ratingRows.map((row) => {
                     const appearance = appearancesByRecording.get(
                         row.recordingId,

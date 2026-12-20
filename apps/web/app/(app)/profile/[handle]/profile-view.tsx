@@ -5,7 +5,9 @@ import { ProfileRankings } from "../../rankings/list";
 import { ProfileLinks } from "./connections";
 import { Common, Favorites, RecentReviews, Summary } from "./overview";
 import css from "./profile.module.css";
-import { useState } from "react";
+import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { ProfileTracks, readTracks, type TrackRead } from "./profile-tracks";
+import { apiBaseUrl } from "../../../../lib/config";
 import { RemovalDialog } from "../../_components/removal-dialog";
 import { request } from "../../albums/[mbid]/album-client";
 import { useRouter } from "next/navigation";
@@ -122,19 +124,6 @@ export type ProfileReviewItem = {
     tags: string[];
     isMain: boolean;
     createdAt: string;
-    updatedAt: string;
-    releaseGroup: ProfileActivityItem["releaseGroup"];
-};
-
-export type ProfileTrackItem = {
-    id: string;
-    recordingId?: string;
-    recordingMbid: string;
-    title: string;
-    number: string | null;
-    position: number;
-    lengthMs: number | null;
-    rating: number;
     updatedAt: string;
     releaseGroup: ProfileActivityItem["releaseGroup"];
 };
@@ -393,7 +382,7 @@ export default function ProfileView({
     summary: ProfileSummary | null;
     activity: ProfileActivityItem[];
     library: ProfileLibraryItem[];
-    tracks: ProfileTrackItem[];
+    tracks: TrackRead;
     reviews: ProfileReviewItem[];
 }) {
     const [tab, setTab] = useState<TabId>(
@@ -428,7 +417,37 @@ export default function ProfileView({
             setError(true);
         }
     }
-    if (profile.privateProfile) {
+    const top = useMemo(
+        () =>
+            new ProfileTracks(tracks, (offset, signal) =>
+                readTracks(apiBaseUrl, profile.handle, offset, { signal }),
+            ),
+        [tracks, profile.handle],
+    );
+    const trackState = useSyncExternalStore(
+        top.subscribe,
+        top.snapshot,
+        top.snapshot,
+    );
+    const denied = trackState.status === "denied";
+    useEffect(() => {
+        if (profile.privateProfile) return;
+        if (denied) {
+            if (tracks !== "denied") router.refresh();
+            return;
+        }
+        const restore = (event: PageTransitionEvent) => {
+            if (event.persisted) void top.refresh();
+        };
+        window.addEventListener("focus", top.refresh);
+        window.addEventListener("pageshow", restore);
+        return () => {
+            window.removeEventListener("focus", top.refresh);
+            window.removeEventListener("pageshow", restore);
+            top.cancel();
+        };
+    }, [top, profile.privateProfile, router, tracks, denied]);
+    if (profile.privateProfile || denied) {
         return <PrivateProfile profile={profile} />;
     }
 
@@ -512,7 +531,9 @@ export default function ProfileView({
                 </>
             )}
             {tab === "albums" && <AlbumListTab items={library} />}
-            {tab === "tracks" && <TrackListTab items={tracks} />}
+            {tab === "tracks" && (
+                <TrackListTab state={trackState} show={top.show} />
+            )}
             {tab === "rankings" && (
                 <ProfileRankings
                     key={profile.handle}

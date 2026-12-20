@@ -4,7 +4,7 @@ import { RemovalDialog } from "../../_components/removal-dialog";
 
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { ReviewEditor } from "../../albums/[mbid]/album-primitives";
 import { request } from "../../albums/[mbid]/album-client";
 import { CoverArt, StatusGlyph } from "../../_components/primitives";
@@ -13,8 +13,8 @@ import type {
     ProfileSummary,
     ProfileLibraryItem,
     ProfileReviewItem,
-    ProfileTrackItem,
 } from "./profile-view";
+import type { ProfileTracks } from "./profile-tracks";
 
 type AlbumSortKey = "recent" | "rating" | "year" | "title";
 
@@ -262,55 +262,91 @@ function formatDuration(lengthMs: number | null): string {
     return `${minutes}:${seconds.toString().padStart(2, "0")}`;
 }
 
-export function TrackListTab({ items }: { items: ProfileTrackItem[] }) {
-    const [view, setView] = useState<(typeof TRACK_VIEWS)[number]["id"]>("100");
-    const visible = items.slice(
-        0,
-        TRACK_VIEWS.find((option) => option.id === view)?.limit ?? 100,
-    );
-
+export function TrackListTab({
+    state,
+    show,
+}: {
+    state: ReturnType<ProfileTracks["snapshot"]>;
+    show: ProfileTracks["show"];
+}) {
+    const { page, limit, status } = state;
+    const visible = page?.items.slice(0, limit) ?? [];
+    const heading = useRef<HTMLHeadingElement>(null);
+    const busy = status === "loading" || status === "checking";
     return (
         <div className="mt-10 flex flex-col gap-8">
-            <header className="flex flex-col gap-4 md:flex-row md:items-baseline md:justify-between md:gap-6">
-                <div className="flex items-baseline gap-4">
+            <header className="relative flex flex-col gap-4 md:flex-row md:items-baseline md:justify-between md:gap-6">
+                <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
                     <h2
+                        ref={heading}
+                        tabIndex={-1}
                         className="text-h3 font-medium"
                         style={{ letterSpacing: "-0.005em" }}
                     >
                         Top tracks
                     </h2>
-                    <span
-                        className="text-caption text-muted"
-                        style={{ fontVariantNumeric: "tabular-nums" }}
+                    {page && (
+                        <span
+                            aria-live="polite"
+                            aria-atomic="true"
+                            className="text-caption text-muted tabular-nums"
+                        >
+                            Showing {visible.length} of{" "}
+                            {page.total.toLocaleString("en-US")}
+                        </span>
+                    )}
+                </div>
+                {page && page.total > 100 && (
+                    <div className="flex items-center gap-4">
+                        {TRACK_VIEWS.map((v) => {
+                            const active = limit === v.limit;
+                            return (
+                                <button
+                                    key={v.id}
+                                    aria-pressed={active}
+                                    onClick={() => void show(v.limit)}
+                                    className="min-h-11 shrink-0 bg-transparent border-0 cursor-pointer text-caption font-medium pb-0.5 transition-colors duration-120"
+                                    style={{
+                                        color: active
+                                            ? "var(--color-action)"
+                                            : "var(--color-muted)",
+                                        borderBottom: active
+                                            ? "1px solid var(--color-action)"
+                                            : "1px solid transparent",
+                                    }}
+                                >
+                                    {v.label}
+                                </button>
+                            );
+                        })}
+                    </div>
+                )}
+                {busy && (
+                    <p
+                        role="status"
+                        className="absolute top-full mt-1 text-caption text-muted"
                     >
-                        Showing {visible.length} of {items.length}
-                    </span>
-                </div>
-                <div className="flex items-center gap-4">
-                    {TRACK_VIEWS.map((v) => {
-                        const active = view === v.id;
-                        return (
-                            <button
-                                key={v.id}
-                                onClick={() => setView(v.id)}
-                                className="shrink-0 bg-transparent border-0 cursor-pointer text-caption font-medium pb-0.5 transition-colors duration-120"
-                                style={{
-                                    color: active
-                                        ? "var(--color-action)"
-                                        : "var(--color-muted)",
-                                    borderBottom: active
-                                        ? "1px solid var(--color-action)"
-                                        : "1px solid transparent",
-                                }}
-                            >
-                                {v.label}
-                            </button>
-                        );
-                    })}
-                </div>
+                        Loading tracks…
+                    </p>
+                )}
             </header>
+            {status === "error" && (
+                <p role="alert" className="px-4 text-caption text-muted">
+                    Couldn’t load tracks.{" "}
+                    <button
+                        className="min-h-11 underline text-action"
+                        onClick={() => {
+                            heading.current?.focus({ preventScroll: true });
+                            void show(limit);
+                        }}
+                    >
+                        Try again
+                    </button>
+                </p>
+            )}
 
             <div
+                aria-busy={busy}
                 className="rounded-md border-[0.5px] border-(--hairline) bg-surface overflow-hidden"
                 style={{ fontVariantNumeric: "tabular-nums" }}
             >
@@ -335,7 +371,8 @@ export function TrackListTab({ items }: { items: ProfileTrackItem[] }) {
                         </div>
                         <div className="min-w-0">
                             <Link
-                                href={`/tracks/${track.recordingId ?? track.recordingMbid}`}
+                                prefetch={false}
+                                href={`/tracks/${track.recordingId}`}
                                 className="block truncate text-body font-medium text-ink no-underline hover:underline"
                             >
                                 {track.title}
@@ -358,7 +395,7 @@ export function TrackListTab({ items }: { items: ProfileTrackItem[] }) {
                         </div>
                     </div>
                 ))}
-                {visible.length === 0 && (
+                {status === "ready" && visible.length === 0 && (
                     <div className="px-4 py-8 text-center text-caption text-muted">
                         No rated tracks yet.
                     </div>

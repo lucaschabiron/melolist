@@ -2,13 +2,13 @@ import { authReturn, rankingKind } from "../../../(auth)/return-path";
 import { cookies } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 import { apiBaseUrl } from "../../../../lib/config";
+import { readTracks } from "./profile-tracks";
 import ProfileView, {
     type ProfileActivityItem,
     type ProfileData,
     type ProfileLibraryItem,
     type ProfileReviewItem,
     type ProfileSummary,
-    type ProfileTrackItem,
 } from "./profile-view";
 
 async function fetchProfile(
@@ -77,17 +77,6 @@ async function fetchProfilePages<T>(
         if (payload.items.length < 100) return items;
     }
 }
-async function fetchProfileTracks(handle: string, cookieHeader: string) {
-    const res = await apiFetch(
-        `users/${encodeURIComponent(handle)}/tracks?limit=500`,
-        cookieHeader,
-    );
-    if (!res.ok) return [];
-    const payload = (await res.json()) as
-        | { privateProfile: true; message: string }
-        | { privateProfile: false; items: ProfileTrackItem[] };
-    return "items" in payload ? payload.items : [];
-}
 
 export default async function ProfileDetailPage({
     params,
@@ -121,7 +110,7 @@ export default async function ProfileDetailPage({
                 cookieHeader,
                 "library",
             ),
-            fetchProfileTracks(handleLower, cookieHeader),
+            readTracks(apiBaseUrl, handleLower, 0, { cookie: cookieHeader }),
             fetchProfilePages<ProfileReviewItem>(
                 handleLower,
                 cookieHeader,
