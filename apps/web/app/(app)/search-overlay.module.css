@@ -1,6 +1,5 @@
 .trigger,
 .bar,
-.tabs,
 .row,
 .section,
 .section button,
@@ -123,7 +122,6 @@
     display: none;
 }
 .close:hover span,
-.tabs button:hover,
 .section button:hover,
 .error button:hover {
     color: var(--color-ink);
@@ -137,34 +135,6 @@
     color: var(--color-action);
     font-size: 14px;
     font-weight: 600;
-}
-.tabs {
-    white-space: nowrap;
-    overflow-x: auto;
-    flex-shrink: 0;
-    gap: 26px;
-    padding: 0 24px;
-    border-bottom: 1px solid var(--color-line);
-}
-.tabs button {
-    position: relative;
-    font-size: 14px;
-    font-weight: 550;
-    letter-spacing: -0.015em;
-    height: 44px;
-    color: var(--color-muted);
-}
-.tabs button[aria-pressed="true"] {
-    color: var(--color-ink);
-}
-.tabs button[aria-pressed="true"]:after {
-    content: "";
-    position: absolute;
-    bottom: -1px;
-    height: 2px;
-    inset-inline: 0;
-    background: var(--color-action);
-    border-radius: 1px;
 }
 .body {
     padding: 14px 14px 17px;
@@ -193,12 +163,6 @@
 .thumb {
     position: relative;
     flex: none;
-}
-.portrait {
-    display: block;
-    object-fit: cover;
-    object-position: center 32%;
-    border-radius: 50%;
 }
 .copy,
 .shelf a {
@@ -242,24 +206,14 @@
 .row:hover .arrow {
     color: var(--color-ink);
 }
-.row[data-top="true"] {
-    isolation: isolate;
-    position: relative;
-    overflow: hidden;
-    padding: 18px;
-    gap: 19px;
-    border: 1px solid var(--color-line);
-    background: var(--color-tint);
-    border-radius: 14px;
+.tabs {
+    flex-shrink: 0;
+    padding-inline: var(--gutter);
 }
-.row[data-top="true"]:hover,
-.row[data-top="true"]:focus-visible {
-    background-color: var(--color-tint);
-}
-.row[data-top="true"] strong {
-    font-size: 23px;
-    font-weight: 620;
-    letter-spacing: -0.032em;
+.keys {
+    color: var(--color-muted);
+    font-size: var(--text-caption);
+    margin: 0 10px 10px;
 }
 .row[data-top="true"] .arrow {
     width: 34px;
@@ -269,9 +223,6 @@
     color: var(--color-ink);
     display: grid;
     place-items: center;
-}
-.row[data-top="true"] .thumb {
-    filter: drop-shadow(0 3px 8px #0004);
 }
 .best {
     color: var(--color-action);
@@ -469,10 +420,6 @@
         font-size: 14px;
         color: var(--color-ink);
     }
-    .tabs {
-        padding: 0 17px;
-        gap: 24px;
-    }
     .body {
         padding: 12px 9px calc(24px + env(safe-area-inset-bottom));
     }
@@ -489,10 +436,6 @@
     .row {
         gap: 12px;
         padding-inline: 8px;
-    }
-    .row[data-top="true"] {
-        gap: 13px;
-        padding: 14px 12px;
     }
     .row[data-top="true"] strong {
         font-size: 20px;
@@ -521,15 +464,6 @@
     }
 }
 @media (max-width: 369px) {
-    .tabs {
-        padding-inline: 8px;
-        justify-content: space-between;
-        gap: 6px;
-        flex-wrap: wrap;
-    }
-    .tabs button {
-        font-size: 13px;
-    }
     .bar input::placeholder {
         font-size: 14px;
     }

@@ -1,4 +1,5 @@
 "use client";
+import { Avatar, CoverArt } from "../../../_ui/artwork";
 import { displayDate } from "../../../lib/display-date";
 
 import Link from "next/link";
@@ -12,7 +13,7 @@ import { apiBaseUrl } from "../../../../lib/config";
 import { RemovalDialog } from "../../_components/removal-dialog";
 import { request } from "../../albums/[mbid]/album-client";
 import { useRouter } from "next/navigation";
-import { Avatar, CoverArt } from "../../_components/primitives";
+
 import { type ActivityEntry, type ActivityKind } from "./profile-data";
 import {
     AlbumListTab,
@@ -204,7 +205,6 @@ function ActivityItem({
                 title={entry.target}
                 seed={entry.albumMbid ?? entry.target}
                 size={46}
-                radius={5}
             />
             <div className="min-w-0 flex-1">
                 <div className="text-[14px] text-muted">

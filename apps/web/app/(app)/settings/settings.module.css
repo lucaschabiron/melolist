@@ -429,8 +429,7 @@
         gap: 13px;
     }
 }
-@media (max-width: 380px) {
-}
+
 .services {
     margin-top: 16px;
     display: grid;

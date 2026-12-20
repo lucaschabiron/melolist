@@ -220,8 +220,7 @@
     aspect-ratio: 1;
     align-self: start;
     transition: transform 0.18s ease-out;
-    border-radius: 7px;
-    box-shadow: 0 10px 28px #30221a26;
+    border-radius: var(--radius-cover);
 }
 .thumbnail:hover {
     transform: translateY(-3px);

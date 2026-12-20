@@ -1,3 +1,4 @@
+import { CoverArt } from "../_ui/artwork";
 import { CatalogLink as Link } from "./member";
 import {
     directories,
@@ -7,18 +8,22 @@ import {
     type Directory,
 } from "../../lib/directory";
 import { url } from "../../lib/public-music";
-import { CoverArt } from "../(app)/_components/primitives";
+
 import css from "./public.module.css";
 
 export function Browse({ directory }: { directory?: Directory }) {
     return (
         <>
-            <nav className={css.browse} aria-label="Browse music">
+            <nav
+                className={"ui-tabs " + css.browse}
+                aria-label="Browse music"
+                id="browse"
+            >
                 <Link
                     href="/discover"
                     aria-current={!directory ? "page" : undefined}
                 >
-                    All
+                    Discover
                 </Link>
                 {kinds.map((k) => (
                     <Link
@@ -29,9 +34,10 @@ export function Browse({ directory }: { directory?: Directory }) {
                             directory?.kind === k ? "true" : undefined
                         }
                     >
-                        {directories[k]}
+                        {directories[k]} A–Z
                     </Link>
                 ))}
+                <Link href="/guides">Listening guides</Link>
             </nav>
             {directory && <Entries directory={directory} />}
         </>
@@ -40,12 +46,21 @@ export function Browse({ directory }: { directory?: Directory }) {
 
 function Entries({ directory }: { directory: Directory }) {
     const { entries, kind, page, pages, total } = directory;
+    const initial = (name?: string) =>
+        Array.from(name?.trim() ?? "")[0]?.toUpperCase() ?? "…";
+    const first = initial(entries[0]?.display);
+    const last = initial(entries.at(-1)?.display);
     return (
         <section>
             <div className={css.range}>
                 <h2>
-                    {entries[0]?.display} <em className="editorial">to</em>{" "}
-                    {entries.at(-1)?.display}
+                    {directories[kind]} A–Z
+                    {entries.length > 0 && (
+                        <em className="editorial">
+                            {" "}
+                            · {first === last ? first : first + "–" + last}
+                        </em>
+                    )}
                 </h2>
                 <small>
                     {total.toLocaleString("en-US")} {kind}s · Page {page} of{" "}
@@ -66,7 +81,6 @@ function Entries({ directory }: { directory: Directory }) {
                                 title={item.display}
                                 portrait={kind === "artist"}
                                 alt=""
-                                radius={2}
                                 className={css.art}
                             />
                             <div>

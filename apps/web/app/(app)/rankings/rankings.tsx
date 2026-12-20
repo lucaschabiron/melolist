@@ -1,4 +1,5 @@
 "use client";
+import { CoverArt } from "../../_ui/artwork";
 import { PageTitle } from "../../_ui/controls";
 import { Modal } from "../../_ui/dialog";
 import { Icon } from "../../_ui/icons";
@@ -18,7 +19,7 @@ import {
     type Command,
     type Row,
 } from "@melolist/api/rankings";
-import { CoverArt } from "../_components/primitives";
+
 import { request } from "../albums/[mbid]/album-client";
 
 import { art, Standing, label } from "./list";
@@ -319,7 +320,6 @@ export function Rankings({ initial }: { initial: Board }) {
                                 title={feature.title}
                                 alt=""
                                 seed={feature.id}
-                                radius={2}
                                 size={148}
                             />
                             <h2>

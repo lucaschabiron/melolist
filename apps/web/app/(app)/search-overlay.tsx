@@ -1,6 +1,7 @@
 "use client";
+import { MusicSearchInput, searchCategories } from "../_ui/music-search";
+import { CoverArt } from "../_ui/artwork";
 import { Icon } from "../_ui/icons";
-import { responsiveArt } from "../lib/artwork";
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -13,7 +14,7 @@ import {
 } from "react";
 import { apiBaseUrl } from "../../lib/config";
 import { TrackMatches } from "./_components/track-matches";
-import { Avatar, CoverArt } from "./_components/primitives";
+
 import {
     arrange,
     fromLibrary,
@@ -82,40 +83,14 @@ function useLookup<T>(path: string, delay = 180) {
 }
 
 function Picture({ item, large = false }: { item: Result; large?: boolean }) {
-    const size = large ? 72 : 44;
-    const [failed, setFailed] = useState<string | null>(null);
-    if (item.kind === "releases" || item.kind === "songs")
-        return (
-            <CoverArt
-                src={item.image}
-                title={item.title}
-                seed={item.href}
-                size={size}
-                radius={large ? 9 : 6}
-            />
-        );
-    if (!item.image || failed === item.image)
-        return (
-            <Avatar
-                imageUrl={null}
-                name={item.title.replace(/^@/, "")}
-                seed={item.href}
-                size={size}
-            />
-        );
     return (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img
+        <CoverArt
             alt=""
-            {...responsiveArt(item.image, size + "px")}
-            data-artwork="portrait"
-            decoding="async"
+            portrait={item.kind === "artists" || item.kind === "users"}
             src={item.image}
-            width={size}
-            height={size}
-            style={{ width: size, height: size }}
-            className={css.portrait}
-            onError={() => setFailed(item.image)}
+            title={item.title}
+            seed={item.href}
+            size={large ? 72 : 44}
         />
     );
 }
@@ -140,7 +115,7 @@ function Row({
                 href={item.href}
                 prefetch={false}
                 onClick={() => open(item)}
-                className={css.row}
+                className={top ? css.row + " ui-top-result" : css.row}
                 data-top={top}
                 data-kind={item.kind}
             >
@@ -235,7 +210,6 @@ function Start({
                                 <CoverArt
                                     alt=""
                                     className={css.art}
-                                    radius={7}
                                     src={item.image}
                                     title={item.title}
                                     seed={item.href}
@@ -298,6 +272,7 @@ function Start({
 
 function SearchDialog({
     initialScope,
+    initialQuery,
     handle,
     recent,
     open,
@@ -305,6 +280,7 @@ function SearchDialog({
     close,
 }: {
     initialScope: Scope;
+    initialQuery: string;
     handle?: string | null;
     recent: Result[];
     open: Select;
@@ -314,7 +290,7 @@ function SearchDialog({
     const dialog = useRef<HTMLDialogElement>(null);
     const input = useRef<HTMLInputElement>(null);
     const body = useRef<HTMLDivElement>(null);
-    const [query, setQuery] = useState("");
+    const [query, setQuery] = useState(initialQuery);
     const [filter, setFilter] = useState<Scope>(initialScope);
     const { term, music, user, scope } = searchTerms(query, filter);
     const catalog = useLookup<Catalog>(
@@ -413,6 +389,31 @@ function SearchDialog({
             className={css.dialog}
             aria-label="Search MeloList"
             onKeyDown={keyDown}
+            onClickCapture={(event) => {
+                if (
+                    !query.trim() ||
+                    !(event.target instanceof Element) ||
+                    !event.target.closest("a[href]") ||
+                    event.button ||
+                    event.ctrlKey ||
+                    event.metaKey ||
+                    event.shiftKey ||
+                    event.altKey
+                )
+                    return;
+                history.replaceState(
+                    {
+                        ...history.state,
+                        quickSearch: {
+                            handle,
+                            query,
+                            scope,
+                            page: location.href,
+                        },
+                    },
+                    "",
+                );
+            }}
             onCancel={(e) => {
                 e.preventDefault();
                 close();
@@ -424,25 +425,9 @@ function SearchDialog({
             <div className={css.panel}>
                 <div className={css.bar}>
                     <Icon name="search" size={23} />
-                    <input
+                    <MusicSearchInput
                         ref={input}
-                        type="search"
-                        aria-label="Search artists, albums, tracks and listeners"
-                        placeholder={
-                            scope === "users"
-                                ? "Search by username"
-                                : scope === "artists"
-                                  ? "Artist name or alias"
-                                  : scope === "releases"
-                                    ? "Release title or artist"
-                                    : "Search music and people"
-                        }
-                        autoComplete="off"
-                        autoCorrect="off"
-                        autoCapitalize="none"
-                        spellCheck={false}
-                        enterKeyHint="search"
-                        maxLength={128}
+                        aria-describedby="search-keys"
                         value={query}
                         onChange={(e) => setQuery(e.target.value)}
                     />
@@ -467,21 +452,40 @@ function SearchDialog({
                         <span>Cancel</span>
                     </button>
                 </div>
-                <nav aria-label="Search categories" className={css.tabs}>
-                    {(Object.keys(scopes) as Scope[]).map((id) => (
+                <nav
+                    aria-label="Search categories"
+                    className={"ui-tabs ui-search-tabs " + css.tabs}
+                >
+                    {searchCategories.map(({ scope: id, label }) => (
                         <button
                             key={id}
                             aria-pressed={scope === id}
                             onClick={() => select(id)}
                         >
-                            {scopes[id]}
+                            {label}
                         </button>
                     ))}
                 </nav>
                 <span className="sr-only" role="status">
-                    {pending ? "Searching" : ready ? `${count} results` : ""}
+                    {errors.length
+                        ? "Search incomplete. " +
+                          errors.map((e) => e.name + ": " + e.error).join(" ")
+                        : pending
+                          ? "Searching"
+                          : ready
+                            ? count + " results"
+                            : ""}
+                </span>
+                <span className="sr-only" id="search-keys">
+                    Enter opens the first result. Use the up and down arrow keys
+                    to navigate.
                 </span>
                 <div className={css.body} ref={body}>
+                    {ready && hasResults && (
+                        <p className={css.keys} aria-hidden="true">
+                            Enter opens the first result
+                        </p>
+                    )}
                     {!query.trim() ? (
                         <Start
                             scope={scope}
@@ -645,7 +649,7 @@ function SearchDialog({
                         <kbd>↓</kbd> Navigate
                     </span>
                     <span>
-                        <kbd>↵</kbd> Open
+                        <kbd>↵</kbd> Open result
                     </span>
                     <span>
                         <kbd>@</kbd> Find listeners
@@ -660,12 +664,37 @@ export function SearchOverlay({ handle }: { handle?: string | null }) {
     const pathname = usePathname();
     const [initialScope, setInitialScope] = useState<Scope>("all");
     const [isOpen, setIsOpen] = useState(false);
+    const [initialQuery, setInitialQuery] = useState("");
     const [shortcut, setShortcut] = useState("Ctrl K");
     const [recent, setRecent] = useState<Result[]>([]);
-    const close = () => setIsOpen(false);
-    useEffect(() => {
+    const close = () => {
         setIsOpen(false);
-    }, [pathname]);
+        setInitialQuery("");
+    };
+    useEffect(() => {
+        const { quickSearch } = history.state ?? {};
+        if (
+            quickSearch &&
+            quickSearch.page === location.href &&
+            quickSearch.handle === handle
+        ) {
+            // The public header remounts when the session resolves. Only
+            // consume the return point if this header is still on screen.
+            const frame = requestAnimationFrame(() => {
+                if (location.href !== quickSearch.page) return;
+                const state = { ...history.state };
+                delete state.quickSearch;
+                history.replaceState(state, "");
+                setInitialScope(quickSearch.scope);
+                setInitialQuery(quickSearch.query);
+                setIsOpen(true);
+            });
+            return () => cancelAnimationFrame(frame);
+        } else {
+            setIsOpen(false);
+            setInitialQuery("");
+        }
+    }, [pathname, handle]);
     useEffect(() => {
         setRecent([]);
     }, [handle]);
@@ -679,6 +708,7 @@ export function SearchOverlay({ handle }: { handle?: string | null }) {
                     !document.querySelector("dialog[open]:not([data-search])")
                 ) {
                     setInitialScope("all");
+                    setInitialQuery("");
                     setIsOpen((v) => !v);
                 }
             }
@@ -720,6 +750,7 @@ export function SearchOverlay({ handle }: { handle?: string | null }) {
             {isOpen && (
                 <SearchDialog
                     initialScope={initialScope}
+                    initialQuery={initialQuery}
                     handle={handle}
                     recent={recent}
                     close={close}

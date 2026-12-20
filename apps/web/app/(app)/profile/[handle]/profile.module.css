@@ -183,8 +183,7 @@
 }
 .art {
     aspect-ratio: 1;
-    box-shadow: 0 10px 24px #0004;
-    border-radius: 9px;
+    border-radius: var(--radius-cover);
     transition: transform 0.18s ease-out;
 }
 .shelf a:hover .art {

@@ -1,4 +1,5 @@
 "use client";
+import { CoverArt } from "../../_ui/artwork";
 import { Modal } from "../../_ui/dialog";
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
@@ -13,7 +14,7 @@ import {
     type Row,
 } from "@melolist/api/rankings";
 import { trackAction } from "../../lib/umami";
-import { CoverArt } from "../_components/primitives";
+
 import { request } from "../albums/[mbid]/album-client";
 
 import { art, byline } from "./list";
@@ -44,7 +45,6 @@ export function Choice({
                 src={art(row.cover)}
                 title={row.title}
                 seed={row.id}
-                radius={2}
                 className={css.jacket}
             />
             <strong title={row.title}>{row.title}</strong>

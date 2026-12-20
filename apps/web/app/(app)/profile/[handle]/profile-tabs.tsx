@@ -1,4 +1,5 @@
 "use client";
+import { CoverArt } from "../../../_ui/artwork";
 import { displayDate } from "../../../lib/display-date";
 import { Button, PageTitle } from "../../../_ui/controls";
 import { StatusGlyph } from "../../../_ui/icons";
@@ -10,7 +11,7 @@ import Link from "next/link";
 import { useMemo, useRef, useState } from "react";
 import { ReviewEditor } from "../../albums/[mbid]/album-primitives";
 import { request } from "../../albums/[mbid]/album-client";
-import { CoverArt } from "../../_components/primitives";
+
 import type { StatusId } from "../../albums/[mbid]/album-data";
 import type {
     ProfileSummary,
@@ -62,7 +63,6 @@ function LibraryCover({
             title={releaseGroup.title}
             seed={releaseGroup.mbid ?? item.id}
             size={size}
-            radius={4}
         />
     );
 }
@@ -720,7 +720,6 @@ export function ReviewsTab({
                                 title={review.releaseGroup.title}
                                 seed={review.releaseGroup.mbid ?? review.id}
                                 size={56}
-                                radius={6}
                             />
                             <div className="min-w-0 flex-1">
                                 <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">

@@ -1,10 +1,11 @@
 "use client";
+import { Avatar } from "../_ui/artwork";
 
 import type { CommentPage, Reactions } from "@melolist/api";
 import Link from "next/link";
 import { useId, useRef, useState } from "react";
 import { apiBaseUrl } from "../../lib/config";
-import { Avatar } from "./_components/primitives";
+
 import css from "./interactions.module.css";
 
 type Reply = CommentPage["items"][number];

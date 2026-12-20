@@ -1,3 +1,7 @@
+import { ActionLink, Button, PageTitle } from "../../../_ui/controls";
+import { MusicSearchInput, searchCategories } from "../../../_ui/music-search";
+import { displayDate } from "../../../lib/display-date";
+import { CoverArt } from "../../../_ui/artwork";
 import { ratingSummary } from "../../../../lib/ratings";
 import { Listen } from "../../../streaming/listen";
 import { authReturn } from "../../../(auth)/return-path";
@@ -5,16 +9,12 @@ import { featuredMatch } from "../../../welcome/featured";
 import { CatalogLink as Link } from "../../member";
 import Form from "next/form";
 import { Browse } from "../../directory";
-import {
-    directories,
-    parseDirectory,
-    directoryPath,
-} from "../../../../lib/directory";
+import { parseDirectory, directoryPath } from "../../../../lib/directory";
 import { notFound, permanentRedirect, redirect } from "next/navigation";
 import type { Metadata } from "next";
 import { discoverResults } from "../../discover-results";
 import { TrackMatches } from "../../../(app)/_components/track-matches";
-import { CoverArt } from "../../../(app)/_components/primitives";
+
 import {
     absolute,
     albumURL,
@@ -188,7 +188,6 @@ function Art({
             src={thumb(item.image)}
             title={item.title}
             seed={item.id}
-            radius={2}
             className={css.art}
         />
     );
@@ -306,11 +305,17 @@ function Artists({ items = [] }: { items?: Artist[] }) {
         </section>
     );
 }
-function Reviews({ items = [] }: { items?: Review[] }) {
+function Reviews({
+    items = [],
+    heading = "Listener reviews",
+}: {
+    items?: Review[];
+    heading?: string;
+}) {
     if (!items.length) return null;
     return (
         <section>
-            <h2>Listener reviews</h2>
+            <h2>{heading}</h2>
             <div className={css.reviews}>
                 {items.map((r) => (
                     <article key={r.reviewId}>
@@ -327,8 +332,11 @@ function Reviews({ items = [] }: { items?: Review[] }) {
                         </Link>
                         <small>
                             <Link href={memberURL(r.handle)}>@{r.handle}</Link>{" "}
-                            · {r.posted} ·{" "}
-                            <Link href={reviewURL(r)}>Read review →</Link>
+                            ·{" "}
+                            <time dateTime={r.posted}>
+                                {displayDate(r.posted)}
+                            </time>{" "}
+                            · <Link href={reviewURL(r)}>Read review →</Link>
                         </small>
                     </article>
                 ))}
@@ -397,14 +405,8 @@ function Results({
     query: string;
     filter?: string;
 }) {
-    const sections = [
-        ["all", "Top Results"],
-        ["artists", "Artists"],
-        ["albums", "Albums"],
-        ["songs", "Tracks"],
-        ["listeners", "Listeners"],
-    ] as const;
-    const active = sections.find(([id]) => id === filter)?.[0] ?? "all";
+    const active =
+        searchCategories.find((c) => c.filter === filter)?.filter ?? "all";
     const all = active === "all";
     const {
         list: hits,
@@ -464,13 +466,12 @@ function Results({
     const leadMusic = all && listeners.length === 0;
     return (
         <>
-            <h1 className="sr-only">Search results for {query}</h1>
-            <Search query={query} />
-            <nav
-                className={css.browse + " " + css.resultTabs}
-                aria-label="Filter results"
-            >
-                {sections.map(([key, label]) => (
+            <Search query={query} filter={active} />
+            <p className="sr-only" role="status" aria-atomic="true">
+                {list.length + listeners.length} results for {query}
+            </p>
+            <nav className="ui-tabs ui-search-tabs" aria-label="Filter results">
+                {searchCategories.map(({ filter: key, label }) => (
                     <Link
                         key={key}
                         prefetch={false}
@@ -481,14 +482,7 @@ function Results({
                             (key === "all" ? "" : "&type=" + key)
                         }
                     >
-                        {key === "all" ? (
-                            <>
-                                Top
-                                <span className={css.tabSuffix}> Results</span>
-                            </>
-                        ) : (
-                            label
-                        )}
+                        {label}
                     </Link>
                 ))}
             </nav>
@@ -518,9 +512,9 @@ function Results({
                         <>
                             <h2>
                                 No{" "}
-                                {sections
-                                    .find(([key]) => key === active)?.[1]
-                                    .toLowerCase()}{" "}
+                                {searchCategories
+                                    .find((c) => c.filter === active)
+                                    ?.label.toLowerCase()}{" "}
                                 found
                             </h2>
                             <Link
@@ -538,14 +532,18 @@ function Results({
                 <Albums items={data.albums ?? []} title="Albums" />
             ) : (
                 <ol
-                    aria-label={sections.find(([key]) => key === active)?.[1]}
+                    aria-label={
+                        searchCategories.find((c) => c.filter === active)?.label
+                    }
                     className={css.hits}
                 >
                     {listeners.map(({ handle }, i) => (
                         <li key={handle}>
                             <Link
                                 href={memberURL(handle)}
-                                data-lead={all && i === 0}
+                                className={
+                                    all && i === 0 ? "ui-top-result" : undefined
+                                }
                             >
                                 <div>
                                     {all && i === 0 && (
@@ -565,7 +563,11 @@ function Results({
                             <Link
                                 prefetch={false}
                                 href={r.href}
-                                data-lead={leadMusic && i === 0}
+                                className={
+                                    leadMusic && i === 0
+                                        ? "ui-top-result"
+                                        : undefined
+                                }
                             >
                                 <CoverArt
                                     priority={i < 3}
@@ -578,7 +580,6 @@ function Results({
                                     className={css.art}
                                     alt=""
                                     portrait={r.type === "artist"}
-                                    radius={3}
                                 />
                                 <div>
                                     {leadMusic && i === 0 && (
@@ -604,21 +605,47 @@ function Results({
         </>
     );
 }
-function Search({ query }: { query: string }) {
+function Search({ query, filter = "all" }: { query: string; filter?: string }) {
+    const category = searchCategories.find((c) => c.filter === filter);
     return (
-        <Form className={css.search} action="/discover" key={query}>
-            <input
-                type="search"
-                minLength={2}
-                maxLength={100}
-                name="q"
-                defaultValue={query}
-                aria-label="Search music and listeners"
-                placeholder="Music or @user"
-                required
-            />
-            <button className={css.cta}>Search</button>
-        </Form>
+        <header>
+            <PageTitle
+                actions={
+                    query || filter !== "all" ? (
+                        <ActionLink tone="quiet" href="/discover">
+                            Clear search
+                        </ActionLink>
+                    ) : (
+                        <ActionLink tone="quiet" href="#browse">
+                            Browse <span aria-hidden="true">↓</span>
+                        </ActionLink>
+                    )
+                }
+            >
+                Discover
+            </PageTitle>
+            <Form
+                className={css.search}
+                action="/discover"
+                key={query + filter}
+            >
+                <MusicSearchInput
+                    className="ui-field"
+                    minLength={2}
+                    defaultValue={query}
+                    required
+                    aria-label={
+                        filter === "all"
+                            ? "Search music and listeners"
+                            : "Search " + category?.label.toLowerCase()
+                    }
+                />
+                {filter !== "all" && (
+                    <input type="hidden" name="type" value={filter} />
+                )}
+                <Button type="submit">Search</Button>
+            </Form>
+        </header>
     );
 }
 
@@ -669,7 +696,7 @@ export default async function Page(props: Props) {
               : undefined;
     if (section === "discover" && key)
         return (
-            <main className={css.main + " " + css.searchResults}>
+            <main className={css.main}>
                 <Results
                     query={key}
                     data={data}
@@ -677,10 +704,7 @@ export default async function Page(props: Props) {
                 />
             </main>
         );
-    const heading =
-        album?.title ??
-        track?.title ??
-        (data.directory ? directories[data.directory.kind] + " A–Z" : title);
+    const heading = album?.title ?? track?.title ?? title;
     const identity = !!(artist || release);
     const isChart = section === "charts";
     const ranked = isChart && albums[0]?.rank != null;
@@ -692,13 +716,22 @@ export default async function Page(props: Props) {
                     __html: graph(data, path, title, description),
                 }}
             />
+            {section !== "discover" && !identity && !profile && (
+                <Link className="ui-back" href="/discover">
+                    ← Discover
+                </Link>
+            )}
             {section === "discover" ? (
-                <div className={css.resultsBar}>
-                    <h1 className="index-title">
-                        {data.directory ? heading : "Discover"}
-                    </h1>
-                    <Search query={key} />
-                </div>
+                <Search
+                    query={key}
+                    filter={
+                        data.directory
+                            ? data.directory.kind === "track"
+                                ? "songs"
+                                : data.directory.kind + "s"
+                            : "all"
+                    }
+                />
             ) : (
                 <div
                     className={
@@ -759,7 +792,9 @@ export default async function Page(props: Props) {
                                 ) : null}
                             </span>
                         )}
-                        <h1 className="index-title">{heading}</h1>
+                        <h1 className="index-title">
+                            {isChart ? "Community charts" : heading}
+                        </h1>
                         {release && (
                             <p>
                                 <Link
@@ -803,12 +838,21 @@ export default async function Page(props: Props) {
                             </p>
                         )}
                         {profile && <p>{profile.bio}</p>}
-                        {!artist && !release && !profile && !data.directory && (
-                            <p>
-                                {ranked
-                                    ? chartMethod
-                                    : (guide?.intro ?? description)}
-                            </p>
+                        {isChart ? (
+                            <>
+                                <p>{heading}</p>
+                                <details className={css.method}>
+                                    <summary>How the charts work</summary>
+                                    <p>{ranked ? chartMethod : description}</p>
+                                </details>
+                            </>
+                        ) : (
+                            !artist &&
+                            !release &&
+                            !profile &&
+                            !data.directory && (
+                                <p>{guide?.intro ?? description}</p>
+                            )
                         )}
                         {target && (
                             <div className={css.heroActions}>
@@ -854,17 +898,43 @@ export default async function Page(props: Props) {
                     ) : null}
                 </div>
             )}
-            {section === "discover" && (
-                <>
+            {section === "discover" &&
+                (data.directory ? (
                     <Browse directory={data.directory} />
-                    <Albums
-                        title="New releases"
-                        items={data.recent}
-                        recent
-                        viewAll="/new-releases"
-                    />
-                </>
-            )}
+                ) : (
+                    <>
+                        <Albums
+                            title="New releases"
+                            items={data.recent}
+                            recent
+                            viewAll="/new-releases"
+                        />
+                        {!data.recent?.length && (
+                            <Link className={css.line} href="/new-releases">
+                                New releases →
+                            </Link>
+                        )}
+                        <Albums
+                            items={albums.slice(0, 6)}
+                            title={
+                                albums[0]?.rank
+                                    ? "Community charts"
+                                    : "Listener picks"
+                            }
+                            viewAll={albums[0]?.rank ? "/charts" : undefined}
+                        />
+                        {(!albums.length || !albums[0]?.rank) && (
+                            <Link href="/charts" className={css.line}>
+                                Community charts →
+                            </Link>
+                        )}
+                        <Reviews items={reviews} heading="Latest reviews" />
+                        <Link className={css.line} href="/community">
+                            <b>Community · All reviews →</b>
+                        </Link>
+                        <Browse />
+                    </>
+                ))}
             {artist?.photo?.deezerId ? (
                 <small>
                     Photo ·{" "}
@@ -929,17 +999,30 @@ export default async function Page(props: Props) {
                         <Link href={memberURL(review.handle)}>
                             @{review.handle}
                         </Link>
-                        <small>{review.posted}</small>
+                        <small>
+                            <time dateTime={review.posted}>
+                                {displayDate(review.posted)}
+                            </time>
+                        </small>
                         <b>{review.rating}/10</b>
                     </div>
                     <p>{review.body}</p>
+                    <Link className="ui-back" href="/community">
+                        ← Latest reviews
+                    </Link>
                     <Link href={albumURL(review)}>
                         Explore {review.title} →
                     </Link>
                 </article>
             )}
             <Albums
-                items={track ? albums.slice(1) : albums}
+                items={
+                    section === "discover"
+                        ? []
+                        : track
+                          ? albums.slice(1)
+                          : albums
+                }
                 ranked={ranked}
                 recent={section === "new-releases"}
                 title={
@@ -1038,11 +1121,13 @@ export default async function Page(props: Props) {
                 </p>
             )}
             {section === "discover" && <Artists items={data.artists} />}
-            <Reviews items={reviews} />
-            {section === "discover" && !data.directory && (
-                <Link className={css.line} href="/community">
-                    <b>Community reviews →</b>
-                </Link>
+            {section !== "discover" && (
+                <Reviews
+                    items={reviews}
+                    heading={
+                        section === "community" ? "Latest reviews" : undefined
+                    }
+                />
             )}
             {section === "community" && !reviews?.length && (
                 <section className={css.prose}>
@@ -1052,7 +1137,7 @@ export default async function Page(props: Props) {
                         with you.
                     </p>
                     <div className={css.heroActions}>
-                        <Link className={css.cta} href="/discover">
+                        <Link className="ui-button" href="/discover">
                             Find an album to review
                         </Link>
                         <Link href="/guides/first-listen">
@@ -1070,7 +1155,7 @@ export default async function Page(props: Props) {
                                 <p>{body}</p>
                             </section>
                         ))}
-                        <Link href="/discover">Find a record →</Link>
+                        <Link href="/discover">Search Discover →</Link>
                     </article>
                 ) : (
                     guides.map((g) => (

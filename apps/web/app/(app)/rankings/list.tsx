@@ -1,9 +1,10 @@
 "use client";
+import { CoverArt } from "../../_ui/artwork";
 import { Icon } from "../../_ui/icons";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import type { Kind, SharedEntry, Row } from "@melolist/api/rankings";
-import { CoverArt } from "../_components/primitives";
+
 import { request } from "../albums/[mbid]/album-client";
 import css from "./rankings.module.css";
 
@@ -43,7 +44,6 @@ export function RowLink({
                 title={item.title}
                 seed={item.id}
                 size={43}
-                radius={2}
             />
             <div>
                 <strong title={item.title}>{item.title}</strong>

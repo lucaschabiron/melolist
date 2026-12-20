@@ -1,4 +1,5 @@
 "use client";
+import { Avatar } from "../../../_ui/artwork";
 import { Modal } from "../../../_ui/dialog";
 import { Icon } from "../../../_ui/icons";
 import Link from "next/link";
@@ -6,7 +7,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState, useTransition } from "react";
 import { apiBaseUrl } from "../../../../lib/config";
 import { profileAudience } from "../../audience";
-import { Avatar } from "../../_components/primitives";
+
 import type { ProfileData } from "./profile-view";
 import css from "./profile.module.css";
 

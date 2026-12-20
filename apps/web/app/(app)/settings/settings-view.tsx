@@ -1,4 +1,5 @@
 "use client";
+import { Avatar, CoverArt } from "../../_ui/artwork";
 import { ActionLink, PageTitle } from "../../_ui/controls";
 import { Modal } from "../../_ui/dialog";
 import { Icon } from "../../_ui/icons";
@@ -10,7 +11,6 @@ import { useStreamingService } from "../../streaming/use-service";
 import { names, type Provider } from "../../streaming/links";
 import { marks } from "../../streaming/marks";
 import { authClient } from "../../lib/auth-client";
-import { Avatar, CoverArt } from "../_components/primitives";
 
 import { Connections } from "../profile/[handle]/connections";
 import { request } from "../albums/[mbid]/album-client";

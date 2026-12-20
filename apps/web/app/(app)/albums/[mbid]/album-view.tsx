@@ -1,4 +1,5 @@
 "use client";
+import { Avatar, CoverArt } from "../../../_ui/artwork";
 import { Glyph, Icon, StatusGlyph } from "../../../_ui/icons";
 import { Listen } from "../../../streaming/listen";
 import { useSession } from "../../../lib/auth-client";
@@ -12,7 +13,7 @@ import { RemovalDialog } from "../../_components/removal-dialog";
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { Avatar, CoverArt } from "../../_components/primitives";
+
 import {
     cover,
     sortDiscography,

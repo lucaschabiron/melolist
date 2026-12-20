@@ -340,16 +340,8 @@
     min-width: 0;
     aspect-ratio: 1;
     overflow: hidden;
-    border-radius: 8px;
+    border-radius: var(--radius-cover);
     background: var(--color-surface);
-    box-shadow: 0 5px 16px #0004;
-}
-.sleeve:after {
-    content: "";
-    position: absolute;
-    inset: 0;
-    border: 1px solid var(--color-line);
-    border-radius: inherit;
 }
 .sleeve .art {
     transition: transform 0.26s ease;

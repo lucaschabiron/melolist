@@ -1,10 +1,10 @@
+import { CoverArt } from "../../../_ui/artwork";
 import { TrackRating } from "./track-rating";
 import { Listen } from "../../../streaming/listen";
 import { cookies } from "next/headers";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { apiBaseUrl } from "../../../../lib/config";
-import { CoverArt } from "../../_components/primitives";
 
 type RecordingResponse = {
     recording: {
@@ -114,7 +114,6 @@ export default async function TrackPage({ params }: TrackPageProps) {
                     seed={first?.mbid ?? data.preview?.id ?? data.recording.id}
                     className="row-span-2 md:row-span-4 size-18 md:size-44"
                     sizes="(min-width: 768px) 176px, 72px"
-                    radius={4}
                 />
                 <div className="text-caption text-muted self-end">
                     {[
@@ -184,7 +183,6 @@ export default async function TrackPage({ params }: TrackPageProps) {
                                 title={data.preview.title}
                                 seed={data.preview.id}
                                 size={54}
-                                radius={4}
                             />
                             <span>
                                 {data.preview.title} · {data.preview.artist} →
@@ -221,7 +219,6 @@ export default async function TrackPage({ params }: TrackPageProps) {
                                         title={album.title}
                                         seed={key}
                                         size={48}
-                                        radius={4}
                                     />
                                     <div className="min-w-0 flex-1">
                                         <div className="text-body font-medium text-ink">

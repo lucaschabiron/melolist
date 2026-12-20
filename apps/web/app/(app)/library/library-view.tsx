@@ -1,4 +1,5 @@
 "use client";
+import { Avatar, CoverArt } from "../../_ui/artwork";
 import { Button, PageTitle } from "../../_ui/controls";
 import { Glyph, Icon, StatusGlyph } from "../../_ui/icons";
 
@@ -13,7 +14,6 @@ import {
     useState,
     useTransition,
 } from "react";
-import { Avatar, CoverArt } from "../_components/primitives";
 
 import { ListenEditor, ListenSaved, type SavedListen } from "./listen-editor";
 import { QuickDuel } from "../rankings/duel";

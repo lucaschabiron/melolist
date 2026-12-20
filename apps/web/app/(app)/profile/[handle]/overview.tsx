@@ -1,8 +1,9 @@
+import { CoverArt } from "../../../_ui/artwork";
 import { Icon } from "../../../_ui/icons";
 import Link from "next/link";
 import { useState } from "react";
 import { addToQueue, request } from "../../albums/[mbid]/album-client";
-import { CoverArt } from "../../_components/primitives";
+
 import type {
     ProfileData,
     ProfileReviewItem,
@@ -34,7 +35,6 @@ export function Favorites({ profile }: { profile: ProfileData }) {
                                     src={pin.coverArtUrl}
                                     title={pin.title}
                                     seed={pin.mbid}
-                                    radius={9}
                                     className="w-full h-full"
                                 />
                             </div>
@@ -104,7 +104,6 @@ function SharedShelf({ profile }: { profile: ProfileData }) {
                     title={pick.title}
                     seed={pick.mbid}
                     size={56}
-                    radius={5}
                 />
                 <span className="min-w-0 flex-1">
                     <strong className="block">{pick.title}</strong>
@@ -215,7 +214,6 @@ export function Common({ profile }: { profile: ProfileData }) {
                             title={g.title}
                             seed={g.mbid}
                             size={44}
-                            radius={5}
                         />
                         <span className={css.copy}>
                             <strong>{g.title}</strong>
@@ -313,7 +311,6 @@ export function RecentReviews({
                                 title={g.title}
                                 seed={g.mbid ?? g.title}
                                 size={58}
-                                radius={6}
                             />
                             <span className={css.copy}>
                                 <strong>{g.title}</strong>

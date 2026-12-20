@@ -1,4 +1,5 @@
 "use client";
+import { Avatar } from "../_ui/artwork";
 import { authReturn } from "../(auth)/return-path";
 import css from "./header.module.css";
 import { Icon } from "../_ui/icons";
@@ -11,7 +12,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { signOut, useHydratedSession } from "../lib/auth-client";
-import { Avatar } from "./_components/primitives";
+
 import { SearchOverlay } from "./search-overlay";
 
 const RequestList = dynamic(() =>

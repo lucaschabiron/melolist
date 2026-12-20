@@ -1,4 +1,5 @@
 "use client";
+import { Avatar, CoverArt } from "../_ui/artwork";
 import { Button, PageTitle } from "../_ui/controls";
 import { Icon } from "../_ui/icons";
 
@@ -13,7 +14,7 @@ import {
 } from "react";
 import { useRouter } from "next/navigation";
 import type { myLibrary } from "./my-library";
-import { Avatar, CoverArt } from "./_components/primitives";
+
 import {
     addToQueue,
     getAlbum,
@@ -456,7 +457,6 @@ function Shelf({
                                     src={art(item)}
                                     seed={item.mbid}
                                     title={item.title}
-                                    radius={9}
                                     className="w-full h-full"
                                 />
                             </div>
@@ -606,7 +606,6 @@ function Story({ item, now }: { item: Entry; now: number | null }) {
                         src={art(item)}
                         seed={item.mbid}
                         title={item.title}
-                        radius={7}
                         className="w-full h-full"
                     />
                 </Link>
@@ -1081,7 +1080,6 @@ function Library({ handle, data }: { handle: string; data: Dashboard }) {
                                     title={g.title}
                                     seed={g.mbid ?? id}
                                     className="w-full h-full"
-                                    radius={5}
                                 />
                             </Link>
                         ))}
@@ -1186,7 +1184,6 @@ export function HomeView({
                                             seed={r.id}
                                             title={r.releaseGroup.title}
                                             size={44}
-                                            radius={5}
                                         />
                                         <span className={css.copy}>
                                             <strong>

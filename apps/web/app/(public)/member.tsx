@@ -3,6 +3,7 @@ import {
     createContext,
     useContext,
     useEffect,
+    useLayoutEffect,
     useRef,
     type ComponentProps,
 } from "react";
@@ -29,13 +30,21 @@ export function Member({
     );
     if (!target)
         return data?.user && !preview ? (
-            <Link className={css.cta} href="/">
+            <Link
+                className={"ui-button " + css.cta}
+                data-tone="primary"
+                href="/"
+            >
                 My feed →
             </Link>
         ) : (
             <div className={css.member}>
                 <Link href={links.login}>Sign in</Link>
-                <Link href={links.signup} className={css.cta}>
+                <Link
+                    href={links.signup}
+                    className={"ui-button " + css.cta}
+                    data-tone="primary"
+                >
                     Join free
                 </Link>
             </div>
@@ -50,7 +59,8 @@ export function Member({
           : "save";
     return (
         <Link
-            className={css.cta}
+            className={"ui-button " + css.cta}
+            data-tone="primary"
             href={data?.user && !preview ? target : "/login?" + query}
             onClick={() => {
                 if (!albumTitle || data?.user) return;
@@ -72,12 +82,12 @@ export function Member({
 }
 
 const moreLinks = [
-    ["/charts", "Charts"],
-    ["/community", "Community"],
+    ["/charts", "Community charts"],
+    ["/community", "Latest reviews"],
     ["/guides", "Guides"],
 ] as const;
 
-export function Explore({ member = false }: { member?: boolean }) {
+export function Explore() {
     const path = usePathname();
     const menu = useRef<HTMLDetailsElement>(null);
     const current = (href: string) =>
@@ -99,7 +109,7 @@ export function Explore({ member = false }: { member?: boolean }) {
     return (
         <nav className={css.explore} aria-label="Explore">
             <Link href="/discover" aria-current={current("/discover")}>
-                {member ? "Overview" : "Discover"}
+                Discover
             </Link>
             <Link href="/new-releases" aria-current={current("/new-releases")}>
                 New releases
@@ -115,10 +125,7 @@ export function Explore({ member = false }: { member?: boolean }) {
                 }}
             >
                 <summary data-active={!!active}>
-                    More
-                    {active && (
-                        <span className="sr-only">, {active[1]} selected</span>
-                    )}
+                    {active?.[1] ?? "More"}
                     <svg
                         aria-hidden
                         width="14"
@@ -154,12 +161,14 @@ const SignedIn = createContext(false);
 const VisitorPreview = createContext(false);
 export function Catalogue({
     children,
+    footer,
     guest,
 }: {
     children: React.ReactNode;
+    footer: React.ReactNode;
     guest: React.ReactNode;
 }) {
-    const { data } = useHydratedSession();
+    const { data, isPending } = useHydratedSession();
     const pathname = usePathname();
     // A visitor sees the same anonymous /listener payload and public links.
     // Preview only changes the chrome, never which data the API returns.
@@ -167,8 +176,27 @@ export function Catalogue({
     const preview =
         pathname.startsWith("/listener/") && params.get("preview") === "1";
     const member = !!data?.user && !preview;
-    const searching =
-        pathname === "/discover" && (params.get("q")?.trim().length ?? 0) >= 2;
+    const contents = useRef<HTMLDivElement>(null);
+    const pending = isPending && !preview;
+    useLayoutEffect(() => {
+        if (pending) return;
+        const { catalogueReturn: saved, ...state } = history.state ?? {};
+        if (!saved || saved.page !== location.href || saved.member !== member)
+            return;
+        const links = Array.from(
+            contents.current?.querySelectorAll<HTMLAnchorElement>(
+                "main a[href]",
+            ) ?? [],
+        );
+        const target = links.filter((a) => a.href === saved.href)[saved.index];
+        if (!target) return;
+        history.replaceState(state, "");
+        requestAnimationFrame(() => {
+            if (!target.isConnected) return;
+            target.focus({ preventScroll: true });
+            window.scrollBy(0, target.getBoundingClientRect().top - saved.top);
+        });
+    }, [pathname, params, pending, member]);
     return (
         <VisitorPreview.Provider value={preview}>
             <SignedIn.Provider value={member}>
@@ -181,20 +209,59 @@ export function Catalogue({
                     </div>
                 )}
                 {member ? (
-                    <>
-                        <Header />
-                        {!searching && (
-                            <div className={css.site}>
-                                <Explore member />
-                            </div>
-                        )}
-                    </>
+                    <Header />
                 ) : (
-                    <div className={css.guest}>
-                        <div className={css.site}>{guest}</div>
+                    <div className={css.guest} data-pending={pending}>
+                        <div className={"ui-frame " + css.site}>{guest}</div>
                     </div>
                 )}
-                {children}
+                <div
+                    className={"ui-frame " + css.site}
+                    ref={contents}
+                    data-pending={pending}
+                    onClickCapture={(event) => {
+                        if (
+                            !(event.target instanceof Element) ||
+                            event.button ||
+                            event.metaKey ||
+                            event.ctrlKey ||
+                            event.shiftKey ||
+                            event.altKey
+                        )
+                            return;
+                        const link =
+                            event.target.closest<HTMLAnchorElement>(
+                                "main a[href]",
+                            );
+                        if (
+                            !link ||
+                            link.origin !== location.origin ||
+                            link.pathname === location.pathname
+                        )
+                            return;
+                        const links = Array.from(
+                            event.currentTarget.querySelectorAll<HTMLAnchorElement>(
+                                "main a[href]",
+                            ),
+                        ).filter((a) => a.href === link.href);
+                        history.replaceState(
+                            {
+                                ...history.state,
+                                catalogueReturn: {
+                                    page: location.href,
+                                    member,
+                                    href: link.href,
+                                    index: links.indexOf(link),
+                                    top: link.getBoundingClientRect().top,
+                                },
+                            },
+                            "",
+                        );
+                    }}
+                >
+                    {children}
+                    {!member && footer}
+                </div>
             </SignedIn.Provider>
         </VisitorPreview.Provider>
     );
