@@ -130,3 +130,40 @@ export function Modal({
         </Dialog>
     );
 }
+
+export function DialogForm({
+    children,
+    actions,
+    notice,
+    error,
+    busy,
+    onSave,
+}: {
+    children: ReactNode;
+    actions: ReactNode;
+    notice?: ReactNode;
+    error?: string;
+    busy: boolean;
+    onSave: () => void | Promise<void>;
+}) {
+    return (
+        <form
+            className="ui-dialog-form"
+            method="post"
+            aria-busy={busy}
+            onSubmit={(event) => {
+                event.preventDefault();
+                if (!busy) void onSave();
+            }}
+        >
+            <div className="ui-dialog-body">
+                <fieldset disabled={busy}>{children}</fieldset>
+            </div>
+            <div className="ui-dialog-footer">
+                {notice && <p role="status">{notice}</p>}
+                {error && <p role="alert">{error}</p>}
+                <div className="ui-actions">{actions}</div>
+            </div>
+        </form>
+    );
+}

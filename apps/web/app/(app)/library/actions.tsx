@@ -1,10 +1,12 @@
 "use client";
+import { today } from "../../lib/display-date";
+import { RatingEditor } from "../../_ui/rating";
 import { Glyph, Icon, StatusGlyph } from "../../_ui/icons";
 import { Modal } from "../../_ui/dialog";
 import { trackAction } from "../../lib/umami";
 import { useEffect, useRef, useState } from "react";
 
-import { RatingEditor, Share, today } from "../albums/[mbid]/album-primitives";
+import { Share } from "../albums/[mbid]/album-primitives";
 import { getAlbum } from "../albums/[mbid]/album-client";
 import { editionDetails, type Edition } from "../albums/[mbid]/album-data";
 import type { Flags, LibraryUpdate } from "../albums/[mbid]/album-data";

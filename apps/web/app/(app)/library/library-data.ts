@@ -1,5 +1,5 @@
 import { ratingBin } from "@melolist/api/stats";
-import type { StatusId } from "../albums/[mbid]/album-data";
+import type { StatusId } from "../../lib/library-status";
 
 export type RecordInfo = {
     title: string;

@@ -1,4 +1,4 @@
-import type { StatusId } from "../(app)/albums/[mbid]/album-data";
+import type { StatusId } from "../lib/library-status";
 
 type IconName =
     | "search"

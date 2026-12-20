@@ -1,4 +1,5 @@
 "use client";
+import { RatingEditor } from "../../../_ui/rating";
 import { Button } from "../../../_ui/controls";
 import { MusicHeader, RatingButton } from "../../../_ui/music";
 import { Main } from "../../../_ui/page";
@@ -40,7 +41,7 @@ import {
     saveReview,
     updateLibrary,
 } from "./album-client";
-import { Artwork, RatingEditor, ReviewEditor } from "./album-primitives";
+import { Artwork, ReviewEditor } from "./album-primitives";
 import { Tracklist } from "./tracklist";
 import css from "./album.module.css";
 

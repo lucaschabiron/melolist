@@ -1,4 +1,5 @@
 "use client";
+import { RatingEditor } from "../../../_ui/rating";
 import { Glyph, Icon } from "../../../_ui/icons";
 import { Modal } from "../../../_ui/dialog";
 import { catalogKey } from "../../catalog-key";
@@ -14,7 +15,7 @@ import {
     editionDetails,
 } from "./album-data";
 import { getRatings, updateTrack } from "./album-client";
-import { RatingEditor } from "./album-primitives";
+
 import css from "./album.module.css";
 
 function EditionPicker({

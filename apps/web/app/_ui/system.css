@@ -42,7 +42,10 @@ dialog .ui-dialog-footer p {
 .ui-dialog-footer p button {
     text-decoration: underline;
 }
-.ui-dialog-footer > div {
+.ui-dialog-footer > .ui-actions {
+    margin-top: 0;
+}
+.ui-dialog-footer > p + .ui-actions {
     margin-top: 10px;
 }
 dialog[data-short] .ui-dialog-form {

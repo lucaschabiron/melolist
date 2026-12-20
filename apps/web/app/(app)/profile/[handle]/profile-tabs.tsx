@@ -13,7 +13,7 @@ import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ReviewEditor } from "../../albums/[mbid]/album-primitives";
 import { request } from "../../albums/[mbid]/album-client";
 
-import type { StatusId } from "../../albums/[mbid]/album-data";
+import type { StatusId } from "../../../lib/library-status";
 import type {
     ProfileSummary,
     ProfileLibraryItem,

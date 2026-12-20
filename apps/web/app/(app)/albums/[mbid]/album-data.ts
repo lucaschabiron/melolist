@@ -1,11 +1,4 @@
-export const STATUSES = [
-    { id: "backlog", label: "Backlog" },
-    { id: "listening", label: "Listening" },
-    { id: "listened", label: "Listened" },
-    { id: "loved", label: "Loved" },
-    { id: "shelved", label: "Shelved" },
-] as const;
-export type StatusId = (typeof STATUSES)[number]["id"];
+import type { StatusId } from "../../../lib/library-status";
 
 export type AlbumTrack = {
     id: string;
@@ -137,10 +130,6 @@ export function metrics(media: Medium[]) {
     };
 }
 
-export function parseRating(input: string) {
-    const value = input.trim().replace(",", ".");
-    return /^(?:\d(?:\.\d)?|10(?:\.0)?)$/.test(value) ? Number(value) : null;
-}
 export function dateLabel(iso: string) {
     return new Date(iso).toLocaleDateString("en-US", {
         year: "numeric",

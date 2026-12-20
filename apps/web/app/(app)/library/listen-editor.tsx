@@ -1,11 +1,12 @@
 "use client";
+import { today } from "../../lib/display-date";
 import { Button } from "../../_ui/controls";
-import { Modal } from "../../_ui/dialog";
+import { DialogForm, Modal } from "../../_ui/dialog";
 import { Icon } from "../../_ui/icons";
 
 import Link from "next/link";
 import { useState } from "react";
-import { today } from "../albums/[mbid]/album-primitives";
+
 import { request } from "../albums/[mbid]/album-client";
 import { diaryLink, type Listen } from "./library-data";
 
@@ -105,15 +106,51 @@ export function ListenEditor({
             close={dismiss}
             busy={busy}
         >
-            <form
-                className={css.editDate}
-                onSubmit={(e) => {
-                    e.preventDefault();
-                    void save();
-                }}
+            <DialogForm
+                busy={busy}
+                onSave={save}
+                error={
+                    failed
+                        ? "Couldn’t update your diary. Try again."
+                        : undefined
+                }
+                actions={
+                    <>
+                        {original ? (
+                            <Button
+                                tone={remove ? "secondary" : "quiet"}
+                                disabled={busy}
+                                onClick={() => setRemove(!remove)}
+                            >
+                                {remove ? "Back" : "Remove…"}
+                            </Button>
+                        ) : (
+                            <Button
+                                tone="secondary"
+                                disabled={busy}
+                                onClick={dismiss}
+                            >
+                                Cancel
+                            </Button>
+                        )}
+                        <Button
+                            type="submit"
+                            tone={remove ? "danger" : "primary"}
+                            disabled={busy || (!remove && !changed)}
+                        >
+                            {remove
+                                ? "Remove listen"
+                                : !original
+                                  ? "Save private note"
+                                  : note.trim() === (entry.note ?? "")
+                                    ? "Save date"
+                                    : "Save changes"}
+                        </Button>
+                    </>
+                }
             >
                 <h2>{original ? "Edit listen" : "Private note"}</h2>
-                <strong>{entry.title}</strong>
+                <p>{entry.title}</p>
                 {remove ? (
                     <p>
                         Remove this listen and its private note? Your rating,
@@ -167,42 +204,7 @@ export function ListenEditor({
                         )}
                     </>
                 )}
-                <div>
-                    {original ? (
-                        <Button
-                            tone={remove ? "secondary" : "quiet"}
-                            disabled={busy}
-                            onClick={() => setRemove(!remove)}
-                        >
-                            {remove ? "Back" : "Remove…"}
-                        </Button>
-                    ) : (
-                        <Button
-                            tone="secondary"
-                            disabled={busy}
-                            onClick={dismiss}
-                        >
-                            Cancel
-                        </Button>
-                    )}
-                    <Button
-                        type="submit"
-                        tone={remove ? "danger" : "primary"}
-                        disabled={busy || (!remove && !changed)}
-                    >
-                        {remove
-                            ? "Remove listen"
-                            : !original
-                              ? "Save private note"
-                              : note.trim() === (entry.note ?? "")
-                                ? "Save date"
-                                : "Save changes"}
-                    </Button>
-                </div>
-                {failed && (
-                    <p role="alert">Couldn’t update your diary. Try again.</p>
-                )}
-            </form>
+            </DialogForm>
         </Modal>
     );
 }

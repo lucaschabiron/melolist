@@ -1,10 +1,10 @@
 "use client";
+import { RatingEditor } from "../../../_ui/rating";
 import { RatingButton } from "../../../_ui/music";
 import { Button } from "../../../_ui/controls";
 
 import { useEffect, useState } from "react";
 import { request, updateTrack } from "../../albums/[mbid]/album-client";
-import { RatingEditor } from "../../albums/[mbid]/album-primitives";
 
 export function TrackRating({ id, title }: { id: string; title: string }) {
     const [rating, setRating] = useState<number | null>();

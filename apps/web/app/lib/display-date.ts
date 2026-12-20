@@ -10,3 +10,11 @@ const calendar = new Intl.DateTimeFormat("en-GB", {
 export function displayDate(instant: string) {
     return calendar.format(new Date(instant));
 }
+
+// Date inputs use the listener’s local calendar day.
+export function today() {
+    const now = new Date();
+    return new Date(now.getTime() - now.getTimezoneOffset() * 60000)
+        .toISOString()
+        .slice(0, 10);
+}
