@@ -56,47 +56,47 @@ async function load(props: Props) {
     const raw = segments[0] ?? "";
     if (section === "discover" && segments.length) {
         const index = parseDirectory(segments);
-        if (!index) notFound();
+        if (!index) return null;
         if (segments[1] === "1") permanentRedirect(directoryPath(index.kind));
         const directory = await readPublic(
             "browse/" + index.kind + "?page=" + index.page,
         );
-        if (!directory) notFound();
+        if (!directory) return null;
         const data: Data = { directory };
         return { section, key: "", raw, data, ...describe(section, "", data) };
     }
     let key = raw;
     if (["listener", "album", "artist", "track", "review"].includes(section)) {
-        if (segments.length !== 1) notFound();
+        if (segments.length !== 1) return null;
         key = (raw.split("~").pop() ?? "").toLowerCase();
         if (section === "listener" && !/^[a-z0-9._]{2,30}$/.test(key))
-            notFound();
+            return null;
         if (
             section !== "listener" &&
             !/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(key)
         )
-            notFound();
+            return null;
     } else if (section === "charts") {
         if (
             segments.length &&
             (segments.length !== 2 ||
                 !["genre", "year", "decade"].includes(raw))
         )
-            notFound();
+            return null;
         key = segments.join("/");
         // Catch-all params can retain path escapes in the server render.
         if (raw === "genre" && /%[0-9a-f]{2}/i.test(key)) {
             try {
                 key = decodeURIComponent(key);
             } catch {
-                notFound();
+                return null;
             }
         }
-        if (key.length > 150) notFound();
+        if (key.length > 150) return null;
     } else if (section === "guides") {
-        if (segments.length > 1) notFound();
+        if (segments.length > 1) return null;
     } else {
-        if (segments.length) notFound();
+        if (segments.length) return null;
         const q = (await props.searchParams).q;
         if (
             section === "discover" &&
@@ -111,7 +111,7 @@ async function load(props: Props) {
         releases !== undefined &&
         (typeof releases !== "string" || !/^([1-9]\d?|100)$/.test(releases))
     )
-        notFound();
+        return null;
     const data = await readPage(section, key, Number(releases ?? 0));
     const preview =
         section === "listener" && (await props.searchParams).preview === "1";
@@ -127,7 +127,7 @@ async function load(props: Props) {
             indexable: false,
         };
     }
-    if (!data) notFound();
+    if (!data) return null;
     if (section === "discover" && data.albums && !data.suggestion) {
         const { featured, start } = await props.searchParams;
         if (typeof featured === "string") {
@@ -144,8 +144,13 @@ async function load(props: Props) {
     return { section, key, data, raw, ...meta };
 }
 export async function generateMetadata(props: Props): Promise<Metadata> {
-    const { title, description, path, picture, indexable, data } =
-        await load(props);
+    const page = await load(props);
+    if (!page)
+        return {
+            title: "Page unavailable · MeloList",
+            robots: { index: false },
+        };
+    const { title, description, path, picture, indexable, data } = page;
     return {
         title: title + (data.artist ? " discography" : "") + " · MeloList",
         description,
@@ -657,8 +662,9 @@ function Search({ query, filter = "all" }: { query: string; filter?: string }) {
 }
 
 export default async function Page(props: Props) {
-    const { section, key, raw, data, title, description, path } =
-        await load(props);
+    const page = await load(props);
+    if (!page) notFound();
+    const { section, key, raw, data, title, description, path } = page;
     const {
         album,
         artist,

@@ -105,3 +105,19 @@ test("public navigation keeps two rows when text grows", async ({ page }) => {
     await page.keyboard.press("Escape");
     await expect(menu).toBeFocused();
 });
+
+test("missing guides keep a meaningful title and return path", async ({
+    page,
+}) => {
+    const response = await page.goto("/guides/unknown-demo");
+    expect(response?.status()).toBe(404);
+    await expect(page).toHaveTitle("Page unavailable · MeloList");
+    const main = page.getByRole("main");
+    await expect(
+        main.getByRole("link", { name: "Listening guides" }),
+    ).toHaveAttribute("href", "/guides");
+    await expect(
+        main.getByRole("link", { name: "Discover music" }),
+    ).toHaveAttribute("href", "/discover");
+    await checkPage(page);
+});

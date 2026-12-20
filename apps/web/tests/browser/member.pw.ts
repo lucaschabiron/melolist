@@ -200,3 +200,38 @@ test("an unsaved profile stays protected from another Settings tab", async ({
     await confirm.getByRole("button", { name: "Discard changes" }).click();
     await expect(page).toHaveURL(/\/library$/);
 });
+
+test("a delayed session keeps Discover aligned without a guest prompt", async ({
+    page,
+}) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    let release!: () => void;
+    const ready = new Promise<void>((resolve) => {
+        release = resolve;
+    });
+    const pattern = "**/auth/get-session**";
+    await page.route(pattern, async (route) => {
+        await ready;
+        await route.continue();
+    });
+    const title = page.getByRole("heading", { level: 1, name: "Discover" });
+    const request = page.waitForRequest(pattern);
+    await page.goto("/discover", { waitUntil: "domcontentloaded" });
+    await request;
+    const position = async () =>
+        title.evaluate(async (e) => {
+            await document.fonts.ready;
+            const { x, y } = e.getBoundingClientRect();
+            return { x, y };
+        });
+    const initial = await position();
+    try {
+        await expect(
+            page.getByRole("link", { name: /^Sign in$|^Join free$/ }),
+        ).toHaveCount(0);
+    } finally {
+        release();
+    }
+    await expect(page.getByRole("navigation", { name: "Main" })).toBeVisible();
+    expect(await position()).toEqual(initial);
+});
