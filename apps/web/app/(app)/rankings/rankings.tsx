@@ -1,4 +1,6 @@
 "use client";
+import { Modal } from "../../_ui/dialog";
+import { Icon } from "../../_ui/icons";
 import { roundChanges, headlineMove } from "./round-changes";
 import { Choice, saveRanking } from "./duel";
 
@@ -15,9 +17,9 @@ import {
     type Command,
     type Row,
 } from "@melolist/api/rankings";
-import { CoverArt, Icon } from "../_components/primitives";
+import { CoverArt } from "../_components/primitives";
 import { request } from "../albums/[mbid]/album-client";
-import { Modal } from "../albums/[mbid]/album-primitives";
+
 import { art, Standing, label } from "./list";
 import css from "./rankings.module.css";
 

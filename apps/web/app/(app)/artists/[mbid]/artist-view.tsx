@@ -1,4 +1,5 @@
 "use client";
+import { Icon, StatusGlyph } from "../../../_ui/icons";
 import { Listen } from "../../../streaming/listen";
 import { responsiveArt } from "../../../lib/artwork";
 import { catalogKey } from "../../catalog-key";
@@ -7,7 +8,7 @@ import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { apiBaseUrl } from "../../../../lib/config";
 import { request } from "../../albums/[mbid]/album-client";
-import { Icon, StatusGlyph } from "../../_components/primitives";
+
 import {
     type Artist,
     type Catalog,

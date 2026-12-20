@@ -1,10 +1,11 @@
 "use client";
+import { Modal } from "../../_ui/dialog";
 import { trackAction } from "../../lib/umami";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { QuickDuel } from "../rankings/duel";
 import { request } from "../albums/[mbid]/album-client";
-import { Modal } from "../albums/[mbid]/album-primitives";
+
 import {
     decision,
     skipLabels,

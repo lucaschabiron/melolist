@@ -1,7 +1,8 @@
+import { Icon } from "../../../_ui/icons";
 import Link from "next/link";
 import { useState } from "react";
 import { addToQueue, request } from "../../albums/[mbid]/album-client";
-import { CoverArt, Icon } from "../../_components/primitives";
+import { CoverArt } from "../../_components/primitives";
 import type {
     ProfileData,
     ProfileReviewItem,

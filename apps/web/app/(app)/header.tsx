@@ -1,4 +1,5 @@
 "use client";
+import { Icon } from "../_ui/icons";
 
 import { ThemeShortcut } from "../appearance";
 import { BrandLogo } from "../brand-logo";
@@ -8,7 +9,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { signOut, useHydratedSession } from "../lib/auth-client";
-import { Avatar, Icon } from "./_components/primitives";
+import { Avatar } from "./_components/primitives";
 import { SearchOverlay } from "./search-overlay";
 
 const RequestList = dynamic(() =>

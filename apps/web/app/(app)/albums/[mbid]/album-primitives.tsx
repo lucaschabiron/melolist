@@ -1,16 +1,12 @@
 "use client";
+import { Button } from "../../../_ui/controls";
 
 import { profileAudience } from "../../audience";
 import { reviewFields } from "@melolist/api/reviews";
 import { request } from "./album-client";
-import {
-    useLayoutEffect,
-    useEffect,
-    useRef,
-    useState,
-    type ReactNode,
-} from "react";
-import { Icon } from "../../_components/primitives";
+import { useLayoutEffect, useEffect, useRef, useState } from "react";
+import { Glyph } from "../../../_ui/icons";
+import { Modal } from "../../../_ui/dialog";
 import {
     coverOptions,
     parseRating,
@@ -19,155 +15,6 @@ import {
     type ReviewDraft,
 } from "./album-data";
 import css from "./album.module.css";
-
-export function Glyph({
-    name,
-    size = 17,
-    filled = false,
-}: {
-    name:
-        | "star"
-        | "share"
-        | "expand"
-        | "clock"
-        | "headphones"
-        | "check"
-        | "album";
-    size?: number;
-    filled?: boolean;
-}) {
-    return (
-        <svg
-            aria-hidden="true"
-            width={size}
-            height={size}
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="1.7"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-        >
-            {name === "star" && (
-                <path
-                    fill={filled ? "currentColor" : "none"}
-                    d="m12 2.8 2.8 6 6.6.7-4.9 4.7 1.3 6.6-5.8-3.3-5.8 3.3 1.3-6.6-4.9-4.7 6.6-.7Z"
-                />
-            )}
-            {name === "share" && (
-                <path d="M12 15V3m-5 5 5-5 5 5M5 11H3v9h18v-9h-2" />
-            )}
-            {name === "expand" && (
-                <path d="M4 9V4h5M15 4h5v5M4 15v5h5m6 0h5v-5" />
-            )}
-            {name === "clock" && (
-                <>
-                    <circle cx={12} cy={12} r={9} />
-                    <path d="M12 7v5l3 2" />
-                </>
-            )}
-            {name === "headphones" && (
-                <path d="M3 15v-3a9 9 0 0 1 18 0v3M3 15q0-2 2-2h2v7H5q-2 0-2-2zm18 0q0-2-2-2h-2v7h2q2 0 2-2z" />
-            )}
-            {name === "check" && <path d="m5 12 4 4 10-10" />}
-            {name === "album" && (
-                <>
-                    <rect x="3" y="3" width="18" height="18" rx="3" />
-                    <circle cx="12" cy="12" r="5.5" />
-                    <circle cx="12" cy="12" r="1" />
-                </>
-            )}
-        </svg>
-    );
-}
-
-export function Modal({
-    label,
-    children,
-    close,
-    busy = false,
-    wide = false,
-}: {
-    label: string;
-    children: ReactNode;
-    close: () => void;
-    busy?: boolean;
-    wide?: boolean;
-}) {
-    const ref = useRef<HTMLDialogElement>(null);
-    useLayoutEffect(() => {
-        const el = ref.current!;
-        const opener = document.activeElement;
-        const region = opener?.closest("article, section, main");
-        const viewport = window.visualViewport;
-        const fit = () => {
-            if (!viewport) return;
-            el.style.setProperty("--visible-height", viewport.height + "px");
-            el.style.setProperty("--visible-top", viewport.offsetTop + "px");
-        };
-        fit();
-        viewport?.addEventListener("resize", fit);
-        viewport?.addEventListener("scroll", fit);
-        el.showModal();
-        el.querySelector<HTMLElement>("[data-initial-focus]")?.focus();
-        return () => {
-            el.close();
-            viewport?.removeEventListener("resize", fit);
-            viewport?.removeEventListener("scroll", fit);
-            // Restore immediately for chained dialogs, then handle a removed
-            // or temporarily disabled trigger after React commits the update.
-            if (opener instanceof HTMLElement && opener.isConnected)
-                opener.focus({ preventScroll: true });
-            queueMicrotask(() => {
-                if (
-                    document.activeElement !== document.body ||
-                    document.querySelector("dialog[open]")
-                )
-                    return;
-                const target =
-                    opener instanceof HTMLElement &&
-                    opener.isConnected &&
-                    !opener.matches(":disabled")
-                        ? opener
-                        : (region?.isConnected
-                              ? region
-                              : document.querySelector("main")
-                          )?.querySelector<HTMLElement>(
-                              "button:not(:disabled),a[href]",
-                          );
-                target?.focus({ preventScroll: true });
-            });
-        };
-    }, []);
-    return (
-        <dialog
-            ref={ref}
-            aria-label={label}
-            className={wide ? css.zoom : css.dialog}
-            onCancel={(e) => {
-                e.preventDefault();
-                e.stopPropagation();
-                if (!busy) close();
-            }}
-            onClick={(e) => {
-                if (e.target === e.currentTarget && !busy) close();
-            }}
-        >
-            <div>
-                <button
-                    type="button"
-                    className={css.close}
-                    disabled={busy}
-                    onClick={close}
-                    aria-label="Close"
-                >
-                    <Icon name="x" />
-                </button>
-                {children}
-            </div>
-        </dialog>
-    );
-}
 
 export function Artwork({ album }: { album: Album }) {
     const [expanded, setExpanded] = useState(false);
@@ -371,6 +218,7 @@ function DiaryChoice({
             >
                 <input
                     type="checkbox"
+                    name="logListen"
                     checked={!!date}
                     onChange={(e) => change(e.target.checked ? today() : "")}
                     style={{
@@ -387,6 +235,7 @@ function DiaryChoice({
                     Listened on
                     <input
                         type="date"
+                        name="listenedAt"
                         required
                         max={today()}
                         value={date}
@@ -446,23 +295,20 @@ export function RatingEditor({
                 {error && (
                     <p role="alert">Couldn’t save your rating. Try again.</p>
                 )}
-                <div className={css.formButtons}>
+                <div className="ui-actions">
                     {initial !== null && (
-                        <button
+                        <Button
                             type="button"
-                            className={css.quiet}
+                            tone="quiet"
                             disabled={busy}
                             onClick={() => void commit(null)}
                         >
                             Clear rating
-                        </button>
+                        </Button>
                     )}
-                    <button
-                        className={css.primary}
-                        disabled={busy || rating === null}
-                    >
+                    <Button type="submit" disabled={busy || rating === null}>
                         {busy ? "Saving…" : "Save rating"}
-                    </button>
+                    </Button>
                 </div>
             </form>
         </Modal>
@@ -488,6 +334,8 @@ function Score({
                         required={required}
                         aria-label="Rating"
                         inputMode="decimal"
+                        name="rating"
+                        autoComplete="off"
                         value={draft}
                         placeholder="–"
                         onChange={(e) => setDraft(e.target.value)}
@@ -620,7 +468,7 @@ export function ReviewEditor({
     return (
         <Modal label={label} close={dismiss} busy={busy}>
             <form
-                className={css.reviewForm}
+                className="ui-dialog-form"
                 onSubmit={async (e) => {
                     e.preventDefault();
                     if (busy || !ready || confirmDiscard || "error" in fields)
@@ -644,36 +492,45 @@ export function ReviewEditor({
                     }
                 }}
             >
-                <fieldset disabled={busy} className={css.reviewFields}>
-                    <h2>{label}</h2>
-                    <p>
-                        {album.title} · {album.primaryArtistCredit}
-                    </p>
-                    <Score draft={draft} setDraft={setDraft} required />
-                    <label>
-                        Review (required)
-                        <textarea
-                            value={body}
-                            rows={5}
-                            required
-                            placeholder="What stayed with you?"
-                            onChange={(e) => setBody(e.target.value)}
-                        />
-                    </label>
-                    <label>
-                        Tags (optional, up to 12)
-                        <input
-                            placeholder="Separate with commas"
-                            value={tags}
-                            onChange={(e) => setTags(e.target.value)}
-                        />
-                    </label>
-                    {"error" in fields && rating !== null && (body || tags) && (
-                        <p role="alert">{fields.error}</p>
-                    )}
-                    {!review && <DiaryChoice date={date} change={setDate} />}
-                </fieldset>
-                <div className={css.reviewFooter}>
+                <div className="ui-dialog-body">
+                    <fieldset disabled={busy}>
+                        <h2>{label}</h2>
+                        <p>
+                            {album.title} · {album.primaryArtistCredit}
+                        </p>
+                        <Score draft={draft} setDraft={setDraft} required />
+                        <label>
+                            Review (required)
+                            <textarea
+                                name="review"
+                                value={body}
+                                rows={5}
+                                required
+                                placeholder="What stayed with you?"
+                                onChange={(e) => setBody(e.target.value)}
+                            />
+                        </label>
+                        <label>
+                            Tags (optional, up to 12)
+                            <input
+                                placeholder="Separate with commas"
+                                name="tags"
+                                autoComplete="off"
+                                value={tags}
+                                onChange={(e) => setTags(e.target.value)}
+                            />
+                        </label>
+                        {"error" in fields &&
+                            rating !== null &&
+                            (body || tags) && (
+                                <p role="alert">{fields.error}</p>
+                            )}
+                        {!review && (
+                            <DiaryChoice date={date} change={setDate} />
+                        )}
+                    </fieldset>
+                </div>
+                <div className="ui-dialog-footer">
                     <p role="status">
                         {ready ? (
                             <strong>
@@ -698,18 +555,18 @@ export function ReviewEditor({
                             : "also updates your album rating."}
                     </p>
                     {error && <p role="alert">{error}</p>}
-                    <div className={css.formButtons}>
-                        <button
-                            className={css.quiet}
+                    <div className="ui-actions">
+                        <Button
+                            tone="quiet"
                             disabled={busy}
                             type="button"
                             onClick={dismiss}
                         >
                             Cancel
-                        </button>
-                        <button
+                        </Button>
+                        <Button
+                            type="submit"
                             ref={submit}
-                            className={css.primary}
                             disabled={
                                 busy ||
                                 !ready ||
@@ -722,7 +579,7 @@ export function ReviewEditor({
                                 : review
                                   ? "Save changes"
                                   : "Save review"}
-                        </button>
+                        </Button>
                     </div>
                 </div>
             </form>
@@ -733,17 +590,16 @@ export function ReviewEditor({
                 >
                     <h2>Keep editing your review of {album.title}?</h2>
                     <p>Your unsaved changes will be lost.</p>
-                    <div className={css.formButtons}>
-                        <button
+                    <div className="ui-actions">
+                        <Button
                             data-initial-focus
-                            className={css.primary}
                             onClick={() => setConfirmDiscard(false)}
                         >
                             Keep writing
-                        </button>
-                        <button className={css.quiet} onClick={close}>
+                        </Button>
+                        <Button tone="quiet" onClick={close}>
                             Discard changes
-                        </button>
+                        </Button>
                     </div>
                 </Modal>
             )}

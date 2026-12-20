@@ -1,8 +1,9 @@
 "use client";
+import { Glyph } from "../../../_ui/icons";
 
 import { useEffect, useState } from "react";
 import { request, updateTrack } from "../../albums/[mbid]/album-client";
-import { Glyph, RatingEditor } from "../../albums/[mbid]/album-primitives";
+import { RatingEditor } from "../../albums/[mbid]/album-primitives";
 
 export function TrackRating({ id, title }: { id: string; title: string }) {
     const [rating, setRating] = useState<number | null>();

@@ -1,9 +1,11 @@
 "use client";
+import { Glyph, Icon } from "../../../_ui/icons";
+import { Modal } from "../../../_ui/dialog";
 import { catalogKey } from "../../catalog-key";
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { Icon } from "../../_components/primitives";
+
 import {
     type AlbumData,
     type AlbumTrack,
@@ -12,7 +14,7 @@ import {
     editionDetails,
 } from "./album-data";
 import { getRatings, updateTrack } from "./album-client";
-import { Glyph, Modal, RatingEditor } from "./album-primitives";
+import { RatingEditor } from "./album-primitives";
 import css from "./album.module.css";
 
 function EditionPicker({

@@ -1,11 +1,12 @@
 "use client";
+import { Icon } from "../_ui/icons";
 
 import type { HomeFeed, HomeDiscovery } from "@melolist/api";
 import Link from "next/link";
 import { useEffect, useRef, useState, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import type { myLibrary } from "./my-library";
-import { Avatar, CoverArt, Icon } from "./_components/primitives";
+import { Avatar, CoverArt } from "./_components/primitives";
 import {
     addToQueue,
     getAlbum,

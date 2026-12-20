@@ -1,0 +1,67 @@
+import Link from "next/link";
+import type { ComponentProps, ReactNode } from "react";
+
+type Tone = "primary" | "secondary" | "quiet" | "danger";
+
+export function Button({
+    tone = "primary",
+    type = "button",
+    className = "",
+    ...props
+}: ComponentProps<"button"> & { tone?: Tone }) {
+    return (
+        <button
+            type={type}
+            data-tone={tone}
+            className={("ui-button " + className).trim()}
+            {...props}
+        />
+    );
+}
+
+export function ActionLink({
+    tone = "secondary",
+    className = "",
+    ...props
+}: ComponentProps<typeof Link> & { tone?: Exclude<Tone, "danger"> }) {
+    return (
+        <Link
+            data-tone={tone}
+            className={("ui-button " + className).trim()}
+            {...props}
+        />
+    );
+}
+
+export function PageTitle({
+    children,
+    actions,
+}: {
+    children: ReactNode;
+    actions?: ReactNode;
+}) {
+    return (
+        <div className="ui-page-title">
+            <h1 className="index-title">{children}</h1>
+            {actions && <div className="ui-page-actions">{actions}</div>}
+        </div>
+    );
+}
+
+export function EmptyState({
+    title,
+    children,
+    action,
+}: {
+    title: string;
+    children?: ReactNode;
+    action?: ReactNode;
+}) {
+    return (
+        <section className="ui-empty">
+            <h2>{title}</h2>
+            {children && <p>{children}</p>}
+            {action}
+        </section>
+    );
+}

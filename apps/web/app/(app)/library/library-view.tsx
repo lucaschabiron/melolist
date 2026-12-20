@@ -1,4 +1,5 @@
 "use client";
+import { Glyph, Icon, StatusGlyph } from "../../_ui/icons";
 
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -11,8 +12,8 @@ import {
     useState,
     useTransition,
 } from "react";
-import { Avatar, CoverArt, Icon, StatusGlyph } from "../_components/primitives";
-import { Glyph } from "../albums/[mbid]/album-primitives";
+import { Avatar, CoverArt } from "../_components/primitives";
+
 import { ListenEditor, ListenSaved, type SavedListen } from "./listen-editor";
 import { QuickDuel } from "../rankings/duel";
 import { RatingDistribution } from "./rating-distribution";

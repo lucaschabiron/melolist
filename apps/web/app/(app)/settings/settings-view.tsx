@@ -1,4 +1,6 @@
 "use client";
+import { Modal } from "../../_ui/dialog";
+import { Icon } from "../../_ui/icons";
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -7,8 +9,8 @@ import { useStreamingService } from "../../streaming/use-service";
 import { names, type Provider } from "../../streaming/links";
 import { marks } from "../../streaming/marks";
 import { authClient } from "../../lib/auth-client";
-import { Avatar, CoverArt, Icon } from "../_components/primitives";
-import { Modal } from "../albums/[mbid]/album-primitives";
+import { Avatar, CoverArt } from "../_components/primitives";
+
 import { Connections } from "../profile/[handle]/connections";
 import { request } from "../albums/[mbid]/album-client";
 import { Appearance } from "../../appearance";

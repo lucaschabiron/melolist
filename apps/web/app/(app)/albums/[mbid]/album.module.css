@@ -71,8 +71,7 @@
     border: 1px solid #ffffff24;
     box-shadow: 0 8px 26px #0007;
 }
-.expand,
-.close {
+.expand {
     display: grid;
     place-items: center;
     border-radius: 50%;
@@ -106,7 +105,6 @@
 .edition,
 .edition a,
 .personal button,
-.formButtons,
 .sources,
 .source,
 .trackRating,
@@ -183,7 +181,6 @@ a.artist:hover {
 .source:hover,
 .more .sectionHead a:hover,
 .manage button:hover,
-.quiet:hover,
 .notice button:hover {
     color: var(--color-ink);
 }
@@ -194,8 +191,7 @@ a.artist:hover {
     position: relative;
 }
 .primary,
-.secondary,
-.danger {
+.secondary {
     height: 42px;
     border-radius: var(--radius-control);
     padding: 0 18px;
@@ -219,7 +215,6 @@ a.artist:hover {
 }
 .secondary:not(:disabled):hover,
 .selector:hover,
-.close:hover,
 .personal button:not(:disabled):hover,
 .statuses button:hover,
 .editions button:not(:disabled):hover {
@@ -626,90 +621,6 @@ a.artist:hover {
     color: var(--color-muted);
     font-size: 13px;
 }
-.dialog,
-.zoom {
-    background: var(--color-surface);
-    color: var(--color-ink);
-    border: 1px solid var(--color-edge);
-    border-radius: 16px;
-    margin: auto;
-    width: min(510px, 92vw);
-    max-height: min(88dvh, calc(var(--visible-height, 100dvh) - 16px));
-    top: var(--visible-top, 0px);
-    bottom: calc(
-        100dvh - var(--visible-height, 100dvh) - var(--visible-top, 0px)
-    );
-    overscroll-behavior: contain;
-}
-.dialog > div {
-    padding: 32px;
-}
-.dialog::backdrop,
-.zoom::backdrop {
-    background: #000b;
-    backdrop-filter: blur(10px);
-}
-.close {
-    position: absolute;
-    top: 14px;
-    right: 14px;
-    width: 32px;
-    height: 32px;
-    z-index: 1;
-}
-.zoom {
-    width: fit-content;
-    background: var(--color-surface);
-    overflow: hidden;
-    border-radius: 10px;
-}
-.zoom img {
-    width: min(82dvh, 88vw);
-    height: min(82dvh, 88vw);
-    object-fit: contain;
-    background-size: contain;
-    background-position: center;
-    background-repeat: no-repeat;
-}
-.dialog h2 {
-    font-size: 24px;
-    padding-right: 25px;
-}
-.dialog p {
-    color: var(--color-muted);
-    font-size: 14px;
-    line-height: 1.55;
-    margin-top: 11px;
-    overflow-wrap: anywhere;
-}
-.dialog p[role="alert"] {
-    color: var(--color-danger);
-}
-.dialog label {
-    display: block;
-    font-size: 13px;
-    color: var(--color-muted);
-    margin-top: 18px;
-}
-.dialog textarea,
-.dialog input {
-    width: 100%;
-    background: var(--color-surface);
-    border: 1px solid var(--color-edge);
-    border-radius: 8px;
-    padding: 11px 12px;
-    font-size: 15px;
-    display: block;
-    color: var(--color-ink);
-    margin-top: 8px;
-}
-.dialog textarea {
-    resize: vertical;
-    min-height: 100px;
-}
-.dialog > div > input {
-    margin-top: 19px;
-}
 .scoreEditor label {
     display: flex;
     justify-content: space-between;
@@ -725,19 +636,6 @@ a.artist:hover {
 }
 .scoreEditor .bars {
     margin-top: 3px;
-}
-.formButtons {
-    justify-content: flex-end;
-    gap: 16px;
-    margin-top: 24px;
-}
-.quiet {
-    color: var(--color-muted);
-    font-size: 14px;
-}
-.danger {
-    background: var(--color-danger);
-    color: var(--color-on-action);
 }
 .statuses,
 .editions {
@@ -838,8 +736,7 @@ a.artist:hover {
         margin-top: 23px;
     }
     .primary,
-    .secondary,
-    .danger {
+    .secondary {
         font-size: 13px;
         height: 40px;
         padding: 0 13px;
@@ -917,8 +814,7 @@ a.artist:hover {
         margin-top: 22px;
     }
     .primary,
-    .secondary,
-    .danger {
+    .secondary {
         padding: 0 12px;
     }
     .page h2 {
@@ -947,13 +843,6 @@ a.artist:hover {
     }
     .reviews select {
         margin-left: 0;
-    }
-    .dialog > div {
-        padding: 25px 20px;
-    }
-    .dialog input,
-    .dialog textarea {
-        font-size: 16px;
     }
 }
 @media (max-width: 680px) {
@@ -984,67 +873,11 @@ a.artist:hover {
     }
 }
 
-/* Only the fields scroll. Keep visibility and the submit action together. */
-.dialog > div:has(> .reviewForm) {
-    padding: 0;
-}
-.reviewForm {
-    display: flex;
-    flex-direction: column;
-    max-height: min(
-        calc(88dvh - 2px),
-        calc(var(--visible-height, 100dvh) - 18px)
-    );
-}
-.reviewFields {
-    overflow-y: auto;
-    min-height: min(112px, 35dvh);
-    scroll-padding-block: 20px;
-    overscroll-behavior: contain;
-    padding: 24px;
-}
-.reviewFooter {
-    flex-shrink: 0;
-    padding: 12px 24px max(16px, env(safe-area-inset-bottom));
-    border-top: 1px solid var(--color-line);
-}
-.reviewFooter p {
-    margin: 0;
-    font-size: 13px;
-}
-.reviewFooter .formButtons {
-    margin-top: 10px;
-}
-.reviewFooter p button {
-    text-decoration: underline;
-}
-.dialog .formButtons {
-    flex-wrap: wrap;
-}
-.dialog .formButtons button {
-    min-height: 44px;
-    font-size: 15px;
-}
 .scoreEditor small {
     color: var(--color-muted);
     font-size: 13px;
 }
 @media (max-width: 700px) {
-    .dialog .close {
-        width: 44px;
-        height: 44px;
-        top: 6px;
-        right: 6px;
-    }
-    .dialog h2 {
-        padding-right: 36px;
-    }
-    .reviewFields {
-        padding: 18px;
-    }
-    .reviewFooter {
-        padding-inline: 18px;
-    }
     .bars button {
         height: 44px;
     }
@@ -1053,15 +886,6 @@ a.artist:hover {
         top: 13px;
     }
 }
-@media (max-height: 420px) {
-    .reviewForm {
-        max-height: none;
-    }
-    .reviewFields {
-        overflow: visible;
-    }
-}
-
 .editionHint {
     font-size: 13px;
     line-height: 1.5;
@@ -1080,9 +904,6 @@ a.artist:hover {
     }
 }
 
-:global(body):has(.dialog[open], .zoom[open]) {
-    overflow: hidden;
-}
 .bars .ratingPreview {
     display: block;
     position: absolute;

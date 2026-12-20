@@ -1,4 +1,5 @@
 "use client";
+import { Modal } from "../../_ui/dialog";
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -14,7 +15,7 @@ import {
 import { trackAction } from "../../lib/umami";
 import { CoverArt } from "../_components/primitives";
 import { request } from "../albums/[mbid]/album-client";
-import { Modal } from "../albums/[mbid]/album-primitives";
+
 import { art, byline } from "./list";
 import css from "./rankings.module.css";
 

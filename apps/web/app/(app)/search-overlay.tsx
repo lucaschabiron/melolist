@@ -1,4 +1,5 @@
 "use client";
+import { Icon } from "../_ui/icons";
 import { responsiveArt } from "../lib/artwork";
 
 import Link from "next/link";
@@ -12,7 +13,7 @@ import {
 } from "react";
 import { apiBaseUrl } from "../../lib/config";
 import { TrackMatches } from "./_components/track-matches";
-import { Avatar, CoverArt, Icon } from "./_components/primitives";
+import { Avatar, CoverArt } from "./_components/primitives";
 import {
     arrange,
     fromLibrary,

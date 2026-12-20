@@ -1,10 +1,12 @@
 "use client";
+import { Modal } from "../../../_ui/dialog";
+import { Icon } from "../../../_ui/icons";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
 import { apiBaseUrl } from "../../../../lib/config";
 import { profileAudience } from "../../audience";
-import { Avatar, Icon } from "../../_components/primitives";
+import { Avatar } from "../../_components/primitives";
 import type { ProfileData } from "./profile-view";
 import css from "./profile.module.css";
 
@@ -25,7 +27,6 @@ export function Connections({
     type: List;
     close: () => void;
 }) {
-    const ref = useRef<HTMLDialogElement>(null);
     const router = useRouter();
     const [offset, setOffset] = useState(0);
     const [busy, setBusy] = useState<string | null>(null);
@@ -76,16 +77,6 @@ export function Connections({
     const [pending, setPending] = useState(true);
     const [failed, setFailed] = useState(false);
     useEffect(() => {
-        const el = ref.current!;
-        const previous = document.body.style.overflow;
-        document.body.style.overflow = "hidden";
-        el.showModal();
-        return () => {
-            el.close();
-            document.body.style.overflow = previous;
-        };
-    }, []);
-    useEffect(() => {
         const controller = new AbortController();
         const path = `users/${encodeURIComponent(handle)}/connections/${type}?limit=25&offset=${offset}`;
         async function load() {
@@ -115,131 +106,112 @@ export function Connections({
         void load();
         return () => controller.abort();
     }, [handle, type, offset, attempt]);
+    const title =
+        type === "requests"
+            ? "Follow requests"
+            : type === "followers"
+              ? "Followers"
+              : "Following";
     return (
-        <dialog
-            ref={ref}
-            className={css.modal}
-            aria-labelledby="connections-title"
-            onCancel={close}
-            onClick={(e) => {
-                if (e.target === e.currentTarget) close();
-            }}
-        >
-            <div>
-                <header>
-                    <h2 id="connections-title">
-                        {type === "requests"
-                            ? "Follow requests"
-                            : type === "followers"
-                              ? "Followers"
-                              : "Following"}
-                    </h2>
-                    <button aria-label="Close" onClick={close}>
-                        <Icon name="x" />
-                    </button>
-                </header>
-                <div className={css.members}>
-                    {notice && (
-                        <div role="status" className={css.notice}>
-                            {notice}
-                        </div>
-                    )}
-                    {members.map((m) => (
-                        <div
-                            key={m.connectionId ?? m.handle}
-                            className={css.member}
+        <Modal label={title} close={close} busy={!!busy}>
+            <h2>{title}</h2>
+            <div className={css.members}>
+                {notice && (
+                    <div role="status" className={css.notice}>
+                        {notice}
+                    </div>
+                )}
+                {members.map((m) => (
+                    <div
+                        key={m.connectionId ?? m.handle}
+                        className={css.member}
+                    >
+                        <Link
+                            href={`/profile/${encodeURIComponent(m.handle)}`}
+                            onClick={close}
                         >
-                            <Link
-                                href={`/profile/${encodeURIComponent(m.handle)}`}
-                                onClick={close}
-                            >
-                                <Avatar
-                                    imageUrl={m.imageUrl}
-                                    name={m.handle}
-                                    seed={m.handle}
-                                    size={44}
-                                />
-                                <span className={css.copy}>
-                                    <strong>
-                                        @<span>{m.handle}</span>
-                                    </strong>
-                                    {m.bio && <small>{m.bio}</small>}
-                                </span>
-                                {!m.connectionId && (
-                                    <Icon name="chev-right" size={15} />
-                                )}
-                            </Link>
-                            {m.connectionId && (
-                                <div className={css.manage}>
-                                    {type === "requests" ? (
-                                        <>
-                                            <button
-                                                disabled={!!busy || pending}
-                                                onClick={() =>
-                                                    manage(m, "accept")
-                                                }
-                                            >
-                                                Accept
-                                            </button>
-                                            <button
-                                                disabled={!!busy || pending}
-                                                onClick={() =>
-                                                    manage(m, "decline")
-                                                }
-                                            >
-                                                Decline
-                                            </button>
-                                        </>
-                                    ) : (
+                            <Avatar
+                                imageUrl={m.imageUrl}
+                                name={m.handle}
+                                seed={m.handle}
+                                size={44}
+                            />
+                            <span className={css.copy}>
+                                <strong>
+                                    @<span>{m.handle}</span>
+                                </strong>
+                                {m.bio && <small>{m.bio}</small>}
+                            </span>
+                            {!m.connectionId && (
+                                <Icon name="chev-right" size={15} />
+                            )}
+                        </Link>
+                        {m.connectionId && (
+                            <div className={css.manage}>
+                                {type === "requests" ? (
+                                    <>
                                         <button
                                             disabled={!!busy || pending}
-                                            onClick={() => manage(m, "remove")}
+                                            onClick={() => manage(m, "accept")}
                                         >
-                                            Remove
+                                            Accept
                                         </button>
-                                    )}
-                                </div>
-                            )}
-                        </div>
-                    ))}
-                    {pending ? (
-                        <p role="status">Loading…</p>
-                    ) : failed ? (
-                        <p role="alert">
-                            Couldn’t load profiles.{" "}
-                            <button
-                                onClick={() => {
-                                    setFailed(false);
-                                    setPending(true);
-                                    setAttempt((v) => v + 1);
-                                }}
-                            >
-                                Try again
-                            </button>
-                        </p>
-                    ) : more ? (
+                                        <button
+                                            disabled={!!busy || pending}
+                                            onClick={() => manage(m, "decline")}
+                                        >
+                                            Decline
+                                        </button>
+                                    </>
+                                ) : (
+                                    <button
+                                        disabled={!!busy || pending}
+                                        onClick={() => manage(m, "remove")}
+                                    >
+                                        Remove
+                                    </button>
+                                )}
+                            </div>
+                        )}
+                    </div>
+                ))}
+                {pending ? (
+                    <p role="status">Loading…</p>
+                ) : failed ? (
+                    <p role="alert">
+                        Couldn’t load profiles.{" "}
                         <button
-                            className={css.action}
                             onClick={() => {
+                                setFailed(false);
                                 setPending(true);
-                                setOffset(members.length);
                                 setAttempt((v) => v + 1);
                             }}
                         >
-                            Show more
+                            Try again
                         </button>
-                    ) : !members.length ? (
-                        <p>
-                            {type === "requests"
-                                ? "No pending requests."
-                                : type === "followers"
-                                  ? "No followers to show."
-                                  : "No profiles to show."}
-                        </p>
-                    ) : null}
-                </div>
+                    </p>
+                ) : more ? (
+                    <button
+                        className={css.action}
+                        onClick={() => {
+                            setPending(true);
+                            setOffset(members.length);
+                            setAttempt((v) => v + 1);
+                        }}
+                    >
+                        Show more
+                    </button>
+                ) : !members.length ? (
+                    <p>
+                        {type === "requests"
+                            ? "No pending requests."
+                            : type === "followers"
+                              ? "No followers to show."
+                              : "No profiles to show."}
+                    </p>
+                ) : null}
             </div>
-        </dialog>
+        </Modal>
     );
 }
 

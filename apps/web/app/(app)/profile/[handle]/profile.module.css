@@ -33,7 +33,6 @@
 .heading a,
 .heading button,
 .members a,
-.modal header,
 .review button,
 .invitation {
     display: flex;
@@ -111,6 +110,7 @@
     gap: 20px;
 }
 .counts button {
+    min-height: var(--control-size);
     font-size: 14px;
     color: var(--color-muted);
     padding: 5px 0;
@@ -163,8 +163,7 @@
     margin-bottom: 18px;
     gap: 12px;
 }
-.heading h2,
-.modal h2 {
+.heading h2 {
     font-size: 21px;
     font-weight: 600;
     letter-spacing: -0.025em;
@@ -355,32 +354,6 @@
     align-items: center;
     overflow-wrap: anywhere;
 }
-.modal {
-    margin: auto;
-    color: var(--color-ink);
-    width: min(440px, 92vw);
-    background: var(--color-surface);
-    border: 1px solid var(--color-edge);
-    border-radius: 18px;
-    max-height: 80dvh;
-    overscroll-behavior: contain;
-}
-.modal::backdrop {
-    background: #000a;
-    backdrop-filter: blur(8px);
-}
-.modal header {
-    position: sticky;
-    top: 0;
-    background: var(--color-surface);
-    border-bottom: 1px solid var(--color-line);
-    padding: 16px 21px;
-    justify-content: space-between;
-    z-index: 1;
-}
-.modal header button {
-    padding: 8px;
-}
 .members {
     padding: 6px 12px 12px;
 }
@@ -486,8 +459,7 @@
     .tabs button {
         font-size: 14px;
     }
-    .heading h2,
-    .modal h2 {
+    .heading h2 {
         font-size: 19px;
     }
     .favorites {
@@ -595,11 +567,6 @@
     padding: 1px 7px;
     border-radius: var(--radius-control);
     font-size: 12px;
-}
-.modal {
-}
-.modal button {
-    cursor: pointer;
 }
 .member {
     padding: 5px 0;

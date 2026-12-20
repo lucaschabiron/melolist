@@ -1,4 +1,5 @@
 "use client";
+import { Glyph, Icon, StatusGlyph } from "../../../_ui/icons";
 import { Listen } from "../../../streaming/listen";
 import { useSession } from "../../../lib/auth-client";
 import { trackAction } from "../../../lib/umami";
@@ -11,12 +12,7 @@ import { RemovalDialog } from "../../_components/removal-dialog";
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import {
-    Avatar,
-    CoverArt,
-    Icon,
-    StatusGlyph,
-} from "../../_components/primitives";
+import { Avatar, CoverArt } from "../../_components/primitives";
 import {
     cover,
     sortDiscography,
@@ -40,7 +36,7 @@ import {
     saveReview,
     updateLibrary,
 } from "./album-client";
-import { Artwork, Glyph, RatingEditor, ReviewEditor } from "./album-primitives";
+import { Artwork, RatingEditor, ReviewEditor } from "./album-primitives";
 import { Tracklist } from "./tracklist";
 import css from "./album.module.css";
 
@@ -704,7 +700,7 @@ export default function AlbumView({
                     </p>
                 )
             )}
-            {error && (
+            {error && modal !== "review" && (
                 <p role="alert" className={css.notice}>
                     {error}{" "}
                     {!state && <button onClick={loadLibrary}>Reload</button>}

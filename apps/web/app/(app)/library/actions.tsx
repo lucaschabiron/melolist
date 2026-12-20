@@ -1,14 +1,10 @@
 "use client";
+import { Glyph, Icon, StatusGlyph } from "../../_ui/icons";
+import { Modal } from "../../_ui/dialog";
 import { trackAction } from "../../lib/umami";
 import { useEffect, useRef, useState } from "react";
-import { Icon, StatusGlyph } from "../_components/primitives";
-import {
-    Modal,
-    Glyph,
-    RatingEditor,
-    Share,
-    today,
-} from "../albums/[mbid]/album-primitives";
+
+import { RatingEditor, Share, today } from "../albums/[mbid]/album-primitives";
 import { getAlbum } from "../albums/[mbid]/album-client";
 import { editionDetails, type Edition } from "../albums/[mbid]/album-data";
 import type { Flags, LibraryUpdate } from "../albums/[mbid]/album-data";

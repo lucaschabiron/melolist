@@ -1,0 +1,109 @@
+.dialog,
+.zoom {
+    background: var(--color-surface);
+    color: var(--color-ink);
+    border: 1px solid var(--color-edge);
+    border-radius: var(--radius-dialog);
+    margin: auto;
+    width: min(510px, 92vw);
+    max-height: min(88dvh, calc(var(--visible-height, 100dvh) - 16px));
+    top: var(--visible-top, 0px);
+    bottom: calc(
+        100dvh - var(--visible-height, 100dvh) - var(--visible-top, 0px)
+    );
+    overscroll-behavior: contain;
+    scroll-padding-block: 16px;
+}
+.dialog > div {
+    padding: var(--dialog-padding);
+}
+.dialog::backdrop,
+.zoom::backdrop {
+    background: #000b;
+    backdrop-filter: blur(10px);
+}
+.close {
+    position: absolute;
+    top: 14px;
+    right: 14px;
+    display: grid;
+    place-items: center;
+    border-radius: 50%;
+    background: var(--color-surface);
+    border: 1px solid var(--color-edge);
+    width: var(--control-size);
+    height: var(--control-size);
+    z-index: 1;
+}
+.zoom {
+    width: fit-content;
+    background: var(--color-surface);
+    overflow: hidden;
+    border-radius: 10px;
+}
+.zoom img {
+    width: min(82dvh, 88vw);
+    height: min(82dvh, 88vw);
+    object-fit: contain;
+    background-size: contain;
+    background-position: center;
+    background-repeat: no-repeat;
+}
+.dialog h2 {
+    font-size: 24px;
+    padding-right: 44px;
+    font-weight: 620;
+    letter-spacing: -0.035em;
+    line-height: 1.2;
+}
+.dialog :where(p) {
+    color: var(--color-muted);
+    font-size: 14px;
+    line-height: 1.55;
+    margin-top: 11px;
+    overflow-wrap: anywhere;
+}
+.dialog p[role="alert"] {
+    color: var(--color-danger);
+}
+.dialog :where(label) {
+    display: block;
+    font-size: 13px;
+    color: var(--color-muted);
+    margin-top: 18px;
+}
+.dialog
+    :where(
+        textarea,
+        input:not([type="checkbox"], [type="radio"], [type="file"])
+    ) {
+    width: 100%;
+    background: var(--color-surface);
+    border: 1px solid var(--color-edge);
+    border-radius: var(--radius-control);
+    padding: 11px 12px;
+    font-size: 16px;
+    display: block;
+    color: var(--color-ink);
+    margin-top: 8px;
+}
+.dialog textarea {
+    resize: vertical;
+    min-height: 100px;
+}
+.dialog > div > input {
+    margin-top: 19px;
+}
+
+.close:hover {
+    background: var(--color-tint);
+}
+@media (max-width: 700px) {
+    .close {
+        top: 6px;
+        right: 6px;
+    }
+}
+:global(body):has(.dialog[open], .zoom[open]) {
+    overflow: hidden;
+}

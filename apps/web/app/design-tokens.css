@@ -15,8 +15,11 @@
     --color-tint: #fff0c8;
     --color-track: #d9b872;
 
+    --radius-dialog: 16px;
     --radius-cover: 2px;
     --radius-control: 6px;
+    --duration-control: 160ms;
+    --text-section: clamp(24px, 2.4vw, 28px);
     --text-display: 56px;
     --text-h1: 40px;
     --text-h2: 28px;

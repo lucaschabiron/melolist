@@ -1,0 +1,153 @@
+/* Shared dimensions also used in route-specific layouts. */
+:root {
+    --control-size: 44px;
+    --dialog-padding: clamp(18px, 4vw, 32px);
+}
+
+/* Keep the disabled fieldset inside a regular scrolling block.
+   The footer must never cover editable text. */
+dialog > div:has(> .ui-dialog-form) {
+    padding: 0;
+}
+.ui-dialog-form {
+    display: flex;
+    flex-direction: column;
+    max-height: min(
+        calc(88dvh - 2px),
+        calc(var(--visible-height, 100dvh) - 18px)
+    );
+}
+.ui-dialog-body {
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scroll-padding-block: 20px;
+    padding: min(var(--dialog-padding), 24px);
+}
+.ui-dialog-body fieldset {
+    min-width: 0;
+}
+.ui-dialog-footer {
+    flex-shrink: 0;
+    padding: 12px min(var(--dialog-padding), 24px)
+        max(16px, env(safe-area-inset-bottom));
+    border-top: 1px solid var(--color-line);
+    background: var(--color-surface);
+}
+dialog .ui-dialog-footer p {
+    margin: 0;
+    font-size: var(--text-caption);
+}
+.ui-dialog-footer p button {
+    text-decoration: underline;
+}
+.ui-dialog-footer > div {
+    margin-top: 10px;
+}
+dialog[data-short] .ui-dialog-form {
+    max-height: none;
+}
+dialog[data-short] .ui-dialog-body {
+    overflow: visible;
+}
+
+/* Low specificity keeps placement local. A link and a submit action can
+   share a visual treatment without losing their respective semantics. */
+@layer components {
+    .ui-button {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-width: var(--control-size);
+        min-height: var(--control-size);
+        gap: var(--spacing-2);
+        padding: 8px 16px;
+        border: 1px solid transparent;
+        border-radius: var(--radius-control);
+        font-size: var(--text-body);
+        line-height: 1.35;
+        font-weight: 550;
+        text-align: center;
+        text-decoration: none;
+        color: var(--color-on-action);
+        background-color: var(--color-action);
+        transition:
+            background-color var(--duration-control),
+            color var(--duration-control);
+    }
+    .ui-button:hover:not(:disabled) {
+        background-color: var(--color-action-hover);
+    }
+    .ui-button[data-tone="secondary"] {
+        color: var(--color-ink);
+        border-color: var(--color-edge);
+        background-color: transparent;
+    }
+    .ui-button[data-tone="quiet"] {
+        color: var(--color-action);
+        background-color: transparent;
+        padding-inline: 8px;
+    }
+    .ui-button:is([data-tone="secondary"], [data-tone="quiet"]):hover:not(
+            :disabled
+        ) {
+        background-color: var(--color-tint);
+    }
+    .ui-button[data-tone="danger"] {
+        background-color: var(--color-danger);
+    }
+    .ui-button[data-tone="danger"]:hover:not(:disabled) {
+        background-color: color-mix(
+            in srgb,
+            var(--color-danger),
+            var(--color-ink) 24%
+        );
+    }
+    .ui-button:disabled {
+        opacity: 0.6;
+    }
+    .ui-actions {
+        display: flex;
+        align-items: center;
+        justify-content: flex-end;
+        flex-wrap: wrap;
+        gap: 12px;
+        margin-top: 24px;
+    }
+    .ui-field {
+        display: block;
+        width: 100%;
+        min-width: 0;
+        min-height: var(--control-size);
+        padding: 10px 12px;
+        border: 1px solid var(--color-edge);
+        border-radius: var(--radius-control);
+        background: var(--color-surface);
+        color: var(--color-ink);
+        font-size: 16px;
+        line-height: 1.45;
+    }
+    .ui-field[aria-invalid="true"] {
+        border-color: var(--color-danger);
+    }
+    .ui-empty {
+        max-width: 55ch;
+        margin: 32px auto;
+        padding-block: 24px;
+        text-align: center;
+        overflow-wrap: anywhere;
+    }
+    .ui-empty h2 {
+        font-size: var(--text-section);
+        font-weight: 600;
+        letter-spacing: -0.03em;
+        line-height: 1.2;
+    }
+    .ui-empty p {
+        margin-top: 10px;
+        color: var(--color-muted);
+    }
+    .ui-empty .ui-button {
+        margin-top: 16px;
+    }
+}

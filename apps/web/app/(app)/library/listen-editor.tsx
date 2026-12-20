@@ -1,11 +1,13 @@
 "use client";
+import { Modal } from "../../_ui/dialog";
+import { Icon } from "../../_ui/icons";
 
 import Link from "next/link";
 import { useState } from "react";
-import { Modal, today } from "../albums/[mbid]/album-primitives";
+import { today } from "../albums/[mbid]/album-primitives";
 import { request } from "../albums/[mbid]/album-client";
 import { diaryLink, type Listen } from "./library-data";
-import { Icon } from "../_components/primitives";
+
 import css from "./library.module.css";
 
 export type SavedListen = { id: string; title: string; mbid: string };

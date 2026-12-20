@@ -1,4 +1,5 @@
 "use client";
+import { StatusGlyph } from "../../../_ui/icons";
 import { RatingDistribution } from "../../library/rating-distribution";
 import { RemovalDialog } from "../../_components/removal-dialog";
 
@@ -7,7 +8,7 @@ import Link from "next/link";
 import { useMemo, useRef, useState } from "react";
 import { ReviewEditor } from "../../albums/[mbid]/album-primitives";
 import { request } from "../../albums/[mbid]/album-client";
-import { CoverArt, StatusGlyph } from "../../_components/primitives";
+import { CoverArt } from "../../_components/primitives";
 import type { StatusId } from "../../albums/[mbid]/album-data";
 import type {
     ProfileSummary,
