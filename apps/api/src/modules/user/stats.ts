@@ -1,8 +1,12 @@
+export function ratingBin(rating: number) {
+    return Math.min(9, Math.floor(rating));
+}
+
 export function ratingBins(items: { rating: number | null }[]) {
     const bins: number[] = Array(10).fill(0);
     for (const { rating } of items) {
         if (rating === null) continue;
-        const i = Math.min(9, Math.floor(rating));
+        const i = ratingBin(rating);
         bins[i] = (bins[i] ?? 0) + 1;
     }
     return bins;

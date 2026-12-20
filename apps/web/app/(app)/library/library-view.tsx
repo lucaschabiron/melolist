@@ -2,7 +2,7 @@
 import { ViewSwitch } from "../../_ui/music";
 import { Main } from "../../_ui/page";
 import { Avatar, CoverArt } from "../../_ui/artwork";
-import { Button, PageTitle } from "../../_ui/controls";
+import { Button, EmptyState, PageTitle } from "../../_ui/controls";
 import { Glyph, Icon, StatusGlyph } from "../../_ui/icons";
 
 import Link from "next/link";
@@ -30,6 +30,7 @@ import {
     initial,
     sorts,
     ratingBins,
+    ratingInterval,
     copyCounts,
     stats,
     type Filters,
@@ -174,9 +175,11 @@ function RecordCard({ item, edit }: { item: Item; edit: () => void }) {
     );
 }
 
-function History({ album }: { album: string }) {
+function History({ album, title }: { album: string; title?: string }) {
     const router = useRouter();
-    const [edit, setEdit] = useState<Listen | null>(null);
+    const [edit, setEdit] = useState<{ event: Listen; note: boolean } | null>(
+        null,
+    );
     const [events, setEvents] = useState<Listen[]>([]);
     const [offset, setOffset] = useState(0);
     const [more, setMore] = useState(false);
@@ -219,15 +222,23 @@ function History({ album }: { album: string }) {
     return (
         <section className={css.history} aria-label="Listening history">
             {album && (
-                <Link href="/library?view=diary" className={css.textLink}>
-                    ← All diary entries
-                </Link>
+                <>
+                    <h2 className="ui-panel-title">
+                        {title ?? events[0]?.title ?? "Album diary"}
+                    </h2>
+                    <Link href={diaryLink()} className={css.textLink}>
+                        ← All diary entries
+                    </Link>
+                </>
             )}
             {events.map((event, i) => (
                 <Fragment key={event.id}>
-                    {(!i || day(events[i - 1]!.at) !== day(event.at)) && (
-                        <h2>{day(event.at)}</h2>
-                    )}
+                    {(!i || day(events[i - 1]!.at) !== day(event.at)) &&
+                        (album ? (
+                            <h3>{day(event.at)}</h3>
+                        ) : (
+                            <h2>{day(event.at)}</h2>
+                        ))}
                     <article>
                         <Sleeve item={event} />
                         <div className="min-w-0">
@@ -238,14 +249,24 @@ function History({ album }: { album: string }) {
                                     {event.note}
                                 </p>
                             )}
+                            <button
+                                className={css.textLink}
+                                onClick={() => setEdit({ event, note: true })}
+                                aria-haspopup="dialog"
+                            >
+                                {event.note
+                                    ? "Edit private note"
+                                    : "Add private note"}
+                            </button>
                         </div>
-                        <button
-                            className={css.outline}
+                        <Button
+                            tone="secondary"
+                            aria-haspopup="dialog"
                             aria-label={"Edit listen for " + event.title}
-                            onClick={() => setEdit(event)}
+                            onClick={() => setEdit({ event, note: false })}
                         >
                             Edit
-                        </button>
+                        </Button>
                     </article>
                 </Fragment>
             ))}
@@ -269,15 +290,32 @@ function History({ album }: { album: string }) {
                     Show earlier listens
                 </button>
             ) : !events.length ? (
-                <div className={css.empty}>
-                    <Glyph name="headphones" size={32} />
-                    <h2>No listens logged yet</h2>
-                    <p>Choose “Log a listen” on an album page to add a date.</p>
-                </div>
+                <EmptyState
+                    title={
+                        album
+                            ? "No listens for this album"
+                            : "No listens logged yet"
+                    }
+                    action={
+                        album && title ? (
+                            <Link
+                                className={css.textLink}
+                                href={"/albums/" + encodeURIComponent(album)}
+                            >
+                                Log a listen on the album page →
+                            </Link>
+                        ) : (
+                            <FindMusic />
+                        )
+                    }
+                >
+                    Choose “Log a listen” on an album page to add a date.
+                </EmptyState>
             ) : null}
             {edit && (
                 <ListenEditor
-                    entry={edit}
+                    entry={edit.event}
+                    focusNote={edit.note}
                     close={() => setEdit(null)}
                     saved={() => {
                         setEdit(null);
@@ -412,15 +450,26 @@ function Insights({ items }: { items: Item[] }) {
         .filter((i) => i.plays)
         .sort((a, b) => b.plays! - a.plays!);
     const owned = subset(items, "collection");
-    const artists = new Map<string, number>();
-    active.forEach((i) =>
-        artists.set(i.artist, (artists.get(i.artist) ?? 0) + 1),
-    );
+    const artists = new Map<
+        string,
+        { name: string; mbid: string | null; count: number }
+    >();
+    for (const item of active) {
+        const key = item.artistMbid ?? item.artist;
+        const artist = artists.get(key) ?? {
+            name: item.artist,
+            mbid: item.artistMbid,
+            count: 0,
+        };
+        artist.count++;
+        artists.set(key, artist);
+    }
     return (
         <div className={css.insights}>
             <section>
                 <h2>Rating distribution</h2>
                 <RatingDistribution
+                    linkToLibrary
                     bins={ratingBins(active)}
                     average={stats(active).average}
                 />
@@ -460,29 +509,50 @@ function Insights({ items }: { items: Item[] }) {
                 <h2>Top artists</h2>
                 <p>By releases listened to</p>
                 {[...artists.entries()]
-                    .sort((a, b) => b[1] - a[1])
+                    .sort((a, b) => b[1].count - a[1].count)
                     .slice(0, 6)
-                    .map(([name, n]) => (
-                        <p key={name}>
-                            {name}
-                            <b>{n}</b>
+                    .map(([key, { name, mbid, count }]) => (
+                        <p key={key}>
+                            {mbid ? (
+                                <Link
+                                    className={css.textLink}
+                                    href={"/artists/" + mbid}
+                                >
+                                    {name}
+                                </Link>
+                            ) : (
+                                name
+                            )}
+                            <b>{count}</b>
                         </p>
                     ))}
             </section>
             <section>
                 <h2>Collection by format</h2>
                 <CollectionSummary items={owned} />
-                {Object.entries(formats).map(([key, title]) => (
-                    <p key={key}>
-                        {title}
-                        <b>
-                            {owned.reduce(
-                                (n, i) => n + (i.copies?.[key] ?? 0),
-                                0,
+                {Object.entries(formats).map(([key, title]) => {
+                    const count = owned.reduce(
+                        (n, i) => n + (i.copies?.[key] ?? 0),
+                        0,
+                    );
+                    return (
+                        <p key={key}>
+                            {count ? (
+                                <Link
+                                    className={css.textLink}
+                                    href={
+                                        "/library?view=collection&format=" + key
+                                    }
+                                >
+                                    {title}
+                                </Link>
+                            ) : (
+                                title
                             )}
-                        </b>
-                    </p>
-                ))}
+                            <b>{count}</b>
+                        </p>
+                    );
+                })}
             </section>
         </div>
     );
@@ -653,7 +723,9 @@ export default function Library({
                 filters.decade,
                 filters.rating === "high"
                     ? "8.0 and up"
-                    : filters.rating && formatType(filters.rating),
+                    : /^[0-9]$/.test(filters.rating)
+                      ? "Rated " + ratingInterval(Number(filters.rating))
+                      : filters.rating && formatType(filters.rating),
                 filters.owned && "Owned only",
                 facet !== "all" &&
                     Object.hasOwn(facets, facet) &&
@@ -778,7 +850,15 @@ export default function Library({
             )}
             {view === "favorites" && <ArtistShelf />}
             {view === "diary" ? (
-                <History key={album} album={album} />
+                <History
+                    key={album}
+                    album={album}
+                    title={
+                        album
+                            ? all.find((item) => item.mbid === album)?.title
+                            : undefined
+                    }
+                />
             ) : view === "stats" ? (
                 <Insights items={all} />
             ) : (
@@ -811,10 +891,9 @@ export default function Library({
                         </>
                     )}
                     {!items.length ? (
-                        <div className={css.empty}>
-                            <Glyph name="album" size={35} />
-                            <h2>
-                                {view === "want"
+                        <EmptyState
+                            title={
+                                view === "want"
                                     ? "What’s next?"
                                     : view === "collection"
                                       ? "Start your collection"
@@ -822,31 +901,32 @@ export default function Library({
                                         ? "No favorite releases yet"
                                         : view === "archive"
                                           ? "Your archive is empty"
-                                          : "Start your library"}
-                            </h2>
-                            <p>
+                                          : "Start your library"
+                            }
+                            action={
+                                view === "albums" && (
+                                    <Link
+                                        className={css.textLink}
+                                        href="/settings?tab=imports"
+                                    >
+                                        Import albums →
+                                    </Link>
+                                )
+                            }
+                        >
+                            {
                                 {
-                                    {
-                                        want: "Choose Want to listen on an album page to save it for later.",
-                                        favorites:
-                                            "Mark an album as a favorite, with or without a rating.",
-                                        albums: "Mark a release as listened, rate it or write a review. Dates are optional.",
-                                        archive:
-                                            "Archived albums keep their ratings and history.",
-                                        collection:
-                                            "Add vinyl, CDs, cassettes or digital copies from an album page.",
-                                    }[view]
-                                }
-                            </p>
-                            {view === "albums" && (
-                                <Link
-                                    className={css.textLink}
-                                    href="/settings?tab=imports"
-                                >
-                                    Import albums →
-                                </Link>
-                            )}
-                        </div>
+                                    want: "Choose Want to listen on an album page to save it for later.",
+                                    favorites:
+                                        "Mark an album as a favorite, with or without a rating.",
+                                    albums: "Mark a release as listened, rate it or write a review. Dates are optional.",
+                                    archive:
+                                        "Archived albums keep their ratings and history.",
+                                    collection:
+                                        "Add vinyl, CDs, cassettes or digital copies from an album page.",
+                                }[view]
+                            }
+                        </EmptyState>
                     ) : (
                         <>
                             <div
@@ -986,6 +1066,11 @@ export default function Library({
                                         <option value="rated">Rated</option>
                                         <option value="unrated">Unrated</option>
                                         <option value="high">8.0 and up</option>
+                                        {Array.from({ length: 10 }, (_, i) => (
+                                            <option value={i} key={i}>
+                                                {ratingInterval(i)}
+                                            </option>
+                                        ))}
                                     </select>
                                     {view !== "collection" && (
                                         <label>
@@ -1021,27 +1106,27 @@ export default function Library({
                                 </div>
                             )}
                             {!visible.length ? (
-                                <div className={css.empty}>
-                                    <Icon name="search" size={26} />
-                                    <h2>No matching releases</h2>
-                                    <p>
-                                        Try a different title, artist or filter.
-                                    </p>
-                                    {filters.query.trim().length >= 2 && (
-                                        <Link
-                                            className={css.textLink}
-                                            href={{
-                                                pathname: "/discover",
-                                                query: {
-                                                    q: filters.query.trim(),
-                                                },
-                                            }}
-                                        >
-                                            Search all music for “
-                                            {filters.query.trim()}” →
-                                        </Link>
-                                    )}
-                                </div>
+                                <EmptyState
+                                    title="No matching releases"
+                                    action={
+                                        filters.query.trim().length >= 2 && (
+                                            <Link
+                                                className={css.textLink}
+                                                href={{
+                                                    pathname: "/discover",
+                                                    query: {
+                                                        q: filters.query.trim(),
+                                                    },
+                                                }}
+                                            >
+                                                Search all music for “
+                                                {filters.query.trim()}” →
+                                            </Link>
+                                        )
+                                    }
+                                >
+                                    Try a different title, artist or filter.
+                                </EmptyState>
                             ) : (
                                 <section
                                     className={list ? css.list : css.grid}

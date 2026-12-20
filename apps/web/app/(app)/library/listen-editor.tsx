@@ -1,4 +1,5 @@
 "use client";
+import { Button } from "../../_ui/controls";
 import { Modal } from "../../_ui/dialog";
 import { Icon } from "../../_ui/icons";
 
@@ -29,7 +30,7 @@ export function ListenSaved({
                 {added ? "Private note saved" : "Listen logged"} · {entry.title}
             </span>
             {!added && (
-                <button onClick={() => setOpen(true)}>What stood out?</button>
+                <button onClick={() => setOpen(true)}>Add private note</button>
             )}
             <Link href={diaryLink(entry.mbid)}>View diary →</Link>
             <button aria-label="Dismiss confirmation" onClick={dismiss}>
@@ -54,7 +55,9 @@ export function ListenEditor({
     entry,
     close,
     saved,
+    focusNote = false,
 }: {
+    focusNote?: boolean;
     entry: Pick<Listen, "id" | "title"> & Partial<Pick<Listen, "at" | "note">>;
     close: () => void;
     saved: () => void;
@@ -109,7 +112,7 @@ export function ListenEditor({
                     void save();
                 }}
             >
-                <h2>{original ? "Edit listen" : "What stood out?"}</h2>
+                <h2>{original ? "Edit listen" : "Private note"}</h2>
                 <strong>{entry.title}</strong>
                 {remove ? (
                     <p>
@@ -123,6 +126,8 @@ export function ListenEditor({
                                 Listen date
                                 <input
                                     type="date"
+                                    name="listenedAt"
+                                    className="ui-field"
                                     disabled={busy}
                                     required
                                     value={date}
@@ -134,7 +139,11 @@ export function ListenEditor({
                         <label>
                             Private note (optional)
                             <textarea
-                                data-initial-focus={!original || undefined}
+                                data-initial-focus={
+                                    !original || focusNote || undefined
+                                }
+                                name="note"
+                                className="ui-field"
                                 rows={3}
                                 maxLength={280}
                                 disabled={busy}
@@ -160,20 +169,25 @@ export function ListenEditor({
                 )}
                 <div>
                     {original ? (
-                        <button
-                            type="button"
+                        <Button
+                            tone={remove ? "secondary" : "quiet"}
                             disabled={busy}
                             onClick={() => setRemove(!remove)}
                         >
                             {remove ? "Back" : "Remove…"}
-                        </button>
+                        </Button>
                     ) : (
-                        <button type="button" disabled={busy} onClick={dismiss}>
+                        <Button
+                            tone="secondary"
+                            disabled={busy}
+                            onClick={dismiss}
+                        >
                             Cancel
-                        </button>
+                        </Button>
                     )}
-                    <button
-                        className={css.primary}
+                    <Button
+                        type="submit"
+                        tone={remove ? "danger" : "primary"}
                         disabled={busy || (!remove && !changed)}
                     >
                         {remove
@@ -183,7 +197,7 @@ export function ListenEditor({
                               : note.trim() === (entry.note ?? "")
                                 ? "Save date"
                                 : "Save changes"}
-                    </button>
+                    </Button>
                 </div>
                 {failed && (
                     <p role="alert">Couldn’t update your diary. Try again.</p>
