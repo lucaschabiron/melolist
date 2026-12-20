@@ -1,3 +1,4 @@
+import { albumEditions } from "./editions";
 import { chartAlbum } from "./songs";
 import { resolveRecording, localArtist } from "./identity";
 import { discography } from "./discography";
@@ -88,45 +89,6 @@ type ReleaseRow = Pick<
 function isOlderThan(date: Date | null, ttlMs: number) {
     if (!date) return true;
     return Date.now() - date.getTime() > ttlMs;
-}
-
-function sortReleaseCandidates(a: ReleaseRow, b: ReleaseRow) {
-    const officialDelta =
-        Number(b.status === "official") - Number(a.status === "official");
-    if (officialDelta !== 0) return officialDelta;
-
-    const aDate = a.releaseDate ?? "9999-99-99";
-    const bDate = b.releaseDate ?? "9999-99-99";
-    const dateDelta = aDate.localeCompare(bDate);
-    if (dateDelta !== 0) return dateDelta;
-
-    return a.title.localeCompare(b.title) || a.id.localeCompare(b.id);
-}
-
-// A release group can have hundreds of editions. Fetch summary metadata
-// together and load the tracks only for the chosen edition.
-async function releaseEditions(releaseGroupId: string) {
-    const rows = await db
-        .select({
-            id: release.id,
-            musicbrainzId: release.musicbrainzId,
-            title: release.title,
-            status: release.status,
-            country: release.country,
-            releaseDate: release.releaseDate,
-            formats: sql<
-                string[]
-            >`array(select distinct format from release_medium where release_id="release"."id" and format is not null order by format)`,
-            trackCount: sql<number>`(select count(*)::int from release_medium m join release_track t on t.medium_id=m.id where m.release_id="release"."id")`,
-        })
-        .from(release)
-        .where(
-            and(
-                eq(release.releaseGroupId, releaseGroupId),
-                sql`${release.removedAt} IS NULL AND ${release.mergedIntoId} IS NULL`,
-            ),
-        );
-    return rows.sort(sortReleaseCandidates);
 }
 
 async function releaseTracklist(selected: ReleaseRow) {
@@ -426,14 +388,10 @@ export const catalogController = new Elysia({
                     .where(eq(artist.id, rg.artistId))
                     .limit(1);
 
-                const editions = await releaseEditions(rg.id);
-                const choice = query.edition
-                    ? editions.find(
-                          (e) =>
-                              e.id === query.edition ||
-                              e.musicbrainzId === query.edition,
-                      )
-                    : (editions.find((e) => e.trackCount > 0) ?? editions[0]);
+                const { editions, choice } = await albumEditions(
+                    rg.id,
+                    query.edition,
+                );
                 if (query.edition && !choice)
                     return status(404, {
                         error: "Edition not found on this album",
