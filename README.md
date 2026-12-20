@@ -5,22 +5,16 @@
   </picture>
 </h1>
 
-A catalog for the music you've lived with.
+[melolist.com](https://melolist.com) · [Discover music](https://melolist.com/discover) · [Charts](https://melolist.com/charts)
 
-MeloList is a music tracking and cataloging app — think Letterboxd for albums, or AniList for music. Users build a library of the artists, albums, and tracks they've engaged with, rate and review them, track physical collections, and see their taste emerge on a stats page. No streaming, no scrobbling, no recommendations. You tell it what you've listened to, it holds up a mirror.
+A listening diary for the albums you keep coming back to.
 
-## Stack
+Log a listen, rate individual tracks, and write down what stood out. Build a personal ranking by picking a favorite between two albums or songs at a time.
 
-- **Monorepo**: Turborepo
-- **Web**: Next.js 16, Tailwind 4
-- **API**: Bun + Elysia
-- **Worker**: Bun
-- **Database**: PostgreSQL + Drizzle
-- **Auth**: Better Auth
-- **Hosting**: Railway
+## Inside the repo
 
-Status: early development. No public API yet, but the schema is shaping up. The goal is to have a working MVP by the end of April.
+- [Web](apps/web) — Next.js and Tailwind CSS
+- [API](apps/api) — Elysia on Bun, with PostgreSQL and Drizzle
+- [Importer](apps/importer) and [worker](apps/worker) — catalog imports and background jobs
 
-## Interface
-
-Consult the [MeloList design system](docs/design-system.md) for shared components, visual directions and accessibility checks before changing the web UI.
+[Rankings](docs/rankings.md) · [MCP imports](docs/album-imports.md) · [Catalog](docs/catalog-import.md) · [Design system](docs/design-system.md)
