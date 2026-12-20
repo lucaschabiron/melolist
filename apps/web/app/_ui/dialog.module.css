@@ -17,11 +17,6 @@
 .dialog > div {
     padding: var(--dialog-padding);
 }
-.dialog::backdrop,
-.zoom::backdrop {
-    background: #000b;
-    backdrop-filter: blur(10px);
-}
 .close {
     position: absolute;
     top: 14px;
@@ -50,7 +45,7 @@
     background-repeat: no-repeat;
 }
 .dialog h2 {
-    font-size: 1.5rem;
+    font-size: var(--text-section-sm);
     padding-right: 44px;
     font-weight: 620;
     letter-spacing: -0.035em;
@@ -103,9 +98,6 @@
         top: 6px;
         right: 6px;
     }
-}
-:global(body):has(.dialog[open], .zoom[open]) {
-    overflow: hidden;
 }
 
 /* Keep the disabled fieldset inside a regular scrolling block.

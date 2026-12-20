@@ -1,4 +1,11 @@
 @layer base {
+    body:has(dialog:modal) {
+        overflow: hidden;
+    }
+    dialog::backdrop {
+        background: #000b;
+        backdrop-filter: blur(10px);
+    }
     :where(button:not(:disabled), select, summary) {
         cursor: pointer;
     }

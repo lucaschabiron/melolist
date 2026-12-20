@@ -1,7 +1,42 @@
 "use client";
 
 import { archiveFallback, archivePreview, responsiveArt } from "../lib/artwork";
-import { type CSSProperties, useState } from "react";
+import { type CSSProperties, type ComponentProps, useState } from "react";
+
+// Keep a square slot even before intrinsic sizes arrive. A failed request
+// can also finish before a streamed page attaches React's error handlers.
+export function ArtworkImage({
+    size,
+    onFailure,
+    alt,
+    ...props
+}: Pick<
+    ComponentProps<"img">,
+    "className" | "style" | "fetchPriority" | "loading" | "srcSet" | "sizes"
+> & {
+    src: string;
+    alt: string;
+    size: number;
+    "data-artwork": "portrait" | "cover";
+    onFailure?: (image: HTMLImageElement) => void;
+}) {
+    return (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img
+            {...props}
+            alt={alt}
+            width={size}
+            height={size}
+            decoding="async"
+            ref={(image) => {
+                if (image?.complete && !image.naturalWidth && image.currentSrc)
+                    onFailure?.(image);
+            }}
+            onError={(event) => onFailure?.(event.currentTarget)}
+        />
+    );
+}
+
 const COVER_PALETTES: Array<[string, string, string]> = [
     ["#241106", "#5b3a1e", "#8a5a2e"],
     ["#0a1a2a", "#1e4a6b", "#3a6b8a"],
@@ -54,13 +89,12 @@ export function Avatar({
     const [failed, setFailed] = useState<string>();
     if (imageUrl && failed !== imageUrl) {
         return (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img
+            <ArtworkImage
                 src={imageUrl}
-                onError={() => setFailed(imageUrl)}
+                data-artwork="portrait"
+                onFailure={() => setFailed(imageUrl)}
                 alt={name ?? "avatar"}
-                width={size}
-                height={size}
+                size={size}
                 className={`rounded-full object-cover shrink-0 ${className}`}
                 style={{ width: size, height: size }}
             />
@@ -87,6 +121,7 @@ export function CoverArt({
     priority = false,
     sizes,
     src,
+    fallbackSrc,
     title,
     portrait = false,
     alt = portrait ? title : `${title} cover`,
@@ -95,6 +130,7 @@ export function CoverArt({
     className = "",
 }: {
     src: string | null | undefined;
+    fallbackSrc?: string;
     loading?: "eager" | "lazy";
     priority?: boolean;
     sizes?: string;
@@ -108,8 +144,11 @@ export function CoverArt({
     const [failedSrc, setFailedSrc] = useState<string | null>(null);
     const [failedFallback, setFailedFallback] = useState<string | null>(null);
     const [failedThumbnail, setFailedThumbnail] = useState<string | null>(null);
-    const fallback = archiveFallback(src);
     const primary = archivePreview(src);
+    const fallback =
+        fallbackSrc && fallbackSrc !== primary
+            ? fallbackSrc
+            : archiveFallback(src);
     const displayed = primary === failedSrc ? fallback : primary;
     const sizeStyle: CSSProperties = size ? { width: size, height: size } : {};
     const kind = portrait ? "portrait" : "cover";
@@ -178,24 +217,16 @@ export function CoverArt({
         else setFailedFallback(displayed);
     }
     return (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img
+        <ArtworkImage
             key={displayed + (responsive.srcSet ? "-responsive" : "-original")}
             {...responsive}
             src={displayed}
             data-artwork={kind}
-            decoding="async"
             fetchPriority={priority ? "high" : "auto"}
             loading={priority ? "eager" : loading}
             alt={alt}
-            width={size ?? 500}
-            height={size ?? 500}
-            ref={(image) => {
-                // A failed request can finish before the server-rendered page hydrates.
-                if (image?.complete && !image.naturalWidth && image.currentSrc)
-                    fail(image);
-            }}
-            onError={(e) => fail(e.currentTarget)}
+            size={size ?? (portrait ? 1280 : 500)}
+            onFailure={fail}
             className={`ui-art ${className}`}
             style={sizeStyle}
         />

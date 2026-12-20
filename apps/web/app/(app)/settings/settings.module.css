@@ -59,7 +59,7 @@
     padding-bottom: 24px;
 }
 .portrait h2 {
-    font-size: 1.5rem;
+    font-size: var(--text-section-sm);
     letter-spacing: -0.03em;
     font-weight: 650;
     line-height: 1.2;

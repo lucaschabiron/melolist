@@ -733,7 +733,7 @@ export default function Library({
                 </div>
                 {stack.length > 0 && (
                     <div className={css.stack} aria-hidden="true">
-                        <div className={css.vinyl} />
+                        <div className={"ui-vinyl " + css.vinyl} />
                         {stack.map((item) => (
                             <div key={item.id} className={css.record}>
                                 <Cover item={item} />

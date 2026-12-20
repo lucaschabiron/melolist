@@ -106,7 +106,7 @@
     min-width: 86px;
 }
 .search h2 {
-    font-size: 1.5rem;
+    font-size: var(--text-section-sm);
     letter-spacing: -0.04em;
     font-weight: 620;
 }

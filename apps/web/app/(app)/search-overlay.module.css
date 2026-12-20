@@ -37,16 +37,13 @@
     font-weight: 500;
     line-height: 1;
     border: 1px solid var(--color-line);
-    border-radius: 5px;
+    border-radius: var(--radius-control);
     font-size: var(--text-micro);
     color: var(--color-muted);
     padding: 4px 6px;
 }
 .trigger kbd {
     margin-left: 6px;
-}
-:global(body):has(.dialog[open]) {
-    overflow: hidden;
 }
 .dialog {
     position: fixed;
@@ -61,19 +58,15 @@
     border: 0;
     color: var(--color-ink);
 }
-.dialog::backdrop {
-    background: #030305a8;
-    backdrop-filter: blur(12px);
-}
 .panel {
     display: flex;
     flex-direction: column;
     max-height: calc(var(--visible-height, 100dvh) - clamp(40px, 16dvh, 176px));
     background: var(--color-surface);
-    border-radius: var(--radius-control);
+    border-radius: var(--radius-dialog);
     overflow: hidden;
     border: 1px solid var(--color-line);
-    box-shadow: 0 28px 96px #30221a26;
+    box-shadow: var(--shadow-dialog);
 }
 .bar {
     gap: 14px;
@@ -81,7 +74,7 @@
     color: var(--color-muted);
 }
 .bar input {
-    border-radius: 2px;
+    border-radius: var(--radius-sm);
     flex: 1;
     min-width: 0;
     background: transparent;
@@ -151,7 +144,7 @@
     margin-top: 11px;
 }
 .row {
-    border-radius: 11px;
+    border-radius: var(--radius-lg);
     padding: 9px 11px;
     gap: 14px;
     min-width: 0;
@@ -305,7 +298,7 @@
     color: var(--color-muted);
 }
 .empty h2 {
-    font-size: 1.0625rem;
+    font-size: var(--text-lead);
     font-weight: 570;
     letter-spacing: -0.02em;
 }
@@ -408,7 +401,7 @@
         width: 20px;
     }
     .bar input {
-        font-size: 1.0625rem;
+        font-size: var(--text-lead);
         height: 42px;
     }
     .bar input::placeholder {

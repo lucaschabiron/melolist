@@ -60,14 +60,6 @@
 }
 .record {
     width: 72%;
-    aspect-ratio: 1;
-    border-radius: 50%;
-    background:
-        radial-gradient(circle, #111 1%, #eca969 1.3% 15%, transparent 15.5%),
-        repeating-radial-gradient(circle, #ffffff12 0 1px, transparent 1px 3px),
-        conic-gradient(#111, #36373b, #151516, #0c0c0f, #303136, #111);
-    border: 1px solid #ffffff24;
-    box-shadow: 0 8px 26px #0007;
 }
 .expand {
     display: grid;
@@ -77,8 +69,6 @@
     height: 38px;
     background: var(--color-surface);
     border: 1px solid var(--color-edge);
-}
-.expand {
     position: absolute;
     bottom: 12px;
     right: 12px;
@@ -323,7 +313,7 @@ a.artist:hover {
     justify-content: center;
     min-height: var(--control-size);
     justify-self: stretch;
-    border-radius: 7px;
+    border-radius: var(--radius-control);
 }
 .trackRating[data-rated="true"],
 .trackRating:not(:disabled):hover {
@@ -362,7 +352,7 @@ a.artist:hover {
     font-weight: 450;
     font-size: var(--text-caption);
     gap: 7px;
-    border-radius: 7px;
+    border-radius: var(--radius-control);
 }
 .personal button[aria-pressed="true"] {
     color: var(--color-action);
@@ -703,7 +693,7 @@ a.artist:hover {
         margin-top: 22px;
     }
     .page h2 {
-        font-size: 1.5rem;
+        font-size: var(--text-section-sm);
     }
     .track,
     .columnLabels {

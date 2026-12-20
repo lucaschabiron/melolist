@@ -59,7 +59,7 @@
     margin: 14px 0 0;
     max-width: 58ch;
     color: var(--color-muted);
-    font-size: 1.0625rem;
+    font-size: var(--text-lead);
 }
 .hero p a {
     font-weight: 550;
@@ -252,6 +252,10 @@
 .filters summary {
     cursor: pointer;
     color: var(--color-action);
+}
+.filters [aria-current],
+.filters details:has([aria-current]) summary {
+    box-shadow: inset 0 -2px currentColor;
 }
 .filters summary::after {
     content: "＋";
@@ -457,7 +461,7 @@
 .hits li > a > span[aria-hidden]:last-child {
     margin-left: auto;
     color: var(--color-muted);
-    font-size: 1.5rem;
+    font-size: var(--text-section-sm);
 }
 .hits a:hover strong,
 .hits li > a:hover > span:last-child {

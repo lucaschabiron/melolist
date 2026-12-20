@@ -8,7 +8,7 @@
     width: 66px;
     text-align: center;
     padding: 6px;
-    font-size: 1.0625rem;
+    font-size: var(--text-lead);
     margin: 0 4px 0 0;
 }
 .scoreEditor small {
@@ -52,7 +52,7 @@
     color: var(--color-canvas);
     padding: 2px 6px;
     z-index: 2;
-    border-radius: 5px;
+    border-radius: var(--radius-control);
     font-size: var(--text-fine);
     bottom: calc(100% - 4px);
     left: 50%;

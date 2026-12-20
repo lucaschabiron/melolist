@@ -1,3 +1,4 @@
+import { LinkDropdown } from "../../../_ui/link-dropdown";
 import { MusicHeader, TrackHeader } from "../../../_ui/music";
 import { Main, PageNotice } from "../../../_ui/page";
 import { ActionLink, Button, PageTitle } from "../../../_ui/controls";
@@ -379,25 +380,24 @@ function Filters({ data, keyName }: { data: Data; keyName: string }) {
             ).map(
                 ([label, links]) =>
                     links.length > 0 && (
-                        <details key={label} name="chart-filter">
-                            <summary>{label}</summary>
-                            <div>
-                                {links.map(([name, href]) => (
-                                    <Link
-                                        aria-current={
-                                            href === keyName
-                                                ? "page"
-                                                : undefined
-                                        }
-                                        prefetch={false}
-                                        key={href}
-                                        href={href!}
-                                    >
-                                        {name}
-                                    </Link>
-                                ))}
-                            </div>
-                        </details>
+                        <LinkDropdown
+                            key={label}
+                            name="chart-filter"
+                            summary={label}
+                        >
+                            {links.map(([name, href]) => (
+                                <Link
+                                    aria-current={
+                                        href === keyName ? "page" : undefined
+                                    }
+                                    prefetch={false}
+                                    key={href}
+                                    href={href!}
+                                >
+                                    {name}
+                                </Link>
+                            ))}
+                        </LinkDropdown>
                     ),
             )}
         </nav>

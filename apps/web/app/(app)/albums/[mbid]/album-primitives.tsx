@@ -1,4 +1,5 @@
 "use client";
+import { ArtworkImage } from "../../../_ui/artwork";
 import { parseRating } from "../../../lib/ratings";
 import { DiaryChoice, Score } from "../../../_ui/rating";
 import { Button } from "../../../_ui/controls";
@@ -34,21 +35,16 @@ export function Artwork({ album }: { album: Album }) {
                 onClick={() => setExpanded(true)}
                 aria-label="Enlarge album cover"
             >
-                <span className={css.record} />
+                <span aria-hidden="true" className={"ui-vinyl " + css.record} />
                 {url && (
                     <>
-                        {/* eslint-disable-next-line @next/next/no-img-element */}
-                        <img
+                        <ArtworkImage
+                            data-artwork="cover"
                             alt={album.title + " cover"}
-                            width={500}
-                            height={500}
+                            size={500}
                             src={url}
                             fetchPriority="high"
-                            onError={() => fail(url)}
-                            ref={(img) => {
-                                if (img?.complete && !img.naturalWidth)
-                                    fail(url);
-                            }}
+                            onFailure={() => fail(url)}
                         />
                         <span className={css.expand}>
                             <Glyph name="expand" />
@@ -62,13 +58,12 @@ export function Artwork({ album }: { album: Album }) {
                     close={() => setExpanded(false)}
                     label={album.title + " cover"}
                 >
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img
+                    <ArtworkImage
+                        data-artwork="cover"
                         alt={album.title + " cover"}
-                        width={1000}
-                        height={1000}
+                        size={1000}
                         src={failed.includes(full) ? url : full}
-                        onError={() => fail(full)}
+                        onFailure={() => fail(full)}
                         style={{ backgroundImage: `url("${url}")` }}
                     />
                 </Modal>

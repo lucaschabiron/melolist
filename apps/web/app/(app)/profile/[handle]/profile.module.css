@@ -156,7 +156,7 @@
     margin-top: 13px;
 }
 .shelf strong {
-    font-size: 1.0625rem;
+    font-size: var(--text-lead);
     letter-spacing: -0.015em;
 }
 .invitation {
@@ -165,7 +165,7 @@
     color: var(--color-muted);
     padding: 24px;
     border: 1px dashed var(--color-edge);
-    border-radius: 10px;
+    border-radius: var(--radius-md);
 }
 .invitation:hover {
     background: var(--color-surface);
@@ -225,7 +225,7 @@
     min-width: 0;
 }
 .numbers strong {
-    font-size: 1.5rem;
+    font-size: var(--text-section-sm);
     font-weight: 550;
     letter-spacing: -0.03em;
 }
@@ -293,7 +293,7 @@
 }
 .members a {
     padding: 10px;
-    border-radius: 9px;
+    border-radius: var(--radius-md);
 }
 .members a:hover {
     background: var(--color-tint);

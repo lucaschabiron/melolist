@@ -5,6 +5,7 @@ import { RetryNotice, Button } from "../../../_ui/controls";
 import { Main, PageNotice } from "../../../_ui/page";
 import { Icon, Glyph, StatusGlyph } from "../../../_ui/icons";
 import { Listen } from "../../../streaming/listen";
+import { ArtworkImage, CoverArt } from "../../../_ui/artwork";
 import { responsiveArt } from "../../../lib/artwork";
 import { catalogKey } from "../../catalog-key";
 
@@ -100,58 +101,29 @@ function countryName(code: string | null) {
         code,
     );
 }
-function Picture({
-    src,
-    className,
-    alt = "",
-    lazy = false,
-    onFail,
+function Sleeve({
+    release,
+    artistName,
 }: {
-    src: string;
-    alt?: string;
-    className?: string;
-    lazy?: boolean;
-    onFail?: () => void;
+    release: Release;
+    artistName?: string;
 }) {
     return (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img
-            className={className}
-            data-artwork={lazy ? "cover" : "portrait"}
-            width={lazy ? 500 : 1280}
-            height={lazy ? 500 : 1280}
-            decoding="async"
-            fetchPriority={lazy ? "auto" : className ? "high" : "low"}
-            {...(lazy || className
-                ? responsiveArt(
-                      src,
-                      lazy ? "auto, 180px" : "(max-width:690px) 55vw, 380px",
-                  )
-                : {})}
-            src={src}
-            alt={alt}
-            loading={lazy ? "lazy" : "eager"}
-            onError={onFail}
-            ref={(image) => {
-                if (image?.complete && !image.naturalWidth) onFail?.();
-            }}
-        />
-    );
-}
-
-function Sleeve({ release }: { release: Release }) {
-    const [failed, setFailed] = useState<string | null>(null);
-    const src = cover(release);
-    const fallback = !release.musicbrainzId
-        ? ""
-        : `https://coverartarchive.org/release-group/${release.musicbrainzId}/front-500`;
-    const url = failed === src ? fallback : src;
-    return (
         <span className={styles.sleeve} aria-hidden="true">
-            <span className={styles.record} />
-            {url && failed !== fallback && (
-                <Picture src={url} lazy onFail={() => setFailed(url)} />
-            )}
+            <CoverArt
+                seed={catalogKey(release)}
+                src={cover(release)}
+                fallbackSrc={
+                    release.musicbrainzId
+                        ? "https://coverartarchive.org/release-group/" +
+                          release.musicbrainzId +
+                          "/front-500"
+                        : undefined
+                }
+                title={artistName ?? release.title}
+                alt=""
+                sizes="auto, 180px"
+            />
         </span>
     );
 }
@@ -368,18 +340,40 @@ function Hero({ artist, releases }: { artist: Artist; releases: Release[] }) {
                     }}
                     aria-label={`View full photo of ${artist.name}`}
                 >
-                    <Picture
+                    <ArtworkImage
+                        {...responsiveArt(
+                            image,
+                            "(max-width:690px) 55vw, 380px",
+                        )}
+                        size={1280}
+                        fetchPriority="high"
+                        data-artwork="portrait"
                         src={image}
                         alt={artist.name}
                         className={styles.photo}
-                        onFail={() => setFailed(image)}
+                        onFailure={() => setFailed(image)}
                     />
                 </button>
             ) : (
                 <div className={styles.artStack} aria-hidden="true">
-                    <div className={styles.vinyl} />
+                    {suggestions.length ? (
+                        <div className={"ui-vinyl " + styles.vinyl} />
+                    ) : (
+                        <CoverArt
+                            seed={artist.name}
+                            title={artist.name}
+                            portrait
+                            src={null}
+                            alt=""
+                            className={styles.initial}
+                        />
+                    )}
                     {suggestions.map((r) => (
-                        <Sleeve key={catalogKey(r)} release={r} />
+                        <Sleeve
+                            key={catalogKey(r)}
+                            release={r}
+                            artistName={artist.name}
+                        />
                     ))}
                 </div>
             )}
@@ -488,7 +482,12 @@ function Hero({ artist, releases }: { artist: Artist; releases: Release[] }) {
                     close={() => setShowFull(false)}
                 >
                     <div className={styles.full}>
-                        <Picture src={image} alt={artist.name} />
+                        <ArtworkImage
+                            src={image}
+                            size={1280}
+                            data-artwork="portrait"
+                            alt={artist.name}
+                        />
                         <Credit artist={artist} />
                     </div>
                 </Modal>

@@ -62,7 +62,8 @@
     text-decoration: underline;
     text-underline-offset: 4px;
 }
-.ui-explore :is([aria-current], [data-active="true"]) {
+.ui-explore [aria-current],
+.ui-explore details:has([aria-current]) summary {
     color: var(--color-action);
     box-shadow: inset 0 -2px currentColor;
 }

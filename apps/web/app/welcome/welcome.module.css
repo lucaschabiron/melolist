@@ -96,7 +96,7 @@
     overflow-wrap: anywhere;
     gap: 21px;
     padding: 10px 25px;
-    font-size: 1.0625rem;
+    font-size: var(--text-lead);
     font-weight: 600;
 }
 .cta:hover {
@@ -125,7 +125,7 @@
     top: 1%;
     left: 3%;
     transform: rotate(-7deg);
-    border-radius: 3px;
+    border-radius: var(--radius-cover);
     background: #171717;
     box-shadow:
         -1px 2px 0 #39291d,
@@ -291,7 +291,7 @@
     flex: 1 0 clamp(90px, 7vw, 114px);
     position: relative;
     aspect-ratio: 1;
-    border-radius: 5px;
+    border-radius: var(--radius-control);
     scroll-snap-align: center;
     opacity: 0.72;
     transition:
@@ -309,7 +309,7 @@
     position: absolute;
     inset: -5px;
     border: 2px solid var(--color-action);
-    border-radius: 9px;
+    border-radius: var(--radius-md);
 }
 .shelf button img {
     position: absolute;
@@ -398,7 +398,7 @@
 .sampleTitle strong {
     letter-spacing: -0.035em;
     font-weight: 550;
-    font-size: 1.5rem;
+    font-size: var(--text-section-sm);
 }
 .sampleTitle span {
     color: var(--color-muted);
@@ -497,7 +497,7 @@
     }
     .copy p {
         max-width: 92%;
-        font-size: 1.0625rem;
+        font-size: var(--text-lead);
     }
     .guide {
         grid-template-columns: 43% 53%;
