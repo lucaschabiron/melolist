@@ -387,7 +387,12 @@
 .state,
 .score,
 .date,
-.year,
+.year {
+    font-size: 13px;
+    color: var(--color-muted);
+    gap: 6px;
+    white-space: nowrap;
+}
 .state {
     font-size: 12px;
 }

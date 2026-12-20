@@ -1,13 +1,27 @@
 "use client";
+import { rowPosition, restoreRow } from "../../_ui/list-position";
 import { Main } from "../../_ui/page";
 import { CoverArt } from "../../_ui/artwork";
-import { PageTitle } from "../../_ui/controls";
+import { PageTitle, Button, ActionLink, EmptyState } from "../../_ui/controls";
 import { Modal } from "../../_ui/dialog";
 import { Icon } from "../../_ui/icons";
 import { roundChanges, headlineMove } from "./round-changes";
-import { Choice, saveRanking } from "./duel";
+import {
+    type Vote,
+    DuelChoices,
+    duelCommand,
+    duelQuestion,
+    saveRanking,
+} from "./duel";
 
-import { type KeyboardEvent, useMemo, useRef, useState } from "react";
+import {
+    type KeyboardEvent,
+    useCallback,
+    useLayoutEffect,
+    useMemo,
+    useRef,
+    useState,
+} from "react";
 import Link from "next/link";
 import { useSession } from "../../lib/auth-client";
 import {
@@ -16,7 +30,6 @@ import {
     rank,
     sessionSize as maxSessionSize,
     type Board,
-    type Kind,
     type Command,
     type Row,
 } from "@melolist/api/rankings";
@@ -31,9 +44,28 @@ export function Rankings({ initial }: { initial: Board }) {
     const [copied, setCopied] = useState(false);
     const [board, setBoard] = useState(initial);
     const { entries, kind, history, shareLimit } = board;
+    const standings = useRef<HTMLOListElement>(null);
+    const owner = session?.user.id;
     const [limit, setLimit] = useState(100);
     const [query, setQuery] = useState("");
     const [visible, setVisible] = useState(15);
+    // A search term belongs only to this visit and account, never the URL.
+    useLayoutEffect(() => {
+        if (!owner || window.history.state?.rankingRevision > board.revision)
+            return;
+        const saved = window.history.state?.rankingReturn;
+        if (saved?.kind !== kind || saved.owner !== owner) return;
+        setLimit(saved.limit);
+        setQuery(saved.query);
+        setVisible(saved.visible);
+        const frame = requestAnimationFrame(() => {
+            restoreRow(standings.current, saved);
+            const next = { ...window.history.state };
+            delete next.rankingReturn;
+            window.history.replaceState(next, "");
+        });
+        return () => cancelAnimationFrame(frame);
+    }, [kind, owner, board.revision]);
     const [message, setMessage] = useState("");
     const [error, setError] = useState("");
     const [busy, setBusy] = useState(false);
@@ -85,38 +117,45 @@ export function Rankings({ initial }: { initial: Board }) {
         setCopied(false);
         setMoving(null);
     }
-    async function load(next: Kind) {
+    const reload = useCallback(async () => {
         if (lock.current) return;
         lock.current = true;
         setBusy(true);
         try {
-            const data = await request<Board>("users/me/rankings/" + next);
+            const data = await request<Board>("users/me/rankings/" + kind);
+            window.history.replaceState(
+                { ...window.history.state, rankingRevision: data.revision },
+                "",
+            );
             setBoard(data);
             setPrevious(new Map());
             setMessage("");
-            setQuery("");
-            setVisible(15);
             setFinished(false);
             setError("");
             close();
-            window.history.replaceState(
-                null,
-                "",
-                "/rankings" + (next === "tracks" ? "?kind=tracks" : ""),
-            );
         } catch {
             setError("Couldn’t load your ranking. Please try again.");
         } finally {
             lock.current = false;
             setBusy(false);
         }
-    }
+    }, [kind]);
+    // The router can restore the original server snapshot on Back. Keep a
+    // revision marker only, and fetch fresh rows when it predates a vote.
+    useLayoutEffect(() => {
+        if (window.history.state?.rankingRevision > initial.revision)
+            void reload();
+    }, [initial.revision, reload]);
     async function save(command: Command) {
         if (lock.current || error) return;
         lock.current = true;
         setBusy(true);
         try {
             const next = await saveRanking(board, command);
+            window.history.replaceState(
+                { ...window.history.state, rankingRevision: next.revision },
+                "",
+            );
             setBoard(next);
             close();
             if (command.action === "share") {
@@ -176,13 +215,9 @@ export function Rankings({ initial }: { initial: Board }) {
             lock.current = false;
         }
     }
-    function choose(side: 0 | 1) {
+    function choose(vote: Vote) {
         if (!pair || finished || blocked || modal) return;
-        void save({
-            action: "win",
-            itemId: pair[side].id,
-            otherId: pair[side === 0 ? 1 : 0].id,
-        });
+        void save(duelCommand(pair, vote));
     }
     function duelKey(e: KeyboardEvent<HTMLElement>) {
         if (
@@ -222,16 +257,22 @@ export function Rankings({ initial }: { initial: Board }) {
                 <PageTitle>Your rankings</PageTitle>
                 <nav className="ui-tabs" aria-label="Ranking type">
                     {(["albums", "tracks"] as const).map((k) => (
-                        <button
+                        <Link
                             key={k}
-                            aria-pressed={kind === k}
-                            disabled={busy}
-                            onClick={() => {
-                                if (k !== kind) void load(k);
+                            prefetch={false}
+                            href={
+                                k === "tracks"
+                                    ? "/rankings?kind=tracks"
+                                    : "/rankings"
+                            }
+                            aria-current={kind === k ? "page" : undefined}
+                            aria-disabled={busy || undefined}
+                            onNavigate={(e) => {
+                                if (busy || k === kind) e.preventDefault();
                             }}
                         >
                             {label(k)}
-                        </button>
+                        </Link>
                     ))}
                 </nav>
             </header>
@@ -241,13 +282,13 @@ export function Rankings({ initial }: { initial: Board }) {
                     <button
                         className={css.text}
                         disabled={busy}
-                        onClick={() => load(kind)}
+                        onClick={reload}
                     >
                         Reload
                     </button>
                 </div>
             )}
-            <div className={css.columns}>
+            <div className={css.columns} data-empty={!rows.length || undefined}>
                 <article
                     className={css.duels}
                     aria-busy={busy}
@@ -257,7 +298,7 @@ export function Rankings({ initial }: { initial: Board }) {
                     {pair && !finished ? (
                         <>
                             <div className={css.line}>
-                                <h2>Which do you prefer?</h2>
+                                <h2>{duelQuestion}</h2>
                                 <span>
                                     Duel {progress + 1} / {sessionSize}
                                 </span>
@@ -270,49 +311,13 @@ export function Rankings({ initial }: { initial: Board }) {
                                     <i key={i} data-done={i < progress} />
                                 ))}
                             </div>
-                            <div className={css.pair}>
-                                <Choice
-                                    row={pair[0]}
-                                    kind={kind}
-                                    pick={() => choose(0)}
-                                    disabled={blocked}
-                                />
-                                <em className="editorial">vs</em>
-                                <Choice
-                                    row={pair[1]}
-                                    kind={kind}
-                                    pick={() => choose(1)}
-                                    disabled={blocked}
-                                />
-                            </div>
-                            <div className={css.actions}>
-                                {undo}
-                                <button
-                                    className={css.tie}
-                                    disabled={blocked}
-                                    onClick={() =>
-                                        save({
-                                            action: "tie",
-                                            itemId: pair[0].id,
-                                            otherId: pair[1].id,
-                                        })
-                                    }
-                                >
-                                    I like both equally
-                                </button>
-                                <button
-                                    disabled={blocked}
-                                    onClick={() =>
-                                        save({
-                                            action: "skip",
-                                            itemId: pair[0].id,
-                                            otherId: pair[1].id,
-                                        })
-                                    }
-                                >
-                                    Skip <Icon name="chev-right" size={15} />
-                                </button>
-                            </div>
+                            <DuelChoices
+                                pair={pair}
+                                kind={kind}
+                                disabled={blocked}
+                                vote={choose}
+                                undo={undo}
+                            />
                         </>
                     ) : finished && feature ? (
                         <section className={css.end} aria-live="polite">
@@ -363,9 +368,9 @@ export function Rankings({ initial }: { initial: Board }) {
                                 </details>
                             )}
                             <div className={css.actions}>
-                                <Link href="/library" className={css.primary}>
+                                <ActionLink href="/library" tone="primary">
                                     Done
-                                </Link>
+                                </ActionLink>
                                 {undo}
                                 <button
                                     disabled={blocked}
@@ -379,37 +384,24 @@ export function Rankings({ initial }: { initial: Board }) {
                                 </button>
                             </div>
                         </section>
+                    ) : rows.length < 2 ? (
+                        <EmptyState
+                            title="Ready when you are"
+                            action={
+                                <ActionLink tone="primary" href="/library">
+                                    Open library
+                                </ActionLink>
+                            }
+                        >
+                            {kind === "albums"
+                                ? "Mark at least two releases as listened to start comparing them."
+                                : "Your listened albums need at least two different tracks. Open an album to load its tracklist."}
+                        </EmptyState>
                     ) : (
-                        <section className={css.empty}>
-                            <h2>
-                                {rows.length < 2
-                                    ? "Ready when you are"
-                                    : "Positions are fixed"}
-                            </h2>
-                            {rows.length < 2 ? (
-                                <>
-                                    <p>
-                                        {kind === "albums"
-                                            ? "Mark at least two releases as listened to start comparing them."
-                                            : "Your listened albums need at least two different tracks. Open an album to load its tracklist."}
-                                    </p>
-                                    <Link
-                                        className={css.primary}
-                                        href="/library"
-                                    >
-                                        Open library
-                                    </Link>
-                                </>
-                            ) : (
-                                <>
-                                    <p>
-                                        Release a fixed position in the list to
-                                        leave at least two choices for duels.
-                                    </p>
-                                    {undo}
-                                </>
-                            )}
-                        </section>
+                        <EmptyState title="Positions are fixed" action={undo}>
+                            Release a fixed position in the list to leave at
+                            least two choices for duels.
+                        </EmptyState>
                     )}
                     <p className={css.feedback} role="status">
                         {message}
@@ -444,68 +436,73 @@ export function Rankings({ initial }: { initial: Board }) {
                         </p>
                     </details>
                 </article>
-                <aside className={css.standings}>
-                    <div className={css.line}>
-                        <h2>Your top {kind}</h2>
-                        <button
-                            className={css.text}
-                            disabled={blocked}
-                            onClick={() => {
-                                setScope(shareLimit);
-                                setSharing(true);
-                            }}
-                        >
+                {rows.length > 0 && (
+                    <aside
+                        className={css.standings}
+                        aria-label={"Your top " + kind}
+                    >
+                        <div className={css.line}>
+                            <h2>Your top {kind}</h2>
+                            <button
+                                className={css.text}
+                                disabled={blocked}
+                                onClick={() => {
+                                    setScope(shareLimit);
+                                    setSharing(true);
+                                }}
+                            >
+                                {shareLimit
+                                    ? "Top " + shareLimit + " on profile"
+                                    : "Show on profile"}{" "}
+                                <Icon name="external" size={14} />
+                            </button>
+                        </div>
+                        <p className={css.meta}>
+                            {rows.length}{" "}
+                            {rows.length === 1 ? kind.slice(0, -1) : kind} ·{" "}
+                            {votes
+                                ? votes +
+                                  " comparison" +
+                                  (votes === 1 ? "" : "s")
+                                : "Starting order"}
+                            {" · "}
                             {shareLimit
-                                ? "Top " + shareLimit + " on your profile"
-                                : "Share"}{" "}
-                            <Icon name="external" size={14} />
-                        </button>
-                    </div>
-                    <p className={css.meta}>
-                        {rows.length} {kind} ·{" "}
-                        {votes
-                            ? votes + " comparison" + (votes === 1 ? "" : "s")
-                            : "Starting order"}{" "}
-                        ·{" "}
-                        {term
-                            ? "Searching all"
-                            : limit
-                              ? "Showing top " + limit
-                              : "Showing all"}
-                        {!shareLimit && " · Private"}
-                    </p>
-                    {profileLink && (
-                        <Link
-                            className={css.text}
-                            prefetch={false}
-                            href={profileLink}
-                        >
-                            View on profile →
-                        </Link>
-                    )}
-                    {!!rows.length && (
-                        <>
-                            <div className={css.tools}>
-                                <label>
-                                    <Icon name="search" size={16} />
-                                    <input
-                                        aria-label={"Search ranked " + kind}
-                                        type="search"
-                                        placeholder="Find a position"
-                                        value={query}
-                                        onChange={(e) => {
-                                            setQuery(e.target.value);
-                                            setVisible(15);
-                                        }}
-                                    />
-                                </label>
+                                ? "Top " + shareLimit + " shared"
+                                : "Private"}
+                        </p>
+                        {profileLink && (
+                            <Link
+                                className={css.text}
+                                prefetch={false}
+                                href={profileLink}
+                            >
+                                View on profile →
+                            </Link>
+                        )}
+                        <div className={css.tools}>
+                            <label className={css.search}>
+                                <Icon name="search" size={16} />
+                                <input
+                                    name="positionSearch"
+                                    aria-label={"Find a position in " + kind}
+                                    autoComplete="off"
+                                    type="search"
+                                    placeholder="Find a position"
+                                    value={query}
+                                    onChange={(e) => {
+                                        setQuery(e.target.value);
+                                        setVisible(15);
+                                    }}
+                                />
+                            </label>
+                            <label className={css.limit}>
+                                Show
                                 <select
-                                    aria-label="Ranking size"
+                                    name="limit"
                                     value={limit}
                                     onChange={(e) => {
                                         setLimit(Number(e.target.value));
                                         setVisible(15);
-                                        setQuery("");
                                     }}
                                 >
                                     {limits.map((n) => (
@@ -515,40 +512,74 @@ export function Rankings({ initial }: { initial: Board }) {
                                     ))}
                                     <option value={0}>All</option>
                                 </select>
-                            </div>
-                            {term && (
-                                <p className={css.meta}>Searching all {kind}</p>
-                            )}
-                            <ol>
-                                {results.slice(0, visible).map((r) => (
-                                    <Standing
-                                        key={r.id}
-                                        kind={kind}
-                                        row={r}
-                                        move={() => setMoving(r)}
-                                        disabled={blocked}
-                                        delta={
-                                            (previous.get(r.id) ?? r.rank) -
-                                            r.rank
-                                        }
-                                    />
-                                ))}
-                            </ol>
-                            {results.length === 0 && (
-                                <p className={css.meta}>No matching {kind}.</p>
-                            )}
-                            {visible < results.length && (
-                                <button
-                                    className={css.more}
-                                    onClick={() => setVisible((n) => n + 50)}
+                            </label>
+                        </div>
+                        {term && (
+                            <div className={css.line}>
+                                <p className={css.meta} role="status">
+                                    Searching all {kind} · {results.length}{" "}
+                                    {results.length === 1 ? "match" : "matches"}
+                                </p>
+                                <Button
+                                    tone="quiet"
+                                    onClick={() => {
+                                        setQuery("");
+                                        setVisible(15);
+                                    }}
                                 >
-                                    Show more · {results.length - visible}{" "}
-                                    remaining
-                                </button>
-                            )}
-                        </>
-                    )}
-                </aside>
+                                    {limit
+                                        ? "Back to top " + limit
+                                        : "Back to list"}
+                                </Button>
+                            </div>
+                        )}
+                        <ol
+                            ref={standings}
+                            onClickCapture={(e) => {
+                                const point = rowPosition(e);
+                                if (owner && point)
+                                    window.history.replaceState(
+                                        {
+                                            ...window.history.state,
+                                            rankingReturn: {
+                                                owner,
+                                                kind,
+                                                limit,
+                                                visible,
+                                                query,
+                                                ...point,
+                                            },
+                                        },
+                                        "",
+                                    );
+                            }}
+                        >
+                            {results.slice(0, visible).map((r) => (
+                                <Standing
+                                    key={r.id}
+                                    kind={kind}
+                                    row={r}
+                                    move={() => setMoving(r)}
+                                    disabled={blocked}
+                                    delta={
+                                        (previous.get(r.id) ?? r.rank) - r.rank
+                                    }
+                                />
+                            ))}
+                        </ol>
+                        {results.length === 0 && (
+                            <p className={css.meta}>No matching {kind}.</p>
+                        )}
+                        {visible < results.length && (
+                            <button
+                                className={css.more}
+                                onClick={() => setVisible((n) => n + 50)}
+                            >
+                                Show more · {results.length - visible} remaining
+                            </button>
+                        )}
+                    </aside>
+                )}
             </div>
             {moving && (
                 <Modal label="Move to position" busy={busy} close={close}>
@@ -574,7 +605,7 @@ export function Rankings({ initial }: { initial: Board }) {
                         <label>
                             Position from 1 to {rows.length}
                             <input
-                                autoFocus
+                                className="ui-field"
                                 type="number"
                                 name="position"
                                 min={1}
@@ -589,8 +620,8 @@ export function Rankings({ initial }: { initial: Board }) {
                         </p>
                         <div className={css.line}>
                             {moving.manual ? (
-                                <button
-                                    type="button"
+                                <Button
+                                    tone="secondary"
                                     disabled={busy}
                                     onClick={() =>
                                         save({
@@ -600,19 +631,19 @@ export function Rankings({ initial }: { initial: Board }) {
                                     }
                                 >
                                     Release position
-                                </button>
+                                </Button>
                             ) : (
-                                <button
-                                    type="button"
+                                <Button
+                                    tone="secondary"
                                     disabled={busy}
                                     onClick={close}
                                 >
                                     Cancel
-                                </button>
+                                </Button>
                             )}
-                            <button disabled={busy} className={css.primary}>
+                            <Button disabled={busy} type="submit">
                                 Fix position
-                            </button>
+                            </Button>
                         </div>
                     </form>
                 </Modal>
@@ -620,10 +651,12 @@ export function Rankings({ initial }: { initial: Board }) {
             {sharing && (
                 <Modal label="Profile visibility" busy={busy} close={close}>
                     <div className={css.form}>
-                        <h2>Share your top {kind}</h2>
+                        <h2>Show on profile</h2>
                         <label>
-                            Show on my profile
+                            Top {kind} visible on your profile
                             <select
+                                name="profileLimit"
+                                className="ui-field"
                                 value={scope}
                                 onChange={(e) =>
                                     setScope(Number(e.target.value))
@@ -648,6 +681,8 @@ export function Rankings({ initial }: { initial: Board }) {
                             <label>
                                 Member link · Sign-in required
                                 <input
+                                    name="profileLink"
+                                    className="ui-field"
                                     readOnly
                                     value={window.location.origin + profileLink}
                                     onFocus={(e) => e.target.select()}
@@ -676,18 +711,21 @@ export function Rankings({ initial }: { initial: Board }) {
                             </label>
                         )}
                         <div className={css.line}>
-                            <button disabled={busy} onClick={close}>
+                            <Button
+                                tone="secondary"
+                                disabled={busy}
+                                onClick={close}
+                            >
                                 Cancel
-                            </button>
-                            <button
-                                className={css.primary}
+                            </Button>
+                            <Button
                                 disabled={busy}
                                 onClick={() =>
                                     save({ action: "share", limit: scope })
                                 }
                             >
                                 Save visibility
-                            </button>
+                            </Button>
                         </div>
                     </div>
                 </Modal>

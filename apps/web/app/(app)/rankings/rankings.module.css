@@ -23,8 +23,7 @@
 .text,
 .actions button,
 .tools label,
-.move,
-.primary {
+.move {
     display: flex;
     align-items: center;
 }
@@ -37,7 +36,7 @@
     display: grid;
     grid-template-columns: minmax(0, 1.85fr) minmax(330px, 1fr);
     gap: 7%;
-    padding: 34px 0;
+    padding: var(--section-gap) 0;
 }
 .duels,
 .standings,
@@ -117,7 +116,6 @@
     aspect-ratio: 1;
     background: var(--color-tint);
     display: block;
-    box-shadow: 0 6px 15px #40210025;
     transition: transform 0.16s;
 }
 @media (hover: hover) {
@@ -134,7 +132,7 @@
     }
     .text:hover,
     .link:hover strong,
-    .actions button:hover:not(.primary) {
+    .actions button:hover:not(.tie) {
         color: var(--color-action-hover);
     }
 }
@@ -172,29 +170,11 @@
 }
 .actions button,
 .actions a,
-.empty button,
 .form button {
     font-size: 15px;
     font-weight: 540;
     gap: 6px;
     min-height: 44px;
-}
-.actions .tie,
-.primary {
-    padding: 10px 22px;
-    border-radius: var(--radius-control);
-    border: 1px solid var(--color-edge);
-}
-.primary {
-    background: var(--color-action);
-    color: var(--color-on-action);
-    border-color: transparent;
-    width: fit-content;
-    font-weight: 550;
-    justify-content: center;
-}
-.primary:hover {
-    background: var(--color-action-hover);
 }
 .feedback,
 .pending,
@@ -231,7 +211,7 @@
     font-size: 14px;
     font-weight: 550;
     color: var(--color-action);
-    min-height: 34px;
+    min-height: var(--control-size);
 }
 .meta {
     margin-top: 6px;
@@ -240,18 +220,16 @@
     gap: 8px;
     margin: 17px 0 14px;
 }
-.tools label,
-.tools select,
-.form input,
-.form select {
+.search,
+.tools select {
     border: 1px solid var(--color-edge);
     border-radius: var(--radius-control);
     background: var(--color-surface);
-    min-height: 40px;
+    min-height: var(--control-size);
     padding: 0 10px;
     font-size: 14px;
 }
-.tools label {
+.tools .search {
     flex: 1;
     gap: 8px;
 }
@@ -260,7 +238,7 @@
     outline: none;
     background: transparent;
 }
-.tools label:focus-within {
+.search:focus-within {
     outline: 2px solid var(--color-action);
     outline-offset: 2px;
 }
@@ -306,8 +284,8 @@
 .move {
     flex: none;
     color: var(--color-muted);
-    width: 36px;
-    height: 44px;
+    width: var(--control-size);
+    height: var(--control-size);
     justify-content: center;
     border-radius: 6px;
 }
@@ -323,11 +301,9 @@
     color: var(--color-action);
     padding: 16px;
 }
-.empty,
 .end {
     padding: 30px 0;
 }
-.empty p,
 .end p,
 .profile > p {
     margin: 12px 0 22px;
@@ -346,12 +322,8 @@
     font-size: 14px;
     font-weight: 550;
 }
-.form label input,
-.form label select {
-    width: 100%;
+.form label :is(input, select) {
     margin-top: 6px;
-    font-size: 16px;
-    min-height: 46px;
 }
 .alert {
     padding-top: 18px;
@@ -452,7 +424,7 @@
     }
 }
 @media (max-width: 365px) {
-    .actions button:not(.primary) svg {
+    .actions button svg {
         display: none;
     }
     .actions .tie {
@@ -513,4 +485,47 @@
 }
 .quick .actions {
     margin-bottom: 0;
+}
+
+.columns[data-empty] {
+    grid-template-columns: minmax(0, 1fr);
+    max-width: 660px;
+    margin-inline: auto;
+}
+.page summary {
+    min-height: var(--control-size);
+    align-content: center;
+}
+.form .line {
+    flex-wrap: wrap;
+}
+.fixed {
+    color: var(--color-action);
+    font-weight: 600;
+}
+.limit {
+    font-size: var(--text-caption);
+    gap: 6px;
+    color: var(--color-muted);
+}
+.tools select {
+    font-size: var(--text-body);
+}
+.quick .actions {
+    margin-top: 12px;
+}
+.quick .actions + .actions {
+    border: 0;
+    padding-top: 0;
+}
+@media (max-width: 374px) {
+    .tools {
+        flex-wrap: wrap;
+    }
+    .tools .search {
+        flex-basis: 100%;
+    }
+    .limit {
+        margin-left: auto;
+    }
 }

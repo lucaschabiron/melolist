@@ -27,7 +27,9 @@ export function RowLink({
     item,
     kind,
     position,
+    fixed,
 }: {
+    fixed?: boolean;
     item: SharedEntry;
     kind: Kind;
     position: number;
@@ -48,7 +50,10 @@ export function RowLink({
             />
             <div>
                 <strong title={item.title}>{item.title}</strong>
-                <small>{byline(item, kind)}</small>
+                <small>
+                    {fixed && <span className={css.fixed}>Fixed · </span>}
+                    {byline(item, kind)}
+                </small>
             </div>
         </Link>
     );
@@ -68,7 +73,12 @@ export function Standing({
 }) {
     return (
         <li className={css.row} data-up={delta > 0}>
-            <RowLink item={row} kind={kind} position={row.rank} />
+            <RowLink
+                item={row}
+                kind={kind}
+                position={row.rank}
+                fixed={row.manual}
+            />
             {delta !== 0 && (
                 <span
                     className={css.delta}
@@ -83,7 +93,12 @@ export function Standing({
                 className={css.move}
                 data-fixed={row.manual}
                 title={row.manual ? "Fixed position" : "Move to position"}
-                aria-label={"Move " + row.title + " from position " + row.rank}
+                aria-label={
+                    "Move " +
+                    row.title +
+                    (row.manual ? " from fixed position " : " from position ") +
+                    row.rank
+                }
                 onClick={move}
                 disabled={disabled}
             >

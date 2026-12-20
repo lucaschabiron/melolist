@@ -1,4 +1,5 @@
 "use client";
+import { rowPosition, restoreRow } from "../../_ui/list-position";
 import { ViewSwitch } from "../../_ui/music";
 import { Main } from "../../_ui/page";
 import { Avatar, CoverArt } from "../../_ui/artwork";
@@ -673,18 +674,7 @@ export default function Library({
         }
         // Wait for the saved layout and the URL's expanded batch to render.
         const frame = requestAnimationFrame(() => {
-            const link = Array.from(
-                records.current?.querySelectorAll<HTMLAnchorElement>(
-                    "a[href]",
-                ) ?? [],
-            ).find((a) => a.tabIndex >= 0 && a.pathname === saved.path);
-            if (link) {
-                link.focus({ preventScroll: true });
-                window.scrollBy(
-                    0,
-                    link.getBoundingClientRect().top - saved.top,
-                );
-            }
+            restoreRow(records.current, saved);
             const next = { ...history.state };
             delete next.libraryReturn;
             history.replaceState(next, "");
@@ -1132,38 +1122,18 @@ export default function Library({
                                     className={list ? css.list : css.grid}
                                     ref={records}
                                     onClickCapture={(e) => {
-                                        if (
-                                            e.metaKey ||
-                                            e.ctrlKey ||
-                                            e.shiftKey ||
-                                            e.altKey ||
-                                            !(e.target instanceof Element)
-                                        )
-                                            return;
-                                        const link =
-                                            e.target.closest<HTMLAnchorElement>(
-                                                "a[href^='/albums/']",
-                                            );
-                                        if (!link) return;
-                                        const title = link
-                                            .closest("article")
-                                            ?.querySelector(
-                                                "a[href^='/albums/']:not([aria-hidden])",
-                                            );
-                                        history.replaceState(
-                                            {
-                                                ...history.state,
-                                                libraryReturn: {
-                                                    list,
-                                                    path: link.pathname,
-                                                    top: (
-                                                        title ?? link
-                                                    ).getBoundingClientRect()
-                                                        .top,
+                                        const point = rowPosition(e);
+                                        if (point)
+                                            history.replaceState(
+                                                {
+                                                    ...history.state,
+                                                    libraryReturn: {
+                                                        list,
+                                                        ...point,
+                                                    },
                                                 },
-                                            },
-                                            "",
-                                        );
+                                                "",
+                                            );
                                     }}
                                     aria-label="Saved releases"
                                     aria-busy={saving}
