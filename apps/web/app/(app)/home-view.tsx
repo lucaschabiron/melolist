@@ -1037,11 +1037,8 @@ function Library({ handle, data }: { handle: string; data: Dashboard }) {
             </div>
             {s.libraryItems || s.owned ? (
                 <>
-                    <Link
-                        href="/library?view=stats"
-                        className={css.stats}
-                        aria-label="View your library stats"
-                    >
+                    <Link href="/library?view=stats" className={css.stats}>
+                        <span className="sr-only">View your library stats</span>
                         {[
                             [s.libraryItems, "Albums heard"],
                             [s.tracksRated, "Tracks rated"],

@@ -1,4 +1,5 @@
 "use client";
+import { AccountForm } from "../../_ui/account-form";
 import { ReturnHint } from "../return-hint";
 import { authReturn } from "../return-path";
 import { useSearchParams } from "next/navigation";
@@ -136,7 +137,7 @@ export default function LoginPage() {
                 </ReturnHint>
             }
         >
-            <form onSubmit={handleSubmit} noValidate>
+            <AccountForm onSubmit={handleSubmit} noValidate>
                 <AccountField
                     name="identifier"
                     label="Email or username"
@@ -211,7 +212,7 @@ export default function LoginPage() {
                 <Button type="submit" disabled={loading}>
                     {loading ? "Signing in…" : "Sign in"}
                 </Button>
-            </form>
+            </AccountForm>
             <p className="mt-4 text-body text-muted">
                 No account? <Link href={signup}>Create one</Link>
             </p>

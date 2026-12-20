@@ -28,16 +28,17 @@ export function RatingDistribution({
                         key={i}
                         title={interval(i)}
                         aria-label={
-                            interval(i) +
-                            ", " +
+                            "Release count " +
                             n +
-                            (n === 1 ? " release" : " releases")
+                            " · " +
+                            interval(i) +
+                            " out of 10"
                         }
                         aria-pressed={i === range}
                         onFocus={() => setRange(i)}
                         onClick={() => setRange(i)}
                     >
-                        <small>{n}</small>
+                        <small>{n}</small>{" "}
                         <span
                             style={
                                 {

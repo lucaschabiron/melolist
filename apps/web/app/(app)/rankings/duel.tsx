@@ -103,10 +103,10 @@ function Choice({
             type="button"
             onClick={disabled ? undefined : pick}
             aria-disabled={disabled}
-            aria-label={"Choose " + row.title + " by " + row.artist}
         >
             <CoverArt
                 key={row.id}
+                alt=""
                 priority
                 sizes="(max-width:690px) 43vw, 300px"
                 src={art(row.cover)}
@@ -114,7 +114,8 @@ function Choice({
                 seed={row.id}
                 className={css.jacket}
             />
-            <strong title={row.title}>{row.title}</strong>
+            <span className="sr-only">Choose </span>
+            <strong title={row.title}>{row.title}</strong>{" "}
             <small title={byline(row, kind)}>{byline(row, kind)}</small>
         </button>
     );

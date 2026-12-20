@@ -1,4 +1,5 @@
 "use client";
+import { AccountForm } from "../../_ui/account-form";
 import { Main } from "../../_ui/page";
 import { SectionLink } from "../../_ui/section-link";
 import { Avatar, CoverArt } from "../../_ui/artwork";
@@ -145,7 +146,8 @@ function Picker({
                                 size={65}
                             />
                             <div>
-                                <strong>{pin.title}</strong>
+                                <span className="sr-only">Edit </span>
+                                <strong>{pin.title}</strong>{" "}
                                 <small>{pin.primaryArtistCredit}</small>
                             </div>
                         </div>
@@ -455,9 +457,7 @@ function Profile({ me }: { me: MeResponse }) {
                                     key={pin?.mbid ?? i}
                                     className={css.cover}
                                     aria-label={
-                                        pin
-                                            ? "Edit " + pin.title
-                                            : "Add album " + (i + 1)
+                                        pin ? undefined : "Add album " + (i + 1)
                                     }
                                     onClick={() =>
                                         setSlot(pin ? i : draft.pins.length)
@@ -472,7 +472,10 @@ function Profile({ me }: { me: MeResponse }) {
                                                 title={pin.title}
                                                 seed={pin.mbid}
                                             />
-                                            <strong>{pin.title}</strong>
+                                            <span className="sr-only">
+                                                Edit{" "}
+                                            </span>
+                                            <strong>{pin.title}</strong>{" "}
                                             <small>
                                                 {pin.primaryArtistCredit}
                                             </small>
@@ -874,7 +877,10 @@ function Account({ me }: { me: MeResponse }) {
                 <Appearance />
             </div>
             <StreamingPreference />
-            <form className={css.section} onSubmit={(e) => submit(e, "name")}>
+            <AccountForm
+                className={css.section}
+                onSubmit={(e) => submit(e, "name")}
+            >
                 <h2>Account details</h2>
                 <p>
                     Signed in as <strong>{me.email}</strong>
@@ -909,8 +915,8 @@ function Account({ me }: { me: MeResponse }) {
                         Update username
                     </Button>
                 </div>
-            </form>
-            <form
+            </AccountForm>
+            <AccountForm
                 className={css.section}
                 onSubmit={(e) => submit(e, "password")}
             >
@@ -954,7 +960,7 @@ function Account({ me }: { me: MeResponse }) {
                         Forgot password?
                     </ActionLink>
                 </div>
-            </form>
+            </AccountForm>
             <details className={css.deletion}>
                 <summary>Delete account</summary>
                 <p>
@@ -978,7 +984,7 @@ function Account({ me }: { me: MeResponse }) {
                         All your data and discussions on your posts will be
                         permanently deleted. This cannot be undone.
                     </p>
-                    <form onSubmit={(e) => submit(e, "delete")}>
+                    <AccountForm onSubmit={(e) => submit(e, "delete")}>
                         <label>
                             Type <strong>{saved}</strong> to confirm
                             <input
@@ -1022,7 +1028,7 @@ function Account({ me }: { me: MeResponse }) {
                                 Delete account
                             </Button>
                         </div>
-                    </form>
+                    </AccountForm>
                 </Modal>
             )}
         </section>

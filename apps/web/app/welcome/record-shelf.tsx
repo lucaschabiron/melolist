@@ -258,7 +258,7 @@ export function RecordShelf({ children }: { children: ReactNode }) {
                             <Link
                                 prefetch={false}
                                 aria-label={
-                                    "Explore " +
+                                    "Explore this album → " +
                                     album.title +
                                     " by " +
                                     album.artist

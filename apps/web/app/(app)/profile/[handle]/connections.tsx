@@ -284,13 +284,9 @@ export function ProfileLinks({ profile }: { profile: ProfileData }) {
                         disabled={pending}
                         onClick={toggle}
                         aria-label={
-                            requested
-                                ? "Cancel request"
-                                : following
-                                  ? "Unfollow"
-                                  : profile.privateProfile
-                                    ? "Request to follow"
-                                    : "Follow"
+                            following && !pending && !requested
+                                ? "Following. Unfollow @" + handle
+                                : undefined
                         }
                     >
                         <Icon
@@ -304,13 +300,13 @@ export function ProfileLinks({ profile }: { profile: ProfileData }) {
                             "Saving…"
                         ) : requested ? (
                             "Cancel request"
-                        ) : profile.privateProfile ? (
-                            "Request to follow"
                         ) : following ? (
                             <>
                                 <span className={css.current}>Following</span>
                                 <span className={css.remove}>Unfollow</span>
                             </>
+                        ) : profile.privateProfile ? (
+                            "Request to follow"
                         ) : (
                             "Follow"
                         )}

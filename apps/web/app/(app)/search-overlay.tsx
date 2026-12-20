@@ -428,7 +428,8 @@ function SearchDialog({
                     )}
                     <button
                         className={css.close}
-                        aria-label="Close search"
+                        aria-label="Cancel search · Esc"
+                        aria-keyshortcuts="Escape"
                         onClick={close}
                     >
                         <span>Esc</span>
@@ -716,7 +717,7 @@ export function SearchOverlay({ handle }: { handle?: string | null }) {
             <button
                 type="button"
                 className={css.trigger}
-                aria-label="Open search"
+                aria-label={"Open search · " + shortcut}
                 title="Search (⌘ K or Ctrl K)"
                 aria-keyshortcuts="Meta+k Control+k"
                 aria-haspopup="dialog"

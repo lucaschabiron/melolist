@@ -392,7 +392,7 @@ dialog[data-short] .ui-dialog-body {
 .ui-access > div {
     min-width: 0;
 }
-.ui-access form {
+.ui-access form > fieldset {
     display: grid;
     gap: 16px;
 }

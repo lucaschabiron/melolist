@@ -1,4 +1,5 @@
 "use client";
+import { AccountForm } from "../_ui/account-form";
 import { Access, AccountField } from "../_ui/access";
 import { Button, ActionLink } from "../_ui/controls";
 import { focusInvalid } from "../_ui/field";
@@ -101,7 +102,7 @@ export default function Recovery({ reset = false }: { reset?: boolean }) {
             }
         >
             {!invalid && !done && (
-                <form onSubmit={submit} noValidate>
+                <AccountForm onSubmit={submit} noValidate>
                     {reset ? (
                         <>
                             <AccountField
@@ -157,7 +158,7 @@ export default function Recovery({ reset = false }: { reset?: boolean }) {
                               ? "Reset password"
                               : "Send reset link"}
                     </Button>
-                </form>
+                </AccountForm>
             )}
             {invalid && (
                 <ActionLink tone="primary" href="/forgot-password">
