@@ -1,4 +1,5 @@
 "use client";
+import { useConfirmation } from "../_ui/confirmation";
 
 import { useState } from "react";
 import { Appearance } from "../appearance";
@@ -30,6 +31,17 @@ export function MusicExample() {
     const [note, setNote] = useState("");
     const [draft, setDraft] = useState("");
     const close = () => open(null);
+    const { ask, confirmation } = useConfirmation();
+    function dismissNote() {
+        if (draft.trim() === note) return close();
+        ask({
+            title: "Discard note changes?",
+            message: "Your edits to this example note will be lost.",
+            cancel: "Keep editing",
+            confirm: "Discard changes",
+            onConfirm: close,
+        });
+    }
     const error =
         draft.length > 80
             ? "Keep your note to 80 characters or fewer."
@@ -86,8 +98,9 @@ export function MusicExample() {
                     save={async (value) => setRating(value)}
                 />
             )}
+            {confirmation}
             {modal === "note" && (
-                <Modal label="Example note" close={close}>
+                <Modal label="Example note" close={dismissNote}>
                     <DialogForm
                         busy={false}
                         notice="This example stays on this page."
@@ -99,7 +112,7 @@ export function MusicExample() {
                         }}
                         actions={
                             <>
-                                <Button tone="quiet" onClick={close}>
+                                <Button tone="quiet" onClick={dismissNote}>
                                     Cancel
                                 </Button>
                                 <Button
@@ -275,6 +288,67 @@ const roles = [
     "edge",
 ];
 
+function Measurements() {
+    return (
+        <details className={css.measurements}>
+            <summary>Type, spacing and shape</summary>
+            <div className={css.columns}>
+                <dl>
+                    {[
+                        ["page", "Your library"],
+                        ["section", "Latest reviews"],
+                        ["panel", "Tracklist"],
+                        ["review", "A record for Sunday mornings."],
+                        ["input", "Find music"],
+                        ["body", "Listen on"],
+                        ["label", "Your rating"],
+                        ["caption", "Album · 2007"],
+                    ].map(([size, label]) => (
+                        <div key={size}>
+                            <dt>--text-{size}</dt>
+                            <dd
+                                style={{ fontSize: "var(--text-" + size + ")" }}
+                            >
+                                {label}
+                            </dd>
+                        </div>
+                    ))}
+                </dl>
+                <dl>
+                    {[1, 2, 3, 4, 6, 8, 12].map((step) => (
+                        <div key={step}>
+                            <dt>--spacing-{step}</dt>
+                            <dd>
+                                <span
+                                    style={{
+                                        width: "var(--spacing-" + step + ")",
+                                    }}
+                                />
+                                {step * 4} px
+                            </dd>
+                        </div>
+                    ))}
+                    {["cover", "control", "dialog"].map((shape) => (
+                        <div key={shape}>
+                            <dt>--radius-{shape}</dt>
+                            <dd>
+                                <span
+                                    className={css.shape}
+                                    style={{
+                                        borderRadius:
+                                            "var(--radius-" + shape + ")",
+                                    }}
+                                />
+                                {shape}
+                            </dd>
+                        </div>
+                    ))}
+                </dl>
+            </div>
+        </details>
+    );
+}
+
 export function Foundations() {
     const [selected, select] = useState("action");
     return (
@@ -316,6 +390,7 @@ export function Foundations() {
                 value={"var(--color-" + selected + ")"}
                 action="Copy token"
             />
+            <Measurements />
             <h3 className="ui-panel-title">People and listening status</h3>
             <div className={css.status}>
                 <Avatar

@@ -91,3 +91,49 @@
         grid-template-columns: repeat(auto-fit, minmax(84px, 1fr));
     }
 }
+
+.measurements {
+    margin-top: var(--section-gap);
+    border-block: 1px solid var(--color-line);
+}
+.measurements summary {
+    padding-block: 14px;
+    font-weight: 600;
+}
+.measurements .columns {
+    padding-block: var(--spacing-4) var(--spacing-6);
+}
+.measurements dl {
+    display: grid;
+    gap: var(--spacing-4);
+    min-width: 0;
+}
+.measurements dl > div,
+.measurements dd {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: var(--spacing-2);
+}
+.measurements dt {
+    flex: 0 1 152px;
+    color: var(--color-muted);
+    font-family: monospace;
+    font-size: var(--text-label);
+}
+.measurements dd {
+    color: var(--color-ink);
+    font-size: var(--text-body);
+    overflow-wrap: anywhere;
+}
+.measurements span {
+    display: inline-block;
+    height: var(--spacing-3);
+    background-color: var(--color-action);
+}
+.measurements .shape {
+    width: var(--spacing-12);
+    height: var(--control-size);
+    border: 1px solid var(--color-edge);
+    background-color: var(--color-saffron);
+}

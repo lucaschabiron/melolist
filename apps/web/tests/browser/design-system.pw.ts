@@ -47,7 +47,36 @@ test("the component gallery uses real theme, selection and rating controls", asy
         page.getByRole("button", { name: "Save note" }),
     ).toBeDisabled();
     await page.keyboard.press("Escape");
+    const discard = page.getByRole("dialog", { name: "Discard note changes?" });
+    await expect(
+        discard.getByRole("button", { name: "Keep editing" }),
+    ).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(field).toHaveValue("x".repeat(81));
+    await page.keyboard.press("Escape");
+    await discard.getByRole("button", { name: "Discard changes" }).click();
     await expect(note).toBeFocused();
+    await page.getByText("Type, spacing and shape", { exact: true }).click();
+    await expect(page.getByText("--text-page", { exact: true })).toBeVisible();
+    await expect(page.getByText("--spacing-4", { exact: true })).toBeVisible();
+    await expect(
+        page.getByText("--radius-cover", { exact: true }),
+    ).toBeVisible();
+    // The sticky header can cover earlier swatches after scrolling down.
+    // Tab back to the previous row and verify its full target clears the bar.
+    const palette = page.getByRole("group", { name: "Color roles" });
+    await palette.getByRole("button", { name: "line", exact: true }).focus();
+    await page.keyboard.press("Shift+Tab");
+    const danger = palette.getByRole("button", { name: "danger", exact: true });
+    await expect(danger).toBeFocused();
+    const bar = page.getByRole("banner");
+    await expect
+        .poll(async () => (await danger.boundingBox())!.y)
+        .toBeGreaterThanOrEqual((await bar.boundingBox())!.height);
+    await page
+        .getByText("Type, spacing and shape", { exact: true })
+        .evaluate((el) => el.scrollIntoView({ block: "start" }));
+    await checkPage(page);
     await page.setViewportSize({ width: 1440, height: 960 });
     await checkPage(page);
 });
