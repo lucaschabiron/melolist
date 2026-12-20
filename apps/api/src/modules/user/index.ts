@@ -6,9 +6,14 @@ import {
     published,
     saveCommand,
 } from "../rankings/store";
-import { resolveRecording, localArtist } from "../catalog/identity";
+import { localArtist } from "../catalog/identity";
 import {
     recordingRating,
+    ratingToDb,
+    ratingFromDb,
+    serializeTrackRating,
+} from "./ratings";
+import {
     saveEntry,
     createReview,
     editReview,
@@ -19,7 +24,7 @@ import {
 } from "./library";
 import { removal, setHidden } from "./removal";
 import { resolveAlbum } from "../catalog/hybrid";
-import { Elysia, t } from "elysia";
+import { Elysia, t, status as httpStatus } from "elysia";
 import {
     and,
     artist,
@@ -97,17 +102,6 @@ function parseLimitOffset(query: { limit?: string; offset?: string }) {
     return { limit, offset };
 }
 
-function ratingToDb(value: number) {
-    if (!Number.isFinite(value) || value < 0 || value > 10) {
-        return null;
-    }
-    return Math.round(value * 10);
-}
-
-function ratingFromDb(value: number | null) {
-    return value === null ? null : value / 10;
-}
-
 function serializeReleaseGroup(row: {
     id: string;
 
@@ -135,18 +129,18 @@ async function albumByRef(mbid: string) {
     return (await resolveAlbum(mbid)) ?? null;
 }
 
-function serializeTrackRating(row: {
-    recordingId: string;
-    recordingMbid: string | null;
-    rating: number;
-    updatedAt: Date;
-}) {
-    return {
-        recordingId: row.recordingId,
-        recordingMbid: row.recordingMbid ?? row.recordingId,
-        rating: ratingFromDb(row.rating)!,
-        updatedAt: row.updatedAt.toISOString(),
-    };
+async function withRecordingRating<T>(
+    userId: string,
+    ref: string,
+    action: (
+        rating: NonNullable<Awaited<ReturnType<typeof recordingRating>>>,
+    ) => Promise<T>,
+) {
+    if (!UUID_RE.test(ref))
+        return httpStatus(400, { error: "invalid recording mbid" });
+    const rating = await recordingRating(userId, ref);
+    if (!rating) return httpStatus(404, { error: "recording not found" });
+    return action(rating);
 }
 
 async function visibleActivityRows(
@@ -1464,95 +1458,47 @@ export const userController = new Elysia({
 
     .get(
         "/me/track-ratings/:recordingMbid",
-        async ({ params: { recordingMbid }, user, status, set }) => {
-            if (!UUID_RE.test(recordingMbid))
-                return status(400, { error: "invalid recording mbid" });
-            const track = await resolveRecording(recordingMbid);
-            if (!track) return status(404, { error: "recording not found" });
-            set.headers["cache-control"] = "private, no-store";
-            return { rating: await recordingRating(user.id, track.id) };
-        },
-        {
-            auth: true,
-            params: t.Object({ recordingMbid: t.String() }),
-        },
+        ({ params, user }) =>
+            withRecordingRating(
+                user.id,
+                params.recordingMbid,
+                async (rating) => ({ rating: await rating.read() }),
+            ),
+        { auth: true, params: t.Object({ recordingMbid: t.String() }) },
     )
-
     .put(
         "/me/track-ratings/:recordingMbid",
-        async ({ params: { recordingMbid }, body, user, status }) => {
-            if (!UUID_RE.test(recordingMbid)) {
-                return status(400, { error: "invalid recording mbid" });
-            }
-
-            const track = await resolveRecording(recordingMbid);
-            if (!track) return status(404, { error: "recording not found" });
-
-            const rating = ratingToDb(body.rating);
-            if (rating === null) {
-                return status(400, {
-                    error: "rating must be between 0.0 and 10.0",
-                });
-            }
-
-            const now = new Date();
-            const [trackRating] = await db
-                .insert(userTrackRating)
-                .values({
-                    userId: user.id,
-                    recordingId: track.id,
-                    rating,
-                    updatedAt: now,
-                })
-                .onConflictDoUpdate({
-                    target: [
-                        userTrackRating.userId,
-                        userTrackRating.recordingId,
-                    ],
-                    set: { rating, updatedAt: now },
-                })
-                .returning({
-                    recordingId: userTrackRating.recordingId,
-                    recordingMbid: userTrackRating.recordingMbid,
-                    rating: userTrackRating.rating,
-                    updatedAt: userTrackRating.updatedAt,
-                });
-
-            return {
-                ok: true,
-                trackRating: serializeTrackRating(trackRating!),
-            };
-        },
+        ({ params, body, user, status }) =>
+            withRecordingRating(
+                user.id,
+                params.recordingMbid,
+                async (rating) => {
+                    const trackRating = await rating.save(body.rating);
+                    if (!trackRating)
+                        return status(400, {
+                            error: "rating must be between 0.0 and 10.0",
+                        });
+                    return { ok: true, trackRating };
+                },
+            ),
         {
             auth: true,
             params: t.Object({ recordingMbid: t.String() }),
             body: t.Object({ rating: t.Number() }),
         },
     )
-
     .delete(
         "/me/track-ratings/:recordingMbid",
-        async ({ params: { recordingMbid }, user, status }) => {
-            if (!UUID_RE.test(recordingMbid))
-                return status(400, { error: "invalid recording mbid" });
-
-            const track = await resolveRecording(recordingMbid);
-            if (!track) return status(404, { error: "recording not found" });
-            await db
-                .delete(userTrackRating)
-                .where(
-                    and(
-                        eq(userTrackRating.userId, user.id),
-                        eq(userTrackRating.recordingId, track.id),
-                    ),
-                );
-
-            return { ok: true };
-        },
-        {
-            auth: true,
-            params: t.Object({ recordingMbid: t.String() }),
-        },
+        ({ params, user }) =>
+            withRecordingRating(
+                user.id,
+                params.recordingMbid,
+                async (rating) => {
+                    await rating.clear();
+                    return { ok: true };
+                },
+            ),
+        { auth: true, params: t.Object({ recordingMbid: t.String() }) },
     )
 
     .patch(
