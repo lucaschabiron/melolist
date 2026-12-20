@@ -134,6 +134,7 @@ export type Action = "menu" | "listen" | "copies" | "rate" | "archive";
 export function AlbumActions({
     initial = "menu",
     albumPage = false,
+    selectedEdition,
     editions,
     hasHistory = false,
     title,
@@ -144,6 +145,7 @@ export function AlbumActions({
 }: {
     initial?: Action;
     albumPage?: boolean;
+    selectedEdition?: string;
     editions?: Edition[];
     hasHistory?: boolean;
     title: string;
@@ -232,6 +234,13 @@ export function AlbumActions({
         <Modal label={label} close={close} busy={busy}>
             <h2>{label}</h2>
             <p>{title}</p>
+            {albumPage && mode === "menu" && !item?.archived && (
+                <p>
+                    You can also log a listen or rate this album on its page.{" "}
+                    {selectedEdition &&
+                        "Use the edition link to share this tracklist."}
+                </p>
+            )}
             <fieldset className={css.controls} disabled={busy}>
                 {mode === "menu" &&
                     (item?.archived ? (
@@ -253,6 +262,23 @@ export function AlbumActions({
                         </button>
                     ) : (
                         <>
+                            <button onClick={() => setMode("listen")}>
+                                <Glyph name="headphones" /> Log a listen
+                            </button>
+                            <button onClick={() => setMode("rate")}>
+                                <Glyph name="star" />{" "}
+                                {item?.rating == null
+                                    ? "Rate album"
+                                    : "Your rating"}{" "}
+                                {item?.rating != null && (
+                                    <strong>{item.rating.toFixed(1)}</strong>
+                                )}
+                            </button>
+                            <button onClick={() => setMode("copies")}>
+                                <Glyph name="album" />
+                                Collection{" "}
+                                <small>{copiesText(item?.copies)}</small>
+                            </button>
                             <button
                                 disabled={locked}
                                 aria-pressed={!!item?.heard}
@@ -319,25 +345,19 @@ export function AlbumActions({
                                             <Icon name="check" />
                                         )}
                                     </button>
-                                    <button onClick={() => setMode("rate")}>
-                                        <Glyph name="star" />
-                                        Your rating{" "}
-                                        <strong>
-                                            {item?.rating?.toFixed(1) ?? "—"}
-                                        </strong>
-                                    </button>
-                                    <button onClick={() => setMode("listen")}>
-                                        <Glyph name="headphones" />
-                                        Log a listen
-                                    </button>
                                 </>
                             )}
-                            <button onClick={() => setMode("copies")}>
-                                <Glyph name="album" />
-                                Collection{" "}
-                                <small>{copiesText(item?.copies)}</small>
-                            </button>
-                            {albumPage && <Share />}
+                            {albumPage && (
+                                <>
+                                    <Share album={mbid} />
+                                    {selectedEdition && (
+                                        <Share
+                                            album={mbid}
+                                            edition={selectedEdition}
+                                        />
+                                    )}
+                                </>
+                            )}
                             {hasShelf && (
                                 <button onClick={() => setMode("archive")}>
                                     Archive album…
@@ -350,6 +370,7 @@ export function AlbumActions({
                         <label>
                             Listened on
                             <input
+                                name="listenedAt"
                                 type="date"
                                 value={day}
                                 max={today()}

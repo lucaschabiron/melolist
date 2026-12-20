@@ -1,4 +1,5 @@
 "use client";
+import { Dialog } from "../_ui/dialog";
 import { MusicSearchInput, searchCategories } from "../_ui/music-search";
 import { CoverArt } from "../_ui/artwork";
 import { Icon } from "../_ui/icons";
@@ -287,7 +288,6 @@ function SearchDialog({
     clear: () => void;
     close: () => void;
 }) {
-    const dialog = useRef<HTMLDialogElement>(null);
     const input = useRef<HTMLInputElement>(null);
     const body = useRef<HTMLDivElement>(null);
     const [query, setQuery] = useState(initialQuery);
@@ -316,17 +316,6 @@ function SearchDialog({
         (mixed?.length ?? 0) +
         sections.reduce((n, s) => n + s.results.length, top ? 1 : 0);
 
-    useLayoutEffect(() => {
-        const el = dialog.current!;
-        const previous = document.body.style.overflow;
-        document.body.style.overflow = "hidden";
-        el.showModal();
-        input.current?.focus();
-        return () => {
-            el.close();
-            document.body.style.overflow = previous;
-        };
-    }, []);
     useLayoutEffect(() => {
         body.current?.scrollTo(0, 0);
     }, [scope, term]);
@@ -383,11 +372,11 @@ function SearchDialog({
     }
 
     return (
-        <dialog
+        <Dialog
             data-search=""
-            ref={dialog}
+            close={close}
             className={css.dialog}
-            aria-label="Search MeloList"
+            label="Search MeloList"
             onKeyDown={keyDown}
             onClickCapture={(event) => {
                 if (
@@ -414,19 +403,13 @@ function SearchDialog({
                     "",
                 );
             }}
-            onCancel={(e) => {
-                e.preventDefault();
-                close();
-            }}
-            onClick={(e) => {
-                if (e.target === e.currentTarget) close();
-            }}
         >
             <div className={css.panel}>
                 <div className={css.bar}>
                     <Icon name="search" size={23} />
                     <MusicSearchInput
                         ref={input}
+                        data-initial-focus
                         aria-describedby="search-keys"
                         value={query}
                         onChange={(e) => setQuery(e.target.value)}
@@ -656,7 +639,7 @@ function SearchDialog({
                     </span>
                 </footer>
             </div>
-        </dialog>
+        </Dialog>
     );
 }
 

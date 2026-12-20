@@ -1,21 +1,31 @@
 "use client";
-import { useLayoutEffect, useRef, type ReactNode } from "react";
+import {
+    useLayoutEffect,
+    useRef,
+    type ReactNode,
+    type ComponentProps,
+} from "react";
 import { Icon } from "./icons";
 import css from "./dialog.module.css";
 
-export function Modal({
-    label,
-    children,
-    close,
-    busy = false,
-    wide = false,
-}: {
+type DialogProps = {
     label: string;
     children: ReactNode;
     close: () => void;
     busy?: boolean;
-    wide?: boolean;
-}) {
+};
+
+export function Dialog({
+    label,
+    children,
+    close,
+    busy = false,
+    ...props
+}: DialogProps &
+    Pick<
+        ComponentProps<"dialog">,
+        "className" | "onKeyDown" | "onClickCapture"
+    >) {
     const ref = useRef<HTMLDialogElement>(null);
     useLayoutEffect(() => {
         const el = ref.current!;
@@ -77,7 +87,7 @@ export function Modal({
         <dialog
             ref={ref}
             aria-label={label}
-            className={wide ? css.zoom : css.dialog}
+            {...props}
             onFocusCapture={(event) => {
                 const field = event.target;
                 if (field.matches("textarea,input,select")) {
@@ -93,18 +103,30 @@ export function Modal({
                 if (e.target === e.currentTarget && !busy) close();
             }}
         >
+            {children}
+        </dialog>
+    );
+}
+
+export function Modal({
+    wide = false,
+    children,
+    ...props
+}: DialogProps & { wide?: boolean }) {
+    return (
+        <Dialog {...props} className={wide ? css.zoom : css.dialog}>
             <div>
                 <button
                     type="button"
                     className={css.close}
-                    disabled={busy}
-                    onClick={close}
+                    disabled={props.busy}
+                    onClick={props.close}
                     aria-label="Close"
                 >
                     <Icon name="x" />
                 </button>
                 {children}
             </div>
-        </dialog>
+        </Dialog>
     );
 }

@@ -1,5 +1,6 @@
 "use client";
-import { Glyph } from "../../../_ui/icons";
+import { RatingButton } from "../../../_ui/music";
+import { Button } from "../../../_ui/controls";
 
 import { useEffect, useState } from "react";
 import { request, updateTrack } from "../../albums/[mbid]/album-client";
@@ -30,38 +31,23 @@ export function TrackRating({ id, title }: { id: string; title: string }) {
 
     if (failed)
         return (
-            <button
-                type="button"
-                className="min-h-11 cursor-pointer text-action"
+            <Button
+                tone="quiet"
                 onClick={() => {
                     setFailed(false);
                     setRetry((n) => n + 1);
                 }}
             >
                 Couldn’t load rating. Retry
-            </button>
+            </Button>
         );
     return (
         <>
-            <button
-                type="button"
-                className="inline-flex min-h-11 items-center gap-2 rounded-control bg-action px-4 text-body font-medium text-on-action hover:bg-action-hover cursor-pointer"
-                disabled={rating === undefined}
-                aria-haspopup="dialog"
-                aria-label={
-                    rating == null
-                        ? undefined
-                        : `Edit track rating, ${rating.toFixed(1)} out of 10`
-                }
+            <RatingButton
+                kind="track"
+                rating={rating}
                 onClick={() => setEditing(true)}
-            >
-                <Glyph name="star" filled={rating != null} />
-                {rating === undefined
-                    ? "Loading rating…"
-                    : rating === null
-                      ? "Rate track"
-                      : `${rating.toFixed(1)} / 10 · Edit`}
-            </button>
+            />
             {editing && rating !== undefined && (
                 <RatingEditor
                     title={title}

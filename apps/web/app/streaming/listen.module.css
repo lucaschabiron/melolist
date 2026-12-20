@@ -33,47 +33,20 @@
     width: 44px;
 }
 .trigger svg,
-.dialog em,
+.inner em,
 .list a[data-direct="true"] span {
     color: var(--color-action);
 }
 .trigger:hover,
 .more:hover,
-.list a:hover,
-.inner header button:hover {
+.list a:hover {
     background: var(--color-tint);
 }
-.dialog {
-    position: fixed;
-    margin: auto;
-    width: min(408px, calc(100% - 32px));
-    max-height: calc(100dvh - 40px);
-    background: var(--color-surface);
-    border: 1px solid var(--color-line);
-    border-radius: 12px;
-    color: var(--color-ink);
-    padding: 0;
-    overscroll-behavior: contain;
-}
-.dialog::backdrop {
-    background: rgb(18 13 8 / 0.56);
-}
-:global(body):has(.dialog[open]) {
-    overflow: hidden;
-}
-.inner {
-    padding: 20px 24px;
-}
-.inner header,
 .list a,
 .list > div,
-.list span,
-.inner header button {
+.list span {
     display: flex;
     align-items: center;
-}
-.inner header {
-    justify-content: space-between;
 }
 .inner h2 {
     font-size: 32px;
@@ -86,14 +59,6 @@
         italic 400 1.2em/1 var(--display-serif),
         Georgia,
         serif;
-}
-.inner header button {
-    cursor: pointer;
-    justify-content: center;
-    width: 44px;
-    height: 44px;
-    border-radius: var(--radius-control);
-    margin-right: -8px;
 }
 .credit,
 .note,
@@ -127,9 +92,6 @@
     font-size: 13px;
 }
 @media (max-width: 380px) {
-    .inner {
-        padding: 16px;
-    }
     .list a,
     .list > div {
         gap: 10px;

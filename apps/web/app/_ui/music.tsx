@@ -1,0 +1,88 @@
+import type { ComponentProps } from "react";
+import { Button } from "./controls";
+import { Glyph } from "./icons";
+
+export function MusicHeader({
+    compact,
+    className = "",
+    ...props
+}: ComponentProps<"header"> & { compact?: boolean }) {
+    return (
+        <header
+            className={"index-band ui-music " + className}
+            data-compact={compact || undefined}
+            {...props}
+        />
+    );
+}
+
+export function RatingButton({
+    kind,
+    rating,
+    disabled,
+    onClick,
+}: {
+    kind: "album" | "track";
+    rating: number | null | undefined;
+    disabled?: boolean;
+    onClick: () => void;
+}) {
+    return (
+        <Button
+            className="ui-rating"
+            tone="secondary"
+            disabled={disabled || rating === undefined}
+            aria-haspopup="dialog"
+            aria-label={
+                rating != null
+                    ? "Your rating " +
+                      rating.toFixed(1) +
+                      " out of 10. Edit " +
+                      kind +
+                      " rating"
+                    : undefined
+            }
+            onClick={onClick}
+        >
+            <Glyph name="star" filled={rating != null} size={16} />
+            {rating === undefined ? (
+                "Loading rating…"
+            ) : rating === null ? (
+                "Rate " + kind
+            ) : (
+                <>
+                    Your rating <strong>{rating.toFixed(1)}</strong>
+                </>
+            )}
+        </Button>
+    );
+}
+
+export function ViewSwitch({
+    list,
+    onChange,
+}: {
+    list: boolean;
+    onChange: (list: boolean) => void;
+}) {
+    return (
+        <div className="ui-view-switch" role="group" aria-label="View mode">
+            <button
+                type="button"
+                aria-pressed={!list}
+                aria-label="Grid view"
+                onClick={() => onChange(false)}
+            >
+                <Glyph name="grid" />
+            </button>
+            <button
+                type="button"
+                aria-pressed={list}
+                aria-label="List view"
+                onClick={() => onChange(true)}
+            >
+                <Glyph name="list" />
+            </button>
+        </div>
+    );
+}

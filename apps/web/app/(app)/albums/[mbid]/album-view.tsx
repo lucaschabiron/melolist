@@ -1,4 +1,6 @@
 "use client";
+import { Button } from "../../../_ui/controls";
+import { MusicHeader, RatingButton } from "../../../_ui/music";
 import { Main } from "../../../_ui/page";
 import { Avatar, CoverArt } from "../../../_ui/artwork";
 import { Glyph, Icon, StatusGlyph } from "../../../_ui/icons";
@@ -163,11 +165,9 @@ function useAlbum(
         } catch {
             /* Keep selection in memory. */
         }
-        if (requested) {
-            const url = new URL(window.location.href);
-            url.searchParams.set("edition", next);
-            window.history.replaceState(null, "", url);
-        }
+        const url = new URL(window.location.href);
+        url.searchParams.set("edition", next);
+        window.history.replaceState({ ...window.history.state }, "", url);
         setEditionNotice("");
         setEdition(next);
         setPaused(false);
@@ -478,7 +478,7 @@ export default function AlbumView({
     const close = () => setModal(null);
     if (!data)
         return (
-            <Main className={css.page}>
+            <Main className={"ui-frame " + css.page}>
                 {paused ? (
                     <div className={css.empty}>
                         Couldn’t load this album.{" "}
@@ -520,8 +520,8 @@ export default function AlbumView({
         void save(fields).catch(() => {});
     }
     return (
-        <Main className={css.page}>
-            <header className={css.hero + " index-band"}>
+        <Main className={"ui-frame " + css.page}>
+            <MusicHeader className={css.hero}>
                 <Artwork album={album} />
                 <div className={css.identity}>
                     <div className={css.meta}>
@@ -544,13 +544,15 @@ export default function AlbumView({
                         {artist ? (
                             <Link
                                 prefetch={false}
-                                className={css.artist}
+                                className={"ui-artist-credit " + css.artist}
                                 href={`/artists/${catalogKey(artist)}`}
                             >
                                 {credit}
                             </Link>
                         ) : (
-                            <div className={css.artist}>{credit}</div>
+                            <div className={"ui-artist-credit " + css.artist}>
+                                {credit}
+                            </div>
                         )}
                         {!item?.archived && (
                             <button
@@ -585,25 +587,29 @@ export default function AlbumView({
                     )}
                     <div className={css.actions}>
                         {item?.archived ? (
-                            <button
-                                className={css.primary}
+                            <Button
                                 disabled={disabled}
                                 onClick={() => manage("menu")}
                             >
                                 Archived <Icon name="chev-down" size={14} />
-                            </button>
+                            </Button>
                         ) : (
                             <>
-                                <button
-                                    className={css.primary}
+                                <Button
                                     disabled={disabled}
                                     onClick={() => manage("listen")}
                                 >
                                     Log a listen
-                                </button>
+                                </Button>
+                                <RatingButton
+                                    kind="album"
+                                    rating={score}
+                                    disabled={disabled}
+                                    onClick={() => setModal("score")}
+                                />
                                 {!item?.heard && (
-                                    <button
-                                        className={css.secondary}
+                                    <Button
+                                        tone="quiet"
                                         disabled={disabled}
                                         aria-pressed={!!item?.wanted}
                                         onClick={() => {
@@ -623,24 +629,10 @@ export default function AlbumView({
                                             <Icon name="check" size={14} />
                                         )}
                                         Want to listen
-                                    </button>
+                                    </Button>
                                 )}
-                                <button
-                                    className={css.rate}
-                                    disabled={disabled}
-                                    onClick={() => setModal("score")}
-                                >
-                                    {score === null ? (
-                                        "Rate album"
-                                    ) : (
-                                        <>
-                                            Your rating{" "}
-                                            <strong>{score.toFixed(1)}</strong>
-                                        </>
-                                    )}
-                                </button>
-                                <button
-                                    className={css.secondary}
+                                <Button
+                                    tone="quiet"
                                     disabled={disabled}
                                     onClick={() => {
                                         setSelected(null);
@@ -648,20 +640,20 @@ export default function AlbumView({
                                     }}
                                 >
                                     {review ? "New review" : "Write review"}
-                                </button>
-                                <button
-                                    className={css.secondary}
+                                </Button>
+                                <Button
+                                    tone="quiet"
                                     disabled={disabled}
                                     onClick={() => manage("menu")}
                                     aria-label="More album actions"
                                 >
                                     More <Icon name="chev-down" size={14} />
-                                </button>
+                                </Button>
                             </>
                         )}
                     </div>
                 </div>
-            </header>
+            </MusicHeader>
             {item?.archived && (
                 <p className={css.notice}>
                     This album is archived. Open “Archived” above to restore it
@@ -713,6 +705,17 @@ export default function AlbumView({
                     {editionNotice}
                 </p>
             )}
+            <nav className={css.jumps} aria-label="Album sections">
+                <a href="#tracklist">Tracklist ↓</a>
+                {hasHistory && (
+                    <a href="#history">
+                        {item?.listenedAt
+                            ? "Last listened " + dateLabel(item.listenedAt)
+                            : "Your history"}{" "}
+                        ↓
+                    </a>
+                )}
+            </nav>
             <div className={hasHistory ? css.columns : undefined}>
                 <Tracklist
                     data={data}
@@ -721,15 +724,16 @@ export default function AlbumView({
                     reload={reload}
                 />
                 {hasHistory && (
-                    <aside className={css.aside}>
+                    <aside className={css.aside} id="history" tabIndex={-1}>
                         <div className={css.sectionHead}>
                             <h2>Your history</h2>
                             {!!history.length && (
                                 <Link href={diaryLink(album.id)}>
-                                    All {history.length}{" "}
                                     {history.length === 1
-                                        ? "listen"
-                                        : "listens"}{" "}
+                                        ? "View listen"
+                                        : "View all " +
+                                          history.length +
+                                          " listens"}{" "}
                                     →
                                 </Link>
                             )}
@@ -858,6 +862,11 @@ export default function AlbumView({
                     item={item ?? null}
                     albumPage
                     editions={data.editions}
+                    selectedEdition={
+                        data.selectedRelease
+                            ? catalogKey(data.selectedRelease)
+                            : undefined
+                    }
                     hasHistory={hasHistory}
                     close={close}
                     save={async (fields, note) => {

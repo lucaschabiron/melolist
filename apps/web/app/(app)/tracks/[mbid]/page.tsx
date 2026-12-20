@@ -1,3 +1,4 @@
+import { MusicHeader } from "../../../_ui/music";
 import { Main } from "../../../_ui/page";
 import { CoverArt } from "../../../_ui/artwork";
 import { TrackRating } from "./track-rating";
@@ -53,6 +54,7 @@ type RecordingResponse = {
 
 type TrackPageProps = {
     params: Promise<{ mbid: string }>;
+    searchParams: Promise<{ edition?: string }>;
 };
 
 function formatDuration(lengthMs: number): string {
@@ -86,7 +88,10 @@ async function fetchRecording(mbid: string): Promise<RecordingResponse | null> {
 
 export const metadata = { title: "Track · MeloList" };
 
-export default async function TrackPage({ params }: TrackPageProps) {
+export default async function TrackPage({
+    params,
+    searchParams,
+}: TrackPageProps) {
     const { mbid } = await params;
     const data = await fetchRecording(mbid);
     if (!data) notFound();
@@ -98,13 +103,26 @@ export default async function TrackPage({ params }: TrackPageProps) {
         albums.set(key, entries);
     }
 
-    const first = data.appearances[0]?.releaseGroup;
+    const { edition } = await searchParams;
+    const source = data.appearances.find(
+        (item) => item.release.mbid === edition,
+    );
+    const first = (source ?? data.appearances[0])?.releaseGroup;
+    const albumId = first?.mbid ?? data.preview?.id;
+    const albumTitle = first?.title ?? data.preview?.title;
+    const albumHref = albumId
+        ? "/albums/" +
+          albumId +
+          (source
+              ? "?edition=" + source.release.mbid + "#track-" + source.trackId
+              : "")
+        : undefined;
     const year = first?.year ?? data.preview?.date?.slice(0, 4);
     const cover = first?.coverArtUrl ?? data.preview?.image;
     const count = albums.size + (data.preview ? 1 : 0);
     return (
-        <Main className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 pb-24 wrap-anywhere">
-            <section className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-4 md:gap-x-8 gap-y-1 pt-7 md:pt-12">
+        <Main className="ui-frame pb-24 wrap-anywhere">
+            <MusicHeader compact>
                 <CoverArt
                     alt=""
                     priority
@@ -115,35 +133,45 @@ export default async function TrackPage({ params }: TrackPageProps) {
                         data.recording.title
                     }
                     seed={first?.mbid ?? data.preview?.id ?? data.recording.id}
-                    className="row-span-2 md:row-span-4 size-18 md:size-44"
-                    sizes="(min-width: 768px) 176px, 72px"
+                    className="shadow-sm"
+                    sizes="(min-width: 680px) 208px, 24vw"
                 />
-                <div className="text-caption text-muted self-end">
-                    {[
-                        "Track",
-                        year,
-                        data.recording.lengthMs != null &&
-                            formatDuration(data.recording.lengthMs),
-                    ]
-                        .filter(Boolean)
-                        .join(" · ")}
-                </div>
-                <h1 className="col-span-full row-start-3 md:col-span-1 md:col-start-2 md:row-start-2 mt-3 md:mt-1 text-[28px] sm:text-h1 font-semibold text-ink tracking-tight leading-[1.1] text-balance">
-                    {data.recording.title}
-                </h1>
-                <div className="text-body md:text-[17px] font-medium self-start">
+                <div>
+                    <div className="text-caption text-muted">
+                        {[
+                            "Track",
+                            year,
+                            data.recording.lengthMs != null &&
+                                formatDuration(data.recording.lengthMs),
+                        ]
+                            .filter(Boolean)
+                            .join(" · ")}
+                    </div>
+                    <h1>{data.recording.title}</h1>
                     {first?.artistMbid ? (
                         <Link
-                            className="hover:underline text-action"
+                            className="ui-artist-credit"
                             href={"/artists/" + first.artistMbid}
                         >
                             {data.recording.primaryArtistCredit}
                         </Link>
                     ) : (
-                        data.recording.primaryArtistCredit
+                        <span className="ui-artist-credit">
+                            {data.recording.primaryArtistCredit}
+                        </span>
+                    )}
+                    {albumHref && albumTitle && (
+                        <div>
+                            <Link
+                                className="inline-flex items-center min-h-11 font-medium text-body hover:underline"
+                                href={albumHref}
+                            >
+                                On {albumTitle} →
+                            </Link>
+                        </div>
                     )}
                 </div>
-                <div className="col-span-full md:col-span-1 mt-3 flex flex-wrap items-center gap-3">
+                <div className="ui-music-actions">
                     <TrackRating
                         key={data.recording.id}
                         id={data.recording.id}
@@ -156,9 +184,9 @@ export default async function TrackPage({ params }: TrackPageProps) {
                         artist={data.recording.primaryArtistCredit}
                     />
                 </div>
-            </section>
+            </MusicHeader>
 
-            <section hidden={count === 0} className="mt-9 md:mt-12">
+            <section hidden={count === 0}>
                 <div className="flex items-baseline justify-between gap-4 mb-5">
                     <h2
                         className="text-h3 font-medium"
@@ -213,7 +241,11 @@ export default async function TrackPage({ params }: TrackPageProps) {
                             >
                                 <Link
                                     prefetch={false}
-                                    href={href(entries[0]!)}
+                                    href={href(
+                                        source && entries.includes(source)
+                                            ? source
+                                            : entries[0]!,
+                                    )}
                                     className="flex items-center gap-3 md:gap-4 hover:underline"
                                 >
                                     <CoverArt
@@ -245,14 +277,14 @@ export default async function TrackPage({ params }: TrackPageProps) {
                                 </Link>
                                 {entries.length > 1 && (
                                     <details className="pl-[60px] md:pl-16 mt-1 text-caption text-muted">
-                                        <summary className="cursor-pointer">
+                                        <summary className="cursor-pointer min-h-11 py-3">
                                             {entries.length} appearances
                                         </summary>
                                         {entries.map((item) => (
                                             <Link
                                                 key={item.trackId}
                                                 prefetch={false}
-                                                className="block py-2 hover:underline"
+                                                className="block min-h-11 py-3 hover:underline"
                                                 href={href(item)}
                                             >
                                                 {item.release.title} ·{" "}

@@ -244,6 +244,11 @@ export function Glyph({
         | "expand"
         | "clock"
         | "headphones"
+        | "grid"
+        | "list"
+        | "filter"
+        | "sort"
+        | "more"
         | "check"
         | "album";
     size?: number;
@@ -261,6 +266,23 @@ export function Glyph({
             strokeLinecap="round"
             strokeLinejoin="round"
         >
+            {name === "grid" && (
+                <path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z" />
+            )}
+            {name === "list" && (
+                <path d="M3 5h2m4 0h12M3 12h2m4 0h12M3 19h2m4 0h12" />
+            )}
+            {name === "filter" && (
+                <>
+                    <path d="M3 7h3m5 0h10M3 17h10m5 0h3" />
+                    <circle cx="8.5" cy="7" r="2.5" />
+                    <circle cx="15.5" cy="17" r="2.5" />
+                </>
+            )}
+            {name === "sort" && <path d="M8 20V4L4 8m12-4v16l4-4" />}
+            {name === "more" && (
+                <path strokeWidth="4" d="M3 12h.1m8.9 0h.1m8.9 0h.1" />
+            )}
             {name === "star" && (
                 <path
                     fill={filled ? "currentColor" : "none"}

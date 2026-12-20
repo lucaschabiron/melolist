@@ -45,6 +45,9 @@
 .trigger kbd {
     margin-left: 6px;
 }
+:global(body):has(.dialog[open]) {
+    overflow: hidden;
+}
 .dialog {
     position: fixed;
     inset: 0;
@@ -65,7 +68,7 @@
 .panel {
     display: flex;
     flex-direction: column;
-    max-height: calc(100dvh - clamp(40px, 16dvh, 176px));
+    max-height: calc(var(--visible-height, 100dvh) - clamp(40px, 16dvh, 176px));
     background: var(--color-surface);
     border-radius: var(--radius-control);
     overflow: hidden;
@@ -386,7 +389,7 @@
     .dialog {
         width: 100%;
         margin: 0;
-        height: 100dvh;
+        height: var(--visible-height, 100dvh);
         background: var(--color-canvas);
     }
     .panel {

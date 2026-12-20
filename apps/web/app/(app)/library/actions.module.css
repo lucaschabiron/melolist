@@ -22,11 +22,10 @@
     font-size: 15px;
     cursor: pointer;
 }
-.controls > button > :nth-child(2),
 .step strong {
     margin-right: auto;
 }
-.controls > button > :nth-child(2) {
+.controls > button > :nth-child(2):not([role="status"]) {
     margin-right: 0;
     margin-left: auto;
 }

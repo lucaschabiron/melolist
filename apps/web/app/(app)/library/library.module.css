@@ -31,7 +31,6 @@
 .statuses button,
 .outline,
 .sort,
-.switcher,
 .filters,
 .filters label,
 .results,
@@ -189,10 +188,9 @@
 .search,
 .sort,
 .outline,
-.switcher,
 .filters select,
 .load {
-    height: 38px;
+    height: var(--control-size);
     gap: 8px;
     border: 1px solid var(--color-edge);
     border-radius: 8px;
@@ -284,22 +282,13 @@
     background: var(--color-surface);
     color: var(--color-ink);
 }
-.switcher {
-    padding: 3px;
-    gap: 2px;
-}
-.switcher button,
 .more {
     display: grid;
     place-items: center;
-    width: 32px;
-    height: 30px;
+    width: var(--control-size);
+    height: var(--control-size);
     border-radius: 5px;
     color: var(--color-muted);
-}
-.switcher button[aria-pressed="true"] {
-    background: var(--color-tint);
-    color: var(--color-ink);
 }
 .filters {
     gap: 10px;
@@ -716,9 +705,6 @@
     .sort > svg:first-child {
         display: none;
     }
-    .switcher button {
-        width: 29px;
-    }
     .stack {
         top: 29%;
         width: 15vw;
@@ -1075,14 +1061,6 @@
         height: 46px;
         font-size: 13px;
     }
-    .controls .switcher {
-        grid-area: 2/2;
-        justify-content: center;
-        height: 46px;
-        padding: 0;
-        gap: 0;
-    }
-    .switcher button,
     .more {
         width: 44px;
         height: 44px;
@@ -1190,4 +1168,10 @@
 .editDate button {
     min-height: 44px;
     cursor: pointer;
+}
+@media (max-width: 730px) {
+    .controls :global(.ui-view-switch) {
+        grid-area: 2/2;
+        justify-content: center;
+    }
 }

@@ -39,6 +39,8 @@ export function Artwork({ album }: { album: Album }) {
                         {/* eslint-disable-next-line @next/next/no-img-element */}
                         <img
                             alt={album.title + " cover"}
+                            width={500}
+                            height={500}
                             src={url}
                             fetchPriority="high"
                             onError={() => fail(url)}
@@ -62,6 +64,8 @@ export function Artwork({ album }: { album: Album }) {
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img
                         alt={album.title + " cover"}
+                        width={1000}
+                        height={1000}
                         src={failed.includes(full) ? url : full}
                         onError={() => fail(full)}
                         style={{ backgroundImage: `url("${url}")` }}
@@ -72,7 +76,10 @@ export function Artwork({ album }: { album: Album }) {
     );
 }
 
-export function Share() {
+export function Share({ album, edition }: { album: string; edition?: string }) {
+    const label = edition ? "edition" : "album";
+    const url = new URL("/albums/" + album, window.location.origin);
+    if (edition) url.searchParams.set("edition", edition);
     const [state, setState] = useState<"copied" | "manual" | null>(null);
     useEffect(() => {
         if (state !== "copied") return;
@@ -83,13 +90,11 @@ export function Share() {
         <>
             <button
                 type="button"
-                aria-label="Copy album link"
-                title="Copy album link"
+                aria-label={"Copy " + label + " link"}
+                title={"Copy " + label + " link"}
                 onClick={async () => {
                     try {
-                        await navigator.clipboard.writeText(
-                            window.location.href,
-                        );
+                        await navigator.clipboard.writeText(url.href);
                         setState("copied");
                     } catch {
                         setState("manual");
@@ -101,14 +106,18 @@ export function Share() {
                 ) : (
                     <Glyph name="share" />
                 )}{" "}
-                {state === "copied" ? "Link copied" : "Copy album link"}
+                <span role="status">
+                    {state === "copied"
+                        ? "Link copied"
+                        : "Copy " + label + " link"}
+                </span>
             </button>
             {state === "manual" && (
                 <Modal close={() => setState(null)} label="Copy link">
                     <h2>Copy link</h2>
                     <input
-                        aria-label="Album link"
-                        value={window.location.href}
+                        aria-label={edition ? "Edition link" : "Album link"}
+                        value={url.href}
                         readOnly
                         onFocus={(e) => e.target.select()}
                     />
@@ -269,10 +278,12 @@ export function RatingEditor({
     const [logId] = useState(() => crypto.randomUUID());
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState(false);
+    const [confirmClear, setConfirmClear] = useState(false);
     const rating = parseRating(draft);
     async function commit(value: number | null) {
         if (busy) return;
         setBusy(true);
+        setError(false);
         try {
             await save(value, value !== null && date ? date : undefined, logId);
             close();
@@ -280,6 +291,46 @@ export function RatingEditor({
             setError(true);
             setBusy(false);
         }
+    }
+    if (confirmClear && initial !== null) {
+        const cancel = () => {
+            setError(false);
+            setConfirmClear(false);
+        };
+        return (
+            <Modal
+                key="confirm"
+                label="Clear rating?"
+                close={cancel}
+                busy={busy}
+            >
+                <h2>Clear rating?</h2>
+                <p>
+                    This removes your {initial.toFixed(1)} rating for {title}. A
+                    score of 0.0 is a separate rating.
+                </p>
+                {error && (
+                    <p role="alert">Couldn’t remove your rating. Try again.</p>
+                )}
+                <div className="ui-actions">
+                    <Button
+                        tone="secondary"
+                        disabled={busy}
+                        data-initial-focus
+                        onClick={cancel}
+                    >
+                        Keep rating
+                    </Button>
+                    <Button
+                        tone="danger"
+                        disabled={busy}
+                        onClick={() => void commit(null)}
+                    >
+                        {busy ? "Clearing…" : "Clear rating"}
+                    </Button>
+                </div>
+            </Modal>
+        );
     }
     return (
         <Modal label="Your rating" close={close} busy={busy}>
@@ -301,7 +352,10 @@ export function RatingEditor({
                             type="button"
                             tone="quiet"
                             disabled={busy}
-                            onClick={() => void commit(null)}
+                            onClick={() => {
+                                setError(false);
+                                setConfirmClear(true);
+                            }}
                         >
                             Clear rating
                         </Button>

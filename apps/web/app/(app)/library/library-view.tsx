@@ -1,4 +1,5 @@
 "use client";
+import { ViewSwitch } from "../../_ui/music";
 import { Main } from "../../_ui/page";
 import { Avatar, CoverArt } from "../../_ui/artwork";
 import { Button, PageTitle } from "../../_ui/controls";
@@ -40,44 +41,6 @@ import {
 import css from "./library.module.css";
 
 const batch = 36;
-
-function SymbolIcon({
-    name,
-}: {
-    name: "grid" | "list" | "filter" | "more" | "sort";
-}) {
-    return (
-        <svg
-            aria-hidden="true"
-            width="17"
-            height="17"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="1.7"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-        >
-            {name === "grid" && (
-                <path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z" />
-            )}
-            {name === "list" && (
-                <path d="M3 5h2m4 0h12M3 12h2m4 0h12M3 19h2m4 0h12" />
-            )}
-            {name === "filter" && (
-                <>
-                    <path d="M3 7h3m5 0h10M3 17h10m5 0h3" />
-                    <circle cx="8.5" cy="7" r="2.5" />
-                    <circle cx="15.5" cy="17" r="2.5" />
-                </>
-            )}
-            {name === "sort" && <path d="M8 20V4L4 8m12-4v16l4-4" />}
-            {name === "more" && (
-                <path strokeWidth="4" d="M3 12h.1m8.9 0h.1m8.9 0h.1" />
-            )}
-        </svg>
-    );
-}
 
 function Cover({ item }: { item: RecordInfo }) {
     return (
@@ -204,7 +167,7 @@ function RecordCard({ item, edit }: { item: Item; edit: () => void }) {
                     }
                     onClick={edit}
                 >
-                    <SymbolIcon name="more" />
+                    <Glyph name="more" />
                 </button>
             )}
         </article>
@@ -943,12 +906,12 @@ export default function Library({
                                             setShowFilters(!showFilters)
                                         }
                                     >
-                                        <SymbolIcon name="filter" />
+                                        <Glyph name="filter" />
                                         <span>Filters</span>
                                         {extras ? `(${extras})` : ""}
                                     </button>
                                     <label className={css.sort}>
-                                        <SymbolIcon name="sort" />
+                                        <Glyph name="sort" />
                                         <select
                                             aria-label="Sort library"
                                             value={sort}
@@ -968,40 +931,20 @@ export default function Library({
                                         </select>
                                         <Icon name="chev-down" size={13} />
                                     </label>
-                                    <div className={css.switcher}>
-                                        {["grid", "list"].map((value) => (
-                                            <button
-                                                key={value}
-                                                aria-label={
-                                                    value === "list"
-                                                        ? "List view"
-                                                        : "Grid view"
-                                                }
-                                                aria-pressed={
-                                                    list === (value === "list")
-                                                }
-                                                onClick={() => {
-                                                    setList(value === "list");
-                                                    try {
-                                                        localStorage.setItem(
-                                                            "melolist-library-view",
-                                                            value,
-                                                        );
-                                                    } catch {
-                                                        /* The in-memory choice still applies. */
-                                                    }
-                                                }}
-                                            >
-                                                <SymbolIcon
-                                                    name={
-                                                        value === "list"
-                                                            ? "list"
-                                                            : "grid"
-                                                    }
-                                                />
-                                            </button>
-                                        ))}
-                                    </div>
+                                    <ViewSwitch
+                                        list={list}
+                                        onChange={(next) => {
+                                            setList(next);
+                                            try {
+                                                localStorage.setItem(
+                                                    "melolist-library-view",
+                                                    next ? "list" : "grid",
+                                                );
+                                            } catch {
+                                                /* The in-memory choice still applies. */
+                                            }
+                                        }}
+                                    />
                                 </div>
                             </div>
                             {showFilters && (
