@@ -67,7 +67,7 @@
         justify-content: space-between;
         --tab-gap: 4px;
     }
-    .nav > button {
+    .nav > a {
         font-size: var(--text-caption);
     }
 }

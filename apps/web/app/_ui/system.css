@@ -336,3 +336,11 @@ dialog[data-short] .ui-dialog-body {
 .ui-back:hover {
     text-decoration: underline;
 }
+.ui-panel-title {
+    min-height: var(--control-size);
+    align-content: center;
+    font-size: var(--text-panel);
+    line-height: 1.25;
+    font-weight: 600;
+    letter-spacing: -0.025em;
+}

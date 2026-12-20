@@ -1,4 +1,5 @@
 "use client";
+import { SectionLink } from "../../_ui/section-link";
 import { CoverArt } from "../../_ui/artwork";
 import { Icon } from "../../_ui/icons";
 import { useEffect, useState } from "react";
@@ -112,14 +113,13 @@ type Publication = Partial<Record<Kind, SharedEntry[]>>;
 export function ProfileRankings({
     handle,
     own,
-    initialKind,
+    selectedKind,
 }: {
     handle: string;
     own: boolean;
-    initialKind?: Kind;
+    selectedKind?: Kind;
 }) {
     const [lists, setLists] = useState<Publication | null>(null);
-    const [chosen, setKind] = useState(initialKind);
     const [error, setError] = useState(false);
     const [attempt, setAttempt] = useState(0);
     useEffect(() => {
@@ -157,13 +157,13 @@ export function ProfileRankings({
             window.removeEventListener("focus", refresh);
             window.removeEventListener("pageshow", restore);
         };
-    }, [handle, initialKind, attempt]);
-    const kind = chosen ?? (lists?.albums ? "albums" : "tracks");
+    }, [handle, attempt]);
+    const kind = selectedKind ?? (lists?.albums ? "albums" : "tracks");
     const items = lists?.[kind];
     return (
         <section className={css.profile}>
             <div className={css.line}>
-                <h2>Rankings</h2>
+                <h2 className="ui-panel-title">Rankings</h2>
                 {own && (
                     <Link className={css.text} href="/rankings">
                         Manage rankings →
@@ -193,26 +193,25 @@ export function ProfileRankings({
                 </p>
             ) : (
                 <>
-                    <nav className={css.tabs} aria-label="Published rankings">
+                    <nav
+                        className={"ui-tabs " + css.tabs}
+                        aria-label="Published rankings"
+                    >
                         {(["albums", "tracks"] as const).map(
                             (k) =>
                                 (lists[k] || k === kind) && (
-                                    <button
+                                    <SectionLink
                                         key={k}
-                                        aria-pressed={kind === k}
-                                        onClick={() => {
-                                            setKind(k);
-                                            window.history.replaceState(
-                                                null,
-                                                "",
-                                                window.location.pathname +
-                                                    "?tab=rankings&kind=" +
-                                                    k,
-                                            );
-                                        }}
+                                        current={kind === k}
+                                        href={
+                                            "/profile/" +
+                                            encodeURIComponent(handle) +
+                                            "?tab=rankings&kind=" +
+                                            k
+                                        }
                                     >
                                         {label(k)}
-                                    </button>
+                                    </SectionLink>
                                 ),
                         )}
                     </nav>

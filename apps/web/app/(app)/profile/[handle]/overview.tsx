@@ -1,3 +1,4 @@
+import { SectionLink } from "../../../_ui/section-link";
 import { CoverArt } from "../../../_ui/artwork";
 import { Icon } from "../../../_ui/icons";
 import Link from "next/link";
@@ -15,9 +16,9 @@ export function Favorites({ profile }: { profile: ProfileData }) {
     const pins = profile.pinnedReleaseGroups;
     if (!pins.length && !profile.isOwnProfile) return null;
     return (
-        <section className={css.favorites}>
+        <section>
             <div className={css.heading}>
-                <h2>Pinned albums</h2>
+                <h2 className="ui-panel-title">Pinned albums</h2>
                 {profile.isOwnProfile && (
                     <Link href="/settings?tab=profile#pins">
                         <Icon name="pin" size={14} />
@@ -185,7 +186,7 @@ export function Common({ profile }: { profile: ProfileData }) {
     return (
         <section aria-busy={loading}>
             <div className={css.heading}>
-                <h2>Rated by both of you</h2>
+                <h2 className="ui-panel-title">Rated by both of you</h2>
                 <span>{shared.total}</span>
             </div>
             <div className={css.compare}>
@@ -254,19 +255,19 @@ export function Common({ profile }: { profile: ProfileData }) {
 
 export function Summary({
     data,
-    open,
+    href,
 }: {
     data: ProfileSummary | null;
-    open: () => void;
+    href: string;
 }) {
     if (!data?.libraryItems) return null;
     return (
         <section>
             <div className={css.heading}>
-                <h2>Library</h2>
-                <button onClick={open}>
+                <h2 className="ui-panel-title">Library</h2>
+                <SectionLink href={href} anchor="profile-tabs">
                     All stats <Icon name="chev-right" size={13} />
-                </button>
+                </SectionLink>
             </div>
             <div className={css.numbers}>
                 {[
@@ -286,25 +287,25 @@ export function Summary({
 
 export function RecentReviews({
     reviews,
-    open,
+    href,
 }: {
     reviews: ProfileReviewItem[];
-    open: () => void;
+    href: string;
 }) {
     if (!reviews.length) return null;
     return (
         <section>
             <div className={css.heading}>
-                <h2>Latest reviews</h2>
-                <button onClick={open}>
+                <h2 className="ui-panel-title">Latest reviews</h2>
+                <SectionLink href={href} anchor="profile-tabs">
                     All reviews <Icon name="chev-right" size={13} />
-                </button>
+                </SectionLink>
             </div>
             {reviews.slice(0, 2).map((r) => {
                 const g = r.releaseGroup;
                 return (
                     <article className={css.review} key={r.id}>
-                        <button onClick={open}>
+                        <SectionLink href={href} anchor="profile-tabs">
                             <CoverArt
                                 alt=""
                                 src={g.coverArtUrl}
@@ -317,7 +318,7 @@ export function RecentReviews({
                                 <small>{g.primaryArtistCredit}</small>
                             </span>
                             <b>{r.rating.toFixed(1)}</b>
-                        </button>
+                        </SectionLink>
                         <p>{r.body}</p>
                     </article>
                 );

@@ -8,7 +8,7 @@
     grid-template-columns: auto minmax(0, 1fr) auto;
     align-items: center;
     gap: 28px;
-    padding: 32px 0 28px;
+    padding: var(--title-inset) 0 18px;
     isolation: isolate;
 }
 .photo {
@@ -23,12 +23,11 @@
 .links,
 .counts,
 .action,
-.tabs,
 .heading,
 .heading a,
 .heading button,
 .members a,
-.review button,
+.review a,
 .invitation {
     display: flex;
     align-items: center;
@@ -61,7 +60,7 @@
 .links {
     flex-direction: column;
     align-items: flex-end;
-    gap: 16px;
+    gap: 4px;
     position: relative;
 }
 .action {
@@ -125,43 +124,10 @@
     color: var(--color-action);
     font-size: 13px;
 }
-.tabs {
-    gap: 30px;
-    border-bottom: 1px solid var(--color-line);
-    overflow: auto;
-    scrollbar-width: none;
-    scroll-margin-top: 78px;
-}
-.tabs button {
-    position: relative;
-    color: var(--color-muted);
-    font-size: 15px;
-    font-weight: 550;
-    white-space: nowrap;
-    padding: 14px 0;
-}
-.tabs button:hover,
-.tabs button[aria-pressed="true"] {
-    color: var(--color-ink);
-}
-.tabs button[aria-pressed="true"]:after {
-    content: "";
-    position: absolute;
-    bottom: 0;
-    left: 0;
-    right: 0;
-    height: 2px;
-    background: var(--color-action);
-}
 .heading {
     justify-content: space-between;
     margin-bottom: 18px;
     gap: 12px;
-}
-.heading h2 {
-    font-size: 21px;
-    font-weight: 600;
-    letter-spacing: -0.025em;
 }
 .heading a,
 .heading button,
@@ -169,9 +135,6 @@
     font-size: 13px;
     gap: 5px;
     color: var(--color-muted);
-}
-.favorites {
-    margin-top: 32px;
 }
 .shelf {
     display: grid;
@@ -247,13 +210,13 @@
     padding: 18px 0;
     border-top: 1px solid var(--color-line);
 }
-.review button,
+.review a,
 .members a {
     gap: 14px;
     text-align: left;
     width: 100%;
 }
-.review button:hover strong,
+.review a:hover strong,
 .compare a:hover strong {
     color: var(--color-action);
 }
@@ -384,7 +347,7 @@
         grid-template-columns: minmax(0, 1fr) minmax(308px, 0.9fr);
     }
     .links {
-        gap: 10px;
+        gap: 4px 12px;
     }
     .counts {
         gap: 13px;
@@ -393,8 +356,8 @@
 @media (max-width: 740px) {
     .identity {
         grid-template-columns: auto minmax(0, 1fr);
-        padding: 30px 0 20px;
-        gap: 20px 16px;
+        padding: var(--title-inset) 0 12px;
+        gap: 14px 16px;
     }
     .photo > * {
         width: 70px !important;
@@ -412,7 +375,7 @@
         grid-column: 2;
         grid-row: 1;
         align-self: end;
-        margin: 0 0 -12px;
+        margin: 0 0 -8px;
     }
     .meta {
         grid-column: 2;
@@ -442,19 +405,6 @@
     }
     .counts button {
         font-size: 13px;
-    }
-    .tabs {
-        gap: 10px;
-        justify-content: space-between;
-    }
-    .tabs button {
-        font-size: 14px;
-    }
-    .heading h2 {
-        font-size: 19px;
-    }
-    .favorites {
-        margin-top: 24px;
     }
     .heading {
         margin-bottom: 14px;
@@ -498,12 +448,6 @@
     }
     .counts button {
         font-size: 12px;
-    }
-    .tabs {
-        gap: 5px;
-    }
-    .tabs button {
-        font-size: clamp(12px, 3.8vw, 13px);
     }
     .compare a,
     .labels {
@@ -613,16 +557,6 @@
         padding: 0 10px;
     }
 }
-@media (max-width: 590px) {
-    .tabs {
-        display: grid;
-        grid-template-columns: repeat(3, 1fr);
-        gap: 0 12px;
-    }
-    .tabs button {
-        font-size: 14px;
-    }
-}
 
 .visitorNote {
     display: flex;
@@ -690,4 +624,31 @@
 .sharedShelf a:hover strong,
 .sharedShelf button:hover {
     text-decoration: underline;
+}
+
+.tabs {
+    scroll-margin-top: var(--header-height);
+}
+.panel {
+    padding-block: var(--section-gap);
+}
+.heading a,
+.heading button {
+    min-height: var(--control-size);
+}
+
+@media (max-width: 620px) {
+    .tabs {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 0 12px;
+    }
+    .tabs a {
+        justify-content: center;
+        text-align: center;
+    }
+    .visitorNote {
+        width: 100%;
+        gap: 4px 12px;
+    }
 }

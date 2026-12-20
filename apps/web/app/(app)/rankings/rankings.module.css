@@ -59,7 +59,6 @@
     }
 }
 .page h2,
-.profile h2,
 .form h2 {
     font-size: 26px;
     letter-spacing: -0.043em;
@@ -363,7 +362,10 @@
 }
 .profile {
     max-width: 760px;
-    margin: 32px 0 64px;
+    margin-bottom: 64px;
+}
+.profile .line {
+    align-items: flex-start;
 }
 .profile .tabs {
     margin: 10px 0 0;
@@ -426,8 +428,7 @@
     .actions button {
         gap: 4px;
     }
-    .page h2,
-    .profile h2 {
+    .page h2 {
         font-size: 24px;
     }
     .standings {

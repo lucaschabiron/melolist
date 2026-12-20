@@ -122,9 +122,7 @@ export default async function ProfileDetailPage({
 
     return (
         <ProfileView
-            key={handleLower + (query.tab ?? "")}
-            initialTab={query.tab}
-            initialKind={kind}
+            key={handleLower}
             profile={result}
             summary={summary}
             activity={activity}

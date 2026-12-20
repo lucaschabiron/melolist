@@ -24,6 +24,7 @@
     --text-h1: 40px;
     --text-h2: 28px;
     --text-h3: 20px;
+    --text-panel: clamp(20px, 2.4vw, 24px);
     --text-body: 15px;
     --text-caption: 13px;
     --text-micro: 11px;

@@ -1,4 +1,5 @@
 "use client";
+import { SectionLink } from "../../_ui/section-link";
 import { Avatar, CoverArt } from "../../_ui/artwork";
 import { ActionLink, PageTitle } from "../../_ui/controls";
 import { Modal } from "../../_ui/dialog";
@@ -1036,20 +1037,13 @@ export default function SettingsView({ me }: { me: MeResponse }) {
                 </PageTitle>
                 <nav className={"ui-tabs " + css.nav} aria-label="Settings">
                     {tabs.map((name, i) => (
-                        <button
+                        <SectionLink
                             key={name}
-                            aria-current={tab === i ? "page" : undefined}
-                            onClick={() => {
-                                if (tab !== i)
-                                    window.history.pushState(
-                                        null,
-                                        "",
-                                        "/settings?tab=" + name.toLowerCase(),
-                                    );
-                            }}
+                            current={tab === i}
+                            href={"/settings?tab=" + name.toLowerCase()}
                         >
                             {name}
-                        </button>
+                        </SectionLink>
                     ))}
                 </nav>
             </header>
