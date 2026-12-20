@@ -1,3 +1,4 @@
+import { Main } from "../../../_ui/page";
 import { CoverArt } from "../../../_ui/artwork";
 import { TrackRating } from "./track-rating";
 import { Listen } from "../../../streaming/listen";
@@ -83,6 +84,8 @@ async function fetchRecording(mbid: string): Promise<RecordingResponse | null> {
     return (await response.json()) as RecordingResponse;
 }
 
+export const metadata = { title: "Track · MeloList" };
+
 export default async function TrackPage({ params }: TrackPageProps) {
     const { mbid } = await params;
     const data = await fetchRecording(mbid);
@@ -100,7 +103,7 @@ export default async function TrackPage({ params }: TrackPageProps) {
     const cover = first?.coverArtUrl ?? data.preview?.image;
     const count = albums.size + (data.preview ? 1 : 0);
     return (
-        <main className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 pb-24 wrap-anywhere">
+        <Main className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 pb-24 wrap-anywhere">
             <section className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-4 md:gap-x-8 gap-y-1 pt-7 md:pt-12">
                 <CoverArt
                     alt=""
@@ -263,6 +266,6 @@ export default async function TrackPage({ params }: TrackPageProps) {
                     })}
                 </div>
             </section>
-        </main>
+        </Main>
     );
 }

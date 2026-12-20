@@ -18,6 +18,12 @@ function apply(mode: Mode) {
                 ? "dark"
                 : "light"
             : mode;
+    document
+        .querySelector('meta[name="theme-color"]')
+        ?.setAttribute(
+            "content",
+            getComputedStyle(root).getPropertyValue("--color-canvas").trim(),
+        );
     window.dispatchEvent(new Event(event));
 }
 function change(mode: Mode) {

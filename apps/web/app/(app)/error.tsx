@@ -1,15 +1,14 @@
 "use client";
+import { PageNotice } from "../_ui/page";
+import { Button } from "../_ui/controls";
 
 export default function AppError({ reset }: { reset: () => void }) {
     return (
-        <main className="mx-auto max-w-150 px-6 py-16">
-            <h1 className="text-h3 text-ink">This page couldn’t load.</h1>
-            <button
-                className="mt-4 text-caption text-muted hover:text-ink cursor-pointer"
-                onClick={reset}
-            >
-                Try again
-            </button>
-        </main>
+        <PageNotice
+            title="This page couldn’t load"
+            actions={<Button onClick={reset}>Try again</Button>}
+        >
+            Check your connection or try again in a moment.
+        </PageNotice>
     );
 }

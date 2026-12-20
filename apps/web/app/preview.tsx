@@ -1,4 +1,5 @@
 "use client";
+import { Main } from "./_ui/page";
 import { useState } from "react";
 import { useSearchParams, usePathname } from "next/navigation";
 import { BrandLogo } from "./brand-logo";
@@ -78,7 +79,7 @@ export function PreviewBanner({ number }: { number: string }) {
 export function PreviewLogin() {
     const { destination } = authReturn(useSearchParams());
     return (
-        <main className="mx-auto flex min-h-[85svh] max-w-[410px] flex-col justify-center px-6 py-12">
+        <Main className="mx-auto flex min-h-[85svh] max-w-[410px] flex-col justify-center px-6 py-12">
             <BrandLogo width={126} />
             <h1 className="mt-12 mb-3 text-h2 font-semibold leading-tight tracking-tight">
                 Explore the demo
@@ -92,6 +93,6 @@ export function PreviewLogin() {
                 No email or password needed. Signing out ends access to this
                 library.
             </p>
-        </main>
+        </Main>
     );
 }

@@ -1,4 +1,5 @@
 "use client";
+import { Main } from "../../_ui/page";
 import { Avatar, CoverArt } from "../../_ui/artwork";
 import { Button, PageTitle } from "../../_ui/controls";
 import { Glyph, Icon, StatusGlyph } from "../../_ui/icons";
@@ -704,7 +705,7 @@ export default function Library({
         startTransition(() => router.refresh());
     }
     return (
-        <main className={"ui-frame " + css.page}>
+        <Main className={"ui-frame " + css.page}>
             <header className={css.hero}>
                 <div>
                     <PageTitle actions={<FindMusic />}>Your library</PageTitle>
@@ -1234,6 +1235,6 @@ export default function Library({
                     )}
                 </div>
             )}
-        </main>
+        </Main>
     );
 }

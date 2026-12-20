@@ -1,4 +1,5 @@
 "use client";
+import { Main } from "../../../_ui/page";
 import { Avatar, CoverArt } from "../../../_ui/artwork";
 import { displayDate } from "../../../lib/display-date";
 
@@ -333,7 +334,7 @@ function LatestActivity({
 
 function PrivateProfile({ profile }: { profile: ProfileData }) {
     return (
-        <main className={"ui-frame " + css.page}>
+        <Main className={"ui-frame " + css.page}>
             <div className={css.locked}>
                 <section className="flex flex-col items-center text-center">
                     <Avatar
@@ -360,7 +361,7 @@ function PrivateProfile({ profile }: { profile: ProfileData }) {
                     <ProfileLinks profile={profile} />
                 </section>
             </div>
-        </main>
+        </Main>
     );
 }
 
@@ -437,7 +438,7 @@ export default function ProfileView({
     }
 
     return (
-        <main className={"ui-frame " + css.page}>
+        <Main className={"ui-frame " + css.page}>
             <IdentityBar profile={profile} />
             <nav
                 aria-label="Profile sections"
@@ -545,6 +546,6 @@ export default function ProfileView({
 
                 <div className="h-20 md:h-32" />
             </div>
-        </main>
+        </Main>
     );
 }

@@ -1,3 +1,4 @@
+import { SkipLink } from "./_ui/skip-link";
 import { PreviewBanner } from "./preview";
 import { Analytics } from "./analytics";
 import { Vitals } from "./vitals";
@@ -58,6 +59,10 @@ const initTheme = `(()=>{
     const manual=mode==="dark"||mode==="light";
     root.dataset.preference=manual?mode:"system";
     root.dataset.theme=manual?mode:matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";
+    const color=document.querySelector('meta[name="theme-color"]')??document.createElement("meta");
+    color.name="theme-color";
+    color.content=root.dataset.theme==="dark"?"#171512":"#fffbeb";
+    if(!color.isConnected)document.head.appendChild(color);
 })()`;
 
 export default function RootLayout({
@@ -72,6 +77,7 @@ export default function RootLayout({
                 <script dangerouslySetInnerHTML={{ __html: initTheme }} />
             </head>
             <body className={`${geistSans.variable} ${instrument.variable}`}>
+                <SkipLink />
                 <ThemeSync />
                 <Vitals />
                 {process.env.NEXT_PUBLIC_PREVIEW_PR ? (

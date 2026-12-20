@@ -1,4 +1,5 @@
 "use client";
+import { Main } from "../../_ui/page";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { BrandLogo } from "../../brand-logo";
@@ -57,7 +58,7 @@ export default function Consent() {
         }
     }
     return (
-        <main className={css.page}>
+        <Main className={css.page}>
             <div className={css.content}>
                 <BrandLogo width={137} />
                 <h1>
@@ -140,6 +141,6 @@ export default function Consent() {
                     </>
                 )}
             </div>
-        </main>
+        </Main>
     );
 }

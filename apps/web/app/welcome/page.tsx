@@ -1,3 +1,4 @@
+import { Main } from "../_ui/page";
 import type { Metadata } from "next";
 
 import { BrandLogo } from "../brand-logo";
@@ -71,7 +72,7 @@ export default function Welcome() {
                         </EntryLink>
                     </nav>
                 </header>
-                <main>
+                <Main>
                     <RecordShelf>
                         <Join />
                     </RecordShelf>
@@ -92,7 +93,7 @@ export default function Welcome() {
                         </h2>
                         <Join />
                     </section>
-                </main>
+                </Main>
                 <footer className={css.footer}>
                     <a href="#top" aria-label="Back to top">
                         <BrandLogo width={143} />

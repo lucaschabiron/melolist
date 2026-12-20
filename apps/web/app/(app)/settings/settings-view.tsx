@@ -1,4 +1,5 @@
 "use client";
+import { Main } from "../../_ui/page";
 import { SectionLink } from "../../_ui/section-link";
 import { Avatar, CoverArt } from "../../_ui/artwork";
 import { ActionLink, PageTitle } from "../../_ui/controls";
@@ -1018,7 +1019,7 @@ export default function SettingsView({ me }: { me: MeResponse }) {
         tabs.findIndex((name) => name.toLowerCase() === search.get("tab")),
     );
     return (
-        <main className={"ui-frame " + css.page}>
+        <Main className={"ui-frame " + css.page}>
             <header>
                 <PageTitle
                     actions={
@@ -1058,6 +1059,6 @@ export default function SettingsView({ me }: { me: MeResponse }) {
                 {tab === 4 && <Apps />}
                 {tab === 3 && <Imports draftId={search.get("draft")} />}
             </div>
-        </main>
+        </Main>
     );
 }

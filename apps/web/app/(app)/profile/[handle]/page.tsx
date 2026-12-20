@@ -78,6 +78,8 @@ async function fetchProfilePages<T>(
     }
 }
 
+export const metadata = { title: "Listener profile · MeloList" };
+
 export default async function ProfileDetailPage({
     params,
     searchParams,

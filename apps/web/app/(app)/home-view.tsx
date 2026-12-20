@@ -1,4 +1,5 @@
 "use client";
+import { Main } from "../_ui/page";
 import { Avatar, CoverArt } from "../_ui/artwork";
 import { Button, PageTitle } from "../_ui/controls";
 import { Icon } from "../_ui/icons";
@@ -1110,7 +1111,7 @@ export function HomeView({
         dashboard.summary.reviews > 0;
     const [explore, setExplore] = useState(false);
     return (
-        <main className={"ui-frame " + css.page}>
+        <Main className={"ui-frame " + css.page}>
             {showFeed ? (
                 <PageTitle
                     actions={
@@ -1204,6 +1205,6 @@ export function HomeView({
                     </aside>
                 </div>
             </div>
-        </main>
+        </Main>
     );
 }

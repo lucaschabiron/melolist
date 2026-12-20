@@ -1,4 +1,5 @@
 "use client";
+import { Main } from "../../../_ui/page";
 import { Avatar, CoverArt } from "../../../_ui/artwork";
 import { Glyph, Icon, StatusGlyph } from "../../../_ui/icons";
 import { Listen } from "../../../streaming/listen";
@@ -477,7 +478,7 @@ export default function AlbumView({
     const close = () => setModal(null);
     if (!data)
         return (
-            <main className={css.page}>
+            <Main className={css.page}>
                 {paused ? (
                     <div className={css.empty}>
                         Couldn’t load this album.{" "}
@@ -491,7 +492,7 @@ export default function AlbumView({
                         <div />
                     </div>
                 )}
-            </main>
+            </Main>
         );
     const { releaseGroup: album, artist } = data;
     const { count, runtime } = metrics(data.media);
@@ -519,7 +520,7 @@ export default function AlbumView({
         void save(fields).catch(() => {});
     }
     return (
-        <main className={css.page}>
+        <Main className={css.page}>
             <header className={css.hero + " index-band"}>
                 <Artwork album={album} />
                 <div className={css.identity}>
@@ -913,6 +914,6 @@ export default function AlbumView({
                     }}
                 />
             )}
-        </main>
+        </Main>
     );
 }

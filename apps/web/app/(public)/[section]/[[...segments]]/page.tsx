@@ -1,3 +1,4 @@
+import { Main, PageNotice } from "../../../_ui/page";
 import { ActionLink, Button, PageTitle } from "../../../_ui/controls";
 import { MusicSearchInput, searchCategories } from "../../../_ui/music-search";
 import { displayDate } from "../../../lib/display-date";
@@ -679,10 +680,9 @@ export default async function Page(props: Props) {
         section === "guides" ? guides.find((g) => g.slug === key) : undefined;
     if (section === "listener" && !profile)
         return (
-            <main className={css.main}>
-                <h1>Profile unavailable</h1>
-                <p>This profile is not visible to public visitors.</p>
-            </main>
+            <PageNotice title="Profile unavailable">
+                This profile is not visible to public visitors.
+            </PageNotice>
         );
     const release = album ?? review ?? (track ? albums[0] : undefined);
     const target = album
@@ -696,20 +696,20 @@ export default async function Page(props: Props) {
               : undefined;
     if (section === "discover" && key)
         return (
-            <main className={css.main}>
+            <Main className={css.main}>
                 <Results
                     query={key}
                     data={data}
                     filter={(await props.searchParams).type}
                 />
-            </main>
+            </Main>
         );
     const heading = album?.title ?? track?.title ?? title;
     const identity = !!(artist || release);
     const isChart = section === "charts";
     const ranked = isChart && albums[0]?.rank != null;
     return (
-        <main className={css.main}>
+        <Main className={css.main}>
             <script
                 type="application/ld+json"
                 dangerouslySetInnerHTML={{
@@ -1169,6 +1169,6 @@ export default async function Page(props: Props) {
                         </section>
                     ))
                 ))}
-        </main>
+        </Main>
     );
 }

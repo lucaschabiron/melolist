@@ -25,9 +25,28 @@ export function Member({
     const { data } = useHydratedSession();
     const preview = useContext(VisitorPreview);
     const path = memberPath(usePathname());
+    const destination = target ?? path;
     const links = authReturn(
-        new URLSearchParams(path.startsWith("/albums/") ? { next: path } : {}),
+        new URLSearchParams(
+            destination.startsWith("/profile/")
+                ? { profile: destination.slice(9) }
+                : { next: destination },
+        ),
     );
+    function rememberAlbum() {
+        if (data?.user || !destination.startsWith("/albums/")) return;
+        const title =
+            albumTitle ?? document.querySelector("main h1")?.textContent;
+        if (!title) return;
+        try {
+            sessionStorage.setItem(
+                "melolist.return",
+                JSON.stringify({ target: destination, title }),
+            );
+        } catch {
+            // The validated return path also works without storage.
+        }
+    }
     if (!target)
         return data?.user && !preview ? (
             <Link
@@ -39,9 +58,12 @@ export function Member({
             </Link>
         ) : (
             <div className={css.member}>
-                <Link href={links.login}>Sign in</Link>
+                <Link href={links.login} onClick={rememberAlbum}>
+                    Sign in
+                </Link>
                 <Link
                     href={links.signup}
+                    onClick={rememberAlbum}
                     className={"ui-button " + css.cta}
                     data-tone="primary"
                 >
@@ -49,9 +71,6 @@ export function Member({
                 </Link>
             </div>
         );
-    const query = target.startsWith("/profile/")
-        ? "profile=" + encodeURIComponent(target.slice(9))
-        : "next=" + encodeURIComponent(target);
     const action = target.startsWith("/profile/")
         ? "follow"
         : target.startsWith("/albums/")
@@ -61,18 +80,8 @@ export function Member({
         <Link
             className={"ui-button " + css.cta}
             data-tone="primary"
-            href={data?.user && !preview ? target : "/login?" + query}
-            onClick={() => {
-                if (!albumTitle || data?.user) return;
-                try {
-                    sessionStorage.setItem(
-                        "melolist.return",
-                        JSON.stringify({ target, title: albumTitle }),
-                    );
-                } catch {
-                    /* The validated return path works without storage. */
-                }
-            }}
+            href={data?.user && !preview ? target : links.login}
+            onClick={rememberAlbum}
         >
             {data?.user && !preview
                 ? "Open in my account →"

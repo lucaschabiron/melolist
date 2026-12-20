@@ -1,4 +1,5 @@
 "use client";
+import { Main } from "../../_ui/page";
 import { CoverArt } from "../../_ui/artwork";
 import { PageTitle } from "../../_ui/controls";
 import { Modal } from "../../_ui/dialog";
@@ -216,7 +217,7 @@ export function Rankings({ initial }: { initial: Board }) {
         </button>
     );
     return (
-        <main className={"ui-frame " + css.page}>
+        <Main className={"ui-frame " + css.page}>
             <header>
                 <PageTitle>Your rankings</PageTitle>
                 <nav className="ui-tabs" aria-label="Ranking type">
@@ -691,6 +692,6 @@ export function Rankings({ initial }: { initial: Board }) {
                     </div>
                 </Modal>
             )}
-        </main>
+        </Main>
     );
 }

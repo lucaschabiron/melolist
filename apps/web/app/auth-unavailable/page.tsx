@@ -1,34 +1,21 @@
-import { BrandLogo } from "../brand-logo";
-import Link from "next/link";
+import { PageNotice } from "../_ui/page";
+import { ActionLink } from "../_ui/controls";
+export const metadata = { title: "Sign-in unavailable · MeloList" };
 
 export default function AuthUnavailablePage() {
     return (
-        <main className="min-h-screen bg-canvas text-ink flex items-center justify-center p-6">
-            <div className="w-full max-w-[420px] rounded-md border-[0.5px] border-[var(--hairline)] bg-surface p-6">
-                <BrandLogo className="mb-7" />
-                <h1 className="text-h3 font-medium tracking-[-0.01em]">
-                    Authentication is temporarily unavailable
-                </h1>
-                <p className="mt-3 text-body text-muted leading-[1.6]">
-                    MeloList could not verify your session. This usually means
-                    the authentication service is down or unreachable. Retry in
-                    a moment.
-                </p>
-                <div className="mt-6 flex gap-4 text-caption">
-                    <Link
-                        href="/"
-                        className="text-ink hover:opacity-70 transition-opacity duration-[120ms]"
-                    >
+        <PageNotice
+            title="Sign-in is temporarily unavailable"
+            actions={
+                <>
+                    <ActionLink tone="primary" href="/">
                         Retry
-                    </Link>
-                    <Link
-                        href="/login"
-                        className="text-muted hover:text-ink transition-colors duration-[120ms]"
-                    >
-                        Go to sign in
-                    </Link>
-                </div>
-            </div>
-        </main>
+                    </ActionLink>
+                    <ActionLink href="/login">Go to sign in</ActionLink>
+                </>
+            }
+        >
+            MeloList couldn’t verify your session. Try again in a moment.
+        </PageNotice>
     );
 }

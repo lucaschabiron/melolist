@@ -1,16 +1,12 @@
-import Link from "next/link";
-import { BrandLogo } from "./brand-logo";
+import { PageNotice } from "./_ui/page";
+
+export const metadata = { title: "Page not found · MeloList" };
 
 export default function NotFound() {
     return (
-        <main className="min-h-screen flex flex-col items-center justify-center px-6 text-center">
-            <BrandLogo className="mb-10" />
-            <h1 className="text-h2 font-semibold tracking-tight">
-                Page not found
-            </h1>
-            <Link href="/" className="mt-6 text-action hover:underline">
-                Go to home
-            </Link>
-        </main>
+        <PageNotice title="Page not found">
+            This link may have changed or expired. Search for the music you were
+            looking for.
+        </PageNotice>
     );
 }

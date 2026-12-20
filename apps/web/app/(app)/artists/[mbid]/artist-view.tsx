@@ -1,4 +1,5 @@
 "use client";
+import { Main } from "../../../_ui/page";
 import { Icon, StatusGlyph } from "../../../_ui/icons";
 import { Listen } from "../../../streaming/listen";
 import { responsiveArt } from "../../../lib/artwork";
@@ -781,7 +782,7 @@ export default function ArtistView({
         initialReleases,
     );
     return (
-        <main className={styles.page}>
+        <Main className={styles.page}>
             {artist ? (
                 <Hero artist={artist} releases={releases ?? []} />
             ) : (
@@ -806,6 +807,6 @@ export default function ArtistView({
                     <button onClick={reload}>Try again</button>
                 </div>
             )}
-        </main>
+        </Main>
     );
 }
