@@ -11,6 +11,10 @@
     "lint": {
       "dependsOn": ["^lint"]
     },
+    "test:ui": {
+      "cache": false,
+      "passThroughEnv": ["MELOLIST_UI_*"]
+    },
     "check-types": {
       "dependsOn": ["^check-types"]
     },

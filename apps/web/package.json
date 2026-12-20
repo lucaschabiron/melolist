@@ -8,6 +8,7 @@
         "build": "next build",
         "start": "next start",
         "lint": "eslint --max-warnings 0",
+        "test:ui": "playwright test",
         "check-types": "next typegen && tsc --noEmit"
     },
     "dependencies": {
@@ -21,11 +22,13 @@
     "devDependencies": {
         "@melolist/eslint-config": "*",
         "@melolist/typescript-config": "*",
+        "@playwright/test": "^1.66.1",
         "@tailwindcss/postcss": "^4.2.2",
         "@types/bun": "^1.3.12",
         "@types/node": "^22.15.3",
         "@types/react": "19.2.2",
         "@types/react-dom": "19.2.2",
+        "axe-core": "^4.14.1",
         "eslint": "^9.39.1",
         "postcss": "^8.5.10",
         "tailwindcss": "^4.2.2",

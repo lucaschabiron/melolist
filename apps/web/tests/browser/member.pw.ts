@@ -1,0 +1,172 @@
+import { expect, test, type BrowserContext, type Page } from "@playwright/test";
+import { checkPage } from "./accessibility";
+
+const email = process.env.MELOLIST_UI_EMAIL;
+const password = process.env.MELOLIST_UI_PASSWORD;
+const album = process.env.MELOLIST_UI_ALBUM;
+const profile = process.env.MELOLIST_UI_PROFILE;
+
+test.skip(!email || !password, "Requires a local test account.");
+let cookies: Awaited<ReturnType<BrowserContext["cookies"]>>;
+
+test.beforeAll(async ({ browser, baseURL }) => {
+    const page = await browser.newPage({ baseURL });
+    try {
+        await page.goto("/login");
+        await page.getByLabel("Email or username").fill(email!);
+        await page.getByLabel("Password", { exact: true }).fill(password!);
+        await page
+            .getByRole("button", { name: "Sign in", exact: true })
+            .click();
+        await page.getByRole("navigation", { name: "Main" }).waitFor();
+        cookies = await page.context().cookies();
+    } finally {
+        await page.context().close();
+    }
+});
+
+test.beforeEach(async ({ context }) => {
+    await context.addCookies(cookies);
+});
+
+async function layout(page: Page, width: number) {
+    await page.setViewportSize({ width, height: 844 });
+    return page.evaluate(async () => {
+        await document.fonts.ready;
+        const nav = document.querySelector<HTMLElement>(
+            'nav[aria-label="Main"]',
+        )!;
+        const { x, y } = document
+            .querySelector("main h1")!
+            .getBoundingClientRect();
+        const links = Array.from(nav.querySelectorAll("a"), (link) => [
+            link.offsetLeft,
+            link.offsetTop,
+        ]);
+        return {
+            links,
+            x,
+            y,
+            height: nav.closest("header")!.offsetHeight,
+            overflow: document.documentElement.scrollWidth - innerWidth,
+        };
+    });
+}
+
+test("all member sections keep navigation and titles in place", async ({
+    page,
+}) => {
+    const widths = [
+        320, 359, 360, 371, 372, 373, 375, 390, 767, 768, 900, 1440,
+    ];
+    const reference = new Map<number, Awaited<ReturnType<typeof layout>>>();
+    for (const path of [
+        "/",
+        "/library",
+        "/rankings",
+        "/settings",
+        "/reviews",
+        "/discover",
+        "/discover?q=Radiohead",
+    ]) {
+        await page.goto(path);
+        const nav = page.getByRole("navigation", { name: "Main" });
+        await expect(nav.getByRole("link")).toHaveText([
+            "Home",
+            "Discover",
+            "Library",
+            "Rankings",
+        ]);
+        await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+        await checkPage(page);
+        for (const width of widths) {
+            const result = await layout(page, width);
+            if (!reference.has(width)) reference.set(width, result);
+            expect(result.overflow).toBeLessThanOrEqual(1);
+            expect(new Set(result.links.map(([, top]) => top)).size).toBe(1);
+            expect(result, path + " at " + width + "px").toEqual(
+                reference.get(width),
+            );
+        }
+    }
+});
+
+test("review fields stay clear of the footer and Escape preserves the draft", async ({
+    page,
+}) => {
+    test.skip(
+        !album,
+        "Set MELOLIST_UI_ALBUM to an album MBID in the test catalog.",
+    );
+    await page.goto("/albums/" + encodeURIComponent(album!));
+    await page.getByRole("button", { name: /^(New|Write) review$/ }).click();
+    const text = page.getByRole("textbox", { name: /Review \(required/ });
+    const draft = "First line\nSecond line\nThird line\nFourth line\nLast line";
+    await text.fill(draft);
+    for (const width of [390, 1440]) {
+        for (const height of [844, 540, 490, 350]) {
+            await page.setViewportSize({ width, height });
+            // Exercise the caret. On macOS, End scrolls the enclosing window.
+            await text.press("x");
+            await text.press("Backspace");
+            for (const step of ["Tab", "Shift+Tab"]) {
+                await expect
+                    .poll(
+                        () =>
+                            page.evaluate(() => {
+                                const el = document.activeElement!;
+                                const { x, width, top, bottom } =
+                                    el.getBoundingClientRect();
+                                const hits = [top + 10, bottom - 10].map((y) =>
+                                    document.elementFromPoint(x + width / 2, y),
+                                );
+                                if (
+                                    el.matches("textarea,input") &&
+                                    hits.every((hit) => hit === el)
+                                )
+                                    return "visible";
+                                return {
+                                    field: el.tagName,
+                                    top,
+                                    bottom,
+                                    coveredBy: hits.map((hit) => hit?.tagName),
+                                };
+                            }),
+                        { message: width + " × " + height + " before " + step },
+                    )
+                    .toBe("visible");
+                await page.keyboard.press(step);
+            }
+            await expect(text).toBeFocused();
+        }
+    }
+    await page.keyboard.press("Escape");
+    await page.getByRole("button", { name: "Keep writing" }).click();
+    await expect(text).toHaveValue(draft);
+});
+
+test("Back reopens the Top 500 at the selected track", async ({ page }) => {
+    test.skip(
+        !profile,
+        "Set MELOLIST_UI_PROFILE to a handle with at least 105 visible tracks.",
+    );
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto("/profile/" + encodeURIComponent(profile!) + "?tab=tracks");
+    await page.getByRole("button", { name: "Top 500" }).click();
+    const track = page.locator('main a[href^="/tracks/"]').nth(104);
+    await track.evaluate((el) => el.scrollIntoView({ block: "center" }));
+    const href = await track.getAttribute("href");
+    const top = await track.evaluate((el) => el.getBoundingClientRect().top);
+    await track.click();
+    await page.waitForURL("**/tracks/**");
+    await page.goBack();
+    await expect(track).toBeFocused();
+    await expect(track).toHaveAttribute("href", href!);
+    await expect
+        .poll(() =>
+            track
+                .evaluate((el) => el.getBoundingClientRect().top)
+                .then((y) => Math.abs(y - top)),
+        )
+        .toBeLessThanOrEqual(4);
+});
