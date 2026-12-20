@@ -34,7 +34,6 @@ import {
     releaseTrack,
     sql,
     userActivity,
-    userFollow,
     userLibraryItem,
     diaryEntry,
     albumRatingChange,
@@ -62,14 +61,17 @@ import {
     requestCount,
     follow,
     unfollow,
-    socialSummary,
-    listConnections,
-    sharedRatings,
-    shelfPicks,
 } from "./social";
 import { setLike, comments, postComment, deleteComment } from "./interactions";
 import { feed, parseCursor, discover } from "./home";
 import { recordFeedback } from "./recommendation-feedback";
+import {
+    profileHeader,
+    profileSection,
+    profileConnections,
+    sharedRatings,
+    hydratePins,
+} from "./profile-reads";
 import { libraryStats } from "./stats";
 
 const MAX_PINNED_ALBUMS = 4;
@@ -125,37 +127,6 @@ function serializeReleaseGroup(row: {
             ? Number(row.firstReleaseDate.slice(0, 4))
             : null,
         coverArtUrl: row.coverArtUrl,
-    };
-}
-
-async function visibleUserByHandle(handle: string, currentUserId: string) {
-    const [target] = await db
-        .select({
-            user: userTable,
-            profile: userProfileTable,
-            pending: userFollow.pending,
-        })
-        .from(userTable)
-        .leftJoin(userProfileTable, eq(userProfileTable.userId, userTable.id))
-        .leftJoin(
-            userFollow,
-            and(
-                eq(userFollow.followingId, userTable.id),
-                eq(userFollow.followerId, currentUserId),
-            ),
-        )
-        .where(eq(userTable.username, handle.toLowerCase()))
-        .limit(1);
-    if (!target) return null;
-    const isOwnProfile = currentUserId === target.user.id;
-    if (!isOwnProfile && !target.user.emailVerified) return null;
-    return {
-        ...target,
-        isOwnProfile,
-        privateProfile:
-            !!target.profile?.isPrivate &&
-            !isOwnProfile &&
-            target.pending !== false,
     };
 }
 
@@ -217,23 +188,6 @@ async function visibleActivityRows(
         .limit(limit)
         .offset(offset);
     return rows;
-}
-
-async function hydratePins(ids: string[]) {
-    if (!ids.length) return [];
-    const rows = await db
-        .select({
-            id: releaseGroup.id,
-            mbid: releaseGroup.id,
-            title: releaseGroup.title,
-            primaryArtistCredit: releaseGroup.primaryArtistCredit,
-            firstReleaseDate: releaseGroup.firstReleaseDate,
-            coverArtUrl: releaseGroup.coverArtUrl,
-        })
-        .from(releaseGroup)
-        .where(inArray(releaseGroup.id, ids));
-    const byId = new Map(rows.map((row) => [row.id, row]));
-    return ids.flatMap((id) => byId.get(id) ?? []);
 }
 
 const rankingParams = t.Object({
@@ -308,8 +262,8 @@ export const userController = new Elysia({
     .get(
         "/:handle/rankings",
         async ({ params, user, status }) => {
-            const target = await visibleUserByHandle(params.handle, user.id);
-            if (!target || target.privateProfile)
+            const target = await profileSection(params.handle, user.id);
+            if ("response" in target)
                 return status(404, { error: "Rankings unavailable" });
             return published(target.user.id);
         },
@@ -584,24 +538,9 @@ export const userController = new Elysia({
     )
     .get(
         "/:handle/connections/:type",
-        async ({ params: { handle, type }, query, user, status, set }) => {
-            set.headers["cache-control"] = "private, no-store";
-            const target = await visibleUserByHandle(handle, user.id);
-            if (
-                !target ||
-                target.privateProfile ||
-                !target.user.emailVerified ||
-                (type === "requests" && !target.isOwnProfile)
-            )
-                return status(404, { error: "Profile unavailable" });
+        ({ params: { handle, type }, query, user }) => {
             const { limit, offset } = parseLimitOffset(query);
-            return listConnections(
-                target.user.id,
-                type,
-                limit,
-                offset,
-                user.id,
-            );
+            return profileConnections(handle, user.id, type, limit, offset);
         },
         {
             auth: true,
@@ -621,57 +560,7 @@ export const userController = new Elysia({
     )
     .get(
         "/:handle",
-        async ({ params: { handle }, user: currentUser, status, set }) => {
-            set.headers["cache-control"] = "private, no-store";
-            const target = await visibleUserByHandle(handle, currentUser.id);
-            if (!target) return status(404, { error: "user not found" });
-            const {
-                user: targetUser,
-                profile,
-                isOwnProfile,
-                privateProfile: hidePrivateFields,
-            } = target;
-            const isPrivate = profile?.isPrivate ?? false;
-            const [pinnedReleaseGroups, social, shared, requests] =
-                await Promise.all([
-                    hidePrivateFields
-                        ? []
-                        : hydratePins(profile?.pinnedAlbumIds ?? []),
-                    hidePrivateFields
-                        ? null
-                        : socialSummary(targetUser.id, currentUser.id),
-                    hidePrivateFields || isOwnProfile
-                        ? null
-                        : sharedRatings(
-                              targetUser.id,
-                              currentUser.id,
-                              "furthest",
-                          ),
-                    isOwnProfile && isPrivate ? requestCount(targetUser.id) : 0,
-                ]);
-            return {
-                handle: targetUser.username ?? handle.toLowerCase(),
-                displayName: targetUser.username ?? targetUser.name,
-                imageUrl: targetUser.image ?? null,
-                bio: hidePrivateFields ? null : (profile?.bio ?? null),
-                location: hidePrivateFields
-                    ? null
-                    : (profile?.location ?? null),
-                isPrivate,
-                joinedAt: targetUser.createdAt.toISOString(),
-                isOwnProfile,
-                privateProfile: hidePrivateFields,
-                pinnedReleaseGroups,
-                social,
-                shared,
-                shelf:
-                    shared?.total && !isPrivate
-                        ? await shelfPicks(targetUser.id, currentUser.id)
-                        : [],
-                requested: target.pending === true,
-                requests,
-            };
-        },
+        ({ params, user }) => profileHeader(params.handle, user.id),
         {
             auth: true,
             params: t.Object({ handle: t.String() }),
@@ -680,17 +569,13 @@ export const userController = new Elysia({
 
     .get(
         "/:handle/shared",
-        async ({ params, user, query, status }) => {
-            const target = await visibleUserByHandle(params.handle, user.id);
-            if (!target || target.isOwnProfile || target.privateProfile)
-                return status(404, { error: "Comparison unavailable" });
-            return sharedRatings(
-                target.user.id,
+        async ({ params, user, query, status }) =>
+            (await sharedRatings(
+                params.handle,
                 user.id,
                 query.sort,
                 Number(query.page),
-            );
-        },
+            )) ?? status(404, { error: "Comparison unavailable" }),
         {
             auth: true,
             params: t.Object({ handle: t.String() }),
@@ -703,15 +588,9 @@ export const userController = new Elysia({
 
     .get(
         "/:handle/library/summary",
-        async ({ params: { handle }, user: currentUser, status }) => {
-            const target = await visibleUserByHandle(handle, currentUser.id);
-            if (!target) return status(404, { error: "user not found" });
-            if (target.privateProfile) {
-                return {
-                    privateProfile: true,
-                    message: "Private profile",
-                };
-            }
+        async ({ params: { handle }, user: currentUser }) => {
+            const target = await profileSection(handle, currentUser.id);
+            if ("response" in target) return target.response;
 
             const weekAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
             const [items, reviewCountRows, trackCountRows, ownedRows] =
@@ -810,15 +689,9 @@ export const userController = new Elysia({
 
     .get(
         "/:handle/ratings",
-        async ({ params: { handle }, query, user: currentUser, status }) => {
-            const target = await visibleUserByHandle(handle, currentUser.id);
-            if (!target) return status(404, { error: "user not found" });
-            if (target.privateProfile) {
-                return {
-                    privateProfile: true,
-                    message: "Private profile",
-                };
-            }
+        async ({ params: { handle }, query, user: currentUser }) => {
+            const target = await profileSection(handle, currentUser.id);
+            if ("response" in target) return target.response;
 
             const { limit, offset } = parseLimitOffset(query);
             const rows = await db
@@ -855,10 +728,7 @@ export const userController = new Elysia({
                     id: row.id,
                     rating: ratingFromDb(row.rating)!,
                     status: row.status,
-                    owned: target.isOwnProfile && row.owned,
-                    listenedAt: target.isOwnProfile
-                        ? (row.listenedAt?.toISOString() ?? null)
-                        : null,
+                    ...target.libraryFields(row),
                     updatedAt: row.updatedAt.toISOString(),
                     releaseGroup: serializeReleaseGroup({
                         ...row.releaseGroup,
@@ -881,15 +751,9 @@ export const userController = new Elysia({
 
     .get(
         "/:handle/library",
-        async ({ params: { handle }, query, user: currentUser, status }) => {
-            const target = await visibleUserByHandle(handle, currentUser.id);
-            if (!target) return status(404, { error: "user not found" });
-            if (target.privateProfile) {
-                return {
-                    privateProfile: true,
-                    message: "Private profile",
-                };
-            }
+        async ({ params: { handle }, query, user: currentUser }) => {
+            const target = await profileSection(handle, currentUser.id);
+            if ("response" in target) return target.response;
 
             const { limit, offset } = parseLimitOffset(query);
             const rows = await db
@@ -938,10 +802,7 @@ export const userController = new Elysia({
                     rating: ratingFromDb(row.rating),
                     status: row.heard ? "listened" : "backlog",
                     favorite: row.favorite,
-                    owned: target.isOwnProfile && row.owned,
-                    listenedAt: target.isOwnProfile
-                        ? (row.listenedAt?.toISOString() ?? null)
-                        : null,
+                    ...target.libraryFields(row),
                     updatedAt: row.updatedAt.toISOString(),
                     releaseGroup: serializeReleaseGroup({
                         ...row.releaseGroup,
@@ -967,15 +828,9 @@ export const userController = new Elysia({
 
     .get(
         "/:handle/reviews",
-        async ({ params: { handle }, query, user: currentUser, status }) => {
-            const target = await visibleUserByHandle(handle, currentUser.id);
-            if (!target) return status(404, { error: "user not found" });
-            if (target.privateProfile) {
-                return {
-                    privateProfile: true,
-                    message: "Private profile",
-                };
-            }
+        async ({ params: { handle }, query, user: currentUser }) => {
+            const target = await profileSection(handle, currentUser.id);
+            if ("response" in target) return target.response;
 
             const { limit, offset } = parseLimitOffset(query);
             const rows = await db
@@ -1032,15 +887,9 @@ export const userController = new Elysia({
 
     .get(
         "/:handle/tracks",
-        async ({ params: { handle }, query, user: currentUser, status }) => {
-            const target = await visibleUserByHandle(handle, currentUser.id);
-            if (!target) return status(404, { error: "user not found" });
-            if (target.privateProfile) {
-                return {
-                    privateProfile: true,
-                    message: "Private profile",
-                };
-            }
+        async ({ params: { handle }, query, user: currentUser }) => {
+            const target = await profileSection(handle, currentUser.id);
+            if ("response" in target) return target.response;
 
             const { limit, offset } = parseLimitOffset(query);
             const { ratingRows, total, revision } = await profileTrackPage(
@@ -1141,15 +990,9 @@ export const userController = new Elysia({
 
     .get(
         "/:handle/activity",
-        async ({ params: { handle }, query, user: currentUser, status }) => {
-            const target = await visibleUserByHandle(handle, currentUser.id);
-            if (!target) return status(404, { error: "user not found" });
-            if (target.privateProfile) {
-                return {
-                    privateProfile: true,
-                    message: "Private profile",
-                };
-            }
+        async ({ params: { handle }, query, user: currentUser }) => {
+            const target = await profileSection(handle, currentUser.id);
+            if ("response" in target) return target.response;
 
             const { limit, offset } = parseLimitOffset(query);
             const rows = await visibleActivityRows(
