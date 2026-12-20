@@ -2,12 +2,13 @@
 import {
     createContext,
     useContext,
-    useEffect,
     useLayoutEffect,
     useRef,
     type ComponentProps,
 } from "react";
 import { usePathname, useSearchParams } from "next/navigation";
+import { ActionLink } from "../_ui/controls";
+import { GuestHeader } from "../_ui/guest-header";
 import { Header } from "../(app)/header";
 import { authReturn } from "../(auth)/return-path";
 import { memberPath } from "../../lib/catalog-links";
@@ -49,120 +50,41 @@ export function Member({
     }
     if (!target)
         return data?.user && !preview ? (
-            <Link
-                className={"ui-button " + css.cta}
-                data-tone="primary"
-                href="/"
-            >
+            <ActionLink tone="primary" href="/">
                 My feed →
-            </Link>
+            </ActionLink>
         ) : (
-            <div className={css.member}>
+            <>
                 <Link href={links.login} onClick={rememberAlbum}>
                     Sign in
                 </Link>
-                <Link
+                <ActionLink
+                    tone="primary"
                     href={links.signup}
                     onClick={rememberAlbum}
-                    className={"ui-button " + css.cta}
-                    data-tone="primary"
                 >
                     Join free
-                </Link>
-            </div>
+                </ActionLink>
+            </>
         );
     const action = target.startsWith("/profile/")
         ? "follow"
         : target.startsWith("/albums/")
           ? "rate or review"
-          : "save";
+          : target.startsWith("/tracks/")
+            ? "rate this track"
+            : "favorite this artist";
     return (
-        <Link
-            className={"ui-button " + css.cta}
-            data-tone="primary"
+        <ActionLink
+            className={css.cta}
+            tone="primary"
             href={data?.user && !preview ? target : links.login}
             onClick={rememberAlbum}
         >
             {data?.user && !preview
                 ? "Open in my account →"
                 : "Sign in to " + action}
-        </Link>
-    );
-}
-
-const moreLinks = [
-    ["/charts", "Community charts"],
-    ["/community", "Latest reviews"],
-    ["/guides", "Guides"],
-] as const;
-
-export function Explore() {
-    const path = usePathname();
-    const menu = useRef<HTMLDetailsElement>(null);
-    const current = (href: string) =>
-        path === href || path.startsWith(href + "/") ? "page" : undefined;
-    const active = moreLinks.find(([href]) => current(href));
-    useEffect(() => {
-        const node = menu.current!;
-        node.open = false;
-        function outside(event: Event) {
-            if (!node.contains(event.target as Node)) node.open = false;
-        }
-        document.addEventListener("pointerdown", outside);
-        document.addEventListener("focusin", outside);
-        return () => {
-            document.removeEventListener("pointerdown", outside);
-            document.removeEventListener("focusin", outside);
-        };
-    }, [path]);
-    return (
-        <nav className={css.explore} aria-label="Explore">
-            <Link href="/discover" aria-current={current("/discover")}>
-                Discover
-            </Link>
-            <Link href="/new-releases" aria-current={current("/new-releases")}>
-                New releases
-            </Link>
-            <details
-                ref={menu}
-                onKeyDown={(e) => {
-                    if (e.key === "Escape" && e.currentTarget.open) {
-                        e.preventDefault();
-                        e.currentTarget.open = false;
-                        e.currentTarget.querySelector("summary")?.focus();
-                    }
-                }}
-            >
-                <summary data-active={!!active}>
-                    {active?.[1] ?? "More"}
-                    <svg
-                        aria-hidden
-                        width="14"
-                        height="14"
-                        viewBox="0 0 16 16"
-                        fill="none"
-                        stroke="currentColor"
-                        strokeWidth="1.7"
-                    >
-                        <path d="m3 6 5 5 5-5" />
-                    </svg>
-                </summary>
-                <div>
-                    {moreLinks.map(([href, label]) => (
-                        <Link
-                            key={href}
-                            href={href}
-                            aria-current={current(href)}
-                            onClick={() => {
-                                menu.current!.open = false;
-                            }}
-                        >
-                            {label}
-                        </Link>
-                    ))}
-                </div>
-            </details>
-        </nav>
+        </ActionLink>
     );
 }
 
@@ -171,11 +93,9 @@ const VisitorPreview = createContext(false);
 export function Catalogue({
     children,
     footer,
-    guest,
 }: {
     children: React.ReactNode;
     footer: React.ReactNode;
-    guest: React.ReactNode;
 }) {
     const { data, isPending } = useHydratedSession();
     const pathname = usePathname();
@@ -220,9 +140,9 @@ export function Catalogue({
                 {member ? (
                     <Header />
                 ) : (
-                    <div className={css.guest} data-pending={pending}>
-                        <div className={"ui-frame " + css.site}>{guest}</div>
-                    </div>
+                    <GuestHeader pending={pending}>
+                        <Member />
+                    </GuestHeader>
                 )}
                 <div
                     className={"ui-frame " + css.site}

@@ -1,3 +1,4 @@
+import { MusicHeader, TrackHeader } from "../../../_ui/music";
 import { Main, PageNotice } from "../../../_ui/page";
 import { ActionLink, Button, PageTitle } from "../../../_ui/controls";
 import { MusicSearchInput, searchCategories } from "../../../_ui/music-search";
@@ -311,12 +312,12 @@ function Reviews({
     heading = "Listener reviews",
 }: {
     items?: Review[];
-    heading?: string;
+    heading?: string | null;
 }) {
     if (!items.length) return null;
     return (
         <section>
-            <h2>{heading}</h2>
+            {heading && <h2>{heading}</h2>}
             <div className={css.reviews}>
                 {items.map((r) => (
                     <article key={r.reviewId}>
@@ -349,7 +350,12 @@ function Filters({ data, keyName }: { data: Data; keyName: string }) {
     const years = data.years ?? [];
     return (
         <nav className={css.filters} aria-label="Album chart filters">
-            <Link href="/charts">All time</Link>
+            <Link
+                href="/charts"
+                aria-current={keyName === "/charts" ? "page" : undefined}
+            >
+                All time
+            </Link>
             {(
                 [
                     [
@@ -614,7 +620,7 @@ function Search({ query, filter = "all" }: { query: string; filter?: string }) {
                 actions={
                     query || filter !== "all" ? (
                         <ActionLink tone="quiet" href="/discover">
-                            Clear search
+                            {query ? "Clear search" : "All music"}
                         </ActionLink>
                     ) : (
                         <ActionLink tone="quiet" href="#browse">
@@ -706,6 +712,7 @@ export default async function Page(props: Props) {
         );
     const heading = album?.title ?? track?.title ?? title;
     const identity = !!(artist || release);
+    const Intro = identity ? MusicHeader : "header";
     const isChart = section === "charts";
     const ranked = isChart && albums[0]?.rank != null;
     return (
@@ -732,12 +739,46 @@ export default async function Page(props: Props) {
                             : "all"
                     }
                 />
+            ) : track && release ? (
+                <TrackHeader
+                    artwork={<Art item={release} priority />}
+                    title={track.title}
+                    meta={
+                        <>
+                            <Link href={directoryPath("track")}>Track</Link>
+                            {year(release) && " · " + year(release)}
+                            {track.ms != null && " · " + duration(track.ms)}
+                        </>
+                    }
+                    artist={
+                        <Link
+                            href={url(
+                                "artist",
+                                release.artistId,
+                                release.artist,
+                            )}
+                        >
+                            {release.artist}
+                        </Link>
+                    }
+                    album={
+                        <Link href={albumURL(release)}>
+                            On {release.title} →
+                        </Link>
+                    }
+                >
+                    <Member target={"/tracks/" + track.id} />
+                    <Listen
+                        kind="track"
+                        id={track.id}
+                        title={track.title}
+                        artist={release.artist}
+                    />
+                </TrackHeader>
             ) : (
-                <div
+                <Intro
                     className={
-                        identity
-                            ? css.hero + " index-band " + css.identity
-                            : css.hero
+                        identity ? css.hero + " " + css.identity : css.hero
                     }
                 >
                     <div className={css.heroText}>
@@ -749,17 +790,15 @@ export default async function Page(props: Props) {
                                     <>
                                         <Link
                                             prefetch={false}
-                                            href={directoryPath(
-                                                track ? "track" : "album",
-                                            )}
+                                            href={directoryPath("album")}
                                         >
-                                            {track ? "Track" : release.kind}
+                                            {release.kind
+                                                .charAt(0)
+                                                .toUpperCase() +
+                                                release.kind.slice(1)}
                                         </Link>
                                         {" · "}
                                         {year(release) ?? "MeloList"}
-                                        {track?.ms
-                                            ? " · " + duration(track.ms)
-                                            : ""}
                                         {album && !!tracks?.length && (
                                             <>
                                                 {" "}
@@ -796,28 +835,16 @@ export default async function Page(props: Props) {
                             {isChart ? "Community charts" : heading}
                         </h1>
                         {release && (
-                            <p>
-                                <Link
-                                    href={url(
-                                        "artist",
-                                        release.artistId,
-                                        release.artist,
-                                    )}
-                                >
-                                    <em className="editorial">
-                                        {release.artist}
-                                    </em>{" "}
-                                    →
-                                </Link>
-                            </p>
-                        )}
-                        {track && release && (
-                            <p>
-                                On{" "}
-                                <Link href={albumURL(release)}>
-                                    {release.title}
-                                </Link>
-                            </p>
+                            <Link
+                                className="ui-artist-credit"
+                                href={url(
+                                    "artist",
+                                    release.artistId,
+                                    release.artist,
+                                )}
+                            >
+                                {release.artist}
+                            </Link>
                         )}
                         {!!album?.votes && (
                             <p>{ratingSummary(album.rating, album.votes)}</p>
@@ -886,7 +913,7 @@ export default async function Page(props: Props) {
                     </div>
                     {release ? (
                         <Art item={release} priority />
-                    ) : artist?.image ? (
+                    ) : artist ? (
                         <CoverArt
                             priority
                             src={artist.image}
@@ -896,7 +923,7 @@ export default async function Page(props: Props) {
                             className={css.art}
                         />
                     ) : null}
-                </div>
+                </Intro>
             )}
             {section === "discover" &&
                 (data.directory ? (
@@ -930,7 +957,7 @@ export default async function Page(props: Props) {
                         )}
                         <Reviews items={reviews} heading="Latest reviews" />
                         <Link className={css.line} href="/community">
-                            <b>Community · All reviews →</b>
+                            <b>All listener reviews →</b>
                         </Link>
                         <Browse />
                     </>
@@ -972,13 +999,13 @@ export default async function Page(props: Props) {
 
             {album && !tracks?.length && (
                 <section>
-                    <h2>Track list</h2>
+                    <h2>Tracklist</h2>
                     <p>The track list for this album isn’t available yet.</p>
                 </section>
             )}
             {tracks && tracks.length > 0 && (
                 <section>
-                    <h2>Track list</h2>
+                    <h2>Tracklist</h2>
                     {tracks.map((t, i) => (
                         <Link
                             className={css.line}
@@ -1007,12 +1034,14 @@ export default async function Page(props: Props) {
                         <b>{review.rating}/10</b>
                     </div>
                     <p>{review.body}</p>
-                    <Link className="ui-back" href="/community">
-                        ← Latest reviews
-                    </Link>
-                    <Link href={albumURL(review)}>
-                        Explore {review.title} →
-                    </Link>
+                    <nav className="ui-music-actions" aria-label="Review links">
+                        <Link className="ui-back" href="/community">
+                            ← Latest reviews
+                        </Link>
+                        <Link className="ui-back" href={albumURL(review)}>
+                            Explore {review.title} →
+                        </Link>
+                    </nav>
                 </article>
             )}
             <Albums
@@ -1124,9 +1153,7 @@ export default async function Page(props: Props) {
             {section !== "discover" && (
                 <Reviews
                     items={reviews}
-                    heading={
-                        section === "community" ? "Latest reviews" : undefined
-                    }
+                    heading={section === "community" ? null : undefined}
                 />
             )}
             {section === "community" && !reviews?.length && (
@@ -1137,9 +1164,9 @@ export default async function Page(props: Props) {
                         with you.
                     </p>
                     <div className={css.heroActions}>
-                        <Link className="ui-button" href="/discover">
+                        <ActionLink tone="primary" href="/discover">
                             Find an album to review
-                        </Link>
+                        </ActionLink>
                         <Link href="/guides/first-listen">
                             A listening diary in three sentences →
                         </Link>

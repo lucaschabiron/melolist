@@ -5,7 +5,7 @@ import css from "./header.module.css";
 import { Icon } from "../_ui/icons";
 
 import { ThemeShortcut } from "../appearance";
-import { BrandLogo } from "../brand-logo";
+import { SiteHeader } from "../_ui/site-header";
 import dynamic from "next/dynamic";
 import { apiBaseUrl } from "../../lib/config";
 import Link from "next/link";
@@ -278,42 +278,37 @@ export function Header() {
     });
 
     return (
-        <header className={css.header}>
-            <div className={"ui-frame " + css.row}>
-                <Link href="/" aria-label="MeloList home" className={css.brand}>
-                    <BrandLogo width={130} className="w-28 md:w-[130px]" />
-                </Link>
-                <nav aria-label="Main" className={css.links}>
-                    {links}
-                </nav>
-                <div className={css.account}>
-                    <SearchOverlay handle={session?.user.username} />
-                    {isPending ? (
-                        <span className="size-11" aria-hidden="true" />
-                    ) : session?.user ? (
-                        <ProfileMenu
-                            user={session.user as SessionUser}
-                            onSignOut={handleSignOut}
-                        />
-                    ) : (
-                        <Link
-                            className="ui-button text-caption"
-                            data-tone="quiet"
-                            href={
-                                authReturn(
-                                    new URLSearchParams(
-                                        pathname.startsWith("/profile/")
-                                            ? { profile: pathname.slice(9) }
-                                            : { next: pathname },
-                                    ),
-                                ).login
-                            }
-                        >
-                            Sign in
-                        </Link>
-                    )}
-                </div>
+        <SiteHeader>
+            <nav aria-label="Main" className={css.links}>
+                {links}
+            </nav>
+            <div className={css.account}>
+                <SearchOverlay handle={session?.user.username} />
+                {isPending ? (
+                    <span className="size-11" aria-hidden="true" />
+                ) : session?.user ? (
+                    <ProfileMenu
+                        user={session.user as SessionUser}
+                        onSignOut={handleSignOut}
+                    />
+                ) : (
+                    <Link
+                        className="ui-button text-caption"
+                        data-tone="quiet"
+                        href={
+                            authReturn(
+                                new URLSearchParams(
+                                    pathname.startsWith("/profile/")
+                                        ? { profile: pathname.slice(9) }
+                                        : { next: pathname },
+                                ),
+                            ).login
+                        }
+                    >
+                        Sign in
+                    </Link>
+                )}
             </div>
-        </header>
+        </SiteHeader>
     );
 }

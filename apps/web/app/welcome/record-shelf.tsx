@@ -1,4 +1,5 @@
 "use client";
+import { ActionLink } from "../_ui/controls";
 
 import Image from "next/image";
 import {
@@ -32,24 +33,34 @@ export function EntryLink({
     className,
     children,
     primary,
+    showAlbum,
 }: {
     start: "login" | "signup";
     className?: string;
     children: ReactNode;
     primary?: boolean;
+    showAlbum?: boolean;
 }) {
     const { index } = useContext(Selection);
     const album = index === null ? null : records[index];
+    const href = album ? featuredPath(album, start) : "/" + start;
+    if (!primary)
+        return (
+            <Link className={className} href={href} prefetch={false}>
+                {children}
+            </Link>
+        );
     return (
-        <Link
+        <ActionLink
+            tone="primary"
             className={className}
             prefetch={false}
-            href={album ? featuredPath(album, start) : "/" + start}
+            href={href}
         >
-            {primary &&
+            {showAlbum &&
                 (album ? "Start with " + album.title : "Start your library")}
             {children}
-        </Link>
+        </ActionLink>
     );
 }
 

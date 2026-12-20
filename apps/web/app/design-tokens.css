@@ -15,6 +15,7 @@
     --color-tint: #fff0c8;
     --color-track: #d9b872;
 
+    --shadow-menu: 0 8px 20px #30221a20;
     --radius-dialog: 16px;
     --radius-cover: 2px;
     --radius-control: 6px;
@@ -47,6 +48,7 @@
 /* Warm ink surfaces, a bronze index band and a brighter saffron accent. */
 :root[data-theme="dark"] {
     color-scheme: dark;
+    --shadow-menu: 0 8px 20px #0006;
     --color-canvas: #171512;
     --color-surface: #24211d;
     --color-saffron: #402e19;

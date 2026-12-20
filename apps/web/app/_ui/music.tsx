@@ -1,4 +1,4 @@
-import type { ComponentProps } from "react";
+import type { ComponentProps, ReactNode } from "react";
 import { Button } from "./controls";
 import { Glyph } from "./icons";
 
@@ -13,6 +13,35 @@ export function MusicHeader({
             data-compact={compact || undefined}
             {...props}
         />
+    );
+}
+
+export function TrackHeader({
+    artwork,
+    meta,
+    title,
+    artist,
+    album,
+    children,
+}: {
+    artwork: ReactNode;
+    meta: ReactNode;
+    title: string;
+    artist: ReactNode;
+    album?: ReactNode;
+    children: ReactNode;
+}) {
+    return (
+        <MusicHeader compact>
+            {artwork}
+            <div>
+                <div className="text-caption text-muted">{meta}</div>
+                <h1>{title}</h1>
+                <div className="ui-artist-credit">{artist}</div>
+                {album && <div className="ui-record-source">{album}</div>}
+            </div>
+            <div className="ui-music-actions">{children}</div>
+        </MusicHeader>
     );
 }
 

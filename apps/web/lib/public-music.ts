@@ -216,7 +216,10 @@ export function describe(section: string, key: string, data: Data) {
             key ? "Results for “" + key + "”" : "Discover",
             "Search the catalogue, browse artists and find a record for your next listen.",
         ],
-        community: ["Community", "Read album reviews from MeloList listeners."],
+        community: [
+            "Latest reviews",
+            "Read album reviews from MeloList listeners.",
+        ],
         charts: data.albums?.[0]?.rank
             ? ["Top albums" + chart, chartMethod]
             : [

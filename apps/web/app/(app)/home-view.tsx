@@ -819,7 +819,7 @@ function Activity({ initial, handle }: { initial: HomeFeed; handle: string }) {
                     aria-pressed={scope === "community"}
                     onClick={() => load("community", reviews)}
                 >
-                    Community
+                    Community feed
                 </button>
                 <button
                     aria-pressed={scope === "mine"}

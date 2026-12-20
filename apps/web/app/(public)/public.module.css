@@ -3,9 +3,7 @@
     line-height: 1.55;
     overflow-wrap: anywhere;
 }
-.header,
 .footer,
-.member,
 .hero,
 .search,
 .line,
@@ -17,18 +15,10 @@
     align-items: center;
     gap: 20px;
 }
-.header,
 .footer,
 .hero {
     justify-content: space-between;
 }
-.header {
-    min-height: 80px;
-    flex-wrap: wrap;
-    font-size: 0.9375rem;
-    font-weight: 550;
-}
-.header a,
 .line,
 .filters a,
 .filters summary {
@@ -55,8 +45,7 @@
     gap: 5%;
 }
 .identity {
-    padding-block: 36px;
-    margin-bottom: 24px;
+    padding-block: var(--section-gap);
 }
 .heroText {
     flex: 1;
@@ -127,7 +116,7 @@
 .main section,
 .more,
 .prose {
-    margin: 40px 0;
+    margin: var(--section-gap) 0;
 }
 .prose summary {
     cursor: pointer;
@@ -139,7 +128,7 @@
     margin-top: 24px;
 }
 .main h2 {
-    font-size: clamp(24px, 3vw, 28px);
+    font-size: var(--text-section);
     line-height: 1.14;
     font-weight: 620;
     letter-spacing: -0.04em;
@@ -284,23 +273,14 @@
     padding: 8px 20px;
     background: var(--color-surface);
     border: 1px solid var(--color-edge);
-    border-radius: 6px;
-    box-shadow: 0 8px 18px #0002;
+    border-radius: var(--radius-control);
+    box-shadow: var(--shadow-menu);
 }
 .more a {
     color: var(--color-action);
     font-weight: 550;
 }
 @media (max-width: 970px) {
-    .header {
-        flex-wrap: wrap;
-        gap: 0;
-        padding: 12px 0 4px;
-    }
-    .header nav {
-        order: 3;
-        flex: 0 0 100%;
-    }
     .grid {
         grid-template-columns: repeat(4, minmax(0, 1fr));
     }
@@ -311,12 +291,6 @@
 @media (max-width: 690px) {
     .site {
         font-size: 15px;
-    }
-    .header img {
-        width: 108px;
-    }
-    .member {
-        gap: 12px;
     }
     .hero {
         padding: 26px 0;
@@ -389,6 +363,7 @@
     margin: 0;
 }
 .range em {
+    margin-inline-start: 6px;
     color: var(--color-action);
 }
 .directory {
@@ -425,67 +400,6 @@
     border-radius: 50%;
 }
 
-.guest {
-    position: sticky;
-    top: 0;
-    z-index: 20;
-    background: var(--color-canvas);
-    border-bottom: 1px solid var(--color-line);
-}
-.explore {
-    position: relative;
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    column-gap: clamp(14px, 3vw, 26px);
-    min-height: 50px;
-    font-size: 0.9375rem;
-    font-weight: 550;
-    color: var(--color-muted);
-}
-.explore summary,
-.explore a {
-    display: flex;
-    align-items: center;
-    min-height: 44px;
-    gap: 5px;
-    cursor: pointer;
-}
-.explore summary::-webkit-details-marker {
-    display: none;
-}
-.explore [open] svg {
-    transform: rotate(180deg);
-}
-.explore summary:hover,
-.explore [data-active="true"],
-.explore [aria-current] {
-    color: var(--color-action);
-}
-.explore [data-active="true"],
-.explore [aria-current] {
-    text-decoration: underline;
-    text-underline-offset: 6px;
-}
-.explore details div {
-    position: absolute;
-    z-index: 15;
-    width: min(185px, 100%);
-    padding: 4px 14px;
-    border-radius: var(--radius-control);
-    border: 1px solid var(--color-line);
-    background: var(--color-surface);
-    box-shadow: 0 8px 20px #30221a20;
-}
-@media (max-width: 690px) {
-    .explore {
-        justify-content: space-between;
-        column-gap: 8px;
-    }
-    .explore details div {
-        right: 0;
-    }
-}
 .emptySearch p {
     color: var(--color-muted);
 }
@@ -590,12 +504,6 @@
         padding-inline: 10px;
         font-size: var(--text-caption);
     }
-    .member {
-        gap: 8px;
-    }
-    .header {
-        font-size: var(--text-caption);
-    }
     .search {
         gap: 6px;
     }
@@ -605,21 +513,27 @@
     .site .search input {
         padding-inline: 10px;
     }
-    .explore {
-        font-size: var(--text-caption);
-        justify-content: space-between;
-    }
-    .explore summary {
-        gap: 3px;
-    }
 }
 @media (scripting: enabled) {
-    .guest[data-pending="true"] {
-        height: var(--header-height);
-        overflow: hidden;
-    }
-    .guest[data-pending="true"] > div,
     .site[data-pending="true"] :is(.cta, footer) {
         visibility: hidden;
     }
+}
+
+.identity :global(.ui-artist-credit) {
+    margin-top: 8px;
+}
+.kicker > a {
+    display: inline-flex;
+    min-height: var(--control-size);
+    align-items: center;
+}
+.prose a {
+    text-underline-offset: 3px;
+}
+.prose > a {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--control-size);
+    font-weight: 550;
 }

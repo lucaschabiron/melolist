@@ -447,7 +447,9 @@ dialog[data-short] .ui-dialog-body {
     letter-spacing: -0.035em;
     color: var(--color-action);
 }
-a.ui-artist-credit:hover {
+a.ui-artist-credit:hover,
+.ui-artist-credit a:hover,
+.ui-record-source a:hover {
     text-decoration: underline;
     text-underline-offset: 4px;
 }
@@ -620,4 +622,12 @@ a.ui-artist-credit:hover {
     .ui-options > label {
         font-size: var(--text-caption);
     }
+}
+
+.ui-record-source a {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--control-size);
+    font-size: var(--text-body);
+    font-weight: 550;
 }

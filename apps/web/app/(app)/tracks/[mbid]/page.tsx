@@ -1,4 +1,4 @@
-import { MusicHeader } from "../../../_ui/music";
+import { TrackHeader } from "../../../_ui/music";
 import { Main } from "../../../_ui/page";
 import { CoverArt } from "../../../_ui/artwork";
 import { TrackRating } from "./track-rating";
@@ -122,69 +122,61 @@ export default async function TrackPage({
     const count = albums.size + (data.preview ? 1 : 0);
     return (
         <Main className="ui-frame pb-24 wrap-anywhere">
-            <MusicHeader compact>
-                <CoverArt
-                    alt=""
-                    priority
-                    src={cover}
-                    title={
-                        first?.title ??
-                        data.preview?.title ??
-                        data.recording.title
-                    }
-                    seed={first?.mbid ?? data.preview?.id ?? data.recording.id}
-                    className="shadow-sm"
-                    sizes="(min-width: 680px) 208px, 24vw"
-                />
-                <div>
-                    <div className="text-caption text-muted">
-                        {[
-                            "Track",
-                            year,
-                            data.recording.lengthMs != null &&
-                                formatDuration(data.recording.lengthMs),
-                        ]
-                            .filter(Boolean)
-                            .join(" · ")}
-                    </div>
-                    <h1>{data.recording.title}</h1>
-                    {first?.artistMbid ? (
-                        <Link
-                            className="ui-artist-credit"
-                            href={"/artists/" + first.artistMbid}
-                        >
+            <TrackHeader
+                artwork={
+                    <CoverArt
+                        alt=""
+                        priority
+                        src={cover}
+                        title={
+                            first?.title ??
+                            data.preview?.title ??
+                            data.recording.title
+                        }
+                        seed={
+                            first?.mbid ?? data.preview?.id ?? data.recording.id
+                        }
+                        className="shadow-sm"
+                        sizes="(min-width: 680px) 208px, 24vw"
+                    />
+                }
+                title={data.recording.title}
+                meta={[
+                    "Track",
+                    year,
+                    data.recording.lengthMs != null &&
+                        formatDuration(data.recording.lengthMs),
+                ]
+                    .filter(Boolean)
+                    .join(" · ")}
+                artist={
+                    first?.artistMbid ? (
+                        <Link href={"/artists/" + first.artistMbid}>
                             {data.recording.primaryArtistCredit}
                         </Link>
                     ) : (
-                        <span className="ui-artist-credit">
-                            {data.recording.primaryArtistCredit}
-                        </span>
-                    )}
-                    {albumHref && albumTitle && (
-                        <div>
-                            <Link
-                                className="inline-flex items-center min-h-11 font-medium text-body hover:underline"
-                                href={albumHref}
-                            >
-                                On {albumTitle} →
-                            </Link>
-                        </div>
-                    )}
-                </div>
-                <div className="ui-music-actions">
-                    <TrackRating
-                        key={data.recording.id}
-                        id={data.recording.id}
-                        title={data.recording.title}
-                    />
-                    <Listen
-                        kind="track"
-                        id={data.recording.mbid}
-                        title={data.recording.title}
-                        artist={data.recording.primaryArtistCredit}
-                    />
-                </div>
-            </MusicHeader>
+                        data.recording.primaryArtistCredit
+                    )
+                }
+                album={
+                    albumHref &&
+                    albumTitle && (
+                        <Link href={albumHref}>On {albumTitle} →</Link>
+                    )
+                }
+            >
+                <TrackRating
+                    key={data.recording.id}
+                    id={data.recording.id}
+                    title={data.recording.title}
+                />
+                <Listen
+                    kind="track"
+                    id={data.recording.mbid}
+                    title={data.recording.title}
+                    artist={data.recording.primaryArtistCredit}
+                />
+            </TrackHeader>
 
             <section hidden={count === 0}>
                 <div className="flex items-baseline justify-between gap-4 mb-5">
