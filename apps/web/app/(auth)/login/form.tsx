@@ -3,7 +3,7 @@ import { ReturnHint } from "../return-hint";
 import { authReturn } from "../return-path";
 import { useSearchParams } from "next/navigation";
 
-import { Access, AccountField } from "../access";
+import { Access, AccountField } from "../../_ui/access";
 import { Button } from "../../_ui/controls";
 import { focusInvalid } from "../../_ui/field";
 import Link from "next/link";

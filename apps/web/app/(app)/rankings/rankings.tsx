@@ -1,4 +1,5 @@
 "use client";
+import { CopyValue } from "../../_ui/copy-value";
 import { rowPosition, restoreRow } from "../../_ui/list-position";
 import { Main } from "../../_ui/page";
 import { CoverArt } from "../../_ui/artwork";
@@ -41,7 +42,6 @@ import css from "./rankings.module.css";
 
 export function Rankings({ initial }: { initial: Board }) {
     const { data: session } = useSession();
-    const [copied, setCopied] = useState(false);
     const [board, setBoard] = useState(initial);
     const { entries, kind, history, shareLimit } = board;
     const standings = useRef<HTMLOListElement>(null);
@@ -114,7 +114,6 @@ export function Rankings({ initial }: { initial: Board }) {
     const modal = !!moving || sharing;
     function close() {
         setSharing(false);
-        setCopied(false);
         setMoving(null);
     }
     const reload = useCallback(async () => {
@@ -678,37 +677,11 @@ export function Rankings({ initial }: { initial: Board }) {
                             history stays private.
                         </p>
                         {profileLink && shareLimit === scope && (
-                            <label>
-                                Member link · Sign-in required
-                                <input
-                                    name="profileLink"
-                                    className="ui-field"
-                                    readOnly
-                                    value={window.location.origin + profileLink}
-                                    onFocus={(e) => e.target.select()}
-                                />
-                                {navigator.clipboard && (
-                                    <button
-                                        className={css.text}
-                                        type="button"
-                                        onClick={async () => {
-                                            try {
-                                                await navigator.clipboard.writeText(
-                                                    window.location.origin +
-                                                        profileLink,
-                                                );
-                                                setCopied(true);
-                                            } catch {
-                                                setCopied(false);
-                                            }
-                                        }}
-                                    >
-                                        {copied
-                                            ? "Link copied"
-                                            : "Copy member link"}
-                                    </button>
-                                )}
-                            </label>
+                            <CopyValue
+                                label="Member link · Sign-in required"
+                                value={window.location.origin + profileLink}
+                                action="Copy member link"
+                            />
                         )}
                         <div className={css.line}>
                             <Button

@@ -67,13 +67,13 @@ export function Appearance() {
             <legend className="text-h2 font-semibold tracking-tight">
                 Appearance
             </legend>
-            <p>Choose a theme for this browser. System follows your device.</p>
-            <div className="mt-4 flex gap-2">
+            <p>
+                Theme changes apply immediately in this browser. System follows
+                your device.
+            </p>
+            <div className="ui-options">
                 {modes.map((mode) => (
-                    <label
-                        key={mode}
-                        className="flex items-center justify-center cursor-pointer gap-1.5 min-h-11 rounded-control border px-2 sm:px-4 text-caption sm:text-body font-medium border-edge has-checked:bg-tint has-checked:border-action has-checked:text-action"
-                    >
+                    <label key={mode}>
                         <input
                             type="radio"
                             name="theme"

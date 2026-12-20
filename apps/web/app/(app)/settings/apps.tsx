@@ -1,40 +1,12 @@
 "use client";
+import { CopyValue } from "../../_ui/copy-value";
+import { ActionLink, Button } from "../../_ui/controls";
 import { Modal } from "../../_ui/dialog";
 import { useEffect, useState } from "react";
-import Link from "next/link";
 import { request } from "../albums/[mbid]/album-client";
 
 import ui from "./settings.module.css";
 import css from "./imports.module.css";
-
-function Copy({ label, value }: { label: string; value: string }) {
-    const [state, set] = useState("Copy");
-    return (
-        <div className={css.copy}>
-            <label>
-                {label}
-                <input
-                    readOnly
-                    value={value}
-                    onFocus={(e) => e.target.select()}
-                />
-            </label>
-            <button
-                className={ui.pill}
-                onClick={async () => {
-                    try {
-                        await navigator.clipboard.writeText(value);
-                        set("Copied");
-                    } catch {
-                        set("Select text");
-                    }
-                }}
-            >
-                {state}
-            </button>
-        </div>
-    );
-}
 
 type Connection = {
     id: string;
@@ -61,7 +33,7 @@ const date = (value: string) =>
         timeStyle: "short",
     });
 
-export function Apps() {
+export function Apps({ handle }: { handle: string | null }) {
     const [access, setAccess] = useState<Access | null>(null);
     const [target, setTarget] = useState<Connection | null>(null);
     const [busy, setBusy] = useState(false);
@@ -122,8 +94,9 @@ export function Apps() {
             <section className={ui.section}>
                 <h2>Connected apps</h2>
                 <p>
-                    Only you can approve imports and save albums to your
-                    library.
+                    Manage access to{" "}
+                    {handle ? <bdi>@{handle}</bdi> : "your account"}. Only you
+                    can approve imports and save albums to your library.
                 </p>
                 {notice && (
                     <p role="status" className={css.notice}>
@@ -133,12 +106,12 @@ export function Apps() {
                 {error && !target ? (
                     <div role="alert">
                         Couldn’t load your connections.
-                        <button
-                            className={ui.text}
+                        <Button
+                            tone="quiet"
                             onClick={() => reload((n) => n + 1)}
                         >
                             Try again
-                        </button>
+                        </Button>
                     </div>
                 ) : !access ? (
                     <p role="status">Loading connections…</p>
@@ -166,8 +139,8 @@ export function Apps() {
                                     matches and check import status.
                                 </p>
                             </div>
-                            <button
-                                className={ui.pill}
+                            <Button
+                                tone="secondary"
                                 aria-label={"Disconnect " + app.client}
                                 aria-describedby={"access-" + app.id}
                                 onClick={() => {
@@ -176,23 +149,36 @@ export function Apps() {
                                 }}
                             >
                                 Disconnect
-                            </button>
+                            </Button>
                         </div>
                     ))
                 )}
-                <Link className={ui.text} href="/settings?tab=imports">
+                <ActionLink tone="quiet" href="/settings?tab=imports">
                     Review imports →
-                </Link>
+                </ActionLink>
             </section>
             <section className={ui.section}>
                 <h2>Connect an app</h2>
                 <p>
-                    Add this address as a remote MCP server in your app. Choose
-                    OAuth, then sign in to MeloList and approve access.
+                    Send an album list and ratings to MeloList for review. Your
+                    app can prepare drafts without reading your library.
                 </p>
-                {access && <Copy label="Server URL" value={access.resource} />}
+                <ol>
+                    <li>
+                        Add the server address below to your app’s MCP
+                        connections.
+                    </li>
+                    <li>Choose OAuth and sign in to MeloList.</li>
+                    <li>
+                        Check the app name, your account and the return address
+                        before allowing access.
+                    </li>
+                </ol>
+                {access && (
+                    <CopyValue label="Server address" value={access.resource} />
+                )}
                 <details>
-                    <summary>Which apps can I use?</summary>
+                    <summary>Manual setup and compatible apps</summary>
                     <p>
                         Use an app that supports MCP over Streamable HTTP and
                         OAuth, such as Claude, ChatGPT or Codex. Choose
@@ -203,7 +189,7 @@ export function Apps() {
             </section>
             {target && (
                 <Modal label="Disconnect app" close={close} busy={busy}>
-                    <div className={css.search}>
+                    <div className={css.disconnect}>
                         <h2>
                             Disconnect <bdi>{target.client}</bdi>?
                         </h2>
@@ -218,21 +204,21 @@ export function Apps() {
                                 refresh your apps.
                             </p>
                         )}
-                        <div className={ui.row}>
-                            <button
-                                className={ui.pill}
+                        <div className="ui-actions">
+                            <Button
+                                tone="secondary"
                                 disabled={busy}
                                 onClick={close}
                             >
                                 Cancel
-                            </button>
-                            <button
-                                className={ui.red}
+                            </Button>
+                            <Button
+                                tone="danger"
                                 disabled={busy}
                                 onClick={disconnect}
                             >
                                 Disconnect
-                            </button>
+                            </Button>
                         </div>
                     </div>
                 </Modal>

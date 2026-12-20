@@ -65,3 +65,23 @@ export function EmptyState({
         </section>
     );
 }
+
+export function Switch({
+    checked,
+    ...props
+}: Omit<
+    ComponentProps<"button">,
+    "aria-checked" | "role" | "children" | "type"
+> & { checked: boolean }) {
+    return (
+        <button
+            type="button"
+            className="ui-switch"
+            role="switch"
+            aria-checked={checked}
+            {...props}
+        >
+            <span />
+        </button>
+    );
+}

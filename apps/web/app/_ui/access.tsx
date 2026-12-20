@@ -1,15 +1,15 @@
 import type { ComponentProps, ReactNode } from "react";
 import Link from "next/link";
 import { BrandLogo } from "../brand-logo";
-import { Main } from "../_ui/page";
-import { Field } from "../_ui/field";
+import { Main } from "./page";
+import { Field } from "./field";
 
 export function Access({
     title,
     description,
     children,
 }: {
-    title: string;
+    title: ReactNode;
     description: ReactNode;
     children: ReactNode;
 }) {

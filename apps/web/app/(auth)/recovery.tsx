@@ -1,5 +1,5 @@
 "use client";
-import { Access, AccountField } from "./access";
+import { Access, AccountField } from "../_ui/access";
 import { Button, ActionLink } from "../_ui/controls";
 import { focusInvalid } from "../_ui/field";
 import Link from "next/link";

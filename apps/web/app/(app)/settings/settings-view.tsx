@@ -2,11 +2,10 @@
 import { Main } from "../../_ui/page";
 import { SectionLink } from "../../_ui/section-link";
 import { Avatar, CoverArt } from "../../_ui/artwork";
-import { ActionLink, PageTitle } from "../../_ui/controls";
+import { ActionLink, PageTitle, Switch, Button } from "../../_ui/controls";
 import { Modal } from "../../_ui/dialog";
 import { Icon } from "../../_ui/icons";
 import { useEffect, useRef, useState } from "react";
-import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { apiBaseUrl } from "../../../lib/config";
 import { useStreamingService } from "../../streaming/use-service";
@@ -97,10 +96,6 @@ function Picker({
         [results, setResults] = useState<Hit[]>([]),
         [state, setState] = useState(""),
         [attempt, setAttempt] = useState(0);
-    const input = useRef<HTMLInputElement>(null);
-    useEffect(() => {
-        input.current?.focus();
-    }, []);
     useEffect(() => {
         const q = query.trim();
         if (q.length < 2) return;
@@ -155,35 +150,36 @@ function Picker({
                             </div>
                         </div>
                         <div className={css.row}>
-                            <button
-                                className={css.pill}
+                            <Button
+                                tone="secondary"
                                 disabled={!index}
                                 onClick={() => move(-1)}
                             >
                                 Move left
-                            </button>
-                            <button
-                                className={css.pill}
+                            </Button>
+                            <Button
+                                tone="secondary"
                                 disabled={index === pins.length - 1}
                                 onClick={() => move(1)}
                             >
                                 Move right
-                            </button>
-                            <button
-                                className={css.red}
+                            </Button>
+                            <Button
+                                tone="secondary"
                                 onClick={() =>
                                     update(pins.filter((_, i) => i !== index))
                                 }
                             >
                                 Unpin
-                            </button>
+                            </Button>
                         </div>
                     </>
                 )}
                 <label>
                     {pin ? "Replace with" : "Search for an album"}
                     <input
-                        ref={input}
+                        name="pinSearch"
+                        className="ui-field"
                         type="search"
                         value={query}
                         onChange={(e) => {
@@ -249,6 +245,25 @@ function Picker({
                 </div>
             </div>
         </Modal>
+    );
+}
+
+function VisitorPreview({ handle }: { handle: MeResponse["handle"] }) {
+    if (!handle) return null;
+    return (
+        <ActionLink
+            tone="quiet"
+            href={"/listener/" + encodeURIComponent(handle) + "?preview=1"}
+            prefetch={false}
+            target="_blank"
+            rel="noopener noreferrer"
+        >
+            View as visitor <Icon name="external" size={15} />
+            <span className="sr-only">
+                {" "}
+                (opens the saved profile in a new tab)
+            </span>
+        </ActionLink>
     );
 }
 
@@ -369,6 +384,13 @@ function Profile({ me }: { me: MeResponse }) {
     }
     return (
         <section>
+            <div className={"ui-hint " + css.guidance}>
+                <p>
+                    Use Save changes to update your photo, pinned albums, bio
+                    and location. The visitor preview shows your saved profile.
+                </p>
+                <VisitorPreview handle={me.handle} />
+            </div>
             <fieldset disabled={busy} className={css.profile}>
                 <div className={css.portrait}>
                     <Avatar
@@ -380,18 +402,18 @@ function Profile({ me }: { me: MeResponse }) {
                     <div>
                         <h2>{me.handle}</h2>
                         <div className={css.row}>
-                            <button
-                                className={css.pill}
+                            <Button
+                                tone="quiet"
                                 onClick={() => file.current?.click()}
                             >
                                 <Icon name="edit" size={14} />
                                 {me.imageUrl || photo
                                     ? "Change photo"
                                     : "Upload photo"}
-                            </button>
+                            </Button>
                             {(photo !== undefined || me.imageUrl) && (
-                                <button
-                                    className={css.text}
+                                <Button
+                                    tone="quiet"
                                     onClick={() =>
                                         choose(
                                             photo !== undefined
@@ -401,11 +423,12 @@ function Profile({ me }: { me: MeResponse }) {
                                     }
                                 >
                                     {photo !== undefined ? "Undo" : "Remove"}
-                                </button>
+                                </Button>
                             )}
                         </div>
                         <input
                             hidden
+                            name="photo"
                             ref={file}
                             type="file"
                             accept="image/png,image/jpeg,image/webp,image/avif"
@@ -469,6 +492,8 @@ function Profile({ me }: { me: MeResponse }) {
                     <label className={css.field}>
                         Bio
                         <textarea
+                            name="bio"
+                            className="ui-field"
                             rows={3}
                             value={draft.bio}
                             placeholder="What are you listening to?"
@@ -478,6 +503,9 @@ function Profile({ me }: { me: MeResponse }) {
                     <label className={css.field}>
                         Location
                         <input
+                            name="location"
+                            autoComplete="address-level2"
+                            className="ui-field"
                             placeholder="City or region"
                             value={draft.location}
                             onChange={(e) =>
@@ -496,8 +524,8 @@ function Profile({ me }: { me: MeResponse }) {
                     </span>
                 )}
                 {dirty && (
-                    <button
-                        className={css.text}
+                    <Button
+                        tone="quiet"
                         disabled={busy}
                         onClick={() => {
                             setDraft(saved);
@@ -505,15 +533,11 @@ function Profile({ me }: { me: MeResponse }) {
                         }}
                     >
                         Discard
-                    </button>
+                    </Button>
                 )}
-                <button
-                    className={css.primary}
-                    disabled={!dirty || busy}
-                    onClick={save}
-                >
+                <Button disabled={!dirty || busy} onClick={save}>
                     Save changes
-                </button>
+                </Button>
             </div>
             {slot !== null && (
                 <Picker
@@ -566,6 +590,10 @@ function Privacy({ me }: { me: MeResponse }) {
         <section>
             <div className={css.section}>
                 <h2>Profile visibility</h2>
+                <p>
+                    Privacy changes take effect immediately. We’ll ask before
+                    making your profile public.
+                </p>
                 <div className={css.between}>
                     <div>
                         <strong id="privacy-label">Private profile</strong>
@@ -575,17 +603,13 @@ function Privacy({ me }: { me: MeResponse }) {
                                 : "Your profile, pinned albums and reviews are visible on the web and may appear in search engines. Members can see your library and activity. Going private keeps existing followers."}
                         </p>
                     </div>
-                    <button
-                        className={css.toggle}
+                    <Switch
                         aria-labelledby="privacy-label"
                         aria-describedby="privacy-note"
-                        role="switch"
-                        aria-checked={privateMode}
+                        checked={privateMode}
                         disabled={busy}
                         onClick={toggle}
-                    >
-                        <span />
-                    </button>
+                    />
                 </div>
                 <p role="status" className={css.status}>
                     {busy
@@ -594,19 +618,7 @@ function Privacy({ me }: { me: MeResponse }) {
                           ? "Your profile is private."
                           : "Your profile is public."}
                 </p>
-                {me.handle && (
-                    <Link
-                        className={css.text}
-                        prefetch={false}
-                        href={
-                            "/listener/" +
-                            encodeURIComponent(me.handle) +
-                            "?preview=1"
-                        }
-                    >
-                        View as visitor →
-                    </Link>
-                )}
+                <VisitorPreview handle={me.handle} />
                 {!confirm && error && <p role="alert">{error}</p>}
             </div>
             <div className={css.section}>
@@ -616,19 +628,19 @@ function Privacy({ me }: { me: MeResponse }) {
                     profile.
                 </p>
                 <div className={css.row}>
-                    <button
-                        className={css.pill}
+                    <Button
+                        tone="secondary"
                         onClick={() => setList("followers")}
                     >
                         Manage followers
-                    </button>
+                    </Button>
                     {privateMode && (
-                        <button
-                            className={css.pill}
+                        <Button
+                            tone="secondary"
                             onClick={() => setList("requests")}
                         >
                             Follow requests · {me.requests}
-                        </button>
+                        </Button>
                     )}
                 </div>
             </div>
@@ -663,9 +675,9 @@ function Privacy({ me }: { me: MeResponse }) {
                         library, activity and reviews.
                     </p>
                     {error && <p role="alert">{error}</p>}
-                    <div className={css.actions}>
-                        <button
-                            className={css.pill}
+                    <div className="ui-actions">
+                        <Button
+                            tone="secondary"
                             disabled={busy}
                             onClick={() => {
                                 setError("");
@@ -673,14 +685,10 @@ function Privacy({ me }: { me: MeResponse }) {
                             }}
                         >
                             Cancel
-                        </button>
-                        <button
-                            className={css.primary}
-                            disabled={busy}
-                            onClick={toggle}
-                        >
+                        </Button>
+                        <Button disabled={busy} onClick={toggle}>
                             Make public
-                        </button>
+                        </Button>
                     </div>
                 </Modal>
             )}
@@ -712,10 +720,11 @@ function StreamingPreference() {
                     Preferred streaming service
                 </legend>
                 <p>
-                    Open artists, albums and tracks in one click. If a direct
-                    link is missing, we’ll search your service instead.
+                    Your choice is saved immediately. Open artists, albums and
+                    tracks in one click. If a direct link is missing, we’ll
+                    search your service instead.
                 </p>
-                <div className={css.services}>
+                <div className={"ui-options " + css.services}>
                     {(
                         ["ask", ...Object.keys(names)] as ("ask" | Provider)[]
                     ).map((service) => (
@@ -873,6 +882,8 @@ function Account({ me }: { me: MeResponse }) {
                 <label className={css.field}>
                     Username
                     <input
+                        name="username"
+                        className="ui-field"
                         autoComplete="username"
                         required
                         pattern="[a-zA-Z0-9._]{3,30}"
@@ -891,12 +902,12 @@ function Account({ me }: { me: MeResponse }) {
                 </p>
                 {message("name")}
                 <div className={css.row}>
-                    <button
-                        className={css.primary}
+                    <Button
+                        type="submit"
                         disabled={busy || saved === normalized}
                     >
                         Update username
-                    </button>
+                    </Button>
                 </div>
             </form>
             <form
@@ -912,6 +923,7 @@ function Account({ me }: { me: MeResponse }) {
                     Current password
                     <input
                         type="password"
+                        className="ui-field"
                         autoComplete="current-password"
                         name="current"
                         required
@@ -923,6 +935,7 @@ function Account({ me }: { me: MeResponse }) {
                             {label}
                             <input
                                 type="password"
+                                className="ui-field"
                                 minLength={8}
                                 maxLength={128}
                                 autoComplete="new-password"
@@ -934,12 +947,12 @@ function Account({ me }: { me: MeResponse }) {
                 </div>
                 {message("password")}
                 <div className={css.row}>
-                    <button className={css.primary} disabled={busy}>
+                    <Button type="submit" disabled={busy}>
                         Change password
-                    </button>
-                    <Link className={css.text} href="/forgot-password">
+                    </Button>
+                    <ActionLink tone="quiet" href="/forgot-password">
                         Forgot password?
-                    </Link>
+                    </ActionLink>
                 </div>
             </form>
             <details className={css.deletion}>
@@ -949,13 +962,13 @@ function Account({ me }: { me: MeResponse }) {
                     conversations and uploaded images.
                 </p>
                 <div className={css.row}>
-                    <button
-                        className={css.red}
+                    <Button
+                        tone="danger"
                         disabled={!saved || busy}
                         onClick={() => setDeleting(true)}
                     >
                         Delete account…
-                    </button>
+                    </Button>
                 </div>
             </details>
             {deleting && (
@@ -969,6 +982,8 @@ function Account({ me }: { me: MeResponse }) {
                         <label>
                             Type <strong>{saved}</strong> to confirm
                             <input
+                                name="confirmUsername"
+                                className="ui-field"
                                 value={check}
                                 autoComplete="off"
                                 onChange={(e) => setCheck(e.target.value)}
@@ -977,24 +992,27 @@ function Account({ me }: { me: MeResponse }) {
                         <label>
                             Password
                             <input
+                                name="deletePassword"
                                 value={password}
                                 autoComplete="current-password"
                                 type="password"
+                                className="ui-field"
                                 onChange={(e) => setPassword(e.target.value)}
                             />
                         </label>
                         {message("delete")}
-                        <div className={css.actions}>
-                            <button
+                        <div className="ui-actions">
+                            <Button
                                 type="button"
-                                className={css.pill}
+                                tone="secondary"
                                 disabled={busy}
                                 onClick={close}
                             >
                                 Cancel
-                            </button>
-                            <button
-                                className={css.red}
+                            </Button>
+                            <Button
+                                type="submit"
+                                tone="danger"
                                 disabled={
                                     busy ||
                                     check.trim().toLowerCase() !== saved ||
@@ -1002,7 +1020,7 @@ function Account({ me }: { me: MeResponse }) {
                                 }
                             >
                                 Delete account
-                            </button>
+                            </Button>
                         </div>
                     </form>
                 </Modal>
@@ -1056,7 +1074,7 @@ export default function SettingsView({ me }: { me: MeResponse }) {
                     <Privacy me={me} />
                 </div>
                 {tab === 2 && <Account me={me} />}
-                {tab === 4 && <Apps />}
+                {tab === 4 && <Apps handle={me.handle} />}
                 {tab === 3 && <Imports draftId={search.get("draft")} />}
             </div>
         </Main>
