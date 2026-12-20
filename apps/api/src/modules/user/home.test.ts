@@ -53,8 +53,8 @@ test.skipIf(!isolated)(
             inArray,
         } = await import("@melolist/db");
         const { feed, discover } = await import("./home");
-        const { updateProfile, sharedRatings, shelfPicks } =
-            await import("./social");
+        const { sharedRatings } = await import("./profile-reads");
+        const { updateProfile, shelfPicks } = await import("./social");
         const seed = crypto.randomUUID().slice(0, 8);
         const viewer = "home_" + seed,
             listener = "friend_" + seed;
@@ -209,7 +209,7 @@ test.skipIf(!isolated)(
                 more: true,
                 sort: "closest",
             });
-            expect(common.items[0]).toMatchObject({ mine: 9, theirs: 9 });
+            expect(common?.items[0]).toMatchObject({ mine: 9, theirs: 9 });
             const pick = groups[9]!.id;
             await db.insert(userLibraryItem).values([
                 {
@@ -242,16 +242,22 @@ test.skipIf(!isolated)(
             ]);
             await updateProfile(listener, { isPrivate: true });
             expect(await shelfPicks(listener, viewer)).toEqual([]);
+            expect(await sharedRatings(listener, viewer)).toBeNull();
+            await db.insert(userFollow).values({
+                followerId: viewer,
+                followingId: listener,
+                pending: false,
+            });
             const secondPage = await sharedRatings(
                 listener,
                 viewer,
                 "closest",
                 1,
             );
-            expect(secondPage.more).toBeFalse();
-            expect(secondPage.items.map((r) => r.theirs)).toEqual([4, 3]);
+            expect(secondPage?.more).toBeFalse();
+            expect(secondPage?.items.map((r) => r.theirs)).toEqual([4, 3]);
             expect(
-                (await sharedRatings(listener, viewer, "furthest")).items[0],
+                (await sharedRatings(listener, viewer, "furthest"))?.items[0],
             ).toMatchObject({ mine: 9, theirs: 3 });
         } finally {
             await db.delete(user).where(inArray(user.id, users));
