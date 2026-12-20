@@ -1,6 +1,10 @@
 # MeloList design system · Liner Notes
 
-**B2 · Index, Safran** carries the cream paper, warm ink, saffron music headers, square jackets and editorial typography of MeloList across the app. Start with the [interactive gallery](http://localhost:3001/design-system). Run `bun run dev` in `apps/web` and open that URL. The gallery runs only in development. It uses [sample records and the shipping components](../apps/web/app/design-system/examples.tsx). Try a rating, switch between views, edit a note and simulate an error. Open **Type, spacing and shape** for live samples at the current viewport. Only the appearance preference persists.
+**B2 · Index, Safran** carries the cream paper, warm ink, saffron music headers, square jackets and editorial typography of MeloList across the app.
+
+Start with the [interactive gallery](http://localhost:3001/design-system). Run `bun run dev` in `apps/web` and open that URL. The gallery runs only in development. It uses [sample records and the shipping components](../apps/web/app/design-system/examples.tsx). Try a rating, switch between views, edit a note and simulate an error. Open **Type, spacing and shape** for live samples at the current viewport. Only the appearance preference persists.
+
+![The gallery shows an album header, rating controls, the library grid and the color palette.](design-system.jpg)
 
 ## Where to make changes
 
@@ -107,7 +111,7 @@ Use `DialogForm` for editors with an action footer. Pass controls through `actio
 
 ### Music and listening
 
-- [CoverArt and Avatar](../apps/web/app/_ui/artwork.tsx) keep jacket and portrait geometry stable while loading or when an image is unavailable. Use initials for listeners and artists. Use ArtworkImage for custom zoom views that manage their own image sources. Avoid duplicating accessible titles on a linked cover and its adjacent text.
+- [CoverArt and Avatar](../apps/web/app/_ui/artwork.tsx) keep jacket and portrait geometry stable while loading or when an image is unavailable. Use initials for listeners and artists. Use `ArtworkImage` for custom zoom views that manage their own image sources. Avoid duplicating accessible titles on a linked cover and its adjacent text.
 - [MusicHeader, TrackHeader and ReleaseCredit](../apps/web/app/_ui/music.tsx) keep album and artist pages related to the compact track view. Preserve explicit editions, the track anchor and the distinction between an album link and an edition link.
 - Use `RatingButton` to open [RatingEditor](../apps/web/app/_ui/rating.tsx). Keep zero distinct from empty, support decimal commas and allow a deliberate removal. Keep favorite, rating, listening date and ownership independent. A private diary note stays separate from a published review.
 - Keep Activity first on Home, with Picks available on phones. Library has a stable More views trigger, a list/grid switch and a direct route from statistics to filtered albums. Keep an album name visible in a filtered diary and a clear way to remove that filter.
