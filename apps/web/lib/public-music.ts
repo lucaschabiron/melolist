@@ -1,3 +1,4 @@
+import type { Hit, Song } from "./ranked-search";
 import { directories, directoryPath, type Directory } from "./directory";
 import { cache } from "react";
 import { apiBaseUrl } from "./config";
@@ -26,6 +27,7 @@ export type Artist = {
     country?: string;
     year?: number;
     detail?: string;
+    matchedAlias?: string;
     bio?: string;
     genres?: string[];
     photo?: {
@@ -64,16 +66,9 @@ export type Filters = {
 };
 export type Data = Filters & {
     directory?: Directory;
-    songs?: {
-        id: string;
-        title: string;
-        artist: string;
-        album: string;
-        albumId?: string;
-        image: string | null;
-    }[];
+    songs?: Song[];
     suggestion?: string;
-    topResults?: { id: string; kind: "artist" | "album" | "song" }[];
+    topResults?: Hit[];
     releasesFirst?: boolean;
     snapshotOnly?: boolean;
     artist?: Artist;

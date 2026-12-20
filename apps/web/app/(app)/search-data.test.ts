@@ -1,3 +1,4 @@
+import { discoverResults } from "../(public)/discover-results";
 import { expect, test } from "bun:test";
 import { arrange, fromLibrary, searchTerms, type Catalog } from "./search-data";
 
@@ -165,4 +166,123 @@ test("album results collect weaker tracks, keeping exact songs first and other e
     expect(arrange("Song 1", "songs", data).sections[0]?.results).toHaveLength(
         5,
     );
+});
+
+test("a missing album cannot swallow a ranked track", () => {
+    const result = arrange("Kid A", "all", {
+        artists: [],
+        releaseGroups: [],
+        songs: [
+            {
+                id: "s",
+                title: "Song",
+                artist: "Artist",
+                album: "Kid A",
+                albumId: "missing",
+                image: null,
+            },
+        ],
+        topResults: [
+            { kind: "album", id: "missing" },
+            { kind: "song", id: "s" },
+        ],
+    });
+    expect(result.top?.href).toBe("/tracks/s");
+});
+
+test("both screens prefer exact artist names and aliases to handles, and resolve hits by kind and ID", () => {
+    const artist = {
+        name: "Radiohead",
+        mbid: "a",
+        id: "local",
+        matchedAlias: "Thom",
+    };
+    const listeners = ["thom", "thompson", "radiohead"].map((handle) => ({
+        handle,
+        bio: null,
+        imageUrl: null,
+    }));
+    const topResults: Catalog["topResults"] = [
+        { kind: "artist", id: "local" },
+        { kind: "album", id: "local" },
+    ];
+    const member = {
+        artists: [artist],
+        releaseGroups: [{ ...catalog.releaseGroups[0]!, id: "local" }],
+        topResults,
+    };
+    const data = {
+        artists: [artist],
+        albums: [
+            {
+                id: "local",
+                title: "Kid A",
+                artist: "Radiohead",
+                artistId: "local",
+                date: null,
+                image: null,
+                kind: "album",
+            },
+        ],
+        people: listeners,
+        topResults,
+    };
+    for (const term of ["RADIOHEAD", "thom"]) {
+        const overlay = arrange(term, "all", member, { users: listeners });
+        expect(overlay.top?.href).toBe("/artists/local");
+        expect(overlay.top?.subtitle).toBe("Matched Thom");
+        expect(overlay.mixed?.map((r) => r.href)).toEqual(["/albums/local"]);
+        const discover = discoverResults(data, term, "all");
+        expect(discover.list.map((r) => r.kind)).toEqual(["artist", "album"]);
+        expect(discover.listeners).toEqual([]);
+    }
+    expect(
+        arrange("thompson", "all", member, { users: listeners }).top?.href,
+    ).toBe("/profile/thompson");
+    expect(
+        discoverResults(data, "thompson", "all").listeners.map((r) => r.handle),
+    ).toEqual(["thompson"]);
+    expect(discoverResults(data, "thom", "listeners").listeners).toHaveLength(
+        3,
+    );
+});
+
+test("Discover groups the same weaker songs as the overlay and keeps every song in Tracks", () => {
+    const songs = ["first", "second", "third"].map((id) => ({
+        id,
+        title: id,
+        artist: "Artist",
+        album: "Kid A",
+        albumId: "b",
+        image: null,
+    }));
+    const topResults: Catalog["topResults"] = [
+        { kind: "song", id: "first" },
+        { kind: "album", id: "b" },
+        { kind: "song", id: "second" },
+    ];
+    const data = {
+        albums: [
+            {
+                id: "b",
+                title: "Kid A",
+                artist: "Radiohead",
+                artistId: "a",
+                date: null,
+                image: null,
+                kind: "album",
+            },
+        ],
+        songs,
+        topResults,
+    };
+    const member = arrange("first", "all", { ...catalog, songs, topResults });
+    const discover = discoverResults(data, "first", "all");
+    expect(discover.list.map((r) => r.id)).toEqual(["first", "b"]);
+    expect(discover.groups.get("b")?.map((s) => s.id)).toEqual([
+        "second",
+        "third",
+    ]);
+    expect(member.mixed?.[0]?.matches).toEqual(discover.groups.get("b"));
+    expect(discoverResults(data, "first", "songs").list).toHaveLength(3);
 });

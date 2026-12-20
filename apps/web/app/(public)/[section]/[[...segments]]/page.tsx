@@ -12,7 +12,7 @@ import {
 } from "../../../../lib/directory";
 import { notFound, permanentRedirect, redirect } from "next/navigation";
 import type { Metadata } from "next";
-import { groupTracks } from "../../../(app)/search-data";
+import { discoverResults } from "../../discover-results";
 import { TrackMatches } from "../../../(app)/_components/track-matches";
 import { CoverArt } from "../../../(app)/_components/primitives";
 import {
@@ -397,51 +397,6 @@ function Results({
     query: string;
     filter?: string;
 }) {
-    const artists = data.artists ?? [];
-    const people = data.people ?? [];
-    const albums = data.albums ?? [];
-    const songs = data.songs ?? [];
-    const rows = [
-        ...artists.map((a) => ({
-            type: "artist",
-            id: a.id,
-            title: a.name,
-            subtitle: ["Artist", a.detail || a.country]
-                .filter(Boolean)
-                .join(" · "),
-            image: a.image,
-            href: url("artist", a.id, a.name),
-        })),
-        ...albums.map((a) => ({
-            type: "album",
-            id: a.id,
-            title: a.title,
-            subtitle: [
-                a.kind === "ep"
-                    ? "EP"
-                    : a.kind.slice(0, 1).toUpperCase() + a.kind.slice(1),
-                a.artist,
-                year(a),
-            ]
-                .filter(Boolean)
-                .join(" · "),
-            image: thumb(a.image),
-            href: albumURL(a),
-        })),
-        ...songs.map((t) => ({
-            type: "song",
-            id: t.id,
-            title: t.title,
-            subtitle: ["Track", t.artist, t.album].join(" · "),
-            image: thumb(t.image),
-            href: url("track", t.id, t.title),
-        })),
-    ];
-    const lookup = new Map(rows.map((r) => [r.type + r.id, r]));
-    const { results, groups } = groupTracks(data.topResults ?? [], songs);
-    const hits = data.topResults
-        ? results.flatMap((hit) => lookup.get(hit.kind + hit.id) ?? [])
-        : rows.slice(0, 8);
     const sections = [
         ["all", "Top Results"],
         ["artists", "Artists"],
@@ -449,28 +404,64 @@ function Results({
         ["songs", "Tracks"],
         ["listeners", "Listeners"],
     ] as const;
-    const active = sections.some(([id]) => id === filter) ? filter : "all";
+    const active = sections.find(([id]) => id === filter)?.[0] ?? "all";
     const all = active === "all";
-    const list = all ? hits : rows.filter((r) => r.type + "s" === active);
-    const listeners =
-        active === "listeners"
-            ? people
-            : all
-              ? people
-                    .filter(
-                        (p) =>
-                            !hits.length ||
-                            query.startsWith("@") ||
-                            (!hits.some(
-                                (r) =>
-                                    r.title.toLowerCase() ===
-                                    query.toLowerCase(),
-                            ) &&
-                                p.handle === query.toLowerCase()),
-                    )
-                    .slice(0, 3)
-              : [];
+    const {
+        list: hits,
+        listeners,
+        groups,
+        hasResults,
+    } = discoverResults(data, query, active);
+    const list = hits.map((hit) => {
+        if (hit.kind === "artist") {
+            const a = hit.item;
+            return {
+                type: "artist",
+                id: a.id,
+                title: a.name,
+                subtitle: [
+                    "Artist",
+                    a.matchedAlias
+                        ? "Matched " + a.matchedAlias
+                        : a.detail || a.country,
+                ]
+                    .filter(Boolean)
+                    .join(" · "),
+                image: a.image,
+                href: url("artist", a.id, a.name),
+            };
+        }
+        if (hit.kind === "album") {
+            const a = hit.item;
+            return {
+                type: "album",
+                id: a.id,
+                title: a.title,
+                subtitle: [
+                    a.kind === "ep"
+                        ? "EP"
+                        : a.kind.slice(0, 1).toUpperCase() + a.kind.slice(1),
+                    a.artist,
+                    year(a),
+                ]
+                    .filter(Boolean)
+                    .join(" · "),
+                image: thumb(a.image),
+                href: albumURL(a),
+            };
+        }
+        const t = hit.item;
+        return {
+            type: "song",
+            id: t.id,
+            title: t.title,
+            subtitle: ["Track", t.artist, t.album].join(" · "),
+            image: thumb(t.image),
+            href: url("track", t.id, t.title),
+        };
+    });
     const empty = !list.length && !listeners.length;
+    const leadMusic = all && listeners.length === 0;
     return (
         <>
             <h1 className="sr-only">Search results for {query}</h1>
@@ -517,7 +508,7 @@ function Results({
             )}
             {empty && (
                 <section className={css.emptySearch}>
-                    {all || (!rows.length && !people.length) ? (
+                    {all || !hasResults ? (
                         <>
                             <h2>No results found</h2>
                             <p>Check the spelling or try fewer words.</p>
@@ -544,22 +535,43 @@ function Results({
                 </section>
             )}
             {active === "albums" ? (
-                <Albums items={albums} title="Albums" />
+                <Albums items={data.albums ?? []} title="Albums" />
             ) : (
                 <ol
                     aria-label={sections.find(([key]) => key === active)?.[1]}
                     className={css.hits}
                 >
+                    {listeners.map(({ handle }, i) => (
+                        <li key={handle}>
+                            <Link
+                                href={memberURL(handle)}
+                                data-lead={all && i === 0}
+                            >
+                                <div>
+                                    {all && i === 0 && (
+                                        <small className={css.firstHit}>
+                                            Top result
+                                        </small>
+                                    )}
+                                    <strong>@{handle}</strong>
+                                    <small>Listener</small>
+                                </div>
+                                <span aria-hidden>›</span>
+                            </Link>
+                        </li>
+                    ))}
                     {list.map((r, i) => (
                         <li key={r.type + r.id}>
                             <Link
                                 prefetch={false}
                                 href={r.href}
-                                data-lead={all && i === 0}
+                                data-lead={leadMusic && i === 0}
                             >
                                 <CoverArt
                                     priority={i < 3}
-                                    sizes={all && i === 0 ? "84px" : "54px"}
+                                    sizes={
+                                        leadMusic && i === 0 ? "84px" : "54px"
+                                    }
                                     src={r.image}
                                     seed={r.id}
                                     title={r.title}
@@ -569,7 +581,7 @@ function Results({
                                     radius={3}
                                 />
                                 <div>
-                                    {all && i === 0 && (
+                                    {leadMusic && i === 0 && (
                                         <small className={css.firstHit}>
                                             Top result
                                         </small>
@@ -585,17 +597,6 @@ function Results({
                                     query={data.suggestion ?? query}
                                 />
                             )}
-                        </li>
-                    ))}
-                    {listeners.map(({ handle }) => (
-                        <li key={handle}>
-                            <Link href={memberURL(handle)}>
-                                <div>
-                                    <strong>@{handle}</strong>
-                                    <small>Listener</small>
-                                </div>
-                                <span aria-hidden>›</span>
-                            </Link>
                         </li>
                     ))}
                 </ol>
