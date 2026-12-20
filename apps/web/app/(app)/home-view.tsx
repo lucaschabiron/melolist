@@ -1,9 +1,16 @@
 "use client";
+import { Button, PageTitle } from "../_ui/controls";
 import { Icon } from "../_ui/icons";
 
 import type { HomeFeed, HomeDiscovery } from "@melolist/api";
 import Link from "next/link";
-import { useEffect, useRef, useState, useCallback } from "react";
+import {
+    useEffect,
+    useLayoutEffect,
+    useRef,
+    useState,
+    useCallback,
+} from "react";
 import { useRouter } from "next/navigation";
 import type { myLibrary } from "./my-library";
 import { Avatar, CoverArt } from "./_components/primitives";
@@ -121,20 +128,19 @@ function NextListen({
                             <p>
                                 {first ? "Recently viewed" : "Want to listen"}
                             </p>
-                            <h1 className="index-title">{record.title}</h1>
+                            <h2 className="index-title">{record.title}</h2>
                             <span className="editorial">
                                 {record.primaryArtistCredit}
                             </span>
                         </div>
                     </Link>
                     <div className={css.pickActions}>
-                        <button
-                            className={css.primary}
+                        <Button
                             disabled={saving}
                             onClick={() => setAction("listen")}
                         >
                             Log a listen
-                        </button>
+                        </Button>
                         {first && (
                             <>
                                 <button
@@ -198,10 +204,10 @@ function NextListen({
                 </div>
             ) : (
                 <>
-                    <h1 className="index-title">What did you play today?</h1>
                     <form action="/discover" role="search">
                         <input
                             type="search"
+                            className="ui-field"
                             name="q"
                             aria-label="Search for an album or artist"
                             placeholder="Search for an album or artist"
@@ -209,7 +215,7 @@ function NextListen({
                             maxLength={100}
                             required
                         />
-                        <button className={css.primary}>Find music</button>
+                        <Button type="submit">Find music</Button>
                     </form>
                 </>
             )}
@@ -255,7 +261,17 @@ function feedback(item: Suggestion, action: "open" | "hide" | "undo") {
     );
 }
 
-function Shelf({ discovery }: { discovery: HomeDiscovery }) {
+function Shelf({
+    discovery,
+    handle,
+    explore,
+    setExplore,
+}: {
+    discovery: HomeDiscovery;
+    handle: string;
+    explore: boolean;
+    setExplore: (visible: boolean) => void;
+}) {
     const { charts } = discovery;
     const [hidden, setHidden] = useState<string[]>([]);
     const [undo, setUndo] = useState<Suggestion[]>([]);
@@ -306,6 +322,29 @@ function Shelf({ discovery }: { discovery: HomeDiscovery }) {
         page * 4,
         Math.max(0, Math.floor((records.length - 1) / 4) * 4),
     );
+    const rail = useRef<HTMLDivElement>(null);
+    useLayoutEffect(() => {
+        const { shelfReturn, ...state } = history.state ?? {};
+        if (shelfReturn?.handle !== handle) return;
+        history.replaceState(state, "");
+        const records = shelfReturn.popular
+            ? discovery.charts
+            : discovery.picks;
+        const index = records.findIndex((item) => item.mbid === shelfReturn.id);
+        setExplore(shelfReturn.explore);
+        setPopular(shelfReturn.popular);
+        setPage(index === -1 ? shelfReturn.page : Math.floor(index / 4));
+        requestAnimationFrame(() => {
+            const links = Array.from(rail.current?.querySelectorAll("a") ?? []);
+            const target =
+                links.find(
+                    (link) =>
+                        link.getAttribute("href") === albumLink(shelfReturn.id),
+                ) ?? links[0];
+            target?.focus({ preventScroll: true });
+            target?.scrollIntoView({ block: "nearest" });
+        });
+    }, [handle, discovery, setExplore]);
     async function save(item: Suggestion) {
         setNotice("");
         setSaved((old) => ({ ...old, [item.mbid]: "Saving" }));
@@ -385,12 +424,27 @@ function Shelf({ discovery }: { discovery: HomeDiscovery }) {
                       ? "Based on your listening and favorites."
                       : "Rate albums or add favorites to tune your picks."}
             </p>
-            <div aria-live="polite" className={css.rail}>
+            <div ref={rail} aria-live="polite" className={css.rail}>
                 {records.slice(start, start + 4).map((item, i) => (
                     <div key={item.mbid} className={css.tile}>
                         <Link
                             prefetch={false}
                             href={albumLink(item.mbid)}
+                            onNavigate={() => {
+                                history.replaceState(
+                                    {
+                                        ...history.state,
+                                        shelfReturn: {
+                                            handle,
+                                            explore,
+                                            popular,
+                                            page,
+                                            id: item.mbid,
+                                        },
+                                    },
+                                    "",
+                                );
+                            }}
                             onClick={() => {
                                 if ("reason" in item)
                                     void feedback(item, "open").catch(() => {});
@@ -754,19 +808,7 @@ function Activity({ initial, handle }: { initial: HomeFeed; handle: string }) {
                     );
             }}
         >
-            <div className={css.heading}>
-                <h2 className="sr-only">Activity</h2>
-                <button
-                    className={css.refresh}
-                    aria-label="Refresh activity"
-                    disabled={!!busy}
-                    onClick={() => load(scope, reviews)}
-                >
-                    <Icon name="rotate" size={16} />
-                    Refresh
-                </button>
-            </div>
-            <div className={css.filters}>
+            <div className={"ui-tabs " + css.filters}>
                 <button
                     aria-pressed={scope === "following"}
                     onClick={() => load("following", reviews)}
@@ -795,6 +837,15 @@ function Activity({ initial, handle }: { initial: HomeFeed; handle: string }) {
                     <span>
                         Reviews<span> only</span>
                     </span>
+                </button>
+                <button
+                    className={css.refresh}
+                    aria-label="Refresh activity"
+                    disabled={!!busy}
+                    onClick={() => load(scope, reviews)}
+                >
+                    <Icon name="rotate" size={16} />
+                    <span>Refresh</span>
                 </button>
             </div>
             <div aria-busy={!!busy}>
@@ -1059,35 +1110,32 @@ export function HomeView({
         initialFeed.items.length > 0 ||
         dashboard.summary.libraryItems > 0 ||
         dashboard.summary.reviews > 0;
-    const Heading = quiet ? "h2" : "h1";
     const [explore, setExplore] = useState(false);
     return (
-        <main className={css.page}>
-            {quiet && <NextListen handle={handle} dashboard={dashboard} />}
-            <div className="relative">
-                {showFeed && (
-                    <>
-                        <Heading
-                            className={css.title + " index-title page-heading"}
+        <main className={"ui-frame " + css.page}>
+            {showFeed ? (
+                <PageTitle
+                    actions={
+                        <Button
+                            className={css.mobile}
+                            tone="secondary"
+                            onClick={() => setExplore(!explore)}
                         >
-                            Recent activity
-                        </Heading>
-                        <nav aria-label="Home sections" className={css.mobile}>
-                            <button
-                                aria-pressed={!explore}
-                                onClick={() => setExplore(false)}
-                            >
-                                Activity
-                            </button>
-                            <button
-                                aria-pressed={explore}
-                                onClick={() => setExplore(true)}
-                            >
-                                Picks
-                            </button>
-                        </nav>
-                    </>
-                )}
+                            {explore ? "Activity" : "Picks"}{" "}
+                            <Icon name="chev-right" size={16} />
+                        </Button>
+                    }
+                >
+                    <span className={css.desktop}>Recent activity</span>
+                    <span className={css.mobile}>
+                        {explore ? "Picks" : "Activity"}
+                    </span>
+                </PageTitle>
+            ) : (
+                <PageTitle>What did you play today?</PageTitle>
+            )}
+            {quiet && <NextListen handle={handle} dashboard={dashboard} />}
+            <div>
                 <div
                     className={showFeed ? css.columns : css.solo}
                     data-explore={explore}
@@ -1097,7 +1145,12 @@ export function HomeView({
                     )}
                     <aside className={css.side}>
                         {discovery ? (
-                            <Shelf discovery={discovery} />
+                            <Shelf
+                                discovery={discovery}
+                                handle={handle}
+                                explore={explore}
+                                setExplore={setExplore}
+                            />
                         ) : (
                             <div className={css.warning} role="alert">
                                 Couldn’t load recommendations.{" "}

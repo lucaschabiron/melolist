@@ -1,7 +1,5 @@
 .page {
-    width: min(1184px, 100%);
-    margin: auto;
-    padding: 0 32px 80px;
+    padding-bottom: 80px;
 }
 .page button,
 .page a {
@@ -19,14 +17,12 @@
     outline: 2px solid var(--color-action);
     outline-offset: 3px;
 }
-.title,
 .row,
 .save,
 .actions,
 .portrait,
 .between,
 .hit,
-.nav button,
 .pill,
 .primary,
 .red,
@@ -35,12 +31,8 @@
     align-items: center;
     gap: 12px;
 }
-.title,
 .between {
     justify-content: space-between;
-}
-.title {
-    padding: 32px 0 16px;
 }
 .profile {
     display: grid;
@@ -64,23 +56,20 @@
 .cover {
     min-width: 0;
 }
-.nav {
-    display: flex;
-    gap: 32px;
+.viewProfile {
+    padding-inline: 0;
 }
-.nav button {
-    font-weight: 550;
-    font-size: 15px;
-    min-height: 48px;
-    color: var(--color-muted);
-    border-bottom: 3px solid transparent;
-}
-.nav button:hover,
-.nav button[aria-current] {
-    color: var(--color-action);
-}
-.nav button[aria-current] {
-    border-color: currentColor;
+@media (max-width: 420px) {
+    .viewProfile {
+        font-size: var(--text-caption);
+    }
+    .nav {
+        justify-content: space-between;
+        --tab-gap: 4px;
+    }
+    .nav > button {
+        font-size: var(--text-caption);
+    }
 }
 .page .pill,
 .primary,
@@ -140,14 +129,12 @@
     gap: 18px;
     padding-bottom: 24px;
 }
-.title .pill,
 .portrait .pill {
     background: transparent;
     color: var(--color-action);
     border: 0;
     padding: 0;
 }
-.title .pill:hover:not(:disabled),
 .portrait .pill:hover:not(:disabled) {
     background: transparent;
     text-decoration: underline;
@@ -389,7 +376,7 @@
 }
 @media (max-width: 850px) {
     .page {
-        padding: 0 20px 46px;
+        padding-bottom: 46px;
     }
     .profile {
         display: block;
@@ -403,26 +390,9 @@
     }
 }
 @media (max-width: 600px) {
-    .page {
-        padding-inline: 5%;
-    }
-    .title {
-        padding: 24px 0 8px;
-        gap: 4px;
-    }
-    .title .pill,
     .portrait .pill,
     .text {
         font-size: 13px;
-    }
-    .title .pill svg {
-        display: none;
-    }
-    .nav {
-        gap: clamp(10px, 4vw, 24px);
-    }
-    .nav button {
-        font-size: 14px;
     }
     .portrait {
         gap: 14px;
@@ -460,13 +430,6 @@
     }
 }
 @media (max-width: 380px) {
-    .nav {
-        gap: 6px;
-        justify-content: space-between;
-    }
-    .nav button {
-        font-size: 13px;
-    }
 }
 .services {
     margin-top: 16px;

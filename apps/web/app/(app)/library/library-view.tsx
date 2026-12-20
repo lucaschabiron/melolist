@@ -1,4 +1,5 @@
 "use client";
+import { Button, PageTitle } from "../../_ui/controls";
 import { Glyph, Icon, StatusGlyph } from "../../_ui/icons";
 
 import Link from "next/link";
@@ -327,13 +328,13 @@ function History({ album }: { album: string }) {
 }
 function FindMusic() {
     return (
-        <button
-            className={css.primary}
+        <Button
+            className={css.find}
             onClick={() => window.dispatchEvent(new Event("melolist:search"))}
         >
             <Icon name="plus" size={17} />
             Find music
-        </button>
+        </Button>
     );
 }
 const views = {
@@ -703,10 +704,10 @@ export default function Library({
         startTransition(() => router.refresh());
     }
     return (
-        <main className={css.page}>
-            <header className={css.hero} data-compact={heard.length > 0}>
+        <main className={"ui-frame " + css.page}>
+            <header className={css.hero}>
                 <div>
-                    <h1 className="index-title">Your library</h1>
+                    <PageTitle actions={<FindMusic />}>Your library</PageTitle>
                     {heard.length > 0 && (
                         <div className={css.summary}>
                             <span>Albums heard · {heard.length}</span>
@@ -723,19 +724,7 @@ export default function Library({
                         </div>
                     )}
                     <div className={css.heroActions}>
-                        <FindMusic />
-                        <Link
-                            className={css.desktopOnly}
-                            href="/settings?tab=imports"
-                        >
-                            Import albums
-                        </Link>
-                        <button
-                            aria-pressed={view === "archive"}
-                            onClick={() => navigate({ view: "archive" }, true)}
-                        >
-                            Archive
-                        </button>
+                        <Link href="/settings?tab=imports">Import albums</Link>
                     </div>
                 </div>
                 {stack.length > 0 && (
@@ -749,81 +738,79 @@ export default function Library({
                     </div>
                 )}
             </header>
-            <div className={css.heading}>
-                <nav aria-label="Library views">
-                    {Object.entries(views).map(([key, label]) => (
-                        <button
-                            key={key}
-                            className={
-                                ["albums", "want", "diary"].includes(key)
-                                    ? undefined
-                                    : css.desktopOnly
-                            }
-                            aria-pressed={key === view}
-                            onClick={() => navigate({ view: key }, true)}
-                        >
-                            {label}
-                        </button>
-                    ))}
-                    <div
-                        className={css.viewChooser}
-                        onKeyDown={(e) => {
-                            if (e.key === "Escape") {
-                                setMoreOpen(false);
-                                moreButton.current?.focus();
-                            }
-                        }}
+            <nav
+                className={"ui-tabs " + css.heading}
+                aria-label="Library views"
+            >
+                {Object.entries(views).map(([key, label]) => (
+                    <button
+                        key={key}
+                        className={
+                            ["albums", "want", "diary"].includes(key)
+                                ? undefined
+                                : css.desktopOnly
+                        }
+                        aria-pressed={key === view}
+                        onClick={() => navigate({ view: key }, true)}
                     >
-                        <button
-                            ref={moreButton}
-                            type="button"
-                            aria-expanded={moreOpen}
-                            aria-controls="library-more"
-                            onClick={() => setMoreOpen((v) => !v)}
-                        >
-                            {view === "archive"
-                                ? "Archive"
-                                : view === "albums" ||
-                                    view === "diary" ||
-                                    view === "want"
-                                  ? "More"
-                                  : views[view]}{" "}
-                            <Icon name="chev-down" size={14} />
-                        </button>
-                        <div id="library-more" hidden={!moreOpen}>
-                            {Object.entries({ ...views, archive: "Archive" })
-                                .filter(
-                                    ([id]) =>
-                                        !["albums", "want", "diary"].includes(
-                                            id,
-                                        ),
-                                )
-                                .map(([id, label]) => (
-                                    <button
-                                        key={id}
-                                        aria-pressed={id === view}
-                                        onClick={() => {
-                                            navigate({ view: id }, true);
-                                            moreButton.current?.focus();
-                                        }}
-                                    >
-                                        {label}
-                                    </button>
-                                ))}
-                            <Link href="/settings?tab=imports">
-                                Import albums
-                            </Link>
-                        </div>
+                        {label}
+                    </button>
+                ))}
+                <button
+                    className={css.desktopOnly}
+                    aria-pressed={view === "archive"}
+                    onClick={() => navigate({ view: "archive" }, true)}
+                >
+                    Archive
+                </button>
+                <div
+                    className={css.viewChooser}
+                    onKeyDown={(e) => {
+                        if (e.key === "Escape") {
+                            setMoreOpen(false);
+                            moreButton.current?.focus();
+                        }
+                    }}
+                >
+                    <button
+                        ref={moreButton}
+                        aria-label="More views"
+                        data-active={
+                            !["albums", "want", "diary"].includes(view)
+                        }
+                        type="button"
+                        aria-expanded={moreOpen}
+                        aria-controls="library-more"
+                        onClick={() => setMoreOpen((v) => !v)}
+                    >
+                        More <Icon name="chev-down" size={14} />
+                    </button>
+                    <div id="library-more" hidden={!moreOpen}>
+                        {Object.entries({ ...views, archive: "Archive" })
+                            .filter(
+                                ([id]) =>
+                                    !["albums", "want", "diary"].includes(id),
+                            )
+                            .map(([id, label]) => (
+                                <button
+                                    key={id}
+                                    aria-pressed={id === view}
+                                    onClick={() => {
+                                        navigate({ view: id }, true);
+                                        moreButton.current?.focus();
+                                    }}
+                                >
+                                    {label}
+                                </button>
+                            ))}
+                        <Link href="/settings?tab=imports">Import albums</Link>
                     </div>
-                </nav>
-            </div>
-            {firstDuel && view === "albums" && (
-                <div className="flex items-center flex-wrap gap-x-3 mt-3 text-body">
-                    <QuickDuel />
-                    <span className="text-muted">
-                        Your ratings stay the same.
-                    </span>
                 </div>
+            </nav>
+            {!["albums", "want", "diary"].includes(view) && (
+                <h2 className={css.viewTitle}>
+                    {view === "archive" ? "Archive" : views[view]}
+                </h2>
             )}
             {view === "favorites" && <ArtistShelf />}
             {view === "diary" ? (
@@ -832,9 +819,6 @@ export default function Library({
                 <Insights items={all} />
             ) : (
                 <>
-                    {view === "archive" && (
-                        <h2 className={css.archTitle}>Archive</h2>
-                    )}
                     {view === "collection" && (
                         <>
                             <CollectionSummary items={items} />
@@ -908,7 +892,13 @@ export default function Library({
                                 <label className={css.search}>
                                     <Icon name="search" size={17} />
                                     <input
-                                        aria-label="Search library"
+                                        name="libraryQuery"
+                                        aria-label={
+                                            "Search library · " +
+                                            (view === "archive"
+                                                ? "Archive"
+                                                : views[view])
+                                        }
                                         type="search"
                                         placeholder="Search this view"
                                         value={filters.query}
@@ -1212,6 +1202,14 @@ export default function Library({
                         onSave(dated ? "" : message);
                     }}
                 />
+            )}
+            {firstDuel && view === "albums" && (
+                <div className="flex items-center flex-wrap gap-x-3 mt-3 text-body">
+                    <QuickDuel />
+                    <span className="text-muted">
+                        Your ratings stay the same.
+                    </span>
+                </div>
             )}
             {logged && view !== "diary" && (
                 <div className={css.logToast}>

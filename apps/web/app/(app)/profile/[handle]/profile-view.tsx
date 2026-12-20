@@ -1,4 +1,5 @@
 "use client";
+import { displayDate } from "../../../lib/display-date";
 
 import Link from "next/link";
 import { ProfileRankings } from "../../rankings/list";
@@ -285,12 +286,7 @@ function toActivityEntry(item: ProfileActivityItem): ActivityEntry {
         artistMbid: item.releaseGroup.artistMbid,
         rating: item.rating ?? undefined,
         image: item.releaseGroup.coverArtUrl,
-        date: new Date(item.createdAt).toLocaleDateString("en-GB", {
-            month: "short",
-            day: "numeric",
-            year: "2-digit",
-            timeZone: "UTC",
-        }),
+        date: displayDate(item.createdAt),
     };
 }
 
@@ -335,7 +331,7 @@ function LatestActivity({
 
 function PrivateProfile({ profile }: { profile: ProfileData }) {
     return (
-        <main className={css.page}>
+        <main className={"ui-frame " + css.page}>
             <div className={css.locked}>
                 <section className="flex flex-col items-center text-center">
                     <Avatar
@@ -452,7 +448,7 @@ export default function ProfileView({
     }
 
     return (
-        <main className={css.page}>
+        <main className={"ui-frame " + css.page}>
             <IdentityBar profile={profile} />
             <nav
                 aria-label="Profile sections"

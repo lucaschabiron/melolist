@@ -1,4 +1,6 @@
 "use client";
+import { displayDate } from "../../../lib/display-date";
+import { Button, PageTitle } from "../../../_ui/controls";
 import { StatusGlyph } from "../../../_ui/icons";
 import { RatingDistribution } from "../../library/rating-distribution";
 import { RemovalDialog } from "../../_components/removal-dialog";
@@ -235,7 +237,9 @@ export function AlbumListTab({
                             />
                         </div>
                         <div className="hidden md:block text-right text-caption text-muted truncate">
-                            {new Date(album.updatedAt).toLocaleDateString()}
+                            <time dateTime={album.updatedAt}>
+                                {displayDate(album.updatedAt)}
+                            </time>
                         </div>
                     </div>
                 ))}
@@ -610,7 +614,6 @@ export function ReviewsTab({
     canManage: boolean;
 }) {
     const router = useRouter();
-    const Heading = standalone ? "h1" : "h2";
     const [sort, setSort] = useState<ReviewSortKey>("recent");
     const [items, setItems] = useState(initialItems);
     const [editing, setEditing] = useState<ProfileReviewItem | null>(null);
@@ -679,53 +682,32 @@ export function ReviewsTab({
                     }}
                 />
             )}
-            <header
-                className={
-                    standalone
-                        ? "page-heading flex flex-col gap-5"
-                        : "flex flex-col gap-4 md:flex-row md:items-baseline md:justify-between md:gap-6"
-                }
-            >
-                <div className="flex items-baseline gap-4">
-                    <Heading
-                        className={
-                            standalone ? "index-title" : "text-h3 font-medium"
-                        }
-                    >
-                        {standalone ? "Your reviews" : "Reviews"}
-                    </Heading>
-                    <span
-                        className="text-caption text-muted"
-                        style={{ fontVariantNumeric: "tabular-nums" }}
-                    >
-                        {sorted.length}
-                    </span>
-                </div>
-                <div className="flex items-center gap-4 -mx-4 sm:mx-0 px-4 sm:px-0 overflow-x-auto h-scroll">
+            <header>
+                {standalone ? (
+                    <PageTitle>Your reviews</PageTitle>
+                ) : (
+                    <h2 className="text-h3 font-medium">Reviews</h2>
+                )}
+                <div className="ui-tabs" role="group" aria-label="Sort reviews">
                     {REVIEW_SORTS.map((s) => {
                         const active = sort === s.id;
                         return (
                             <button
                                 key={s.id}
                                 onClick={() => setSort(s.id)}
-                                className="shrink-0 bg-transparent border-0 cursor-pointer text-caption font-medium pb-0.5 transition-colors duration-120"
-                                style={{
-                                    color: active
-                                        ? "var(--color-action)"
-                                        : "var(--color-muted)",
-                                    borderBottom: active
-                                        ? "1px solid var(--color-action)"
-                                        : "1px solid transparent",
-                                }}
+                                aria-pressed={active}
                             >
                                 {s.label}
                             </button>
                         );
                     })}
+                    <span className="ml-auto text-caption text-muted">
+                        {sorted.length}{" "}
+                        {sorted.length === 1 ? "review" : "reviews"}
+                    </span>
                 </div>
             </header>
-
-            <div className="flex flex-col gap-6">
+            <div className="flex flex-col gap-6 w-full max-w-[720px] mx-auto mt-5">
                 {sorted.map((review) => (
                     <article
                         key={review.id}
@@ -741,7 +723,7 @@ export function ReviewsTab({
                                 radius={6}
                             />
                             <div className="min-w-0 flex-1">
-                                <div className="flex items-baseline justify-between gap-4">
+                                <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
                                     <div className="min-w-0">
                                         {review.releaseGroup.mbid ? (
                                             <Link
@@ -787,12 +769,12 @@ export function ReviewsTab({
                                             fontVariantNumeric: "tabular-nums",
                                         }}
                                     >
-                                        {new Date(
-                                            review.createdAt,
-                                        ).toLocaleDateString()}
+                                        <time dateTime={review.createdAt}>
+                                            {displayDate(review.createdAt)}
+                                        </time>
                                     </div>
                                 </div>
-                                <div className="mt-3 flex items-center gap-3">
+                                <div className="mt-2 flex flex-wrap items-center gap-x-3">
                                     <span
                                         className="text-caption font-medium text-ink"
                                         style={{
@@ -802,23 +784,33 @@ export function ReviewsTab({
                                         {review.rating.toFixed(1)}/10
                                     </span>
                                     {canManage && (
-                                        <div className="flex items-center gap-3 text-caption">
-                                            <button
+                                        <div className="flex flex-wrap items-center gap-2 text-caption">
+                                            <Button
+                                                tone="quiet"
+                                                className="px-2 text-caption"
+                                                aria-label={
+                                                    "Edit review of " +
+                                                    review.releaseGroup.title
+                                                }
                                                 onClick={() =>
                                                     setEditing(review)
                                                 }
-                                                className="bg-transparent border-0 p-0 text-muted cursor-pointer hover:text-ink"
                                             >
                                                 Edit
-                                            </button>
-                                            <button
+                                            </Button>
+                                            <Button
+                                                tone="quiet"
+                                                className="px-2 text-caption"
+                                                aria-label={
+                                                    "Delete review of " +
+                                                    review.releaseGroup.title
+                                                }
                                                 onClick={() =>
                                                     setDeleting(review)
                                                 }
-                                                className="bg-transparent border-0 p-0 text-muted cursor-pointer hover:text-ink"
                                             >
                                                 Delete
-                                            </button>
+                                            </Button>
                                         </div>
                                     )}
                                 </div>

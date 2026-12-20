@@ -1,6 +1,4 @@
 .page {
-    width: min(1120px, 91%);
-    margin: auto;
     padding-bottom: 90px;
     font-size: 15px;
     font-variant-numeric: tabular-nums;
@@ -17,9 +15,7 @@
     opacity: 0.48;
     cursor: default;
 }
-.hero,
 .line,
-.tabs,
 .actions,
 .tools,
 .row,
@@ -32,28 +28,10 @@
     display: flex;
     align-items: center;
 }
-.hero,
 .line,
 .actions {
     justify-content: space-between;
     gap: 12px;
-}
-.hero {
-    padding: 27px 0;
-}
-.tabs {
-    gap: 26px;
-}
-.tabs button {
-    font-weight: 580;
-    font-size: 17px;
-    padding: 10px 0;
-    border-bottom: 2px solid transparent;
-    color: var(--color-muted);
-}
-.tabs button[aria-pressed="true"] {
-    border-color: var(--color-action);
-    color: var(--color-action);
 }
 .columns {
     display: grid;
@@ -73,7 +51,7 @@
 .duels {
     align-self: start;
     position: sticky;
-    top: 24px;
+    top: calc(var(--header-height) + 24px);
 }
 @media (max-height: 780px) {
     .duels {
@@ -157,7 +135,6 @@
     }
     .text:hover,
     .link:hover strong,
-    .tabs button:hover,
     .actions button:hover:not(.primary) {
         color: var(--color-action-hover);
     }
@@ -416,16 +393,6 @@
     }
 }
 @media (max-width: 750px) {
-    .hero {
-        display: block;
-        padding: 18px 0 0;
-    }
-    .tabs {
-        margin-top: 6px;
-    }
-    .tabs button {
-        font-size: 15px;
-    }
     .columns {
         display: block;
         padding: 22px 0;

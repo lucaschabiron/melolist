@@ -1,4 +1,5 @@
 "use client";
+import { ActionLink, PageTitle } from "../../_ui/controls";
 import { Modal } from "../../_ui/dialog";
 import { Icon } from "../../_ui/icons";
 import { useEffect, useRef, useState } from "react";
@@ -1016,21 +1017,24 @@ export default function SettingsView({ me }: { me: MeResponse }) {
         tabs.findIndex((name) => name.toLowerCase() === search.get("tab")),
     );
     return (
-        <main className={css.page}>
+        <main className={"ui-frame " + css.page}>
             <header>
-                <div className={css.title}>
-                    <h1 className="index-title">Your settings</h1>
-                    {me.handle && (
-                        <Link
-                            className={css.pill}
-                            href={"/profile/" + me.handle}
-                        >
-                            View profile <Icon name="external" size={15} />
-                        </Link>
-                    )}
-                </div>
-
-                <nav className={css.nav} aria-label="Settings">
+                <PageTitle
+                    actions={
+                        me.handle && (
+                            <ActionLink
+                                className={css.viewProfile}
+                                tone="quiet"
+                                href={"/profile/" + me.handle}
+                            >
+                                View profile <Icon name="external" size={15} />
+                            </ActionLink>
+                        )
+                    }
+                >
+                    Your settings
+                </PageTitle>
+                <nav className={"ui-tabs " + css.nav} aria-label="Settings">
                     {tabs.map((name, i) => (
                         <button
                             key={name}

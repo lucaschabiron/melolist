@@ -1,4 +1,5 @@
 "use client";
+import { PageTitle } from "../../_ui/controls";
 import { Modal } from "../../_ui/dialog";
 import { Icon } from "../../_ui/icons";
 import { roundChanges, headlineMove } from "./round-changes";
@@ -214,10 +215,10 @@ export function Rankings({ initial }: { initial: Board }) {
         </button>
     );
     return (
-        <main className={css.page}>
-            <header className={css.hero}>
-                <h1 className="index-title">Your rankings</h1>
-                <nav className={css.tabs} aria-label="Ranking type">
+        <main className={"ui-frame " + css.page}>
+            <header>
+                <PageTitle>Your rankings</PageTitle>
+                <nav className="ui-tabs" aria-label="Ranking type">
                     {(["albums", "tracks"] as const).map((k) => (
                         <button
                             key={k}

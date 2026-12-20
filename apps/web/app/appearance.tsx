@@ -91,9 +91,8 @@ export function ThemeShortcut() {
     );
     return (
         <button
-            role="menuitem"
             type="button"
-            className="flex items-center gap-2.5 w-full min-h-10 rounded-sm px-3 text-caption font-medium text-ink cursor-pointer hover:bg-ink/5"
+            className="flex items-center gap-2.5 w-full min-h-11 rounded-sm px-3 text-caption font-medium text-ink cursor-pointer hover:bg-ink/5"
             onClick={() => change(dark ? "light" : "dark")}
         >
             <svg

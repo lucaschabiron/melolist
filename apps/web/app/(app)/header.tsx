@@ -1,4 +1,6 @@
 "use client";
+import { authReturn } from "../(auth)/return-path";
+import css from "./header.module.css";
 import { Icon } from "../_ui/icons";
 
 import { ThemeShortcut } from "../appearance";
@@ -103,7 +105,43 @@ function ProfileMenu({
         : "/settings";
 
     return (
-        <div className="relative" ref={containerRef}>
+        <div
+            className="relative"
+            ref={containerRef}
+            onBlur={(event) => {
+                if (
+                    event.relatedTarget &&
+                    !event.currentTarget.contains(event.relatedTarget)
+                )
+                    setOpen(false);
+            }}
+            onKeyDown={(event) => {
+                if (
+                    !open ||
+                    !["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)
+                )
+                    return;
+                const items = Array.from(
+                    event.currentTarget.querySelectorAll<HTMLElement>(
+                        "[data-options] :is(button,a)",
+                    ),
+                );
+                if (!items.length) return;
+                event.preventDefault();
+                const i = items.indexOf(event.target as HTMLElement);
+                const next =
+                    event.key === "Home"
+                        ? 0
+                        : event.key === "End"
+                          ? items.length - 1
+                          : event.key === "ArrowUp"
+                            ? i <= 0
+                                ? items.length - 1
+                                : i - 1
+                            : (i + 1) % items.length;
+                items[next]?.focus();
+            }}
+        >
             <button
                 type="button"
                 aria-label="Open profile menu"
@@ -134,7 +172,7 @@ function ProfileMenu({
             )}
             {open && (
                 <div
-                    role="menu"
+                    data-options
                     className="absolute right-0 z-50 mt-2 min-w-50 rounded-md border-[0.5px] border-(--hairline) bg-surface p-1.5 shadow-[0_16px_42px_rgba(0,0,0,0.3)]"
                 >
                     <div className="px-3 py-2 border-b-[0.5px] border-(--hairline) mb-1">
@@ -145,7 +183,6 @@ function ProfileMenu({
                     {requests > 0 && user.username && (
                         <button
                             type="button"
-                            role="menuitem"
                             className="w-full flex items-center justify-between gap-2 rounded-sm px-3 py-2 min-h-11 text-body text-action hover:bg-ink/5 cursor-pointer"
                             onClick={() => {
                                 setOpen(false);
@@ -170,7 +207,6 @@ function ProfileMenu({
                     <ThemeShortcut />
                     <button
                         type="button"
-                        role="menuitem"
                         onClick={() => {
                             setOpen(false);
                             void onSignOut();
@@ -200,7 +236,6 @@ function MenuItem({
     return (
         <Link
             href={href}
-            role="menuitem"
             onClick={onSelect}
             className="flex items-center gap-2.5 rounded-sm px-3 py-2 min-h-11 text-body font-medium text-muted no-underline transition-colors duration-120 hover:bg-ink/4 hover:text-ink"
         >
@@ -234,34 +269,23 @@ export function Header() {
                 key={link.href}
                 href={link.href}
                 aria-current={active ? "page" : undefined}
-                className={`inline-flex items-center justify-center min-h-11 min-w-11 shrink-0 border-b-2 transition-colors duration-120 ${
-                    active
-                        ? "text-ink font-semibold border-action"
-                        : "text-muted font-medium hover:text-ink border-transparent"
-                }`}
+                data-label={link.label}
             >
-                {link.label}
+                <span>{link.label}</span>
             </Link>
         );
     });
 
     return (
-        <header className="sticky top-0 z-30 bg-(--color-canvas) border-b-[0.5px] border-(--hairline)">
-            <div className="max-w-[1184px] flex items-center mx-auto gap-1 min-[360px]:gap-3 sm:gap-4 lg:gap-12 px-1 min-[360px]:px-4 sm:px-6 lg:px-8 py-1 md:py-3">
-                <Link
-                    href="/"
-                    aria-label="MeloList home"
-                    className="shrink-0 hidden min-[560px]:inline-flex items-center min-h-11"
-                >
+        <header className={css.header}>
+            <div className={"ui-frame " + css.row}>
+                <Link href="/" aria-label="MeloList home" className={css.brand}>
                     <BrandLogo width={130} className="w-28 md:w-[130px]" />
                 </Link>
-                <nav
-                    aria-label="Main"
-                    className="flex flex-1 items-center flex-wrap justify-between min-[560px]:justify-start gap-x-0.5 min-[360px]:gap-x-1.5 min-[560px]:gap-x-4 lg:gap-x-6 text-[0.875rem] max-[350px]:tracking-tight min-[350px]:text-[0.9375rem]"
-                >
+                <nav aria-label="Main" className={css.links}>
                     {links}
                 </nav>
-                <div className="flex shrink-0 items-center sm:gap-3 lg:gap-6">
+                <div className={css.account}>
                     <SearchOverlay handle={session?.user.username} />
                     {isPending ? (
                         <span className="size-11" aria-hidden="true" />
@@ -271,12 +295,21 @@ export function Header() {
                             onSignOut={handleSignOut}
                         />
                     ) : (
-                        <button
-                            onClick={() => router.replace("/login")}
-                            className="shrink-0 text-caption text-muted hover:text-ink transition-colors duration-120"
+                        <Link
+                            className="ui-button text-caption"
+                            data-tone="quiet"
+                            href={
+                                authReturn(
+                                    new URLSearchParams(
+                                        pathname.startsWith("/profile/")
+                                            ? { profile: pathname.slice(9) }
+                                            : { next: pathname },
+                                    ),
+                                ).login
+                            }
                         >
                             Sign in
-                        </button>
+                        </Link>
                     )}
                 </div>
             </div>
