@@ -1,4 +1,5 @@
 "use client";
+import { useConfirmation } from "../../_ui/confirmation";
 import { ActionLink, Button } from "../../_ui/controls";
 import { reviewRows, selectedAlbums } from "./import-review";
 import { Modal } from "../../_ui/dialog";
@@ -279,22 +280,29 @@ function Review({
     const replacements = picks.filter((p) => p.replace).length;
     const skipped = skippedRows(rows, selected);
     const reasons = skipped.map((row) => row.reason);
-    async function apply() {
-        if (
-            replacements &&
-            !window.confirm(
+    const { ask, confirmation } = useConfirmation();
+    function reviewChanges() {
+        if (!replacements) return void apply();
+        ask({
+            title: "Replace ratings?",
+            message:
                 "Import " +
-                    picks.length +
-                    (picks.length === 1
-                        ? " album and replace "
-                        : " albums and replace ") +
-                    replacements +
-                    (replacements === 1
-                        ? " existing rating?"
-                        : " existing ratings?"),
-            )
-        )
-            return;
+                picks.length +
+                (picks.length === 1
+                    ? " album and replace "
+                    : " albums and replace ") +
+                replacements +
+                (replacements === 1
+                    ? " existing rating?"
+                    : " existing ratings?") +
+                " No diary entries or feed posts will be created.",
+            cancel: "Keep reviewing",
+            confirm: "Import and replace",
+            onConfirm: () => void apply(),
+        });
+    }
+    async function apply() {
+        if (busy || !picks.length) return;
         setBusy(true);
         try {
             const result = await request<{ imported: number }>(
@@ -313,6 +321,7 @@ function Review({
     }
     return (
         <section className={ui.section}>
+            {confirmation}
             <Button onClick={back} tone="quiet" disabled={busy}>
                 ← All imports
             </Button>
@@ -354,7 +363,7 @@ function Review({
                         </div>
                         <Button
                             disabled={busy || !picks.length}
-                            onClick={apply}
+                            onClick={reviewChanges}
                         >
                             {busy
                                 ? "Importing…"
@@ -648,6 +657,19 @@ function Batch({ id, expanded = false }: { id: string; expanded?: boolean }) {
 }
 
 export function Imports({ draftId }: { draftId: string | null }) {
+    const { ask, confirmation } = useConfirmation();
+    const [discarding, setDiscarding] = useState(false);
+    async function discard(id: string) {
+        setDiscarding(true);
+        try {
+            await request(path + "/" + id, "DELETE");
+            refresh((value) => value + 1);
+        } catch {
+            setNotice("Couldn’t discard this draft. Refresh and try again.");
+        } finally {
+            setDiscarding(false);
+        }
+    }
     const [inbox, setInbox] = useState<Inbox | null>(null);
     const [recent, setRecent] = useState("");
     const [loading, setLoading] = useState(true);
@@ -719,6 +741,7 @@ export function Imports({ draftId }: { draftId: string | null }) {
         <div className={css.wrap}>
             <section className={ui.section}>
                 <h2>Album imports</h2>
+                {confirmation}
                 <p>
                     Review lists and ratings before adding them to your library.
                     Drafts expire after seven days.
@@ -800,25 +823,20 @@ export function Imports({ draftId }: { draftId: string | null }) {
                                 </Button>
                                 <Button
                                     tone="quiet"
-                                    onClick={async () => {
-                                        if (
-                                            !window.confirm(
-                                                "Discard this draft? Your library will stay unchanged.",
-                                            )
-                                        )
-                                            return;
-                                        try {
-                                            await request(
-                                                path + "/" + item.id,
-                                                "DELETE",
-                                            );
-                                            refresh(attempt + 1);
-                                        } catch {
-                                            setNotice(
-                                                "Couldn’t discard this draft. Refresh and try again.",
-                                            );
-                                        }
-                                    }}
+                                    disabled={discarding}
+                                    onClick={() =>
+                                        ask({
+                                            title: "Discard this draft?",
+                                            message:
+                                                "Discard “" +
+                                                item.source +
+                                                "”? Your library will stay unchanged.",
+                                            cancel: "Keep draft",
+                                            confirm: "Discard draft",
+                                            onConfirm: () =>
+                                                void discard(item.id),
+                                        })
+                                    }
                                 >
                                     Discard
                                 </Button>

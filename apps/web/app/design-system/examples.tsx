@@ -311,6 +311,7 @@ export function Foundations() {
                 ))}
             </div>
             <CopyValue
+                key={selected}
                 label="CSS variable"
                 value={"var(--color-" + selected + ")"}
                 action="Copy token"

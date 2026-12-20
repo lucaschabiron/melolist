@@ -1,4 +1,5 @@
 "use client";
+import { useConfirmation } from "../../_ui/confirmation";
 import { today } from "../../lib/display-date";
 import { Button } from "../../_ui/controls";
 import { DialogForm, Modal } from "../../_ui/dialog";
@@ -70,12 +71,18 @@ export function ListenEditor({
     const [remove, setRemove] = useState(false);
     const [failed, setFailed] = useState(false);
     const changed = date !== original || note.trim() !== (entry.note ?? "");
+    const { ask, confirmation } = useConfirmation();
     function dismiss() {
-        if (
-            !busy &&
-            (!changed || window.confirm("Discard your changes to this listen?"))
-        )
-            close();
+        if (busy) return;
+        if (!changed) return close();
+        ask({
+            title: "Discard listen changes?",
+            message:
+                "Your edits to the listen date or private note will be lost.",
+            cancel: "Keep editing",
+            confirm: "Discard changes",
+            onConfirm: close,
+        });
     }
     async function save() {
         if (busy || (!remove && !changed)) return;
@@ -106,6 +113,7 @@ export function ListenEditor({
             close={dismiss}
             busy={busy}
         >
+            {confirmation}
             <DialogForm
                 busy={busy}
                 onSave={save}

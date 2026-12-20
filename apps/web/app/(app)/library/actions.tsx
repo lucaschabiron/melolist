@@ -1,4 +1,5 @@
 "use client";
+import { useConfirmation } from "../../_ui/confirmation";
 import { Button } from "../../_ui/controls";
 import { today } from "../../lib/display-date";
 import { RatingEditor } from "../../_ui/rating";
@@ -178,20 +179,25 @@ export function AlbumActions({
         ),
     );
     const [assigned, setAssigned] = useState(item?.copyEditions ?? {});
+    const { ask, confirmation } = useConfirmation();
     function removeCopy(format: string) {
         const ids = assigned[format];
-        if (ids?.length && ids.length === copies[format]) {
-            if (
-                !window.confirm(
-                    "Remove the last " +
-                        (format === "cd" ? "CD" : format) +
-                        " copy and its saved edition?",
-                )
-            )
-                return;
-            setAssigned({ ...assigned, [format]: ids.slice(0, -1) });
-        }
-        setCopies({ ...copies, [format]: copies[format]! - 1 });
+        const decrement = () =>
+            setCopies({ ...copies, [format]: copies[format]! - 1 });
+        if (!ids?.length || ids.length !== copies[format]) return decrement();
+        ask({
+            title: "Remove this copy?",
+            message:
+                "Removing the last " +
+                (format === "cd" ? "CD" : format) +
+                " copy also removes its saved edition. Your library only changes when you save.",
+            cancel: "Keep copy",
+            confirm: "Remove copy",
+            onConfirm: () => {
+                setAssigned({ ...assigned, [format]: ids.slice(0, -1) });
+                decrement();
+            },
+        });
     }
     async function commit(fields: LibraryUpdate, message: string) {
         if (busy) return;
@@ -237,6 +243,7 @@ export function AlbumActions({
     return (
         <Modal label={label} close={close} busy={busy}>
             <h2>{label}</h2>
+            {confirmation}
             <p>{title}</p>
             {albumPage && mode === "menu" && !item?.archived && (
                 <p>

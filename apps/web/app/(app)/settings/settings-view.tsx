@@ -1,4 +1,5 @@
 "use client";
+import { useConfirmation } from "../../_ui/confirmation";
 import { AccountForm } from "../../_ui/account-form";
 import { Main } from "../../_ui/page";
 import { SectionLink } from "../../_ui/section-link";
@@ -273,6 +274,7 @@ function VisitorPreview({ handle }: { handle: MeResponse["handle"] }) {
 }
 
 function Profile({ me }: { me: MeResponse }) {
+    const { ask, confirmation } = useConfirmation();
     const router = useRouter();
     const [saved, setSaved] = useState({
         bio: me.bio ?? "",
@@ -317,14 +319,24 @@ function Profile({ me }: { me: MeResponse }) {
                     ? event.target.closest("a")
                     : null;
             if (
-                link &&
-                link.target !== "_blank" &&
-                link.pathname !== location.pathname &&
-                !window.confirm("Discard your unsaved profile changes?")
-            ) {
-                event.preventDefault();
-                event.stopPropagation();
-            }
+                !link ||
+                link.target === "_blank" ||
+                link.hasAttribute("download") ||
+                link.origin !== location.origin ||
+                link.pathname === location.pathname
+            )
+                return;
+            event.preventDefault();
+            event.stopPropagation();
+            const destination = link.href;
+            ask({
+                title: "Discard profile changes?",
+                message:
+                    "Leaving Settings will discard the changes you haven’t saved to your profile.",
+                cancel: "Keep editing",
+                confirm: "Discard changes",
+                onConfirm: () => router.push(destination),
+            });
         }
         window.addEventListener("beforeunload", warn);
         document.addEventListener("click", leave, true);
@@ -332,7 +344,7 @@ function Profile({ me }: { me: MeResponse }) {
             window.removeEventListener("beforeunload", warn);
             document.removeEventListener("click", leave, true);
         };
-    }, [dirty]);
+    }, [ask, dirty, router]);
     function choose(f?: File | null) {
         setError("");
         setNotice("");
@@ -545,6 +557,7 @@ function Profile({ me }: { me: MeResponse }) {
                     Save changes
                 </Button>
             </div>
+            {confirmation}
             {slot !== null && (
                 <Picker
                     index={slot}

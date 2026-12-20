@@ -1,4 +1,6 @@
 "use client";
+import { CopyValue } from "../../../_ui/copy-value";
+import { useConfirmation } from "../../../_ui/confirmation";
 import { ActionLink, Button } from "../../../_ui/controls";
 import { Avatar } from "../../../_ui/artwork";
 import { Modal } from "../../../_ui/dialog";
@@ -30,16 +32,12 @@ export function Connections({
     close: () => void;
 }) {
     const router = useRouter();
+    const { ask, confirmation } = useConfirmation();
     const [offset, setOffset] = useState(0);
     const [busy, setBusy] = useState<string | null>(null);
     const [notice, setNotice] = useState("");
     async function manage(m: Member, action: "accept" | "decline" | "remove") {
         if (!m.connectionId || busy) return;
-        if (
-            action === "remove" &&
-            !window.confirm("Remove @" + m.handle + " from your followers?")
-        )
-            return;
         setBusy(m.connectionId);
         setNotice("");
         try {
@@ -117,6 +115,7 @@ export function Connections({
     return (
         <Modal label={title} close={close} busy={!!busy}>
             <h2>{title}</h2>
+            {confirmation}
             <div className={css.members}>
                 {notice && (
                     <div role="status" className={css.notice}>
@@ -170,7 +169,19 @@ export function Connections({
                                     <Button
                                         tone="secondary"
                                         disabled={!!busy || pending}
-                                        onClick={() => manage(m, "remove")}
+                                        onClick={() =>
+                                            ask({
+                                                title: "Remove follower?",
+                                                message:
+                                                    "Remove @" +
+                                                    m.handle +
+                                                    " from your followers?",
+                                                cancel: "Keep follower",
+                                                confirm: "Remove follower",
+                                                onConfirm: () =>
+                                                    void manage(m, "remove"),
+                                            })
+                                        }
                                     >
                                         Remove
                                     </Button>
@@ -230,6 +241,7 @@ export function ProfileLinks({ profile }: { profile: ProfileData }) {
     const following = social?.isFollowing;
     const requested = profile.requested;
     const [copied, setCopied] = useState(false);
+    const [manual, setManual] = useState("");
     async function copy() {
         const url =
             window.location.origin + "/profile/" + encodeURIComponent(handle);
@@ -238,7 +250,7 @@ export function ProfileLinks({ profile }: { profile: ProfileData }) {
             setCopied(true);
             setTimeout(() => setCopied(false), 2000);
         } catch {
-            window.prompt("Copy profile link", url);
+            setManual(url);
         }
     }
     function toggle() {
@@ -357,6 +369,16 @@ export function ProfileLinks({ profile }: { profile: ProfileData }) {
                     {profile.requests > 0 && <b>{profile.requests}</b>}
                     <Icon name="chev-right" size={14} />
                 </button>
+            )}
+            {manual && (
+                <Modal label="Copy profile link" close={() => setManual("")}>
+                    <h2>Copy profile link</h2>
+                    <CopyValue
+                        label="Profile URL"
+                        value={manual}
+                        action="Copy link"
+                    />
+                </Modal>
             )}
             {list && (
                 <Connections

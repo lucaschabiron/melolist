@@ -170,3 +170,33 @@ test("Back reopens the Top 500 at the selected track", async ({ page }) => {
         )
         .toBeLessThanOrEqual(4);
 });
+
+test("an unsaved profile stays protected from another Settings tab", async ({
+    page,
+}) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto("/settings");
+    const bio = page.getByRole("textbox", { name: "Bio", exact: true });
+    const settings = page.getByRole("navigation", { name: "Settings" });
+    const library = page
+        .getByRole("navigation", { name: "Main" })
+        .getByRole("link", { name: "Library" });
+    const confirm = page.getByRole("dialog", {
+        name: "Discard profile changes?",
+    });
+    const draft = (await bio.inputValue()) === "Draft" ? "Draft 2" : "Draft";
+    await bio.fill(draft);
+    await settings.getByRole("link", { name: "Privacy" }).click();
+    await expect(bio).toBeHidden();
+    await library.click();
+    await expect(
+        confirm.getByRole("button", { name: "Keep editing" }),
+    ).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(library).toBeFocused();
+    await settings.getByRole("link", { name: "Profile", exact: true }).click();
+    await expect(bio).toHaveValue(draft);
+    await library.click();
+    await confirm.getByRole("button", { name: "Discard changes" }).click();
+    await expect(page).toHaveURL(/\/library$/);
+});
