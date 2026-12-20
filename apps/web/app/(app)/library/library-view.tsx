@@ -1,6 +1,6 @@
 "use client";
 import { rowPosition, restoreRow } from "../../_ui/list-position";
-import { ViewSwitch } from "../../_ui/music";
+import { ReleaseCredit, ViewSwitch } from "../../_ui/music";
 import { Main } from "../../_ui/page";
 import { Avatar, CoverArt } from "../../_ui/artwork";
 import { Button, EmptyState, PageTitle } from "../../_ui/controls";
@@ -56,30 +56,13 @@ function Cover({ item }: { item: RecordInfo }) {
 }
 function Identity({ item }: { item: RecordInfo }) {
     return (
-        <div className={css.identity}>
-            {item.mbid ? (
-                <Link
-                    prefetch={false}
-                    title={item.title}
-                    href={`/albums/${item.mbid}`}
-                >
-                    {item.title}
-                </Link>
-            ) : (
-                <strong>{item.title}</strong>
-            )}
-            {item.artistMbid ? (
-                <Link
-                    prefetch={false}
-                    title={item.artist}
-                    href={`/artists/${item.artistMbid}`}
-                >
-                    {item.artist}
-                </Link>
-            ) : (
-                <span>{item.artist}</span>
-            )}
-        </div>
+        <ReleaseCredit
+            className={css.identity}
+            title={item.title}
+            artist={item.artist}
+            mbid={item.mbid}
+            artistMbid={item.artistMbid}
+        />
     );
 }
 function Sleeve({ item }: { item: RecordInfo }) {

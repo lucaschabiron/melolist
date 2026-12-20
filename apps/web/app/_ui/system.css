@@ -1,6 +1,7 @@
 /* Shared dimensions also used in route-specific layouts. */
 :root {
     --control-size: 44px;
+    --credit-height: 28px;
     --dialog-padding: clamp(18px, 4vw, 32px);
 }
 
@@ -54,6 +55,10 @@ dialog[data-short] .ui-dialog-body {
 /* Low specificity keeps placement local. A link and a submit action can
    share a visual treatment without losing their respective semantics. */
 @layer components {
+    .ui-icon {
+        display: block;
+        flex-shrink: 0;
+    }
     .ui-button {
         display: inline-flex;
         align-items: center;
@@ -155,7 +160,8 @@ dialog[data-short] .ui-dialog-body {
 :root {
     --content-width: 1120px;
     --gutter: clamp(16px, 3.5vw, 32px);
-    --header-height: 53px;
+    --bar-height: 53px;
+    --header-height: var(--bar-height);
     --title-inset: 20px;
     --section-gap: 24px;
     --tab-gap: clamp(12px, 3vw, 28px);
@@ -163,7 +169,7 @@ dialog[data-short] .ui-dialog-body {
 @media (min-width: 768px) {
     :root {
         --title-inset: 28px;
-        --header-height: 69px;
+        --bar-height: 69px;
         --section-gap: 32px;
     }
 }
@@ -630,4 +636,38 @@ a.ui-artist-credit:hover,
     min-height: var(--control-size);
     font-size: var(--text-body);
     font-weight: 550;
+}
+
+.ui-release-credit {
+    min-width: 0;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    line-height: 1.35;
+}
+.ui-release-credit > * {
+    display: block;
+    min-height: var(--credit-height);
+    align-content: center;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.ui-release-credit > :first-child {
+    font-size: var(--text-body);
+    font-weight: 600;
+    letter-spacing: -0.015em;
+}
+.ui-release-credit > :last-child {
+    font-size: var(--text-caption);
+    color: var(--color-muted);
+}
+.ui-release-credit a:hover {
+    color: var(--color-action);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+}
+@media (pointer: coarse) {
+    :root {
+        --credit-height: 32px;
+    }
 }

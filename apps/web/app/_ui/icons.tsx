@@ -1,4 +1,3 @@
-import type { CSSProperties } from "react";
 import type { StatusId } from "../(app)/albums/[mbid]/album-data";
 
 type IconName =
@@ -37,7 +36,7 @@ export function Icon({
         strokeWidth: stroke,
         strokeLinecap: "round" as const,
         strokeLinejoin: "round" as const,
-        style: { display: "block", flexShrink: 0 } as CSSProperties,
+        className: "ui-icon",
     };
     switch (name) {
         case "search":
@@ -161,7 +160,7 @@ export function StatusGlyph({
         height: size,
         viewBox: "0 0 24 24",
         fill: "none",
-        style: { display: "block" } as CSSProperties,
+        className: "ui-icon",
     };
     switch (kind) {
         case "backlog":

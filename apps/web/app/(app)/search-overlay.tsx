@@ -626,7 +626,7 @@ function SearchDialog({
                         </>
                     )}
                 </div>
-                <footer className={css.footer}>
+                <div className={css.footer}>
                     <span>
                         <kbd>↑</kbd>
                         <kbd>↓</kbd> Navigate
@@ -637,7 +637,7 @@ function SearchDialog({
                     <span>
                         <kbd>@</kbd> Find listeners
                     </span>
-                </footer>
+                </div>
             </div>
         </Dialog>
     );

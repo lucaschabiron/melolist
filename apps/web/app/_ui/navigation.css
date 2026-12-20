@@ -9,7 +9,7 @@
 .ui-header-row {
     display: flex;
     align-items: center;
-    min-height: calc(var(--header-height) - 1px);
+    min-height: calc(var(--bar-height) - 1px);
     gap: clamp(16px, 4vw, 48px);
     padding-top: env(safe-area-inset-top);
 }
@@ -137,7 +137,7 @@
 }
 @media (scripting: enabled) {
     .ui-site-header[data-pending] {
-        height: var(--header-height);
+        height: var(--bar-height);
         overflow: hidden;
     }
     .ui-site-header[data-pending] .ui-header-row {

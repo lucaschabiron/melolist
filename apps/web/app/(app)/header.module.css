@@ -12,7 +12,11 @@
     flex: 1;
     min-width: 0;
     gap: clamp(14px, 2vw, 24px);
+    container-type: inline-size;
+    flex-wrap: wrap;
     overflow-x: auto;
+    row-gap: 0;
+    align-content: center;
     scrollbar-width: thin;
     font-size: 0.9375rem;
 }
@@ -64,5 +68,13 @@
     .links {
         font-size: 0.875rem;
         letter-spacing: -0.025em;
+    }
+}
+
+/* Enlarged text gets two balanced rows while preserving the original order. */
+@container (width < 16em) {
+    .links a {
+        flex: 1 1 40%;
+        min-width: 0;
     }
 }

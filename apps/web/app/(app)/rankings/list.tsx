@@ -82,6 +82,7 @@ export function Standing({
             {delta !== 0 && (
                 <span
                     className={css.delta}
+                    role="img"
                     aria-label={(delta > 0 ? "Up " : "Down ") + Math.abs(delta)}
                 >
                     {delta > 0 ? "↑" : "↓"}

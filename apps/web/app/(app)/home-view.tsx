@@ -1,7 +1,7 @@
 "use client";
 import { Main } from "../_ui/page";
 import { Avatar, CoverArt } from "../_ui/artwork";
-import { Button, PageTitle } from "../_ui/controls";
+import { Button, EmptyState, PageTitle } from "../_ui/controls";
 import { Icon } from "../_ui/icons";
 
 import type { HomeFeed, HomeDiscovery } from "@melolist/api";
@@ -611,11 +611,11 @@ function Story({ item, now }: { item: Entry; now: number | null }) {
                     />
                 </Link>
                 <div className={css.info}>
-                    <h3>
+                    <h2>
                         <Link href={href} prefetch={false}>
                             {item.title}
                         </Link>
-                    </h3>
+                    </h2>
                     <div className={css.credit}>
                         {item.artistId ? (
                             <Link
@@ -816,10 +816,11 @@ function Activity({ initial, handle }: { initial: HomeFeed; handle: string }) {
                     Following
                 </button>
                 <button
+                    aria-label="Community feed"
                     aria-pressed={scope === "community"}
                     onClick={() => load("community", reviews)}
                 >
-                    Community feed
+                    Community<span className={css.scopeDetail}> feed</span>
                 </button>
                 <button
                     aria-pressed={scope === "mine"}
@@ -860,58 +861,61 @@ function Activity({ initial, handle }: { initial: HomeFeed; handle: string }) {
                             <Story key={item.id} item={item} now={now} />
                         ))
                     ) : (
-                        <div className={css.empty}>
-                            <h3>
-                                {reviews
+                        <EmptyState
+                            title={
+                                reviews
                                     ? "No reviews here yet"
                                     : scope === "following"
                                       ? "Your following feed is quiet"
                                       : scope === "mine"
                                         ? "Your activity will appear here"
-                                        : "No activity from other listeners yet"}
-                            </h3>
-                            <p>
-                                {reviews
-                                    ? "Switch back to see ratings and listens."
-                                    : scope === "following"
-                                      ? "Follow listeners to see what they’re playing, rating and reviewing."
-                                      : scope === "mine"
-                                        ? "Rate an album, log a listen or write a review."
-                                        : "Find an album to rate or review, or look up a friend."}
-                            </p>
-                            <button
-                                onClick={() =>
-                                    reviews
-                                        ? load(scope, false)
-                                        : search(scope === "following")
-                                }
-                            >
-                                {reviews
-                                    ? "Show all activity"
-                                    : scope === "following"
-                                      ? "Find people"
-                                      : "Find music"}
-                            </button>
-                        </div>
+                                        : "No activity from other listeners yet"
+                            }
+                            action={
+                                <Button
+                                    onClick={() =>
+                                        reviews
+                                            ? load(scope, false)
+                                            : search(scope === "following")
+                                    }
+                                >
+                                    {reviews
+                                        ? "Show all activity"
+                                        : scope === "following"
+                                          ? "Find people"
+                                          : "Find music"}
+                                </Button>
+                            }
+                        >
+                            {reviews
+                                ? "Switch back to see ratings and listens."
+                                : scope === "following"
+                                  ? "Follow listeners to see what they’re playing, rating and reviewing."
+                                  : scope === "mine"
+                                    ? "Rate an album, log a listen or write a review."
+                                    : "Find an album to rate or review, or look up a friend."}
+                        </EmptyState>
                     ))
                 )}
                 {!busy && !error && !data.next && data.items.length > 0 && (
                     <div className={css.caughtUp}>
                         <p>You’re all caught up.</p>
                         {scope === "following" && (
-                            <button
+                            <Button
+                                tone="secondary"
                                 className={css.more}
                                 onClick={() => load("community", reviews)}
                             >
                                 See community activity
-                            </button>
+                            </Button>
                         )}
                     </div>
                 )}
                 {error ? (
                     <div className={css.empty} role="alert">
                         Couldn’t load activity.{" "}
-                        <button
+                        <Button
+                            tone="secondary"
                             onClick={() =>
                                 load(
                                     scope,
@@ -921,18 +925,19 @@ function Activity({ initial, handle }: { initial: HomeFeed; handle: string }) {
                             }
                         >
                             Try again
-                        </button>
+                        </Button>
                     </div>
                 ) : (
                     data.next &&
                     busy !== "page" && (
-                        <button
+                        <Button
+                            tone="secondary"
                             className={css.more}
                             onClick={() => load(scope, reviews, data)}
                             disabled={!!busy}
                         >
                             {busy ? "Loading…" : "Show more"}
-                        </button>
+                        </Button>
                     )
                 )}
             </div>
@@ -1000,13 +1005,14 @@ function Listeners({ people }: { people: HomeDiscovery["people"] }) {
                     {done.includes(p.handle) ? (
                         <Icon name="check" size={17} />
                     ) : (
-                        <button
+                        <Button
+                            tone="secondary"
                             aria-label={"Follow @" + p.handle}
                             disabled={!!saving}
                             onClick={() => follow(p.handle)}
                         >
                             {saving === p.handle ? "Saving…" : "Follow"}
-                        </button>
+                        </Button>
                     )}
                 </div>
             ))}
@@ -1060,9 +1066,9 @@ function Library({ handle, data }: { handle: string; data: Dashboard }) {
                         Rate an album or add a favorite to personalize your
                         picks.
                     </p>
-                    <button className={css.find} onClick={() => search()}>
+                    <Button className={css.find} onClick={() => search()}>
                         <Icon name="search" size={16} /> Find music
-                    </button>
+                    </Button>
                 </>
             )}
             {!!listening.length && (

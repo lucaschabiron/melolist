@@ -148,7 +148,7 @@ function ProfileMenu({
                 aria-label="Open profile menu"
                 aria-expanded={open}
                 onClick={() => setOpen((v) => !v)}
-                className="flex size-11 items-center justify-center rounded-full border-[0.5px] border-(--hairline) bg-transparent transition-colors duration-120 hover:border-ink/30"
+                className="flex size-(--control-size) items-center justify-center rounded-full border-[0.5px] border-(--hairline) bg-transparent transition-colors duration-120 hover:border-ink/30"
             >
                 <Avatar
                     imageUrl={user.image ?? null}
@@ -285,7 +285,10 @@ export function Header() {
             <div className={css.account}>
                 <SearchOverlay handle={session?.user.username} />
                 {isPending ? (
-                    <span className="size-11" aria-hidden="true" />
+                    <span
+                        className="size-(--control-size)"
+                        aria-hidden="true"
+                    />
                 ) : session?.user ? (
                     <ProfileMenu
                         user={session.user as SessionUser}

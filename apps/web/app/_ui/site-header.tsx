@@ -1,5 +1,6 @@
+"use client";
 import Link from "next/link";
-import type { ReactNode } from "react";
+import { type ReactNode, useLayoutEffect, useRef } from "react";
 import { BrandLogo } from "../brand-logo";
 
 export function SiteHeader({
@@ -11,8 +12,27 @@ export function SiteHeader({
     guest?: boolean;
     pending?: boolean;
 }) {
+    const bar = useRef<HTMLElement>(null);
+    // Browser text size and safe areas can change the sticky bar's height.
+    // Keep fragment navigation and the import toolbar below the measured edge.
+    useLayoutEffect(() => {
+        const header = bar.current!;
+        const measure = () =>
+            document.body.style.setProperty(
+                "--header-height",
+                header.offsetHeight + "px",
+            );
+        measure();
+        const observer = new ResizeObserver(measure);
+        observer.observe(header);
+        return () => {
+            observer.disconnect();
+            document.body.style.removeProperty("--header-height");
+        };
+    }, []);
     return (
         <header
+            ref={bar}
             className="ui-site-header"
             data-guest={guest || undefined}
             data-pending={pending || undefined}

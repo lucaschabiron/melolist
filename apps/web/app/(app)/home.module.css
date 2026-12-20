@@ -231,7 +231,7 @@
 .info {
     overflow-wrap: anywhere;
 }
-.info h3 {
+.info h2 {
     font-size: clamp(21px, 2.1vw, 28px);
     font-weight: 610;
     letter-spacing: -0.034em;
@@ -284,43 +284,13 @@
     line-height: 1.55;
     border-bottom: 1px solid var(--color-line);
 }
-.empty h3 {
-    color: var(--color-ink);
-    font-size: 22px;
-    margin-bottom: 6px;
-    font-weight: 600;
-    letter-spacing: -0.026em;
-}
-.empty p {
-    max-width: 38ch;
-    margin: auto;
-}
-.empty button,
-.find,
-.more,
-.person button {
-    padding: 9px 16px;
-    font-size: 14px;
-    border: 1px solid var(--color-edge);
-    border-radius: var(--radius-control);
-    color: var(--color-ink);
-    font-weight: 550;
-    background: var(--color-tint);
-}
-.empty button,
+.empty :global(.ui-button),
 .find {
     margin: 20px auto 0;
-    background: var(--color-action);
-    color: var(--color-on-action);
 }
 .more {
     margin: 26px auto;
-    display: block;
-    padding: 11px 26px;
-}
-.more:hover,
-.person button:hover {
-    background: var(--color-tint);
+    display: flex;
 }
 .side {
     display: flex;
@@ -451,7 +421,7 @@
 }
 .undoPick {
     font-weight: 600;
-    min-height: 32px;
+    min-height: var(--control-size);
 }
 .copy .why {
     color: var(--color-action);
@@ -598,7 +568,7 @@
         grid-template-columns: clamp(86px, 22vw, 115px) minmax(0, 1fr) auto;
         column-gap: 14px;
     }
-    .info h3 {
+    .info h2 {
         font-size: 20px;
     }
     .credit {
@@ -618,13 +588,13 @@
         grid-template-columns: 74px minmax(0, 1fr) auto;
         column-gap: 11px;
     }
-    .info h3 {
+    .info h2 {
         font-size: 18px;
     }
 }
 
 @media (max-width: 520px), (min-width: 761px) and (max-width: 1010px) {
-    .filters {
+    .page .filters {
         --tab-gap: clamp(6px, 2.4vw, 14px);
     }
     .refresh span,
@@ -639,4 +609,19 @@
     margin: 24px auto;
     color: var(--color-muted);
     font-size: 14px;
+}
+
+@media (max-width: 365px) {
+    .filters .scopeDetail {
+        display: none;
+    }
+    .page .filters {
+        --tab-gap: 6px;
+    }
+}
+.filters button:has(.scopeDetail) {
+    gap: 0;
+}
+.filters .scopeDetail {
+    white-space: pre;
 }

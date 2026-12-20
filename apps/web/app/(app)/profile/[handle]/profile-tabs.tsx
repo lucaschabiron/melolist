@@ -1,4 +1,5 @@
 "use client";
+import { ReleaseCredit } from "../../../_ui/music";
 import { CoverArt } from "../../../_ui/artwork";
 import { displayDate } from "../../../lib/display-date";
 import { Button, PageTitle } from "../../../_ui/controls";
@@ -163,32 +164,12 @@ export function AlbumListTab({ items }: { items: ProfileLibraryItem[] }) {
                         className="grid grid-cols-[44px_minmax(0,1fr)_48px] md:grid-cols-[44px_minmax(0,1fr)_64px_80px_28px_100px] items-center gap-3 md:gap-4 px-3 md:px-5 py-3 border-b-[0.5px] border-(--hairline) last:border-b-0 hover:bg-ink/3 transition-colors duration-120"
                     >
                         <LibraryCover item={album} />
-                        <div className="min-w-0">
-                            {album.releaseGroup.mbid ? (
-                                <Link
-                                    href={`/albums/${album.releaseGroup.mbid}`}
-                                    className="block truncate text-body font-medium text-ink no-underline hover:underline"
-                                >
-                                    {album.releaseGroup.title}
-                                </Link>
-                            ) : (
-                                <div className="truncate text-body font-medium text-ink">
-                                    {album.releaseGroup.title}
-                                </div>
-                            )}
-                            {album.releaseGroup.artistMbid ? (
-                                <Link
-                                    href={`/artists/${album.releaseGroup.artistMbid}`}
-                                    className="block truncate text-caption text-muted no-underline hover:text-ink hover:underline"
-                                >
-                                    {album.releaseGroup.primaryArtistCredit}
-                                </Link>
-                            ) : (
-                                <div className="truncate text-caption text-muted">
-                                    {album.releaseGroup.primaryArtistCredit}
-                                </div>
-                            )}
-                        </div>
+                        <ReleaseCredit
+                            title={album.releaseGroup.title}
+                            artist={album.releaseGroup.primaryArtistCredit}
+                            mbid={album.releaseGroup.mbid}
+                            artistMbid={album.releaseGroup.artistMbid}
+                        />
                         <div className="hidden md:block text-right text-caption text-muted">
                             {album.releaseGroup.year ?? "--"}
                         </div>

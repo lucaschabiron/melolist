@@ -1,3 +1,4 @@
+import Link from "next/link";
 import type { ComponentProps, ReactNode } from "react";
 import { Button } from "./controls";
 import { Glyph } from "./icons";
@@ -42,6 +43,44 @@ export function TrackHeader({
             </div>
             <div className="ui-music-actions">{children}</div>
         </MusicHeader>
+    );
+}
+
+// Album and artist are separate destinations, including in compact list rows.
+export function ReleaseCredit({
+    title,
+    artist,
+    mbid,
+    artistMbid,
+    className = "",
+}: {
+    title: string;
+    artist: string;
+    mbid: string | null;
+    artistMbid: string | null;
+    className?: string;
+}) {
+    return (
+        <div className={"ui-release-credit " + className}>
+            {mbid ? (
+                <Link prefetch={false} title={title} href={"/albums/" + mbid}>
+                    {title}
+                </Link>
+            ) : (
+                <strong>{title}</strong>
+            )}
+            {artistMbid ? (
+                <Link
+                    prefetch={false}
+                    title={artist}
+                    href={"/artists/" + artistMbid}
+                >
+                    {artist}
+                </Link>
+            ) : (
+                <span>{artist}</span>
+            )}
+        </div>
     );
 }
 

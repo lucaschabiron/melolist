@@ -244,7 +244,8 @@ export function Tracklist({
                         <span>#</span>
                         <span>Title</span>
                         <span>Your rating</span>
-                        <span aria-label="Duration">
+                        <span>
+                            <span className="sr-only">Duration</span>
                             <Glyph name="clock" size={15} />
                         </span>
                     </div>

@@ -165,7 +165,6 @@
     aspect-ratio: 1;
     object-fit: cover;
 }
-.identity a:hover,
 .more:hover,
 .results button:hover {
     color: var(--color-ink);
@@ -345,7 +344,7 @@
 .grid .score {
     grid-area: score;
     align-self: start;
-    margin-top: 1px;
+    min-height: var(--credit-height);
 }
 .grid .more {
     grid-area: more;
@@ -358,31 +357,6 @@
 .grid .date,
 .grid .year {
     display: none;
-}
-.identity {
-    min-width: 0;
-    display: grid;
-    gap: 3px;
-    line-height: 1.35;
-}
-.identity > * {
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    display: block;
-}
-.identity > :first-child {
-    font-size: 15px;
-    font-weight: 600;
-    letter-spacing: -0.015em;
-}
-.identity > :last-child {
-    font-size: 13px;
-    color: var(--color-muted);
-}
-.identity a:hover {
-    text-decoration: underline;
-    text-underline-offset: 3px;
 }
 .state,
 .score,
