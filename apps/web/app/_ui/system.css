@@ -92,7 +92,7 @@
         --tab-gap: 14px;
     }
     .ui-tabs > :is(a, button, .ui-tab) {
-        font-size: 14px;
+        font-size: var(--text-label);
     }
 }
 @media (max-width: 374px) {

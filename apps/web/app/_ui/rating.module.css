@@ -8,12 +8,12 @@
     width: 66px;
     text-align: center;
     padding: 6px;
-    font-size: 17px;
+    font-size: 1.0625rem;
     margin: 0 4px 0 0;
 }
 .scoreEditor small {
     color: var(--color-muted);
-    font-size: 13px;
+    font-size: var(--text-caption);
 }
 .bars {
     display: flex;
@@ -35,7 +35,7 @@
     top: calc(50% - 9px);
     left: 0;
     height: 18px;
-    border-radius: 4px;
+    border-radius: var(--radius-sm);
 }
 .bars button:before {
     width: 100%;
@@ -53,7 +53,7 @@
     padding: 2px 6px;
     z-index: 2;
     border-radius: 5px;
-    font-size: 12px;
+    font-size: var(--text-fine);
     bottom: calc(100% - 4px);
     left: 50%;
     transform: translateX(-50%);

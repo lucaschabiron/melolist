@@ -9,7 +9,7 @@
     gap: 12px;
     width: 100%;
     padding: 12px 0;
-    min-height: 44px;
+    min-height: var(--control-size);
     border-bottom: 1px solid var(--color-line);
     text-align: left;
     overflow-wrap: anywhere;
@@ -31,9 +31,9 @@
     color: var(--color-action);
 }
 .step button {
-    font-size: 20px;
-    height: 44px;
-    width: 44px;
+    font-size: var(--text-h3);
+    height: var(--control-size);
+    width: var(--control-size);
     border-radius: 50%;
     border: 1px solid var(--color-edge);
 }
@@ -43,7 +43,7 @@
 }
 .editionCopies summary {
     padding: 14px 0;
-    min-height: 44px;
+    min-height: var(--control-size);
     color: var(--color-action);
     cursor: pointer;
 }

@@ -31,7 +31,7 @@
 }
 .footer nav {
     gap: 34px;
-    font-size: 15px;
+    font-size: var(--text-body);
     font-weight: 500;
 }
 .footer nav {
@@ -96,7 +96,7 @@
     overflow-wrap: anywhere;
     gap: 21px;
     padding: 10px 25px;
-    font-size: 17px;
+    font-size: 1.0625rem;
     font-weight: 600;
 }
 .cta:hover {
@@ -243,7 +243,7 @@
     min-height: 3em;
     align-content: center;
     text-align: center;
-    font-size: 14px;
+    font-size: var(--text-label);
     letter-spacing: -0.01em;
     line-height: 1.5;
 }
@@ -261,8 +261,8 @@
 .caption button {
     touch-action: manipulation;
     user-select: none;
-    width: 44px;
-    height: 44px;
+    width: var(--control-size);
+    height: var(--control-size);
     justify-content: center;
     color: var(--color-ink);
     flex-shrink: 0;
@@ -343,7 +343,7 @@
     padding: 24px 0;
 }
 .steps button span {
-    font-size: 13px;
+    font-size: var(--text-caption);
     font-weight: 500;
     letter-spacing: 0.04em;
 }
@@ -361,7 +361,7 @@
 .steps p,
 .sample p {
     color: var(--color-muted);
-    font-size: 16px;
+    font-size: var(--text-input);
     line-height: 1.6;
 }
 .steps p {
@@ -380,7 +380,7 @@
 .sample {
     background: var(--color-surface);
     border: 1px solid var(--color-line);
-    border-radius: 16px;
+    border-radius: var(--radius-panel);
     padding: 26px;
     width: 100%;
     box-shadow: 0 28px 30px -14px #30221a26;
@@ -398,11 +398,11 @@
 .sampleTitle strong {
     letter-spacing: -0.035em;
     font-weight: 550;
-    font-size: 24px;
+    font-size: 1.5rem;
 }
 .sampleTitle span {
     color: var(--color-muted);
-    font-size: 13px;
+    font-size: var(--text-caption);
 }
 .review,
 .row {
@@ -415,7 +415,7 @@
     width: 26%;
 }
 .sample img {
-    border-radius: 4px;
+    border-radius: var(--radius-sm);
     aspect-ratio: 1;
 }
 .sample h3,
@@ -426,16 +426,16 @@
 }
 .sample h3 {
     font-weight: 550;
-    font-size: 16px;
+    font-size: var(--text-input);
 }
 .sample div p {
-    font-size: 14px;
+    font-size: var(--text-label);
 }
 .sample b {
     display: block;
     color: var(--color-action);
     margin-top: 6px;
-    font-size: 15px;
+    font-size: var(--text-body);
     font-weight: 550;
 }
 .row {
@@ -448,7 +448,7 @@
 .row span {
     margin-left: auto;
     color: var(--color-muted);
-    font-size: 13px;
+    font-size: var(--text-caption);
 }
 .picks {
     display: grid;
@@ -460,10 +460,10 @@
 }
 .picks h3 {
     margin-top: 10px;
-    font-size: 13px;
+    font-size: var(--text-caption);
 }
 .picks div p {
-    font-size: 12px;
+    font-size: var(--text-fine);
 }
 .picks div,
 .row div,
@@ -497,7 +497,7 @@
     }
     .copy p {
         max-width: 92%;
-        font-size: 17px;
+        font-size: 1.0625rem;
     }
     .guide {
         grid-template-columns: 43% 53%;
@@ -513,7 +513,7 @@
         gap: 10px;
     }
     .caption div {
-        font-size: 13px;
+        font-size: var(--text-caption);
     }
 }
 @media (max-width: 740px) {
@@ -522,7 +522,7 @@
     }
     .footer nav {
         gap: 17px;
-        font-size: 14px;
+        font-size: var(--text-label);
     }
     .hero,
     .guide {
@@ -542,11 +542,11 @@
     .copy p {
         margin: 20px auto 24px;
         max-width: min(96%, 360px);
-        font-size: 16px;
+        font-size: var(--text-input);
     }
     .cta {
         min-height: 49px;
-        font-size: 16px;
+        font-size: var(--text-input);
         margin: auto;
         gap: 16px;
         padding: 0 21px;
@@ -583,7 +583,7 @@
         padding: 20px 0;
     }
     .steps p {
-        font-size: 15px;
+        font-size: var(--text-body);
     }
     .preview {
         margin-top: 20px;
@@ -594,10 +594,10 @@
         padding: 17px;
     }
     .sample p {
-        font-size: 14px;
+        font-size: var(--text-label);
     }
     .sampleTitle strong {
-        font-size: 21px;
+        font-size: 1.3125rem;
     }
     .row {
         gap: 10px;
@@ -618,7 +618,7 @@
         width: 96px;
     }
     .footer nav {
-        font-size: 13px;
+        font-size: var(--text-caption);
     }
 }
 @media (max-width: 410px) {
@@ -657,7 +657,7 @@
     align-items: center;
 }
 .startActions a:not(.cta) {
-    min-height: 44px;
+    min-height: var(--control-size);
     display: inline-flex;
     align-items: center;
     font-weight: 550;
@@ -669,7 +669,7 @@
 @media (max-width: 760px) {
     .startActions {
         justify-content: center;
-        font-size: 14px;
+        font-size: var(--text-label);
     }
     .startActions .cta {
         margin: 0;

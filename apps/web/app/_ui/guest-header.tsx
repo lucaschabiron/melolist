@@ -21,9 +21,9 @@ export function GuestHeader({
 }
 
 const moreLinks = [
-    ["/charts", "Community charts"],
-    ["/community", "Latest reviews"],
-    ["/guides", "Guides"],
+    ["/charts", "Community charts", "Charts"],
+    ["/community", "Latest reviews", "Reviews"],
+    ["/guides", "Guides", "Guides"],
 ] as const;
 
 function Explore() {
@@ -63,8 +63,17 @@ function Explore() {
                     }
                 }}
             >
-                <summary data-active={!!active}>
-                    {active?.[1] ?? "More"}
+                <summary data-active={!!active} aria-label={active?.[1]}>
+                    {active ? (
+                        <>
+                            <span className="ui-explore-full">{active[1]}</span>
+                            <span className="ui-explore-short">
+                                {active[2]}
+                            </span>
+                        </>
+                    ) : (
+                        "More"
+                    )}
                     <Icon name="chev-down" size={14} />
                 </summary>
                 <div>

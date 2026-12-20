@@ -3,7 +3,7 @@
 }
 .content p {
     color: var(--color-muted);
-    font-size: 15px;
+    font-size: var(--text-body);
     margin-top: 14px;
 }
 .content strong {
@@ -15,7 +15,7 @@
     padding: 19px 0;
 }
 .content h2 {
-    font-size: 20px;
+    font-size: var(--text-h3);
     font-weight: 600;
     letter-spacing: -0.03em;
 }

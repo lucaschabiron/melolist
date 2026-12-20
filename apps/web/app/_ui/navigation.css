@@ -47,6 +47,9 @@
     gap: 5px;
     cursor: pointer;
 }
+.ui-explore-short {
+    display: none;
+}
 .ui-explore summary::-webkit-details-marker {
     display: none;
 }
@@ -75,10 +78,15 @@
     box-shadow: var(--shadow-menu);
 }
 @media (max-width: 767px) {
+    .ui-brand img {
+        max-width: 112px;
+    }
     .ui-site-header[data-guest] .ui-header-row {
+        column-gap: 12px;
         padding-top: max(4px, env(safe-area-inset-top));
     }
     .ui-explore {
+        container-type: inline-size;
         order: 3;
         flex: 0 0 100%;
         justify-content: space-between;
@@ -86,6 +94,15 @@
     }
     body:has(.ui-site-header[data-guest]:not([data-pending])) {
         --header-height: 93px;
+    }
+}
+/* Shorten the selected destination only when the text needs more room. */
+@container (width < 22em) {
+    .ui-explore-full {
+        display: none;
+    }
+    .ui-explore-short {
+        display: inline;
     }
 }
 @media (max-width: 680px) {

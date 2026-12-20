@@ -11,7 +11,7 @@
 .review,
 .search {
     overflow-wrap: anywhere;
-    font-size: 15px;
+    font-size: var(--text-body);
     line-height: 1.55;
 }
 .wrap small,
@@ -19,7 +19,7 @@
 .search small {
     display: block;
     color: var(--color-muted);
-    font-size: 13px;
+    font-size: var(--text-caption);
 }
 .wrap .notice,
 .state {
@@ -30,7 +30,7 @@
     margin-top: 24px;
     padding-top: 16px;
     border-top: 1px solid var(--color-line);
-    font-size: 14px;
+    font-size: var(--text-label);
 }
 .wrap summary {
     font-weight: 600;
@@ -87,7 +87,7 @@
     justify-content: space-between;
 }
 .state {
-    font-size: 14px;
+    font-size: var(--text-label);
     max-width: 38%;
     text-align: right;
 }
@@ -106,7 +106,7 @@
     min-width: 86px;
 }
 .search h2 {
-    font-size: 24px;
+    font-size: 1.5rem;
     letter-spacing: -0.04em;
     font-weight: 620;
 }
@@ -145,7 +145,7 @@
     .state {
         max-width: none;
         text-align: left;
-        font-size: 13px;
+        font-size: var(--text-caption);
     }
     .rows li > button {
         min-width: 0;
@@ -154,7 +154,7 @@
     .actions button,
     .item button {
         padding: 9px 10px;
-        font-size: 13px;
+        font-size: var(--text-caption);
     }
     .connection {
         flex-wrap: wrap;
@@ -165,7 +165,7 @@
     .actions,
     .item {
         gap: 8px;
-        font-size: 14px;
+        font-size: var(--text-label);
     }
 }
 

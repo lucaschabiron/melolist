@@ -35,7 +35,7 @@
 .meta {
     gap: 7px 15px;
     flex-wrap: wrap;
-    font-size: 13px;
+    font-size: var(--text-caption);
     color: var(--color-muted);
 }
 .meta b {
@@ -51,7 +51,7 @@
 }
 .details p {
     color: var(--color-ink);
-    font-size: 16px;
+    font-size: var(--text-input);
     white-space: pre-line;
     line-height: 1.5;
     margin-top: 12px;
@@ -82,7 +82,7 @@
 }
 .counts button {
     min-height: var(--control-size);
-    font-size: 14px;
+    font-size: var(--text-label);
     color: var(--color-muted);
     padding: 5px 0;
 }
@@ -99,7 +99,7 @@
 }
 .links p[role="alert"] {
     color: var(--color-action);
-    font-size: 13px;
+    font-size: var(--text-caption);
 }
 .heading {
     justify-content: space-between;
@@ -109,7 +109,7 @@
 .heading a,
 .heading button,
 .heading span {
-    font-size: 13px;
+    font-size: var(--text-caption);
     gap: 5px;
     color: var(--color-muted);
 }
@@ -124,7 +124,7 @@
 .art {
     aspect-ratio: 1;
     border-radius: var(--radius-cover);
-    transition: transform 0.18s ease-out;
+    transition: transform var(--duration-control) ease-out;
 }
 .shelf a:hover .art {
     transform: translateY(-4px);
@@ -143,25 +143,25 @@
     white-space: nowrap;
 }
 .copy strong {
-    font-size: 15px;
+    font-size: var(--text-body);
     font-weight: 600;
 }
 .copy small,
 .numbers small {
     color: var(--color-muted);
-    font-size: 13px;
+    font-size: var(--text-caption);
     margin-top: 2px;
 }
 .shelf .copy {
     margin-top: 13px;
 }
 .shelf strong {
-    font-size: 17px;
+    font-size: 1.0625rem;
     letter-spacing: -0.015em;
 }
 .invitation {
     gap: 12px;
-    font-size: 15px;
+    font-size: var(--text-body);
     color: var(--color-muted);
     padding: 24px;
     border: 1px dashed var(--color-edge);
@@ -225,7 +225,7 @@
     min-width: 0;
 }
 .numbers strong {
-    font-size: 24px;
+    font-size: 1.5rem;
     font-weight: 550;
     letter-spacing: -0.03em;
 }
@@ -249,7 +249,7 @@
     overflow-wrap: anywhere;
 }
 .compare b {
-    font-size: 15px;
+    font-size: var(--text-body);
     font-weight: 550;
 }
 .compare .copy,
@@ -257,7 +257,7 @@
     text-align: left;
 }
 .labels {
-    font-size: 12px;
+    font-size: var(--text-fine);
     color: var(--color-muted);
     padding-bottom: 8px;
 }
@@ -268,12 +268,12 @@
 }
 .labels select {
     max-width: 100%;
-    min-height: 44px;
+    min-height: var(--control-size);
     background: var(--color-surface);
     border: 1px solid var(--color-edge);
     border-radius: var(--radius-control);
     color: var(--color-ink);
-    font-size: 15px;
+    font-size: var(--text-body);
     padding-inline: 8px;
     cursor: pointer;
 }
@@ -302,7 +302,7 @@
     padding: 28px 8px;
     text-align: center;
     color: var(--color-muted);
-    font-size: 14px;
+    font-size: var(--text-label);
 }
 .members .action {
     margin: 12px auto;
@@ -314,7 +314,7 @@
     .photo > * {
         width: 90px !important;
         height: 90px !important;
-        font-size: 34px !important;
+        font-size: 2.125rem !important;
     }
     .shelf {
         gap: 14px;
@@ -339,7 +339,7 @@
     .photo > * {
         width: 70px !important;
         height: 70px !important;
-        font-size: 27px !important;
+        font-size: 1.6875rem !important;
     }
     .details {
         display: contents;
@@ -359,14 +359,14 @@
         grid-row: 2;
         align-self: start;
         gap: 4px 10px;
-        font-size: 12px;
+        font-size: var(--text-fine);
     }
     .details p,
     .links {
         grid-column: 1/-1;
     }
     .details p {
-        font-size: 15px;
+        font-size: var(--text-body);
         margin-top: 0;
     }
     .links {
@@ -376,12 +376,12 @@
         justify-content: space-between;
     }
     .action {
-        font-size: 13px;
+        font-size: var(--text-caption);
         min-width: 100px;
         padding: 0 13px;
     }
     .counts button {
-        font-size: 13px;
+        font-size: var(--text-caption);
     }
     .heading {
         margin-bottom: 14px;
@@ -394,7 +394,7 @@
         margin-top: 8px;
     }
     .shelf strong {
-        font-size: 15px;
+        font-size: var(--text-body);
     }
     .columns {
         display: flex;
@@ -424,7 +424,7 @@
         gap: 9px;
     }
     .counts button {
-        font-size: 12px;
+        font-size: var(--text-fine);
     }
     .compare a,
     .labels {
@@ -442,7 +442,7 @@
 .locked [role="status"] {
     color: var(--color-muted);
     max-width: 34ch;
-    font-size: 15px;
+    font-size: var(--text-body);
     margin: 22px auto;
 }
 .locked .links {
@@ -458,7 +458,7 @@
     gap: 8px;
 }
 .requests {
-    font-size: 14px;
+    font-size: var(--text-label);
     color: var(--color-action);
     font-weight: 550;
     padding: 4px 0;
@@ -468,7 +468,7 @@
     color: var(--color-on-action);
     padding: 1px 7px;
     border-radius: var(--radius-control);
-    font-size: 12px;
+    font-size: var(--text-fine);
 }
 .member {
     padding: 5px 0;
@@ -479,7 +479,7 @@
     gap: 10px;
 }
 .notice {
-    font-size: 13px;
+    font-size: var(--text-caption);
     color: var(--color-action);
     padding: 10px;
     overflow-wrap: anywhere;
@@ -507,7 +507,7 @@
     align-items: center;
     gap: 8px;
     flex-wrap: wrap;
-    font-size: 14px;
+    font-size: var(--text-label);
     color: var(--color-muted);
 }
 .visitorNote a {
@@ -522,21 +522,21 @@
     aspect-ratio: 1;
     align-self: start;
     border: 1px dashed var(--color-edge);
-    border-radius: 8px;
+    border-radius: var(--radius-md);
     color: var(--color-action);
     font-weight: 550;
-    font-size: 14px;
+    font-size: var(--text-label);
 }
 
 .sharedShelf {
     padding-top: 20px;
     margin-top: 12px;
     border-top: 1px solid var(--color-line);
-    font-size: 15px;
+    font-size: var(--text-body);
     overflow-wrap: anywhere;
 }
 .sharedShelf h3 {
-    font-size: 20px;
+    font-size: var(--text-h3);
     font-weight: 600;
     letter-spacing: -0.035em;
 }
@@ -556,7 +556,7 @@
     gap: 4px 18px;
 }
 .sharedShelf button {
-    min-height: 44px;
+    min-height: var(--control-size);
     color: var(--color-action);
     font-weight: 550;
 }

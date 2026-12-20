@@ -41,7 +41,7 @@
 }
 .eyebrow {
     color: var(--color-action);
-    font-size: 22px;
+    font-size: 1.375rem;
     letter-spacing: -0.02em;
 
     font-weight: 400;
@@ -54,7 +54,7 @@
     color: var(--color-muted);
     border-left: 1px solid var(--color-edge);
     padding-left: 15px;
-    font-size: 13px;
+    font-size: var(--text-caption);
     font-weight: 400;
     text-transform: none;
     letter-spacing: 0.01em;
@@ -81,7 +81,7 @@
     flex-wrap: wrap;
 }
 .genres span {
-    font-size: 12px;
+    font-size: var(--text-fine);
     line-height: 1.3;
     padding: 6px 12px;
     border: 1px solid var(--color-edge);
@@ -92,12 +92,12 @@
 }
 .description {
     color: var(--color-muted);
-    font-size: 15px;
+    font-size: var(--text-body);
 }
 .actions {
     gap: 10px;
     margin-top: 30px;
-    font-size: 13px;
+    font-size: var(--text-caption);
     color: var(--color-muted);
 }
 .people a:hover {
@@ -158,13 +158,13 @@
     margin-left: 0;
 }
 .heading h2 {
-    font-size: 28px;
+    font-size: var(--text-h2);
     line-height: 1.2;
     font-weight: 550;
     letter-spacing: -0.04em;
 }
 .bio p {
-    font-size: 15px;
+    font-size: var(--text-body);
     line-height: 1.65;
     color: var(--color-muted);
     margin-top: 18px;
@@ -175,7 +175,7 @@
 }
 .sources,
 .credit {
-    font-size: 12px;
+    font-size: var(--text-fine);
     color: var(--color-muted);
     gap: 8px 15px;
     flex-wrap: wrap;
@@ -203,7 +203,7 @@
 .people a {
     border-radius: 7px;
     border: 1px solid var(--color-edge);
-    font-size: 13px;
+    font-size: var(--text-caption);
     gap: 6px;
     padding: 7px 10px;
 }
@@ -229,11 +229,11 @@
     justify-content: space-between;
 }
 .heading h2 {
-    font-size: 30px;
+    font-size: 1.875rem;
 }
 .library {
     gap: 7px;
-    font-size: 13px;
+    font-size: var(--text-caption);
     color: var(--color-muted);
 }
 .library[aria-pressed="true"],
@@ -259,7 +259,7 @@
     height: var(--control-size);
     gap: 9px;
     color: var(--color-muted);
-    font-size: 13px;
+    font-size: var(--text-caption);
     background: var(--color-surface);
 }
 .search {
@@ -302,7 +302,7 @@
 }
 .tabs span {
     color: var(--color-muted);
-    font-size: 12px;
+    font-size: var(--text-fine);
     font-weight: 400;
 }
 .grid {
@@ -322,7 +322,7 @@
     aspect-ratio: 1;
     width: 100%;
     background: var(--color-tint);
-    border-radius: 8px;
+    border-radius: var(--radius-md);
     overflow: hidden;
     box-shadow: 0 5px 16px #0003;
 }
@@ -363,12 +363,12 @@
     white-space: nowrap;
 }
 .caption h3 {
-    font-size: 16px;
+    font-size: var(--text-input);
     letter-spacing: -0.018em;
     font-weight: 550;
 }
 .details {
-    font-size: 13px;
+    font-size: var(--text-caption);
     margin-top: 3px;
     color: var(--color-muted);
     text-transform: capitalize;
@@ -379,7 +379,7 @@
 }
 .rating {
     gap: 4px;
-    font-size: 13px;
+    font-size: var(--text-caption);
     font-weight: 550;
 }
 .grid .rating {
@@ -387,7 +387,7 @@
     top: 9px;
     right: 9px;
     padding: 4px 8px;
-    border-radius: 6px;
+    border-radius: var(--radius-control);
     background: var(--color-surface);
 }
 .list .release {
@@ -480,17 +480,17 @@
         margin: 12px 0 14px;
     }
     .identity h1.medium {
-        font-size: 40px;
+        font-size: var(--text-h1);
     }
     .identity h1.long {
-        font-size: 34px;
+        font-size: 2.125rem;
     }
     .eyebrow {
-        font-size: 20px;
+        font-size: var(--text-h3);
         gap: 10px;
     }
     .eyebrow span {
-        font-size: 12px;
+        font-size: var(--text-fine);
         padding-left: 10px;
         color: var(--color-ink);
     }
@@ -498,14 +498,14 @@
         gap: 5px;
     }
     .genres span {
-        font-size: 11px;
+        font-size: var(--text-micro);
         padding: 5px 9px;
     }
     .actions {
         margin-top: 20px;
     }
     .heading h2 {
-        font-size: 25px;
+        font-size: 1.5625rem;
     }
     .tabs {
         gap: 21px;
@@ -519,10 +519,10 @@
         margin-top: 9px;
     }
     .caption h3 {
-        font-size: 15px;
+        font-size: var(--text-body);
     }
     .details {
-        font-size: 12px;
+        font-size: var(--text-fine);
     }
     .tools {
         gap: 7px;
@@ -544,7 +544,7 @@
 @media (max-width: 380px) {
     .order select,
     .search input {
-        font-size: 12px;
+        font-size: var(--text-fine);
     }
     .search svg {
         display: none;
@@ -585,13 +585,13 @@
         align-items: center;
         justify-content: space-between;
         gap: 10px;
-        font-size: 14px;
+        font-size: var(--text-label);
         margin: 12px 0 20px;
     }
     .typesMenu select {
         border: 1px solid var(--color-edge);
-        border-radius: 6px;
-        min-height: 44px;
+        border-radius: var(--radius-control);
+        min-height: var(--control-size);
         min-width: 0;
         background: var(--color-surface);
         padding: 0 8px;
@@ -639,7 +639,7 @@
     }
     .search input,
     .order select {
-        font-size: 16px;
+        font-size: var(--text-input);
         width: 100%;
         min-width: 0;
     }

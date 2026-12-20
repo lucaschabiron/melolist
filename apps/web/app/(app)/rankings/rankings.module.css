@@ -1,6 +1,6 @@
 .page {
     padding-bottom: 90px;
-    font-size: 15px;
+    font-size: var(--text-body);
     font-variant-numeric: tabular-nums;
 }
 .page button,
@@ -59,7 +59,7 @@
 }
 .page h2,
 .form h2 {
-    font-size: 26px;
+    font-size: 1.625rem;
     letter-spacing: -0.043em;
     font-weight: 620;
     line-height: 1.25;
@@ -78,7 +78,7 @@
 .line > span,
 .meta,
 .link small {
-    font-size: 13px;
+    font-size: var(--text-caption);
 }
 .line > span {
     white-space: nowrap;
@@ -116,7 +116,7 @@
     aspect-ratio: 1;
     background: var(--color-tint);
     display: block;
-    transition: transform 0.16s;
+    transition: transform var(--duration-control);
 }
 @media (hover: hover) {
     .choice:hover:not([aria-disabled="true"]) .jacket {
@@ -140,7 +140,7 @@
 }
 .pair > em {
     text-align: center;
-    font-size: 31px;
+    font-size: 1.9375rem;
     padding-bottom: 72px;
 }
 .choice strong,
@@ -153,13 +153,13 @@
     overflow: hidden;
 }
 .choice strong {
-    font-size: 21px;
+    font-size: 1.3125rem;
     letter-spacing: -0.035em;
     font-weight: 620;
     margin: 15px 0 2px;
 }
 .choice small {
-    font-size: 15px;
+    font-size: var(--text-body);
 }
 .actions {
     flex-wrap: wrap;
@@ -170,16 +170,16 @@
 .actions button,
 .actions a,
 .form button {
-    font-size: 15px;
+    font-size: var(--text-body);
     font-weight: 540;
     gap: 6px;
-    min-height: 44px;
+    min-height: var(--control-size);
 }
 .feedback,
 .pending,
 .page details,
 .form p {
-    font-size: 14px;
+    font-size: var(--text-label);
     line-height: 1.55;
     overflow-wrap: anywhere;
 }
@@ -207,7 +207,7 @@
 }
 .text {
     gap: 6px;
-    font-size: 14px;
+    font-size: var(--text-label);
     font-weight: 550;
     color: var(--color-action);
     min-height: var(--control-size);
@@ -226,7 +226,7 @@
     background: var(--color-surface);
     min-height: var(--control-size);
     padding: 0 10px;
-    font-size: 14px;
+    font-size: var(--text-label);
 }
 .tools .search {
     flex: 1;
@@ -260,7 +260,7 @@
     width: 3ch;
     flex: none;
     text-align: right;
-    font-size: 14px;
+    font-size: var(--text-label);
     font-weight: 530;
     color: var(--color-muted);
 }
@@ -270,13 +270,13 @@
 }
 .link strong {
     font-weight: 590;
-    font-size: 15px;
+    font-size: var(--text-body);
 }
 .link small {
     margin-top: 2px;
 }
 .delta {
-    font-size: 12px;
+    font-size: var(--text-fine);
     font-weight: 620;
     color: var(--color-action);
 }
@@ -286,7 +286,7 @@
     width: var(--control-size);
     height: var(--control-size);
     justify-content: center;
-    border-radius: 6px;
+    border-radius: var(--radius-control);
 }
 .move[data-fixed="true"] {
     color: var(--color-action);
@@ -303,14 +303,14 @@
 }
 .end h2 {
     margin-top: 20px;
-    font-size: 28px;
+    font-size: var(--text-h2);
 }
 .form {
     display: grid;
     gap: 18px;
 }
 .form label {
-    font-size: 14px;
+    font-size: var(--text-label);
     font-weight: 550;
 }
 .form label :is(input, select) {
@@ -345,16 +345,16 @@
         grid-template-columns: 1fr 36px 1fr;
     }
     .choice strong {
-        font-size: 18px;
+        font-size: var(--text-review);
     }
     .choice small {
-        font-size: 14px;
+        font-size: var(--text-label);
     }
     .link {
         gap: 8px;
     }
     .page h2 {
-        font-size: 24px;
+        font-size: 1.5rem;
     }
 }
 @media (max-width: 750px) {
@@ -370,15 +370,15 @@
         grid-template-columns: 1fr 32px 1fr;
     }
     .pair > em {
-        font-size: 22px;
+        font-size: 1.375rem;
         padding-bottom: 55px;
     }
     .choice strong {
-        font-size: 16px;
+        font-size: var(--text-input);
         margin: 12px 0 2px;
     }
     .choice small {
-        font-size: 12px;
+        font-size: var(--text-fine);
     }
     .actions {
         margin: 16px 0 6px;
@@ -392,7 +392,7 @@
         gap: 4px;
     }
     .page h2 {
-        font-size: 24px;
+        font-size: 1.5rem;
     }
     .standings {
         margin-top: 22px;
@@ -402,16 +402,16 @@
     .feedback,
     .pending,
     .page details {
-        font-size: 13px;
+        font-size: var(--text-caption);
     }
     .page details {
         margin-top: 10px;
     }
     .tools input {
-        font-size: 16px;
+        font-size: var(--text-input);
     }
     .form h2 {
-        font-size: 21px;
+        font-size: 1.3125rem;
     }
 }
 @media (max-width: 365px) {
@@ -459,7 +459,7 @@
 }
 .quick p {
     margin: 12px 0;
-    font-size: 15px;
+    font-size: var(--text-body);
     color: var(--color-muted);
 }
 .quick .pair {

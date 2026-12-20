@@ -24,7 +24,7 @@
 .filters summary {
     display: flex;
     align-items: center;
-    min-height: 44px;
+    min-height: var(--control-size);
 }
 .site a:not([data-tone]):hover,
 .filters summary:hover,
@@ -38,7 +38,7 @@
     border-top: 1px solid var(--color-line);
     margin-top: 64px;
     padding: 24px 0 42px;
-    font-size: 14px;
+    font-size: var(--text-label);
 }
 .hero {
     padding: 28px 0 8px;
@@ -59,7 +59,7 @@
     margin: 14px 0 0;
     max-width: 58ch;
     color: var(--color-muted);
-    font-size: 17px;
+    font-size: 1.0625rem;
 }
 .hero p a {
     font-weight: 550;
@@ -75,7 +75,7 @@
 .kicker {
     display: block;
     color: var(--color-muted);
-    font-size: 15px;
+    font-size: var(--text-body);
     font-weight: 550;
     margin-bottom: 12px;
 }
@@ -121,8 +121,8 @@
 .prose summary {
     cursor: pointer;
     font-weight: 600;
-    font-size: 20px;
-    min-height: 44px;
+    font-size: var(--text-h3);
+    min-height: var(--control-size);
 }
 .browse + section {
     margin-top: 24px;
@@ -142,7 +142,7 @@
 .site small {
     display: block;
     color: var(--color-muted);
-    font-size: 14px;
+    font-size: var(--text-label);
     line-height: 1.45;
     margin-top: 3px;
 }
@@ -212,7 +212,7 @@
 }
 .prose {
     max-width: 68ch;
-    font-size: 18px;
+    font-size: var(--text-review);
 }
 .prose p {
     white-space: pre-line;
@@ -221,7 +221,7 @@
 .column {
     text-align: right;
     color: var(--color-muted);
-    font-size: 15px;
+    font-size: var(--text-body);
     font-weight: 550;
 }
 .column,
@@ -237,11 +237,11 @@
 .chart .rank {
     color: var(--color-action);
     font-weight: 550;
-    font-size: 30px;
+    font-size: 1.875rem;
     min-width: 2ch;
 }
 .chart b {
-    font-size: 22px;
+    font-size: 1.375rem;
 }
 .filters {
     flex-wrap: wrap;
@@ -290,7 +290,7 @@
 }
 @media (max-width: 690px) {
     .site {
-        font-size: 15px;
+        font-size: var(--text-body);
     }
     .hero {
         padding: 26px 0;
@@ -309,7 +309,7 @@
         font-size: clamp(38px, 10.5vw, 58px);
     }
     .hero p {
-        font-size: 16px;
+        font-size: var(--text-input);
     }
     .grid,
     .artists {
@@ -318,7 +318,7 @@
     }
     .artists a {
         gap: 8px;
-        font-size: 14px;
+        font-size: var(--text-label);
     }
     .artists .art {
         width: 42px;
@@ -339,7 +339,7 @@
         margin: 28px 0;
     }
     .site small {
-        font-size: 13px;
+        font-size: var(--text-caption);
     }
 }
 
@@ -352,7 +352,7 @@
 .pagination a {
     display: grid;
     place-items: center;
-    min-height: 44px;
+    min-height: var(--control-size);
 }
 .range {
     justify-content: space-between;
@@ -406,14 +406,14 @@
 .emptySearch a {
     display: inline-flex;
     align-items: center;
-    min-height: 44px;
+    min-height: var(--control-size);
     color: var(--color-action);
     font-weight: 600;
 }
 .suggestion {
     margin-top: 20px;
     color: var(--color-muted);
-    font-size: 15px;
+    font-size: var(--text-body);
 }
 .suggestion a {
     display: inline-block;
@@ -450,14 +450,14 @@
     text-wrap: pretty;
 }
 .hits li > a:not(:global(.ui-top-result)) strong {
-    font-size: 18px;
+    font-size: var(--text-review);
     font-weight: 600;
     letter-spacing: -0.02em;
 }
 .hits li > a > span[aria-hidden]:last-child {
     margin-left: auto;
     color: var(--color-muted);
-    font-size: 24px;
+    font-size: 1.5rem;
 }
 .hits a:hover strong,
 .hits li > a:hover > span:last-child {
@@ -469,7 +469,7 @@
         padding: 10px 0;
     }
     .hits li > a:not(:global(.ui-top-result)) strong {
-        font-size: 16px;
+        font-size: var(--text-input);
     }
 }
 
@@ -481,7 +481,7 @@
     padding: 12px 16px;
     background: var(--color-tint);
     color: var(--color-ink);
-    font-size: 14px;
+    font-size: var(--text-label);
 }
 .preview a {
     color: var(--color-action);

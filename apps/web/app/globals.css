@@ -54,7 +54,7 @@ textarea::placeholder {
     clip-path: inset(0 -100vmax);
 }
 .index-title {
-    font-size: clamp(32px, 4vw, 40px);
+    font-size: var(--text-page);
     line-height: 1.12;
     font-weight: 650;
     letter-spacing: -0.045em;

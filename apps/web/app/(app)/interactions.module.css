@@ -1,6 +1,6 @@
 .social {
     margin-top: 13px;
-    font-size: 13px;
+    font-size: var(--text-caption);
     color: var(--color-muted);
 }
 .actions,
@@ -32,7 +32,7 @@
     color: var(--color-love);
 }
 .heart svg {
-    transition: transform 0.15s ease-out;
+    transition: transform var(--duration-control) ease-out;
 }
 .heart:active svg {
     transform: scale(0.88);
@@ -73,7 +73,7 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-    font-size: 14px;
+    font-size: var(--text-label);
     font-weight: 600;
 }
 .thread li p,
@@ -84,7 +84,7 @@
 }
 .thread li p {
     color: var(--color-ink);
-    font-size: 14px;
+    font-size: var(--text-label);
     line-height: 1.55;
     white-space: pre-wrap;
     overflow-wrap: anywhere;
@@ -93,7 +93,7 @@
 .remove,
 .confirm,
 .tools span {
-    font-size: 12px;
+    font-size: var(--text-fine);
 }
 .remove,
 .confirm {
@@ -127,7 +127,7 @@
     max-height: 240px;
     background: transparent;
     color: var(--color-ink);
-    font-size: 15px;
+    font-size: var(--text-body);
     line-height: 1.42;
     outline: none;
 }
@@ -141,7 +141,7 @@
 }
 .tools small {
     flex: 1;
-    font-size: 12px;
+    font-size: var(--text-fine);
     line-height: 1.45;
 }
 .error {
@@ -165,14 +165,14 @@
         padding: 12px;
     }
     .thread textarea {
-        font-size: 16px;
+        font-size: var(--text-input);
     }
 
     .tools {
         gap: 8px;
     }
     .tools small {
-        font-size: 11px;
+        font-size: var(--text-micro);
     }
     .confirm {
         gap: 8px;

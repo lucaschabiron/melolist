@@ -16,19 +16,25 @@
     --color-track: #d9b872;
 
     --shadow-menu: 0 8px 20px #30221a20;
-    --radius-dialog: 16px;
+    --radius-panel: 16px;
+    --radius-dialog: var(--radius-panel);
     --radius-cover: 2px;
     --radius-control: 6px;
     --duration-control: 160ms;
-    --text-section: clamp(24px, 2.4vw, 28px);
-    --text-display: 56px;
-    --text-h1: 40px;
-    --text-h2: 28px;
-    --text-h3: 20px;
-    --text-panel: clamp(20px, 2.4vw, 24px);
-    --text-body: 15px;
-    --text-caption: 13px;
-    --text-micro: 11px;
+    --text-display: 3.5rem;
+    --text-h1: 2.5rem;
+    --text-h2: 1.75rem;
+    --text-h3: 1.25rem;
+    --text-page: clamp(2rem, 4vw, var(--text-h1));
+    --text-section: clamp(1.5rem, 2.4vw, var(--text-h2));
+    --text-panel: clamp(var(--text-h3), 2.4vw, 1.5rem);
+    --text-review: 1.125rem;
+    --text-input: 1rem;
+    --text-body: 0.9375rem;
+    --text-label: 0.875rem;
+    --text-caption: 0.8125rem;
+    --text-fine: 0.75rem;
+    --text-micro: 0.6875rem;
 
     --spacing-1: 4px;
     --spacing-2: 8px;

@@ -75,3 +75,33 @@ test.describe("Account forms without JavaScript", () => {
         }
     });
 });
+
+test("public navigation keeps two rows when text grows", async ({ page }) => {
+    await page.goto("/charts");
+    const header = page.getByRole("banner");
+    const nav = header.getByRole("navigation", { name: "Explore" });
+    await expect(nav.getByText("New releases")).toBeVisible();
+    for (const [width, size] of [
+        [320, 20],
+        [390, 24],
+    ] as const) {
+        await page.setViewportSize({ width, height: 710 });
+        await page.evaluate((size) => {
+            document.documentElement.style.fontSize = size + "px";
+        }, size);
+        await page.evaluate(() => document.fonts.ready);
+        expect(
+            await header.evaluate((el) => el.getBoundingClientRect().height),
+        ).toBeLessThanOrEqual(110);
+        expect(
+            await nav.evaluate((el) => el.scrollWidth - el.clientWidth),
+        ).toBe(0);
+    }
+    const menu = nav.locator("summary");
+    await menu.press("Enter");
+    await expect(
+        nav.getByRole("link", { name: "Latest reviews" }),
+    ).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(menu).toBeFocused();
+});

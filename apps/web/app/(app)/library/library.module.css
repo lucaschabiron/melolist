@@ -1,6 +1,6 @@
 .page {
     padding-bottom: 100px;
-    font-size: 15px;
+    font-size: var(--text-body);
 }
 .page button,
 .page select,
@@ -14,9 +14,9 @@
 .page button,
 .page a {
     transition:
-        color 0.16s,
-        background 0.16s,
-        border-color 0.16s;
+        color var(--duration-control),
+        background var(--duration-control),
+        border-color var(--duration-control);
 }
 .page svg {
     flex-shrink: 0;
@@ -176,8 +176,8 @@
     height: var(--control-size);
     gap: 8px;
     border: 1px solid var(--color-edge);
-    border-radius: 8px;
-    font-size: 13px;
+    border-radius: var(--radius-md);
+    font-size: var(--text-caption);
     background: var(--color-surface);
     padding: 0 12px;
     color: var(--color-ink);
@@ -223,13 +223,13 @@
     height: 34px;
     border-radius: var(--radius-control);
     color: var(--color-muted);
-    font-size: 13px;
+    font-size: var(--text-caption);
     gap: 7px;
     background: var(--color-surface);
     border: 1px solid var(--color-line);
 }
 .statuses span {
-    font-size: 12px;
+    font-size: var(--text-fine);
     opacity: 0.67;
 }
 .statuses button:hover,
@@ -276,7 +276,7 @@
     gap: 10px;
     flex-wrap: wrap;
     margin: -6px 0 24px;
-    font-size: 13px;
+    font-size: var(--text-caption);
 }
 .filters select {
     background: var(--color-surface);
@@ -292,11 +292,11 @@
     overflow-wrap: anywhere;
     margin: -6px 0 22px;
     gap: 17px;
-    font-size: 13px;
+    font-size: var(--text-caption);
     color: var(--color-muted);
 }
 .results button {
-    min-height: 44px;
+    min-height: var(--control-size);
     gap: 5px;
     color: var(--color-ink);
 }
@@ -360,13 +360,13 @@
 .score,
 .date,
 .year {
-    font-size: 13px;
+    font-size: var(--text-caption);
     color: var(--color-muted);
     gap: 6px;
     white-space: nowrap;
 }
 .state {
-    font-size: 12px;
+    font-size: var(--text-fine);
 }
 .state[data-status="loved"] > svg,
 .manage button[aria-pressed="true"],
@@ -391,7 +391,7 @@
 }
 .labels {
     color: var(--color-muted);
-    font-size: 11px;
+    font-size: var(--text-micro);
     letter-spacing: 0.065em;
     text-transform: uppercase;
 }
@@ -406,7 +406,7 @@
 }
 .history :is(h2, h3) {
     margin: var(--section-gap) 0 10px;
-    font-size: 20px;
+    font-size: var(--text-h3);
     letter-spacing: -0.035em;
     font-weight: 600;
 }
@@ -436,7 +436,7 @@
     height: 60px;
 }
 .manage h3 {
-    font-size: 12px;
+    font-size: var(--text-fine);
     color: var(--color-muted);
     margin: 8px 0;
     text-transform: uppercase;
@@ -447,7 +447,7 @@
     height: 42px;
     border-radius: 7px;
     padding: 0 10px;
-    font-size: 14px;
+    font-size: var(--text-label);
 }
 .manage hr {
     border: 0;
@@ -469,7 +469,7 @@
     box-shadow: 0 4px 20px #30221a26;
     gap: 7px;
     padding: 10px 18px;
-    font-size: 14px;
+    font-size: var(--text-label);
     z-index: 10;
     white-space: nowrap;
 }
@@ -535,7 +535,7 @@
         height: 42px;
     }
     .search input {
-        font-size: 16px;
+        font-size: var(--text-input);
     }
     .stack {
         width: 14vw;
@@ -552,7 +552,7 @@
         column-gap: 12px;
     }
     .history :is(h2, h3) {
-        font-size: 18px;
+        font-size: var(--text-review);
     }
 }
 @media (max-width: 560px) {
@@ -604,7 +604,7 @@
     .sort,
     .outline {
         padding: 0 8px;
-        font-size: 12px;
+        font-size: var(--text-fine);
         gap: 5px;
     }
     .filters {
@@ -667,7 +667,7 @@
 }
 .artists p,
 .insights p {
-    font-size: 14px;
+    font-size: var(--text-label);
     color: var(--color-muted);
     line-height: 1.55;
 }
@@ -689,7 +689,7 @@
     padding: 9px 15px;
     border-radius: 9px;
     color: var(--color-muted);
-    font-size: 14px;
+    font-size: var(--text-label);
 }
 .formats strong {
     margin-left: 7px;
@@ -704,7 +704,7 @@
 .artists h2,
 .insights h2 {
     margin: 30px 0 10px;
-    font-size: 24px;
+    font-size: 1.5rem;
     font-weight: 600;
     letter-spacing: -0.03em;
 }
@@ -734,7 +734,7 @@
     min-width: 0;
     padding: 24px;
     border: 1px solid var(--color-line);
-    border-radius: 16px;
+    border-radius: var(--radius-panel);
     background: var(--color-surface);
 }
 .insights h2 {
@@ -765,7 +765,7 @@
 .histogram button {
     flex: 1;
     text-align: center;
-    font-size: 13px;
+    font-size: var(--text-caption);
     color: var(--color-muted);
 }
 .histogram span {
@@ -798,7 +798,7 @@
         padding: 16px;
     }
     .formats button {
-        font-size: 13px;
+        font-size: var(--text-caption);
         padding: 8px 10px;
     }
 }
@@ -816,11 +816,11 @@
     padding-block: 8px;
 }
 .heroActions a {
-    font-size: 14px;
+    font-size: var(--text-label);
 }
 .histogram button {
-    min-width: 44px;
-    min-height: 44px;
+    min-width: var(--control-size);
+    min-height: var(--control-size);
     cursor: pointer;
 }
 .histogram button[aria-pressed="true"] {
@@ -842,7 +842,7 @@
         grid-template-columns: 6ch minmax(0, 1fr) 5ch;
         gap: 8px;
         text-align: left;
-        font-size: 15px;
+        font-size: var(--text-body);
         font-variant-numeric: tabular-nums;
     }
     .histogram button::before {
@@ -881,7 +881,7 @@
     }
     .hero .find {
         padding: 8px 10px;
-        font-size: 14px;
+        font-size: var(--text-label);
     }
     .viewChooser {
         display: block;
@@ -893,7 +893,7 @@
         color: var(--color-muted);
         min-height: var(--control-size);
         font-weight: 550;
-        font-size: 14px;
+        font-size: var(--text-label);
     }
     .viewChooser > button[data-active="true"] {
         box-shadow: inset 0 -2px currentColor;
@@ -907,7 +907,7 @@
         top: 100%;
         background: var(--color-surface);
         border: 1px solid var(--color-edge);
-        border-radius: 8px;
+        border-radius: var(--radius-md);
         padding: 6px 14px;
         min-width: 175px;
         box-shadow: 0 6px 18px #24160820;
@@ -920,8 +920,8 @@
         display: flex;
         align-items: center;
         width: 100%;
-        min-height: 44px;
-        font-size: 15px;
+        min-height: var(--control-size);
+        font-size: var(--text-body);
     }
     .viewChooser > div a {
         color: var(--color-action);
@@ -935,7 +935,7 @@
     .controls .search {
         grid-area: 1/1;
         min-width: 0;
-        height: 44px;
+        height: var(--control-size);
         padding-inline: 10px;
     }
     .controls .search input {
@@ -946,7 +946,7 @@
     }
     .controls .tools .outline {
         grid-area: 1/2;
-        height: 44px;
+        height: var(--control-size);
         justify-content: center;
     }
     .tools .outline span {
@@ -955,11 +955,11 @@
     .controls .sort {
         grid-area: 2/1;
         height: 46px;
-        font-size: 13px;
+        font-size: var(--text-caption);
     }
     .more {
-        width: 44px;
-        height: 44px;
+        width: var(--control-size);
+        height: var(--control-size);
     }
     .list .item {
         grid-template-columns: 44px minmax(0, 1fr) 44px 44px;
@@ -972,13 +972,13 @@
         display: none;
     }
     .statuses button {
-        min-height: 44px;
+        min-height: var(--control-size);
     }
     .filters {
         margin: 0 0 18px;
     }
     .filters select {
-        height: 44px;
+        height: var(--control-size);
     }
 }
 @media (max-width: 359px) {
@@ -986,7 +986,7 @@
         display: none;
     }
     .controls .search input {
-        font-size: 16px;
+        font-size: var(--text-input);
     }
 }
 
@@ -1000,7 +1000,7 @@
     padding: 8px 48px 8px 14px;
     border-radius: var(--radius-control);
     background: var(--color-tint);
-    font-size: 15px;
+    font-size: var(--text-body);
     overflow-wrap: anywhere;
 }
 .receipt > span {
@@ -1016,7 +1016,7 @@
     align-items: center;
     color: var(--color-action);
     font-weight: 550;
-    min-height: 44px;
+    min-height: var(--control-size);
     cursor: pointer;
 }
 .receipt > button:hover,
@@ -1027,7 +1027,7 @@
     position: absolute;
     top: 0;
     right: 0;
-    width: 44px;
+    width: var(--control-size);
     justify-content: center;
 }
 .logToast {
@@ -1046,7 +1046,7 @@
     overflow-wrap: anywhere;
     white-space: pre-wrap;
     margin-top: 10px;
-    font-size: 15px;
+    font-size: var(--text-body);
 }
 .diaryNote small {
     display: block;
