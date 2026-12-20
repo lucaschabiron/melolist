@@ -1,3 +1,4 @@
+import { rankedResults, type Hit, type Song } from "../../lib/ranked-search";
 export const scopes = {
     all: "Top Results",
     artists: "Artists",
@@ -29,15 +30,8 @@ type Release = {
 };
 export type Catalog = {
     suggestion?: string;
-    topResults?: { id: string; kind: "artist" | "album" | "song" }[];
-    songs?: {
-        id: string;
-        title: string;
-        artist: string;
-        album: string;
-        albumId?: string;
-        image: string | null;
-    }[];
+    topResults?: Hit[];
+    songs?: Song[];
     artists: Artist[];
     releaseGroups: Release[];
     releasesFirst?: boolean;
@@ -55,33 +49,6 @@ export type LibraryPreview = {
         };
     }[];
 };
-
-type Hit = NonNullable<Catalog["topResults"]>[number];
-type Song = NonNullable<Catalog["songs"]>[number];
-
-// Group only tracks that follow a release in the ranking. A stronger
-// song match keeps its own place, even when its album also matches.
-export function groupTracks(hits: Hit[], songs: Song[] = []) {
-    const groups = new Map<string, Song[]>();
-    const rank = new Map(hits.map((hit, i) => [hit.kind + hit.id, i]));
-    const nested = new Set<string>();
-    for (const song of songs) {
-        if (!song.albumId) continue;
-        const album = rank.get("album" + song.albumId);
-        if (
-            album === undefined ||
-            (rank.get("song" + song.id) ?? Infinity) < album
-        )
-            continue;
-        if (!groups.has(song.albumId)) groups.set(song.albumId, []);
-        groups.get(song.albumId)!.push(song);
-        nested.add(song.id);
-    }
-    const results = hits.filter(
-        (hit) => hit.kind !== "song" || !nested.has(hit.id),
-    );
-    return { results, groups };
-}
 
 export type Result = {
     matches?: Song[];
@@ -131,102 +98,104 @@ export function searchTerms(value: string, scope: Scope) {
         scope: peopleOnly ? ("users" as const) : scope,
     };
 }
+const artistResult = (a: Artist): Result => ({
+    kind: "artists",
+    href: "/artists/" + (a.id ?? a.mbid),
+    title: a.name,
+    image: a.imageUrl ?? null,
+    label: "Artist",
+    subtitle:
+        [
+            a.matchedAlias ? "Matched " + a.matchedAlias : a.disambiguation,
+            a.country,
+        ]
+            .filter(Boolean)
+            .join(" · ") || "Artist",
+});
+
+const songResult = (s: Song): Result => ({
+    kind: "songs",
+    href: "/tracks/" + s.id,
+    title: s.title,
+    image: artwork(s.image),
+    label: "Track",
+    subtitle: s.artist + " · " + s.album,
+});
+function albumResult(r: Release): Result {
+    const type =
+        r.releaseType === "ep"
+            ? "EP"
+            : r.releaseType.charAt(0).toUpperCase() + r.releaseType.slice(1);
+    const secondary = r.secondaryTypes.filter(
+        (t) => t.toLowerCase() !== r.releaseType,
+    );
+    return {
+        kind: "releases",
+        href: "/albums/" + (r.id ?? r.mbid),
+        title: r.title,
+        image: artwork(r.coverArtUrl),
+        label: type,
+        subtitle: [
+            r.artistCredit,
+            r.firstReleaseDate?.slice(0, 4),
+            ...secondary,
+        ]
+            .filter(Boolean)
+            .join(" · "),
+    };
+}
+const listenerResult = (u: People["users"][number]): Result => ({
+    kind: "users",
+    href: "/profile/" + encodeURIComponent(u.handle),
+    title: "@" + u.handle,
+    image: u.imageUrl,
+    label: "Listener",
+    subtitle: u.bio?.trim() || "MeloList listener",
+});
+
 export function arrange(
     query: string,
     scope: Scope,
     catalog?: Catalog,
     people?: People,
 ) {
-    const artists: Result[] = (catalog?.artists ?? []).map((a) => ({
-        kind: "artists",
-        href: "/artists/" + (a.id ?? a.mbid),
-        title: a.name,
-        image: a.imageUrl ?? null,
-        label: "Artist",
-        subtitle:
-            [
-                a.matchedAlias ? "Matched " + a.matchedAlias : a.disambiguation,
-                a.country,
-            ]
-                .filter(Boolean)
-                .join(" · ") || "Artist",
-    }));
-
-    const songs: Result[] = (catalog?.songs ?? []).map((s) => ({
-        kind: "songs",
-        href: "/tracks/" + s.id,
-        title: s.title,
-        image: artwork(s.image),
-        label: "Track",
-        subtitle: s.artist + " · " + s.album,
-    }));
-    const releases: Result[] = (catalog?.releaseGroups ?? []).map((r) => {
-        const type =
-            r.releaseType === "ep"
-                ? "EP"
-                : r.releaseType.charAt(0).toUpperCase() +
-                  r.releaseType.slice(1);
-        const secondary = r.secondaryTypes.filter(
-            (t) => t.toLowerCase() !== r.releaseType,
-        );
-        return {
-            kind: "releases",
-            href: "/albums/" + (r.id ?? r.mbid),
-            title: r.title,
-            image: artwork(r.coverArtUrl),
-            label: type,
-            subtitle: [
-                r.artistCredit,
-                r.firstReleaseDate?.slice(0, 4),
-                ...secondary,
-            ]
-                .filter(Boolean)
-                .join(" · "),
-        };
-    });
-    const users: Result[] = (people?.users ?? []).map((u) => ({
-        kind: "users",
-        href: "/profile/" + encodeURIComponent(u.handle),
-        title: "@" + u.handle,
-        image: u.imageUrl,
-        label: "Listener",
-        subtitle: u.bio?.trim() || "MeloList listener",
-    }));
+    if (scope === "all" && catalog?.topResults) {
+        const { music, groups, listeners } = rankedResults(query, {
+            artists: catalog.artists,
+            albums: catalog.releaseGroups,
+            songs: catalog.songs ?? [],
+            people: people?.users ?? [],
+            topResults: catalog.topResults,
+        });
+        const mixed = listeners.map(listenerResult);
+        for (const hit of music) {
+            switch (hit.kind) {
+                case "artist":
+                    mixed.push(artistResult(hit.item));
+                    break;
+                case "album":
+                    mixed.push({
+                        ...albumResult(hit.item),
+                        matches: groups.get(hit.id),
+                    });
+                    break;
+                case "song":
+                    mixed.push(songResult(hit.item));
+                    break;
+            }
+        }
+        return { top: mixed.shift(), mixed, sections: [] };
+    }
+    const artists = (catalog?.artists ?? []).map(artistResult);
+    const releases = (catalog?.releaseGroups ?? []).map(albumResult);
+    const songs = (catalog?.songs ?? []).map(songResult);
+    const users = (people?.users ?? []).map(listenerResult);
     const groups = { artists, releases, users, songs };
     if (scope !== "all")
         return {
             top: undefined,
             sections: [{ kind: scope, results: groups[scope] }],
         };
-    if (catalog?.topResults) {
-        const index = new Map(
-            [...artists, ...releases, ...songs].map((r) => [r.href, r]),
-        );
-        const paths = {
-            song: "/tracks/",
-            artist: "/artists/",
-            album: "/albums/",
-        };
-        const { results, groups } = groupTracks(
-            catalog.topResults,
-            catalog.songs,
-        );
-        const mixed: Result[] = results.flatMap((hit) => {
-            const row = index.get(paths[hit.kind] + hit.id);
-            if (!row) return [];
-            return hit.kind === "album"
-                ? { ...row, matches: groups.get(hit.id) }
-                : row;
-        });
-        const handle = query.toLowerCase();
-        if (!mixed.length) mixed.push(...users.slice(0, 3));
-        else if (
-            users[0]?.title === "@" + handle &&
-            !mixed.some((r) => r.title.toLowerCase() === handle)
-        )
-            mixed.unshift(users[0]);
-        return { top: mixed.shift(), mixed, sections: [] };
-    }
     const order: Kind[] = catalog?.releasesFirst
         ? ["releases", "songs", "artists", "users"]
         : ["artists", "songs", "releases", "users"];

@@ -279,6 +279,7 @@ export async function publicPage(kind: string, key: string, page = 0) {
                     image: a.imageUrl,
                     country: a.country,
                     detail: a.disambiguation,
+                    matchedAlias: a.matchedAlias,
                 })),
                 albums: data.releaseGroups.map((r) => ({
                     id: r.id ?? r.mbid,
