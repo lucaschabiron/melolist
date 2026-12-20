@@ -1,3 +1,4 @@
+import { defaultEdition } from "./editions";
 import { Elysia, t } from "elysia";
 import { db, sql } from "@melolist/db";
 import { coverArtUrl } from "@melolist/musicbrainz";
@@ -219,8 +220,7 @@ async function albumPage(id: string) {
         first(
             sql`SELECT ${album},d.genres FROM ${music} LEFT JOIN catalog_album_metadata d ON d.album_id=g.id WHERE ${live} AND g.id=${local.id}`,
         ),
-        rows(sql`WITH choice AS (SELECT r.id FROM ${recordings} WHERE ${edition} AND g.id=${local.id} AND t.recording_id IS NOT NULL
-        GROUP BY r.id ORDER BY (r.status='official') DESC NULLS LAST,r.release_date,r.id LIMIT 1)
+        rows(sql`WITH choice AS (${defaultEdition(local.id)})
         SELECT t.recording_id id,t.title,t.length_ms AS ms FROM release_track t JOIN release_medium m ON m.id=t.medium_id
         WHERE m.release_id=(SELECT id FROM choice) AND t.recording_id IS NOT NULL ORDER BY m.position,t.position LIMIT 500`),
         rows(sql`SELECT ${album} FROM ${music} WHERE ${live} AND g.id<>${local.id}

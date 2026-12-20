@@ -1,3 +1,4 @@
+import { defaultEdition } from "../catalog/editions";
 import {
     and,
     db,
@@ -63,10 +64,7 @@ async function candidates(tx: Tx, id: string, kind: Kind) {
     const { rows } = await tx.execute<Entry & { pending: number }>(sql`
         WITH heard AS (${heard}), chosen AS (
             SELECT h.*,e.id AS edition FROM heard h LEFT JOIN LATERAL (
-                SELECT r.id FROM release r WHERE r.release_group_id=h.id
-                AND r.removed_at IS NULL AND r.merged_into_id IS NULL
-                AND EXISTS (SELECT FROM release_medium m JOIN release_track t ON t.medium_id=m.id WHERE m.release_id=r.id)
-                ORDER BY (r.status='official') DESC NULLS LAST,r.release_date,r.title,r.id LIMIT 1
+                ${defaultEdition(sql`h.id`)}
             ) e ON true
         ), appearances AS (
             SELECT c.id AS album_id, c.title AS album,c.artist,c.cover,c.year,t.recording_id AS id,t.title,true AS preferred
