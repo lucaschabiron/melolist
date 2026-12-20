@@ -85,3 +85,22 @@ export function Switch({
         </button>
     );
 }
+
+export function RetryNotice({
+    children,
+    onRetry,
+    disabled,
+}: {
+    children: ReactNode;
+    onRetry: () => void;
+    disabled?: boolean;
+}) {
+    return (
+        <div role="alert" className="ui-retry">
+            <p>{children}</p>
+            <Button tone="secondary" disabled={disabled} onClick={onRetry}>
+                Try again
+            </Button>
+        </div>
+    );
+}

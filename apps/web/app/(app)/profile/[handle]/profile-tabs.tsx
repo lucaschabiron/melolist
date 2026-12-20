@@ -2,7 +2,7 @@
 import { ReleaseCredit } from "../../../_ui/music";
 import { CoverArt } from "../../../_ui/artwork";
 import { displayDate } from "../../../lib/display-date";
-import { Button, PageTitle } from "../../../_ui/controls";
+import { RetryNotice, Button, PageTitle } from "../../../_ui/controls";
 import { StatusGlyph } from "../../../_ui/icons";
 import { RatingDistribution } from "../../library/rating-distribution";
 import { RemovalDialog } from "../../_components/removal-dialog";
@@ -335,18 +335,14 @@ export function TrackListTab({
                 )}
             </header>
             {status === "error" && (
-                <p role="alert" className="px-4 text-caption text-muted">
-                    Couldn’t load tracks.{" "}
-                    <button
-                        className="min-h-11 underline text-action"
-                        onClick={() => {
-                            heading.current?.focus({ preventScroll: true });
-                            void show(limit);
-                        }}
-                    >
-                        Try again
-                    </button>
-                </p>
+                <RetryNotice
+                    onRetry={() => {
+                        heading.current?.focus({ preventScroll: true });
+                        void show(limit);
+                    }}
+                >
+                    Couldn’t load tracks.
+                </RetryNotice>
             )}
 
             <div

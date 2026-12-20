@@ -64,3 +64,29 @@
     --color-tint: #362916;
     --color-track: #715532;
 }
+
+/* Shared dimensions also used in route-specific layouts. */
+:root {
+    --control-size: 44px;
+    --credit-height: 28px;
+    --dialog-padding: clamp(18px, 4vw, 32px);
+    --content-width: 1120px;
+    --gutter: clamp(16px, 3.5vw, 32px);
+    --bar-height: 53px;
+    --header-height: var(--bar-height);
+    --title-inset: 20px;
+    --section-gap: 24px;
+    --tab-gap: clamp(12px, 3vw, 28px);
+}
+@media (min-width: 768px) {
+    :root {
+        --title-inset: 28px;
+        --bar-height: 69px;
+        --section-gap: 32px;
+    }
+}
+@media (pointer: coarse) {
+    :root {
+        --credit-height: 32px;
+    }
+}

@@ -1,8 +1,8 @@
 "use client";
 import { MusicHeader, ViewSwitch } from "../../../_ui/music";
 import { Modal } from "../../../_ui/dialog";
-import { Button } from "../../../_ui/controls";
-import { Main } from "../../../_ui/page";
+import { RetryNotice, Button } from "../../../_ui/controls";
+import { Main, PageNotice } from "../../../_ui/page";
 import { Icon, Glyph, StatusGlyph } from "../../../_ui/icons";
 import { Listen } from "../../../streaming/listen";
 import { responsiveArt } from "../../../lib/artwork";
@@ -280,7 +280,8 @@ function FavoriteArtist({ id }: { id: string }) {
     return (
         <>
             {data && (
-                <button
+                <Button
+                    tone="secondary"
                     disabled={busy}
                     onClick={toggle}
                     title={
@@ -288,6 +289,7 @@ function FavoriteArtist({ id }: { id: string }) {
                             ? "Remove from favorite artists"
                             : "Add to favorite artists"
                     }
+                    className="ui-square"
                     aria-label="Favorite artist"
                     aria-pressed={data.favorite}
                 >
@@ -296,7 +298,7 @@ function FavoriteArtist({ id }: { id: string }) {
                         filled={data.favorite}
                         size={18}
                     />
-                </button>
+                </Button>
             )}
             {data && data.average !== null && (
                 <span
@@ -440,8 +442,10 @@ function Hero({ artist, releases }: { artist: Artist; releases: Release[] }) {
                         id={catalogKey(artist)}
                         title={artist.name}
                     />
-                    <button
+                    <Button
+                        tone="secondary"
                         onClick={share}
+                        className="ui-square"
                         aria-label="Copy artist link"
                         title="Copy artist link"
                     >
@@ -450,7 +454,7 @@ function Hero({ artist, releases }: { artist: Artist; releases: Release[] }) {
                         ) : (
                             <Glyph name="share" />
                         )}
-                    </button>
+                    </Button>
                     <FavoriteArtist
                         key={catalogKey(artist)}
                         id={catalogKey(artist)}
@@ -697,7 +701,13 @@ function Discography({ items }: { items: Release[] }) {
                     {items.length ? (
                         <>
                             <p>No releases match these filters.</p>
-                            <button onClick={clear}>Clear filters</button>
+                            <Button
+                                tone="secondary"
+                                className="ui-more"
+                                onClick={clear}
+                            >
+                                Clear filters
+                            </Button>
                         </>
                     ) : (
                         "No releases listed for this artist yet."
@@ -705,13 +715,17 @@ function Discography({ items }: { items: Release[] }) {
                 </div>
             )}
             {filtered.length > count && (
-                <button
-                    className={styles.more}
+                <Button
+                    tone="secondary"
+                    className="ui-more"
                     onClick={() => setCount(count + batch)}
                 >
-                    Show more <span>{filtered.length - count} remaining</span>
+                    Show more{" "}
+                    <span className="text-muted text-caption">
+                        {filtered.length - count} remaining
+                    </span>
                     <Icon name="chev-down" size={14} />
-                </button>
+                </Button>
             )}
         </section>
     );
@@ -730,6 +744,15 @@ export default function ArtistView({
         initialArtist,
         initialReleases,
     );
+    if (expired && !artist)
+        return (
+            <PageNotice
+                title="Artist unavailable"
+                actions={<Button onClick={reload}>Try again</Button>}
+            >
+                We couldn’t load this artist. Try again or find another artist.
+            </PageNotice>
+        );
     return (
         <Main className={"ui-frame " + styles.page}>
             {artist ? (
@@ -750,11 +773,10 @@ export default function ArtistView({
                     </div>
                 )
             )}
-            {expired && (!artist || !releases) && (
-                <div className={styles.empty} role="alert">
-                    Couldn’t load the {artist ? "discography" : "artist"}.{" "}
-                    <button onClick={reload}>Try again</button>
-                </div>
+            {expired && !releases && (
+                <RetryNotice onRetry={reload}>
+                    Couldn’t load the discography.
+                </RetryNotice>
             )}
         </Main>
     );

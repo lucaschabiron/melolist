@@ -1,0 +1,260 @@
+/* Low specificity keeps placement local. A link and a submit action can
+   share a visual treatment without losing their respective semantics. */
+@layer components {
+    .ui-icon {
+        display: block;
+        flex-shrink: 0;
+    }
+    .ui-button {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-width: var(--control-size);
+        min-height: var(--control-size);
+        gap: var(--spacing-2);
+        padding: 8px 16px;
+        border: 1px solid transparent;
+        border-radius: var(--radius-control);
+        font-size: var(--text-body);
+        line-height: 1.35;
+        font-weight: 550;
+        text-align: center;
+        text-decoration: none;
+        color: var(--color-on-action);
+        background-color: var(--color-action);
+        transition:
+            background-color var(--duration-control),
+            color var(--duration-control);
+    }
+    .ui-button:hover:not(:disabled) {
+        background-color: var(--color-action-hover);
+    }
+    .ui-button[data-tone="secondary"] {
+        color: var(--color-ink);
+        border-color: var(--color-edge);
+        background-color: transparent;
+    }
+    .ui-button[data-tone="quiet"] {
+        color: var(--color-action);
+        background-color: transparent;
+        padding-inline: 8px;
+    }
+    .ui-button:is([data-tone="secondary"], [data-tone="quiet"]):hover:not(
+            :disabled
+        ) {
+        background-color: var(--color-tint);
+    }
+    .ui-button[data-tone="danger"] {
+        background-color: var(--color-danger);
+    }
+    .ui-button[data-tone="danger"]:hover:not(:disabled) {
+        background-color: color-mix(
+            in srgb,
+            var(--color-danger),
+            var(--color-ink) 24%
+        );
+    }
+    .ui-button:disabled {
+        opacity: 0.6;
+    }
+    .ui-actions {
+        display: flex;
+        align-items: center;
+        justify-content: flex-end;
+        flex-wrap: wrap;
+        gap: 12px;
+        margin-top: 24px;
+    }
+    .ui-field {
+        display: block;
+        width: 100%;
+        min-width: 0;
+        min-height: var(--control-size);
+        padding: 10px 12px;
+        border: 1px solid var(--color-edge);
+        border-radius: var(--radius-control);
+        background: var(--color-surface);
+        color: var(--color-ink);
+        font-size: 16px;
+        line-height: 1.45;
+    }
+    .ui-field[aria-invalid="true"] {
+        border-color: var(--color-danger);
+    }
+    .ui-empty {
+        max-width: 55ch;
+        margin: 32px auto;
+        padding-block: 24px;
+        text-align: center;
+        overflow-wrap: anywhere;
+    }
+    .ui-empty h2 {
+        font-size: var(--text-section);
+        font-weight: 600;
+        letter-spacing: -0.03em;
+        line-height: 1.2;
+    }
+    .ui-empty p {
+        margin-top: 10px;
+        color: var(--color-muted);
+    }
+    .ui-empty .ui-button {
+        margin-top: 16px;
+    }
+}
+/* Shared page grid, primary heading and secondary navigation. */
+.ui-field-group {
+    display: grid;
+    gap: 6px;
+    min-width: 0;
+}
+.ui-field-group label {
+    font-size: var(--text-body);
+    font-weight: 550;
+}
+.ui-field-group p {
+    font-size: var(--text-caption);
+    color: var(--color-muted);
+}
+.ui-field-group p[role="alert"] {
+    color: var(--color-danger);
+}
+.ui-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: var(--text-body);
+    font-variant-numeric: tabular-nums;
+}
+.ui-table :is(th, td) {
+    text-align: start;
+    border-bottom: 1px solid var(--color-line);
+    padding: 4px;
+}
+.ui-table th {
+    color: var(--color-ink);
+    font-weight: 550;
+}
+.ui-table :is(th, td):last-child {
+    text-align: end;
+}
+
+.ui-copy {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+    margin-block: 16px;
+    font-size: var(--text-body);
+}
+.ui-copy > strong {
+    flex-basis: 100%;
+}
+.ui-copy > .ui-field {
+    flex: 1 1 270px;
+    overflow-wrap: anywhere;
+    user-select: all;
+    line-height: 1.55;
+}
+.ui-copy [role="status"] {
+    color: var(--color-action);
+}
+.ui-copy [role="status"]:empty {
+    position: absolute;
+}
+.ui-switch {
+    display: flex;
+    align-items: center;
+    flex: none;
+    width: 50px;
+    min-height: var(--control-size);
+}
+.ui-switch > span {
+    display: block;
+    padding: 4px;
+    background: var(--color-edge);
+    width: 100%;
+    border-radius: 18px;
+}
+.ui-switch > span::before {
+    content: "";
+    display: block;
+    width: 22px;
+    height: 22px;
+    background: var(--color-on-action);
+    border-radius: 50%;
+    transition: transform var(--duration-control);
+}
+.ui-switch[aria-checked="true"] > span {
+    background: var(--color-action);
+}
+.ui-switch[aria-checked="true"] > span::before {
+    transform: translateX(20px);
+}
+.ui-switch:disabled {
+    opacity: 0.55;
+}
+.ui-hint {
+    margin-bottom: var(--section-gap);
+    color: var(--color-muted);
+    font-size: var(--text-body);
+    line-height: 1.55;
+}
+.ui-options {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin-top: 16px;
+}
+.ui-options > label {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: var(--control-size);
+    padding: 8px clamp(8px, 2vw, 16px);
+    gap: 6px;
+    font-size: var(--text-body);
+    line-height: 1.4;
+    font-weight: 550;
+    color: var(--color-ink);
+    cursor: pointer;
+    border-radius: var(--radius-control);
+    border: 1px solid var(--color-edge);
+}
+.ui-options input {
+    accent-color: var(--color-action);
+}
+.ui-options label:is(:hover, :has(:checked)) {
+    background: var(--color-tint);
+}
+.ui-options label:has(:checked) {
+    color: var(--color-action);
+    border-color: var(--color-action);
+}
+@media (max-width: 600px) {
+    .ui-options > label {
+        font-size: var(--text-caption);
+    }
+}
+.ui-retry {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 12px 20px;
+    margin-block: var(--section-gap);
+    color: var(--color-muted);
+    font-size: var(--text-body);
+    overflow-wrap: anywhere;
+}
+.ui-retry p {
+    margin: 0;
+}
+.ui-button.ui-more {
+    display: flex;
+    width: fit-content;
+    margin: var(--section-gap) auto;
+}
+.ui-button.ui-square {
+    width: var(--control-size);
+    padding: 0;
+    flex: none;
+}

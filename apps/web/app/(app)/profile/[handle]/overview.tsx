@@ -1,3 +1,4 @@
+import { RetryNotice } from "../../../_ui/controls";
 import { SectionLink } from "../../../_ui/section-link";
 import { CoverArt } from "../../../_ui/artwork";
 import { Icon } from "../../../_ui/icons";
@@ -172,16 +173,12 @@ export function Common({ profile }: { profile: ProfileData }) {
     }
     if (failed || !shared.items.length)
         return (
-            <section>
-                <p role="alert">This comparison is unavailable.</p>
-                <button
-                    className="min-h-11 text-action"
-                    disabled={loading}
-                    onClick={() => compare(shared.sort, 0)}
-                >
-                    Try again
-                </button>
-            </section>
+            <RetryNotice
+                disabled={loading}
+                onRetry={() => compare(shared.sort, 0)}
+            >
+                This comparison is unavailable.
+            </RetryNotice>
         );
     return (
         <section aria-busy={loading}>

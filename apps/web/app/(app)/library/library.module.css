@@ -172,8 +172,7 @@
 .search,
 .sort,
 .outline,
-.filters select,
-.load {
+.filters select {
     height: var(--control-size);
     gap: 8px;
     border: 1px solid var(--color-edge);
@@ -235,7 +234,6 @@
 }
 .statuses button:hover,
 .outline:hover,
-.load:hover,
 .outline[aria-expanded="true"],
 .manage button:hover,
 .more:hover {
@@ -423,24 +421,6 @@
 .history > p {
     margin-top: 32px;
     color: var(--color-muted);
-}
-.empty {
-    display: grid;
-    gap: 12px;
-    justify-items: center;
-    text-align: center;
-    padding: 80px 10px;
-    color: var(--color-muted);
-}
-.empty button {
-    margin-top: 10px;
-}
-.load {
-    display: block;
-    padding: 0 22px;
-    min-height: var(--control-size);
-    width: fit-content;
-    margin: 36px auto 0;
 }
 .manage {
     display: grid;

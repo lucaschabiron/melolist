@@ -1,4 +1,5 @@
 "use client";
+import { Button } from "../_ui/controls";
 import { Avatar } from "../_ui/artwork";
 
 import type { CommentPage, Reactions } from "@melolist/api";
@@ -356,11 +357,14 @@ export function Interactions({ entry }: { entry: Reactions & { id: string } }) {
                                     {draft.length > 800 && (
                                         <span>{maxLength - draft.length}</span>
                                     )}
-                                    <button disabled={!!busy || !draft.trim()}>
+                                    <Button
+                                        type="submit"
+                                        disabled={!!busy || !draft.trim()}
+                                    >
                                         {busy === "posting"
                                             ? "Posting…"
                                             : "Post"}
-                                    </button>
+                                    </Button>
                                 </div>
                             </form>
                         </>

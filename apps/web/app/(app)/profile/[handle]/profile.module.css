@@ -64,30 +64,7 @@
     position: relative;
 }
 .action {
-    gap: 7px;
-    min-height: 44px;
-    padding: 0 20px;
-    justify-content: center;
     min-width: 122px;
-    border-radius: var(--radius-control);
-    font-size: 14px;
-    font-weight: 600;
-    background: var(--color-tint);
-    border: 1px solid var(--color-edge);
-    color: var(--color-ink);
-}
-.action[data-primary="true"] {
-    background: var(--color-action);
-    color: var(--color-on-action);
-    border-color: transparent;
-}
-.action:disabled {
-    opacity: 0.7;
-    cursor: progress;
-}
-.action:hover {
-    filter: brightness(1.1);
-    border-color: var(--color-edge);
 }
 .remove {
     display: none;
@@ -475,20 +452,10 @@
 .owner,
 .manage,
 .member,
-.requests,
-.share {
+.requests {
     display: flex;
     align-items: center;
     gap: 8px;
-}
-.share {
-    min-width: 44px;
-    min-height: 44px;
-    justify-content: center;
-    padding: 0 12px;
-    border: 1px solid var(--color-edge);
-    border-radius: var(--radius-control);
-    font-size: 13px;
 }
 .requests {
     font-size: 14px;
@@ -511,26 +478,6 @@
     min-width: 0;
     gap: 10px;
 }
-.manage button {
-    font-size: 13px;
-    font-weight: 550;
-    padding: 8px 12px;
-    background: var(--color-tint);
-    border-radius: var(--radius-control);
-    color: var(--color-ink);
-}
-.manage button:not(:only-child):first-child {
-    color: var(--color-on-action);
-    background: var(--color-action);
-}
-.manage button:disabled {
-    opacity: 0.55;
-}
-.manage button:hover,
-.share:hover {
-    filter: brightness(1.15);
-    border-color: var(--color-edge);
-}
 .notice {
     font-size: 13px;
     color: var(--color-action);
@@ -551,9 +498,6 @@
     }
     .owner .action {
         min-width: 0;
-        padding: 0 10px;
-    }
-    .share {
         padding: 0 10px;
     }
 }

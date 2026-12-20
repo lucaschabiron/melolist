@@ -1,4 +1,5 @@
 "use client";
+import { ActionLink, Button } from "../../../_ui/controls";
 import { Avatar } from "../../../_ui/artwork";
 import { Modal } from "../../../_ui/dialog";
 import { Icon } from "../../../_ui/icons";
@@ -151,26 +152,28 @@ export function Connections({
                             <div className={css.manage}>
                                 {type === "requests" ? (
                                     <>
-                                        <button
+                                        <Button
                                             disabled={!!busy || pending}
                                             onClick={() => manage(m, "accept")}
                                         >
                                             Accept
-                                        </button>
-                                        <button
+                                        </Button>
+                                        <Button
+                                            tone="secondary"
                                             disabled={!!busy || pending}
                                             onClick={() => manage(m, "decline")}
                                         >
                                             Decline
-                                        </button>
+                                        </Button>
                                     </>
                                 ) : (
-                                    <button
+                                    <Button
+                                        tone="secondary"
                                         disabled={!!busy || pending}
                                         onClick={() => manage(m, "remove")}
                                     >
                                         Remove
-                                    </button>
+                                    </Button>
                                 )}
                             </div>
                         )}
@@ -181,7 +184,8 @@ export function Connections({
                 ) : failed ? (
                     <p role="alert">
                         Couldn’t load profiles.{" "}
-                        <button
+                        <Button
+                            tone="quiet"
                             onClick={() => {
                                 setFailed(false);
                                 setPending(true);
@@ -189,10 +193,11 @@ export function Connections({
                             }}
                         >
                             Try again
-                        </button>
+                        </Button>
                     </p>
                 ) : more ? (
-                    <button
+                    <Button
+                        tone="secondary"
                         className={css.action}
                         onClick={() => {
                             setPending(true);
@@ -201,7 +206,7 @@ export function Connections({
                         }}
                     >
                         Show more
-                    </button>
+                    </Button>
                 ) : !members.length ? (
                     <p>
                         {type === "requests"
@@ -261,26 +266,30 @@ export function ProfileLinks({ profile }: { profile: ProfileData }) {
         <div className={css.links}>
             {profile.isOwnProfile ? (
                 <div className={css.owner}>
-                    <button
+                    <Button
+                        tone="secondary"
                         onClick={copy}
-                        className={css.share}
-                        aria-label="Copy profile link"
+                        className="ui-square"
+                        aria-label={copied ? "Copied" : "Copy profile link"}
                         title="Copy profile link"
                     >
                         <Icon name={copied ? "check" : "external"} size={16} />
-                        {copied && <span role="status">Copied</span>}
-                    </button>
-                    <Link href="/settings" className={css.action}>
+                    </Button>
+                    {copied && (
+                        <span role="status" className="sr-only">
+                            Copied
+                        </span>
+                    )}
+                    <ActionLink href="/settings" className={css.action}>
                         <Icon name="edit" size={14} />
                         Edit profile
-                    </Link>
+                    </ActionLink>
                 </div>
             ) : (
                 (social || profile.privateProfile) && (
-                    <button
-                        type="button"
+                    <Button
                         className={css.action}
-                        data-primary={!following && !requested}
+                        tone={following || requested ? "secondary" : "primary"}
                         disabled={pending}
                         onClick={toggle}
                         aria-label={
@@ -310,7 +319,7 @@ export function ProfileLinks({ profile }: { profile: ProfileData }) {
                         ) : (
                             "Follow"
                         )}
-                    </button>
+                    </Button>
                 )
             )}
             {social && (

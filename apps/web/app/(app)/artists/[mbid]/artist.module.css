@@ -35,7 +35,6 @@
 .credit,
 .library,
 .rating,
-.more,
 .people a {
     display: flex;
     align-items: center;
@@ -101,24 +100,6 @@
     font-size: 13px;
     color: var(--color-muted);
 }
-.actions button:not([data-listen], [data-tone]),
-.more,
-.empty button {
-    border-radius: var(--radius-control);
-    color: var(--color-ink);
-    border: 1px solid var(--color-edge);
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 8px;
-    min-height: var(--control-size);
-    min-width: var(--control-size);
-    background: var(--color-surface);
-    transition: background 0.15s;
-}
-.actions button:not([data-listen], [data-tone]):hover,
-.more:hover,
-.empty button:hover,
 .people a:hover {
     background: var(--color-tint);
 }
@@ -433,18 +414,6 @@
     text-align: center;
     padding: 56px 10px;
     color: var(--color-muted);
-}
-.more,
-.empty button {
-    width: auto;
-    padding: 0 18px;
-    font-size: 14px;
-    margin: 28px auto 0;
-    display: flex;
-}
-.more span {
-    color: var(--color-muted);
-    font-size: 12px;
 }
 @media (max-width: 1023px) {
     .page {

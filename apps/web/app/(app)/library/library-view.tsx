@@ -3,7 +3,7 @@ import { rowPosition, restoreRow } from "../../_ui/list-position";
 import { ReleaseCredit, ViewSwitch } from "../../_ui/music";
 import { Main } from "../../_ui/page";
 import { Avatar, CoverArt } from "../../_ui/artwork";
-import { Button, EmptyState, PageTitle } from "../../_ui/controls";
+import { RetryNotice, Button, EmptyState, PageTitle } from "../../_ui/controls";
 import { Glyph, Icon, StatusGlyph } from "../../_ui/icons";
 
 import Link from "next/link";
@@ -257,22 +257,17 @@ function History({ album, title }: { album: string; title?: string }) {
             {pending ? (
                 <p role="status">Loading listens…</p>
             ) : error ? (
-                <div className={css.empty} role="alert">
+                <RetryNotice onRetry={() => setRetry((n) => n + 1)}>
                     Couldn’t load your listening history.
-                    <button
-                        className={css.outline}
-                        onClick={() => setRetry((n) => n + 1)}
-                    >
-                        Try again
-                    </button>
-                </div>
+                </RetryNotice>
             ) : more ? (
-                <button
-                    className={css.load}
+                <Button
+                    tone="secondary"
+                    className="ui-more"
                     onClick={() => setOffset((n) => n + 30)}
                 >
                     Show earlier listens
-                </button>
+                </Button>
             ) : !events.length ? (
                 <EmptyState
                     title={
@@ -947,7 +942,8 @@ export default function Library({
                                         ))}
                                 </nav>
                                 <div className={css.tools}>
-                                    <button
+                                    <Button
+                                        tone="secondary"
                                         className={css.outline}
                                         aria-label={
                                             extras
@@ -962,7 +958,7 @@ export default function Library({
                                         <Glyph name="filter" />
                                         <span>Filters</span>
                                         {extras ? `(${extras})` : ""}
-                                    </button>
+                                    </Button>
                                     <label className={css.sort}>
                                         <Glyph name="sort" />
                                         <select
@@ -1140,8 +1136,9 @@ export default function Library({
                                 </section>
                             )}
                             {visible.length > count && (
-                                <button
-                                    className={css.load}
+                                <Button
+                                    tone="secondary"
+                                    className="ui-more"
                                     onClick={() =>
                                         navigate({
                                             count: String(count + batch),
@@ -1150,7 +1147,7 @@ export default function Library({
                                 >
                                     Show more · {visible.length - count}{" "}
                                     remaining
-                                </button>
+                                </Button>
                             )}
                         </>
                     )}

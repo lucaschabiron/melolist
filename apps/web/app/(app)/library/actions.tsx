@@ -1,4 +1,5 @@
 "use client";
+import { Button } from "../../_ui/controls";
 import { today } from "../../lib/display-date";
 import { RatingEditor } from "../../_ui/rating";
 import { Glyph, Icon, StatusGlyph } from "../../_ui/icons";
@@ -92,6 +93,7 @@ function PhysicalEditions({
                         <label key={format + i}>
                             {formats[format]} copy {i + 1}
                             <select
+                                className="ui-field"
                                 value={id}
                                 onChange={(e) => {
                                     const next = ids.slice();
@@ -246,8 +248,7 @@ export function AlbumActions({
             <fieldset className={css.controls} disabled={busy}>
                 {mode === "menu" &&
                     (item?.archived ? (
-                        <button
-                            className={css.save}
+                        <Button
                             onClick={() =>
                                 commit(
                                     {
@@ -261,7 +262,7 @@ export function AlbumActions({
                             {hasShelf
                                 ? "Restore to library"
                                 : "Move to Want to listen"}
-                        </button>
+                        </Button>
                     ) : (
                         <>
                             <button onClick={() => setMode("listen")}>
@@ -384,10 +385,11 @@ export function AlbumActions({
                             listened. Your followers may see this listen in
                             their feed.
                         </p>
-                        <footer>
-                            <button onClick={close}>Cancel</button>
-                            <button
-                                className={css.save}
+                        <div className="ui-actions">
+                            <Button tone="quiet" onClick={close}>
+                                Cancel
+                            </Button>
+                            <Button
                                 disabled={!day || day > today()}
                                 onClick={() =>
                                     commit(
@@ -397,8 +399,8 @@ export function AlbumActions({
                                 }
                             >
                                 Save listen
-                            </button>
-                        </footer>
+                            </Button>
+                        </div>
                     </>
                 )}
                 {mode === "copies" && (
@@ -439,10 +441,11 @@ export function AlbumActions({
                             assigned={assigned}
                             change={setAssigned}
                         />
-                        <footer>
-                            <button onClick={close}>Cancel</button>
-                            <button
-                                className={css.save}
+                        <div className="ui-actions">
+                            <Button tone="quiet" onClick={close}>
+                                Cancel
+                            </Button>
+                            <Button
                                 onClick={() =>
                                     commit(
                                         { copies, copyEditions: assigned },
@@ -451,8 +454,8 @@ export function AlbumActions({
                                 }
                             >
                                 Save collection
-                            </button>
-                        </footer>
+                            </Button>
+                        </div>
                     </>
                 )}
                 {mode === "archive" && (
@@ -463,17 +466,18 @@ export function AlbumActions({
                             posts stay intact. Restore it from the archive at
                             any time.
                         </p>
-                        <footer>
-                            <button onClick={close}>Cancel</button>
-                            <button
-                                className={css.save}
+                        <div className="ui-actions">
+                            <Button tone="quiet" onClick={close}>
+                                Cancel
+                            </Button>
+                            <Button
                                 onClick={() =>
                                     commit({ archived: true }, "Album archived")
                                 }
                             >
                                 Archive
-                            </button>
-                        </footer>
+                            </Button>
+                        </div>
                     </>
                 )}
             </fieldset>

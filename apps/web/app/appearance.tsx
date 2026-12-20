@@ -64,9 +64,7 @@ export function Appearance() {
     const preference = useSyncExternalStore(subscribe, current, () => "system");
     return (
         <fieldset>
-            <legend className="text-h2 font-semibold tracking-tight">
-                Appearance
-            </legend>
+            <legend className="ui-panel-title">Appearance</legend>
             <p>
                 Theme changes apply immediately in this browser. System follows
                 your device.

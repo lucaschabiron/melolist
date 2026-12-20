@@ -148,7 +148,7 @@ export function DialogForm({
 }) {
     return (
         <form
-            className="ui-dialog-form"
+            className={css.form}
             method="post"
             aria-busy={busy}
             onSubmit={(event) => {
@@ -156,10 +156,10 @@ export function DialogForm({
                 if (!busy) void onSave();
             }}
         >
-            <div className="ui-dialog-body">
+            <div className={css.body}>
                 <fieldset disabled={busy}>{children}</fieldset>
             </div>
-            <div className="ui-dialog-footer">
+            <div className={css.footer}>
                 {notice && <p role="status">{notice}</p>}
                 {error && <p role="alert">{error}</p>}
                 <div className="ui-actions">{actions}</div>

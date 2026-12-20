@@ -126,7 +126,6 @@
     }
     .row:hover,
     .tie:hover,
-    .more:hover,
     .move:hover {
         background: var(--color-tint);
     }
@@ -292,14 +291,6 @@
 .move[data-fixed="true"] {
     color: var(--color-action);
     background: var(--color-tint);
-}
-.more {
-    width: 100%;
-    border-top: 1px solid var(--color-line);
-    font-weight: 550;
-    font-size: 14px;
-    color: var(--color-action);
-    padding: 16px;
 }
 .end {
     padding: 30px 0;

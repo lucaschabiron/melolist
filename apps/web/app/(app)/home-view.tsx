@@ -1,7 +1,7 @@
 "use client";
 import { Main } from "../_ui/page";
 import { Avatar, CoverArt } from "../_ui/artwork";
-import { Button, EmptyState, PageTitle } from "../_ui/controls";
+import { RetryNotice, Button, EmptyState, PageTitle } from "../_ui/controls";
 import { Icon } from "../_ui/icons";
 
 import type { HomeFeed, HomeDiscovery } from "@melolist/api";
@@ -903,7 +903,7 @@ function Activity({ initial, handle }: { initial: HomeFeed; handle: string }) {
                         {scope === "following" && (
                             <Button
                                 tone="secondary"
-                                className={css.more}
+                                className="ui-more"
                                 onClick={() => load("community", reviews)}
                             >
                                 See community activity
@@ -912,27 +912,23 @@ function Activity({ initial, handle }: { initial: HomeFeed; handle: string }) {
                     </div>
                 )}
                 {error ? (
-                    <div className={css.empty} role="alert">
-                        Couldn’t load activity.{" "}
-                        <Button
-                            tone="secondary"
-                            onClick={() =>
-                                load(
-                                    scope,
-                                    reviews,
-                                    error === "more" ? data : undefined,
-                                )
-                            }
-                        >
-                            Try again
-                        </Button>
-                    </div>
+                    <RetryNotice
+                        onRetry={() =>
+                            load(
+                                scope,
+                                reviews,
+                                error === "more" ? data : undefined,
+                            )
+                        }
+                    >
+                        Couldn’t load activity.
+                    </RetryNotice>
                 ) : (
                     data.next &&
                     busy !== "page" && (
                         <Button
                             tone="secondary"
-                            className={css.more}
+                            className="ui-more"
                             onClick={() => load(scope, reviews, data)}
                             disabled={!!busy}
                         >
@@ -1154,12 +1150,9 @@ export function HomeView({
                                 setExplore={setExplore}
                             />
                         ) : (
-                            <div className={css.warning} role="alert">
-                                Couldn’t load recommendations.{" "}
-                                <button onClick={() => router.refresh()}>
-                                    Try again
-                                </button>
-                            </div>
+                            <RetryNotice onRetry={() => router.refresh()}>
+                                Couldn’t load recommendations.
+                            </RetryNotice>
                         )}
                         {discovery && <Listeners people={discovery.people} />}
                         {(!quiet ||

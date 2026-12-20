@@ -570,12 +570,13 @@ export function Rankings({ initial }: { initial: Board }) {
                             <p className={css.meta}>No matching {kind}.</p>
                         )}
                         {visible < results.length && (
-                            <button
-                                className={css.more}
+                            <Button
+                                tone="secondary"
+                                className="ui-more"
                                 onClick={() => setVisible((n) => n + 50)}
                             >
                                 Show more · {results.length - visible} remaining
-                            </button>
+                            </Button>
                         )}
                     </aside>
                 )}

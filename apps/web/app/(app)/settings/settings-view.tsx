@@ -3,7 +3,13 @@ import { AccountForm } from "../../_ui/account-form";
 import { Main } from "../../_ui/page";
 import { SectionLink } from "../../_ui/section-link";
 import { Avatar, CoverArt } from "../../_ui/artwork";
-import { ActionLink, PageTitle, Switch, Button } from "../../_ui/controls";
+import {
+    RetryNotice,
+    ActionLink,
+    PageTitle,
+    Switch,
+    Button,
+} from "../../_ui/controls";
 import { Modal } from "../../_ui/dialog";
 import { Icon } from "../../_ui/icons";
 import { useEffect, useRef, useState } from "react";
@@ -197,12 +203,9 @@ function Picker({
                     />
                 </label>
                 {state === "error" ? (
-                    <p role="alert">
-                        Couldn’t search.{" "}
-                        <button onClick={() => setAttempt((a) => a + 1)}>
-                            Try again
-                        </button>
-                    </p>
+                    <RetryNotice onRetry={() => setAttempt((a) => a + 1)}>
+                        Couldn’t search.
+                    </RetryNotice>
                 ) : (
                     <p role="status">{state}</p>
                 )}
@@ -719,7 +722,7 @@ function StreamingPreference() {
     return (
         <div className={css.section}>
             <fieldset disabled={!!saving || current === undefined}>
-                <legend className="text-h2 font-semibold tracking-tight">
+                <legend className="ui-panel-title">
                     Preferred streaming service
                 </legend>
                 <p>

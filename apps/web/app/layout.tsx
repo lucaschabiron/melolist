@@ -7,6 +7,8 @@ import type { Metadata } from "next";
 import localFont from "next/font/local";
 import "./globals.css";
 import "./_ui/system.css";
+import "./_ui/controls.css";
+import "./_ui/music.css";
 import "./_ui/navigation.css";
 
 const geistSans = localFont({

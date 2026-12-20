@@ -269,13 +269,11 @@
     white-space: pre-line;
     color: var(--color-ink);
 }
-.quote button,
-.warning button {
+.quote button {
     margin-top: 8px;
     font-size: 13px;
     color: var(--color-action);
 }
-.empty,
 .loading {
     padding: 44px 22px;
     text-align: center;
@@ -284,13 +282,8 @@
     line-height: 1.55;
     border-bottom: 1px solid var(--color-line);
 }
-.empty :global(.ui-button),
 .find {
     margin: 20px auto 0;
-}
-.more {
-    margin: 26px auto;
-    display: flex;
 }
 .side {
     display: flex;
@@ -323,8 +316,7 @@
     height: 30px;
     justify-content: center;
 }
-.hint,
-.warning {
+.hint {
     font-size: 13px;
     color: var(--color-muted);
     margin: 10px 0 0;

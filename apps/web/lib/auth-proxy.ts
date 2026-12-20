@@ -57,6 +57,8 @@ function welcome(request: NextRequest) {
 
 export async function proxy(request: NextRequest) {
     const { pathname } = request.nextUrl;
+    if (pathname === "/design-system" && process.env.NODE_ENV === "development")
+        return NextResponse.next();
     if (
         /^\/(?:welcome|discover|charts|community|new-releases|guides|artist|album|track|listener|list|review|sitemaps)(?:\/|$)/.test(
             pathname,

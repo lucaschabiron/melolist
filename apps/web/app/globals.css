@@ -67,15 +67,6 @@ textarea::placeholder {
     letter-spacing: -0.035em;
     color: var(--color-action);
 }
-.page-heading {
-    padding: 28px 0;
-    margin-bottom: 4px;
-}
-@media (max-width: 700px) {
-    .page-heading {
-        padding: 20px 0;
-    }
-}
 @media (prefers-reduced-motion: reduce) {
     *,
     *::before,
@@ -83,16 +74,6 @@ textarea::placeholder {
         transition-duration: 0s !important;
         animation-duration: 0s !important;
     }
-}
-.h-scroll::-webkit-scrollbar {
-    height: 6px;
-}
-.h-scroll::-webkit-scrollbar-track {
-    background: transparent;
-}
-.h-scroll::-webkit-scrollbar-thumb {
-    background: var(--color-line);
-    border-radius: 3px;
 }
 :root[data-theme="dark"] .brand-logo {
     filter: brightness(0) invert(1);

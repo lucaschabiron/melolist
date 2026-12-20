@@ -107,3 +107,53 @@
 :global(body):has(.dialog[open], .zoom[open]) {
     overflow: hidden;
 }
+
+/* Keep the disabled fieldset inside a regular scrolling block.
+   The footer must never cover editable text. */
+.dialog > div:has(> .form) {
+    padding: 0;
+}
+.form {
+    display: flex;
+    flex-direction: column;
+    max-height: min(
+        calc(88dvh - 2px),
+        calc(var(--visible-height, 100dvh) - 18px)
+    );
+}
+.body {
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scroll-padding-block: 20px;
+    padding: min(var(--dialog-padding), 24px);
+}
+.body fieldset {
+    min-width: 0;
+}
+.footer {
+    flex-shrink: 0;
+    padding: 12px min(var(--dialog-padding), 24px)
+        max(16px, env(safe-area-inset-bottom));
+    border-top: 1px solid var(--color-line);
+    background: var(--color-surface);
+}
+.dialog .footer p {
+    margin: 0;
+    font-size: var(--text-caption);
+}
+.footer p button {
+    text-decoration: underline;
+}
+.footer > :global(.ui-actions) {
+    margin-top: 0;
+}
+.footer > p + :global(.ui-actions) {
+    margin-top: 10px;
+}
+.dialog[data-short] .form {
+    max-height: none;
+}
+.dialog[data-short] .body {
+    overflow: visible;
+}

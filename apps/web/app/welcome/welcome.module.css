@@ -91,18 +91,15 @@
 }
 .cta {
     width: fit-content;
-    background: var(--color-action);
     min-height: 56px;
     max-width: 100%;
     overflow-wrap: anywhere;
     gap: 21px;
     padding: 10px 25px;
-    color: var(--color-on-action);
     font-size: 17px;
     font-weight: 600;
 }
 .cta:hover {
-    background: var(--color-action-hover);
     transform: translateY(-2px);
 }
 .page button {

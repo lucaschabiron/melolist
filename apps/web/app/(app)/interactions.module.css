@@ -17,7 +17,7 @@
 .actions button {
     font-weight: 550;
     gap: 7px;
-    min-height: 36px;
+    min-height: var(--control-size);
     padding: 3px 4px;
     color: var(--color-muted);
 }
@@ -25,7 +25,7 @@
 .actions button[aria-expanded="true"],
 .author:hover,
 .older:hover,
-.thread button:hover:not(:disabled) {
+.thread button:not([data-tone]):hover:not(:disabled) {
     color: var(--color-action);
 }
 .actions .heart[aria-pressed="true"] {
@@ -144,18 +144,6 @@
     font-size: 12px;
     line-height: 1.45;
 }
-.tools button {
-    font-size: 13px;
-    font-weight: 650;
-    background: var(--color-action);
-    color: var(--color-on-action);
-    border-radius: var(--radius-control);
-    padding: 8px 18px;
-}
-.thread .tools button:hover:not(:disabled) {
-    background: var(--color-action-hover);
-    color: var(--color-on-action);
-}
 .error {
     color: var(--color-danger);
     margin-bottom: 8px;
@@ -179,9 +167,7 @@
     .thread textarea {
         font-size: 16px;
     }
-    .actions button {
-        min-height: 40px;
-    }
+
     .tools {
         gap: 8px;
     }

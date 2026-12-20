@@ -1,8 +1,8 @@
 "use client";
 import { RatingEditor } from "../../../_ui/rating";
-import { Button } from "../../../_ui/controls";
+import { RetryNotice, Button } from "../../../_ui/controls";
 import { MusicHeader, RatingButton } from "../../../_ui/music";
-import { Main } from "../../../_ui/page";
+import { Main, PageNotice } from "../../../_ui/page";
 import { Avatar, CoverArt } from "../../../_ui/artwork";
 import { Glyph, Icon, StatusGlyph } from "../../../_ui/icons";
 import { Listen } from "../../../streaming/listen";
@@ -305,14 +305,13 @@ function Reviews({
                 )}
             </div>
             {error ? (
-                <p role="alert" className={css.notice}>
-                    Couldn’t load reviews.{" "}
-                    <button onClick={() => setRetry((n) => n + 1)}>
-                        Retry
-                    </button>
-                </p>
+                <RetryNotice onRetry={() => setRetry((n) => n + 1)}>
+                    Couldn’t load reviews.
+                </RetryNotice>
             ) : !data ? (
-                <p className={css.empty}>Loading reviews…</p>
+                <p role="status" className={css.empty}>
+                    Loading reviews…
+                </p>
             ) : data.items.length === 0 ? (
                 <p className={css.empty}>
                     No public reviews from other listeners yet.
@@ -477,22 +476,24 @@ export default function AlbumView({
     }
 
     const close = () => setModal(null);
+    if (!data && paused)
+        return (
+            <PageNotice
+                title="Album unavailable"
+                actions={<Button onClick={reload}>Try again</Button>}
+            >
+                We couldn’t load this album. Try again or find another record.
+            </PageNotice>
+        );
     if (!data)
         return (
             <Main className={"ui-frame " + css.page}>
-                {paused ? (
-                    <div className={css.empty}>
-                        Couldn’t load this album.{" "}
-                        <button onClick={reload}>Try again</button>
-                    </div>
-                ) : (
-                    <div role="status" className={css.loading}>
-                        Loading album…
-                        <div />
-                        <div />
-                        <div />
-                    </div>
-                )}
+                <div role="status" className={css.loading}>
+                    Loading album…
+                    <div />
+                    <div />
+                    <div />
+                </div>
             </Main>
         );
     const { releaseGroup: album, artist } = data;
