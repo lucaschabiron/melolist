@@ -11,25 +11,12 @@ import {
     release,
     inArray,
     userReview,
-    userTrackRating,
 } from "@melolist/db";
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 export const publicAlbums = and(
     eq(userLibraryItem.heard, true),
     eq(userLibraryItem.archived, false),
 );
-export async function recordingRating(userId: string, recordingId: string) {
-    const [row] = await db
-        .select({ rating: userTrackRating.rating })
-        .from(userTrackRating)
-        .where(
-            and(
-                eq(userTrackRating.userId, userId),
-                eq(userTrackRating.recordingId, recordingId),
-            ),
-        );
-    return row ? row.rating / 10 : null;
-}
 
 export type EntryChange = {
     rating?: number | null;

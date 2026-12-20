@@ -1,6 +1,6 @@
 import { test, expect } from "bun:test";
 import { db, sql } from "@melolist/db";
-import { recordingRating } from "../user/library";
+import { recordingRating } from "../user/ratings";
 import {
     localArtist,
     localAlbum,
@@ -85,11 +85,18 @@ test.skipIf(!isolated)(
             await db.execute(
                 sql`INSERT INTO user_track_rating(user_id,recording_mbid,rating) VALUES(${uid},${mbid},0)`,
             );
-            expect(await recordingRating(uid, canonical)).toBe(0);
-            expect(
-                await recordingRating(crypto.randomUUID(), canonical),
-            ).toBeNull();
-            expect(await recordingRating(uid, ids[2]!)).toBeNull();
+            const byAlias = (await recordingRating(uid, mbid))!;
+            const byId = (await recordingRating(uid, canonical))!;
+            expect(await byAlias.read()).toBe(0);
+            expect(await byId.read()).toBe(0);
+            const other = (await recordingRating(
+                crypto.randomUUID(),
+                canonical,
+            ))!;
+            expect(await other.read()).toBeNull();
+            await other.clear();
+            expect(await (await recordingRating(uid, live))!.read()).toBeNull();
+            expect(await recordingRating(uid, crypto.randomUUID())).toBeNull();
             await db.execute(sql`DELETE FROM release_medium WHERE id=${uid}`);
             expect((await resolveRecording(mbid))?.id).toBe(canonical);
             await addDisc();
@@ -97,9 +104,12 @@ test.skipIf(!isolated)(
                 await db.execute(sql`INSERT INTO release_track(medium_id,position,recording_mbid,title)
             VALUES (${uid},1,${mbid},'Renamed') RETURNING recording_id`);
             expect(replaced.rows[0]?.recording_id).toBe(canonical);
-            expect(await recordingRating(uid, canonical)).toBe(0);
-            await db.execute(sql`INSERT INTO user_track_rating(user_id,recording_id,rating)
-            VALUES (${uid},${canonical},95) ON CONFLICT (user_id,recording_id) DO UPDATE SET rating=excluded.rating`);
+            expect(await byId.read()).toBe(0);
+            expect(await byAlias.save(9.5)).toMatchObject({
+                recordingId: canonical,
+                recordingMbid: mbid,
+                rating: 9.5,
+            });
             expect(
                 (
                     await db.execute(
@@ -107,7 +117,14 @@ test.skipIf(!isolated)(
                     )
                 ).rows,
             ).toEqual([{ recording_mbid: mbid, rating: 95 }]);
-            expect(await recordingRating(uid, canonical)).toBe(9.5);
+            expect(await byId.save(10.1)).toBeNull();
+            expect(await byId.read()).toBe(9.5);
+            await byId.clear();
+            expect(await byAlias.read()).toBeNull();
+            expect((await byId.save(0))?.rating).toBe(0);
+            expect(await byAlias.read()).toBe(0);
+            await byAlias.clear();
+            expect(await byId.read()).toBeNull();
         } finally {
             await db.execute(sql`DELETE FROM "user" WHERE id=${uid}`);
             await db.execute(sql`DELETE FROM artist WHERE id=${uid}`);
