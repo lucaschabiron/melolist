@@ -1,12 +1,11 @@
 .page {
-    --width: min(86vw, 1270px);
+    --width: min(var(--content-width), 100% - var(--gutter) * 2);
     isolation: isolate;
     color: var(--color-ink);
     background: var(--color-canvas);
     font-family: var(--font-geist-sans), sans-serif;
     overflow: clip;
 }
-.top,
 .footer,
 .hero,
 .guide,
@@ -14,11 +13,8 @@
     width: var(--width);
     margin: auto;
 }
-.top,
 .footer,
-.top nav,
 .footer nav,
-.join,
 .cta,
 .caption,
 .caption button,
@@ -29,23 +25,15 @@
     display: flex;
     align-items: center;
 }
-.top,
 .footer,
 .sampleTitle {
     justify-content: space-between;
 }
-.top {
-    height: 94px;
-    position: relative;
-    z-index: 2;
-}
-.top nav,
 .footer nav {
     gap: 34px;
-    font-size: 15px;
+    font-size: var(--text-body);
     font-weight: 500;
 }
-.top a:first-child,
 .footer nav {
     color: var(--color-muted);
 }
@@ -55,31 +43,13 @@
         color 0.2s,
         transform 0.2s;
 }
-.top a:hover,
 .footer a:hover {
     color: var(--color-action);
 }
-.join,
 .cta {
     border-radius: var(--radius-control);
     justify-content: center;
     letter-spacing: -0.02em;
-}
-.top nav a {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    min-height: 44px;
-    min-width: 44px;
-}
-.join {
-    padding: 0 21px;
-    border: 1px solid var(--color-edge);
-    background: var(--color-surface);
-}
-.top .join:hover {
-    background: var(--color-action-hover);
-    color: var(--color-on-action);
 }
 .showcase {
     background: var(--color-saffron);
@@ -121,18 +91,15 @@
 }
 .cta {
     width: fit-content;
-    background: var(--color-action);
     min-height: 56px;
     max-width: 100%;
     overflow-wrap: anywhere;
     gap: 21px;
-    padding: 0 25px;
-    color: var(--color-on-action);
-    font-size: 17px;
+    padding: 10px 25px;
+    font-size: var(--text-lead);
     font-weight: 600;
 }
 .cta:hover {
-    background: var(--color-action-hover);
     transform: translateY(-2px);
 }
 .page button {
@@ -158,7 +125,7 @@
     top: 1%;
     left: 3%;
     transform: rotate(-7deg);
-    border-radius: 3px;
+    border-radius: var(--radius-cover);
     background: #171717;
     box-shadow:
         -1px 2px 0 #39291d,
@@ -276,7 +243,7 @@
     min-height: 3em;
     align-content: center;
     text-align: center;
-    font-size: 14px;
+    font-size: var(--text-label);
     letter-spacing: -0.01em;
     line-height: 1.5;
 }
@@ -294,8 +261,8 @@
 .caption button {
     touch-action: manipulation;
     user-select: none;
-    width: 44px;
-    height: 44px;
+    width: var(--control-size);
+    height: var(--control-size);
     justify-content: center;
     color: var(--color-ink);
     flex-shrink: 0;
@@ -324,7 +291,7 @@
     flex: 1 0 clamp(90px, 7vw, 114px);
     position: relative;
     aspect-ratio: 1;
-    border-radius: 5px;
+    border-radius: var(--radius-control);
     scroll-snap-align: center;
     opacity: 0.72;
     transition:
@@ -342,7 +309,7 @@
     position: absolute;
     inset: -5px;
     border: 2px solid var(--color-action);
-    border-radius: 9px;
+    border-radius: var(--radius-md);
 }
 .shelf button img {
     position: absolute;
@@ -376,7 +343,7 @@
     padding: 24px 0;
 }
 .steps button span {
-    font-size: 13px;
+    font-size: var(--text-caption);
     font-weight: 500;
     letter-spacing: 0.04em;
 }
@@ -394,7 +361,7 @@
 .steps p,
 .sample p {
     color: var(--color-muted);
-    font-size: 16px;
+    font-size: var(--text-input);
     line-height: 1.6;
 }
 .steps p {
@@ -413,7 +380,7 @@
 .sample {
     background: var(--color-surface);
     border: 1px solid var(--color-line);
-    border-radius: 16px;
+    border-radius: var(--radius-panel);
     padding: 26px;
     width: 100%;
     box-shadow: 0 28px 30px -14px #30221a26;
@@ -431,11 +398,11 @@
 .sampleTitle strong {
     letter-spacing: -0.035em;
     font-weight: 550;
-    font-size: 24px;
+    font-size: var(--text-section-sm);
 }
 .sampleTitle span {
     color: var(--color-muted);
-    font-size: 13px;
+    font-size: var(--text-caption);
 }
 .review,
 .row {
@@ -448,7 +415,7 @@
     width: 26%;
 }
 .sample img {
-    border-radius: 4px;
+    border-radius: var(--radius-sm);
     aspect-ratio: 1;
 }
 .sample h3,
@@ -459,16 +426,16 @@
 }
 .sample h3 {
     font-weight: 550;
-    font-size: 16px;
+    font-size: var(--text-input);
 }
 .sample div p {
-    font-size: 14px;
+    font-size: var(--text-label);
 }
 .sample b {
     display: block;
     color: var(--color-action);
     margin-top: 6px;
-    font-size: 15px;
+    font-size: var(--text-body);
     font-weight: 550;
 }
 .row {
@@ -481,7 +448,7 @@
 .row span {
     margin-left: auto;
     color: var(--color-muted);
-    font-size: 13px;
+    font-size: var(--text-caption);
 }
 .picks {
     display: grid;
@@ -493,10 +460,10 @@
 }
 .picks h3 {
     margin-top: 10px;
-    font-size: 13px;
+    font-size: var(--text-caption);
 }
 .picks div p {
-    font-size: 12px;
+    font-size: var(--text-fine);
 }
 .picks div,
 .row div,
@@ -523,14 +490,14 @@
 }
 @media (max-width: 980px) {
     .page {
-        --width: 90vw;
+        --width: calc(100% - var(--gutter) * 2);
     }
     .copy h1 {
         font-size: 8.6vw;
     }
     .copy p {
         max-width: 92%;
-        font-size: 17px;
+        font-size: var(--text-lead);
     }
     .guide {
         grid-template-columns: 43% 53%;
@@ -546,26 +513,16 @@
         gap: 10px;
     }
     .caption div {
-        font-size: 13px;
+        font-size: var(--text-caption);
     }
 }
 @media (max-width: 740px) {
     .page {
-        --width: min(90vw, 540px);
+        --width: min(100% - var(--gutter) * 2, 540px);
     }
-    .top {
-        height: 76px;
-    }
-    .top img {
-        width: 113px;
-    }
-    .top nav,
     .footer nav {
         gap: 17px;
-        font-size: 14px;
-    }
-    .join {
-        padding: 0 15px;
+        font-size: var(--text-label);
     }
     .hero,
     .guide {
@@ -585,11 +542,11 @@
     .copy p {
         margin: 20px auto 24px;
         max-width: min(96%, 360px);
-        font-size: 16px;
+        font-size: var(--text-input);
     }
     .cta {
         min-height: 49px;
-        font-size: 16px;
+        font-size: var(--text-input);
         margin: auto;
         gap: 16px;
         padding: 0 21px;
@@ -626,7 +583,7 @@
         padding: 20px 0;
     }
     .steps p {
-        font-size: 15px;
+        font-size: var(--text-body);
     }
     .preview {
         margin-top: 20px;
@@ -637,10 +594,10 @@
         padding: 17px;
     }
     .sample p {
-        font-size: 14px;
+        font-size: var(--text-label);
     }
     .sampleTitle strong {
-        font-size: 21px;
+        font-size: 1.3125rem;
     }
     .row {
         gap: 10px;
@@ -661,7 +618,7 @@
         width: 96px;
     }
     .footer nav {
-        font-size: 13px;
+        font-size: var(--text-caption);
     }
 }
 @media (max-width: 410px) {
@@ -670,18 +627,8 @@
     }
 }
 @media (max-width: 365px) {
-    .top img {
-        width: 102px;
-    }
-    .top nav {
-        gap: 11px;
-        font-size: 13px;
-    }
-    .join {
-        padding: 0 12px;
-    }
     .page {
-        --width: 91vw;
+        --width: calc(100% - var(--gutter) * 2);
     }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -703,21 +650,6 @@
 .explore a {
     padding: 10px 0;
 }
-@media (max-width: 640px) {
-    .top nav a:first-child {
-        font-size: 13px;
-    }
-    .top nav {
-        gap: 12px;
-    }
-    .top nav .join {
-        padding: 0 10px;
-    }
-    .top > img {
-        width: 26vw;
-    }
-}
-
 .startActions {
     display: flex;
     gap: 4px 20px;
@@ -725,7 +657,7 @@
     align-items: center;
 }
 .startActions a:not(.cta) {
-    min-height: 44px;
+    min-height: var(--control-size);
     display: inline-flex;
     align-items: center;
     font-weight: 550;
@@ -737,7 +669,7 @@
 @media (max-width: 760px) {
     .startActions {
         justify-content: center;
-        font-size: 14px;
+        font-size: var(--text-label);
     }
     .startActions .cta {
         margin: 0;

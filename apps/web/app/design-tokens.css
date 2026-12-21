@@ -15,15 +15,29 @@
     --color-tint: #fff0c8;
     --color-track: #d9b872;
 
+    --shadow-menu: 0 8px 20px #30221a20;
+    --shadow-dialog: 0 28px 96px #30221a26;
+    --radius-panel: 16px;
+    --radius-dialog: var(--radius-panel);
     --radius-cover: 2px;
     --radius-control: 6px;
-    --text-display: 56px;
-    --text-h1: 40px;
-    --text-h2: 28px;
-    --text-h3: 20px;
-    --text-body: 15px;
-    --text-caption: 13px;
-    --text-micro: 11px;
+    --duration-control: 160ms;
+    --text-display: 3.5rem;
+    --text-h1: 2.5rem;
+    --text-h2: 1.75rem;
+    --text-h3: 1.25rem;
+    --text-page: clamp(2rem, 4vw, var(--text-h1));
+    --text-section-sm: 1.5rem;
+    --text-section: clamp(var(--text-section-sm), 2.4vw, var(--text-h2));
+    --text-panel: clamp(var(--text-h3), 2.4vw, var(--text-section-sm));
+    --text-review: 1.125rem;
+    --text-lead: 1.0625rem;
+    --text-input: 1rem;
+    --text-body: 0.9375rem;
+    --text-label: 0.875rem;
+    --text-caption: 0.8125rem;
+    --text-fine: 0.75rem;
+    --text-micro: 0.6875rem;
 
     --spacing-1: 4px;
     --spacing-2: 8px;
@@ -43,6 +57,8 @@
 /* Warm ink surfaces, a bronze index band and a brighter saffron accent. */
 :root[data-theme="dark"] {
     color-scheme: dark;
+    --shadow-menu: 0 8px 20px #0006;
+    --shadow-dialog: 0 28px 96px #0008;
     --color-canvas: #171512;
     --color-surface: #24211d;
     --color-saffron: #402e19;
@@ -57,4 +73,30 @@
     --color-edge: #a48e72;
     --color-tint: #362916;
     --color-track: #715532;
+}
+
+/* Shared dimensions also used in route-specific layouts. */
+:root {
+    --control-size: 44px;
+    --credit-height: 28px;
+    --dialog-padding: clamp(18px, 4vw, 32px);
+    --content-width: 1120px;
+    --gutter: clamp(16px, 3.5vw, 32px);
+    --bar-height: 53px;
+    --header-height: var(--bar-height);
+    --title-inset: 20px;
+    --section-gap: 24px;
+    --tab-gap: clamp(12px, 3vw, 28px);
+}
+@media (min-width: 768px) {
+    :root {
+        --title-inset: 28px;
+        --bar-height: 69px;
+        --section-gap: 32px;
+    }
+}
+@media (pointer: coarse) {
+    :root {
+        --credit-height: 32px;
+    }
 }

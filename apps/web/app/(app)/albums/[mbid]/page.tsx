@@ -4,6 +4,8 @@ import { apiBaseUrl } from "../../../../lib/config";
 import AlbumView from "./album-view";
 import type { AlbumData } from "./album-data";
 
+export const metadata = { title: "Album · MeloList" };
+
 export default async function AlbumDetailPage({
     params,
     searchParams,

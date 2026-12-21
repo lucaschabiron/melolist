@@ -1,4 +1,10 @@
 "use client";
+import { rowPosition, restoreRow } from "../../_ui/list-position";
+import { ReleaseCredit, ViewSwitch } from "../../_ui/music";
+import { Main } from "../../_ui/page";
+import { Avatar, CoverArt } from "../../_ui/artwork";
+import { RetryNotice, Button, EmptyState, PageTitle } from "../../_ui/controls";
+import { Glyph, Icon, StatusGlyph } from "../../_ui/icons";
 
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -11,8 +17,7 @@ import {
     useState,
     useTransition,
 } from "react";
-import { Avatar, CoverArt, Icon, StatusGlyph } from "../_components/primitives";
-import { Glyph } from "../albums/[mbid]/album-primitives";
+
 import { ListenEditor, ListenSaved, type SavedListen } from "./listen-editor";
 import { QuickDuel } from "../rankings/duel";
 import { RatingDistribution } from "./rating-distribution";
@@ -26,6 +31,7 @@ import {
     initial,
     sorts,
     ratingBins,
+    ratingInterval,
     copyCounts,
     stats,
     type Filters,
@@ -37,44 +43,6 @@ import {
 import css from "./library.module.css";
 
 const batch = 36;
-
-function SymbolIcon({
-    name,
-}: {
-    name: "grid" | "list" | "filter" | "more" | "sort";
-}) {
-    return (
-        <svg
-            aria-hidden="true"
-            width="17"
-            height="17"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="1.7"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-        >
-            {name === "grid" && (
-                <path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z" />
-            )}
-            {name === "list" && (
-                <path d="M3 5h2m4 0h12M3 12h2m4 0h12M3 19h2m4 0h12" />
-            )}
-            {name === "filter" && (
-                <>
-                    <path d="M3 7h3m5 0h10M3 17h10m5 0h3" />
-                    <circle cx="8.5" cy="7" r="2.5" />
-                    <circle cx="15.5" cy="17" r="2.5" />
-                </>
-            )}
-            {name === "sort" && <path d="M8 20V4L4 8m12-4v16l4-4" />}
-            {name === "more" && (
-                <path strokeWidth="4" d="M3 12h.1m8.9 0h.1m8.9 0h.1" />
-            )}
-        </svg>
-    );
-}
 
 function Cover({ item }: { item: RecordInfo }) {
     return (
@@ -88,30 +56,13 @@ function Cover({ item }: { item: RecordInfo }) {
 }
 function Identity({ item }: { item: RecordInfo }) {
     return (
-        <div className={css.identity}>
-            {item.mbid ? (
-                <Link
-                    prefetch={false}
-                    title={item.title}
-                    href={`/albums/${item.mbid}`}
-                >
-                    {item.title}
-                </Link>
-            ) : (
-                <strong>{item.title}</strong>
-            )}
-            {item.artistMbid ? (
-                <Link
-                    prefetch={false}
-                    title={item.artist}
-                    href={`/artists/${item.artistMbid}`}
-                >
-                    {item.artist}
-                </Link>
-            ) : (
-                <span>{item.artist}</span>
-            )}
-        </div>
+        <ReleaseCredit
+            className={css.identity}
+            title={item.title}
+            artist={item.artist}
+            mbid={item.mbid}
+            artistMbid={item.artistMbid}
+        />
     );
 }
 function Sleeve({ item }: { item: RecordInfo }) {
@@ -201,16 +152,18 @@ function RecordCard({ item, edit }: { item: Item; edit: () => void }) {
                     }
                     onClick={edit}
                 >
-                    <SymbolIcon name="more" />
+                    <Glyph name="more" />
                 </button>
             )}
         </article>
     );
 }
 
-function History({ album }: { album: string }) {
+function History({ album, title }: { album: string; title?: string }) {
     const router = useRouter();
-    const [edit, setEdit] = useState<Listen | null>(null);
+    const [edit, setEdit] = useState<{ event: Listen; note: boolean } | null>(
+        null,
+    );
     const [events, setEvents] = useState<Listen[]>([]);
     const [offset, setOffset] = useState(0);
     const [more, setMore] = useState(false);
@@ -253,15 +206,23 @@ function History({ album }: { album: string }) {
     return (
         <section className={css.history} aria-label="Listening history">
             {album && (
-                <Link href="/library?view=diary" className={css.textLink}>
-                    ← All diary entries
-                </Link>
+                <>
+                    <h2 className="ui-panel-title">
+                        {title ?? events[0]?.title ?? "Album diary"}
+                    </h2>
+                    <Link href={diaryLink()} className={css.textLink}>
+                        ← All diary entries
+                    </Link>
+                </>
             )}
             {events.map((event, i) => (
                 <Fragment key={event.id}>
-                    {(!i || day(events[i - 1]!.at) !== day(event.at)) && (
-                        <h2>{day(event.at)}</h2>
-                    )}
+                    {(!i || day(events[i - 1]!.at) !== day(event.at)) &&
+                        (album ? (
+                            <h3>{day(event.at)}</h3>
+                        ) : (
+                            <h2>{day(event.at)}</h2>
+                        ))}
                     <article>
                         <Sleeve item={event} />
                         <div className="min-w-0">
@@ -272,46 +233,68 @@ function History({ album }: { album: string }) {
                                     {event.note}
                                 </p>
                             )}
+                            <button
+                                className={css.textLink}
+                                onClick={() => setEdit({ event, note: true })}
+                                aria-haspopup="dialog"
+                            >
+                                {event.note
+                                    ? "Edit private note"
+                                    : "Add private note"}
+                            </button>
                         </div>
-                        <button
-                            className={css.outline}
+                        <Button
+                            tone="secondary"
+                            aria-haspopup="dialog"
                             aria-label={"Edit listen for " + event.title}
-                            onClick={() => setEdit(event)}
+                            onClick={() => setEdit({ event, note: false })}
                         >
                             Edit
-                        </button>
+                        </Button>
                     </article>
                 </Fragment>
             ))}
             {pending ? (
                 <p role="status">Loading listens…</p>
             ) : error ? (
-                <div className={css.empty} role="alert">
+                <RetryNotice onRetry={() => setRetry((n) => n + 1)}>
                     Couldn’t load your listening history.
-                    <button
-                        className={css.outline}
-                        onClick={() => setRetry((n) => n + 1)}
-                    >
-                        Try again
-                    </button>
-                </div>
+                </RetryNotice>
             ) : more ? (
-                <button
-                    className={css.load}
+                <Button
+                    tone="secondary"
+                    className="ui-more"
                     onClick={() => setOffset((n) => n + 30)}
                 >
                     Show earlier listens
-                </button>
+                </Button>
             ) : !events.length ? (
-                <div className={css.empty}>
-                    <Glyph name="headphones" size={32} />
-                    <h2>No listens logged yet</h2>
-                    <p>Choose “Log a listen” on an album page to add a date.</p>
-                </div>
+                <EmptyState
+                    title={
+                        album
+                            ? "No listens for this album"
+                            : "No listens logged yet"
+                    }
+                    action={
+                        album && title ? (
+                            <Link
+                                className={css.textLink}
+                                href={"/albums/" + encodeURIComponent(album)}
+                            >
+                                Log a listen on the album page →
+                            </Link>
+                        ) : (
+                            <FindMusic />
+                        )
+                    }
+                >
+                    Choose “Log a listen” on an album page to add a date.
+                </EmptyState>
             ) : null}
             {edit && (
                 <ListenEditor
-                    entry={edit}
+                    entry={edit.event}
+                    focusNote={edit.note}
                     close={() => setEdit(null)}
                     saved={() => {
                         setEdit(null);
@@ -326,13 +309,13 @@ function History({ album }: { album: string }) {
 }
 function FindMusic() {
     return (
-        <button
-            className={css.primary}
+        <Button
+            className={css.find}
             onClick={() => window.dispatchEvent(new Event("melolist:search"))}
         >
             <Icon name="plus" size={17} />
             Find music
-        </button>
+        </Button>
     );
 }
 const views = {
@@ -446,15 +429,26 @@ function Insights({ items }: { items: Item[] }) {
         .filter((i) => i.plays)
         .sort((a, b) => b.plays! - a.plays!);
     const owned = subset(items, "collection");
-    const artists = new Map<string, number>();
-    active.forEach((i) =>
-        artists.set(i.artist, (artists.get(i.artist) ?? 0) + 1),
-    );
+    const artists = new Map<
+        string,
+        { name: string; mbid: string | null; count: number }
+    >();
+    for (const item of active) {
+        const key = item.artistMbid ?? item.artist;
+        const artist = artists.get(key) ?? {
+            name: item.artist,
+            mbid: item.artistMbid,
+            count: 0,
+        };
+        artist.count++;
+        artists.set(key, artist);
+    }
     return (
         <div className={css.insights}>
             <section>
                 <h2>Rating distribution</h2>
                 <RatingDistribution
+                    linkToLibrary
                     bins={ratingBins(active)}
                     average={stats(active).average}
                 />
@@ -494,29 +488,50 @@ function Insights({ items }: { items: Item[] }) {
                 <h2>Top artists</h2>
                 <p>By releases listened to</p>
                 {[...artists.entries()]
-                    .sort((a, b) => b[1] - a[1])
+                    .sort((a, b) => b[1].count - a[1].count)
                     .slice(0, 6)
-                    .map(([name, n]) => (
-                        <p key={name}>
-                            {name}
-                            <b>{n}</b>
+                    .map(([key, { name, mbid, count }]) => (
+                        <p key={key}>
+                            {mbid ? (
+                                <Link
+                                    className={css.textLink}
+                                    href={"/artists/" + mbid}
+                                >
+                                    {name}
+                                </Link>
+                            ) : (
+                                name
+                            )}
+                            <b>{count}</b>
                         </p>
                     ))}
             </section>
             <section>
                 <h2>Collection by format</h2>
                 <CollectionSummary items={owned} />
-                {Object.entries(formats).map(([key, title]) => (
-                    <p key={key}>
-                        {title}
-                        <b>
-                            {owned.reduce(
-                                (n, i) => n + (i.copies?.[key] ?? 0),
-                                0,
+                {Object.entries(formats).map(([key, title]) => {
+                    const count = owned.reduce(
+                        (n, i) => n + (i.copies?.[key] ?? 0),
+                        0,
+                    );
+                    return (
+                        <p key={key}>
+                            {count ? (
+                                <Link
+                                    className={css.textLink}
+                                    href={
+                                        "/library?view=collection&format=" + key
+                                    }
+                                >
+                                    {title}
+                                </Link>
+                            ) : (
+                                title
                             )}
-                        </b>
-                    </p>
-                ))}
+                            <b>{count}</b>
+                        </p>
+                    );
+                })}
             </section>
         </div>
     );
@@ -637,18 +652,7 @@ export default function Library({
         }
         // Wait for the saved layout and the URL's expanded batch to render.
         const frame = requestAnimationFrame(() => {
-            const link = Array.from(
-                records.current?.querySelectorAll<HTMLAnchorElement>(
-                    "a[href]",
-                ) ?? [],
-            ).find((a) => a.tabIndex >= 0 && a.pathname === saved.path);
-            if (link) {
-                link.focus({ preventScroll: true });
-                window.scrollBy(
-                    0,
-                    link.getBoundingClientRect().top - saved.top,
-                );
-            }
+            restoreRow(records.current, saved);
             const next = { ...history.state };
             delete next.libraryReturn;
             history.replaceState(next, "");
@@ -687,7 +691,9 @@ export default function Library({
                 filters.decade,
                 filters.rating === "high"
                     ? "8.0 and up"
-                    : filters.rating && formatType(filters.rating),
+                    : /^[0-9]$/.test(filters.rating)
+                      ? "Rated " + ratingInterval(Number(filters.rating))
+                      : filters.rating && formatType(filters.rating),
                 filters.owned && "Owned only",
                 facet !== "all" &&
                     Object.hasOwn(facets, facet) &&
@@ -702,10 +708,10 @@ export default function Library({
         startTransition(() => router.refresh());
     }
     return (
-        <main className={css.page}>
-            <header className={css.hero} data-compact={heard.length > 0}>
+        <Main className={"ui-frame " + css.page}>
+            <header className={css.hero}>
                 <div>
-                    <h1 className="index-title">Your library</h1>
+                    <PageTitle actions={<FindMusic />}>Your library</PageTitle>
                     {heard.length > 0 && (
                         <div className={css.summary}>
                             <span>Albums heard · {heard.length}</span>
@@ -722,24 +728,12 @@ export default function Library({
                         </div>
                     )}
                     <div className={css.heroActions}>
-                        <FindMusic />
-                        <Link
-                            className={css.desktopOnly}
-                            href="/settings?tab=imports"
-                        >
-                            Import albums
-                        </Link>
-                        <button
-                            aria-pressed={view === "archive"}
-                            onClick={() => navigate({ view: "archive" }, true)}
-                        >
-                            Archive
-                        </button>
+                        <Link href="/settings?tab=imports">Import albums</Link>
                     </div>
                 </div>
                 {stack.length > 0 && (
                     <div className={css.stack} aria-hidden="true">
-                        <div className={css.vinyl} />
+                        <div className={"ui-vinyl " + css.vinyl} />
                         {stack.map((item) => (
                             <div key={item.id} className={css.record}>
                                 <Cover item={item} />
@@ -748,92 +742,95 @@ export default function Library({
                     </div>
                 )}
             </header>
-            <div className={css.heading}>
-                <nav aria-label="Library views">
-                    {Object.entries(views).map(([key, label]) => (
-                        <button
-                            key={key}
-                            className={
-                                ["albums", "want", "diary"].includes(key)
-                                    ? undefined
-                                    : css.desktopOnly
-                            }
-                            aria-pressed={key === view}
-                            onClick={() => navigate({ view: key }, true)}
-                        >
-                            {label}
-                        </button>
-                    ))}
-                    <div
-                        className={css.viewChooser}
-                        onKeyDown={(e) => {
-                            if (e.key === "Escape") {
-                                setMoreOpen(false);
-                                moreButton.current?.focus();
-                            }
-                        }}
+            <nav
+                className={"ui-tabs " + css.heading}
+                aria-label="Library views"
+            >
+                {Object.entries(views).map(([key, label]) => (
+                    <button
+                        key={key}
+                        className={
+                            ["albums", "want", "diary"].includes(key)
+                                ? undefined
+                                : css.desktopOnly
+                        }
+                        aria-pressed={key === view}
+                        onClick={() => navigate({ view: key }, true)}
                     >
-                        <button
-                            ref={moreButton}
-                            type="button"
-                            aria-expanded={moreOpen}
-                            aria-controls="library-more"
-                            onClick={() => setMoreOpen((v) => !v)}
-                        >
-                            {view === "archive"
-                                ? "Archive"
-                                : view === "albums" ||
-                                    view === "diary" ||
-                                    view === "want"
-                                  ? "More"
-                                  : views[view]}{" "}
-                            <Icon name="chev-down" size={14} />
-                        </button>
-                        <div id="library-more" hidden={!moreOpen}>
-                            {Object.entries({ ...views, archive: "Archive" })
-                                .filter(
-                                    ([id]) =>
-                                        !["albums", "want", "diary"].includes(
-                                            id,
-                                        ),
-                                )
-                                .map(([id, label]) => (
-                                    <button
-                                        key={id}
-                                        aria-pressed={id === view}
-                                        onClick={() => {
-                                            navigate({ view: id }, true);
-                                            moreButton.current?.focus();
-                                        }}
-                                    >
-                                        {label}
-                                    </button>
-                                ))}
-                            <Link href="/settings?tab=imports">
-                                Import albums
-                            </Link>
-                        </div>
+                        {label}
+                    </button>
+                ))}
+                <button
+                    className={css.desktopOnly}
+                    aria-pressed={view === "archive"}
+                    onClick={() => navigate({ view: "archive" }, true)}
+                >
+                    Archive
+                </button>
+                <div
+                    className={css.viewChooser}
+                    onKeyDown={(e) => {
+                        if (e.key === "Escape") {
+                            setMoreOpen(false);
+                            moreButton.current?.focus();
+                        }
+                    }}
+                >
+                    <button
+                        ref={moreButton}
+                        aria-label="More views"
+                        data-active={
+                            !["albums", "want", "diary"].includes(view)
+                        }
+                        type="button"
+                        aria-expanded={moreOpen}
+                        aria-controls="library-more"
+                        onClick={() => setMoreOpen((v) => !v)}
+                    >
+                        More <Icon name="chev-down" size={14} />
+                    </button>
+                    <div id="library-more" hidden={!moreOpen}>
+                        {Object.entries({ ...views, archive: "Archive" })
+                            .filter(
+                                ([id]) =>
+                                    !["albums", "want", "diary"].includes(id),
+                            )
+                            .map(([id, label]) => (
+                                <button
+                                    key={id}
+                                    aria-pressed={id === view}
+                                    onClick={() => {
+                                        navigate({ view: id }, true);
+                                        moreButton.current?.focus();
+                                    }}
+                                >
+                                    {label}
+                                </button>
+                            ))}
+                        <Link href="/settings?tab=imports">Import albums</Link>
                     </div>
-                </nav>
-            </div>
-            {firstDuel && view === "albums" && (
-                <div className="flex items-center flex-wrap gap-x-3 mt-3 text-body">
-                    <QuickDuel />
-                    <span className="text-muted">
-                        Your ratings stay the same.
-                    </span>
                 </div>
+            </nav>
+            {!["albums", "want", "diary"].includes(view) && (
+                <h2 className={css.viewTitle}>
+                    {view === "archive" ? "Archive" : views[view]}
+                </h2>
             )}
             {view === "favorites" && <ArtistShelf />}
             {view === "diary" ? (
-                <History key={album} album={album} />
+                <History
+                    key={album}
+                    album={album}
+                    title={
+                        album
+                            ? all.find((item) => item.mbid === album)?.title
+                            : undefined
+                    }
+                />
             ) : view === "stats" ? (
                 <Insights items={all} />
             ) : (
                 <>
-                    {view === "archive" && (
-                        <h2 className={css.archTitle}>Archive</h2>
-                    )}
                     {view === "collection" && (
                         <>
                             <CollectionSummary items={items} />
@@ -862,10 +859,9 @@ export default function Library({
                         </>
                     )}
                     {!items.length ? (
-                        <div className={css.empty}>
-                            <Glyph name="album" size={35} />
-                            <h2>
-                                {view === "want"
+                        <EmptyState
+                            title={
+                                view === "want"
                                     ? "What’s next?"
                                     : view === "collection"
                                       ? "Start your collection"
@@ -873,31 +869,32 @@ export default function Library({
                                         ? "No favorite releases yet"
                                         : view === "archive"
                                           ? "Your archive is empty"
-                                          : "Start your library"}
-                            </h2>
-                            <p>
+                                          : "Start your library"
+                            }
+                            action={
+                                view === "albums" && (
+                                    <Link
+                                        className={css.textLink}
+                                        href="/settings?tab=imports"
+                                    >
+                                        Import albums →
+                                    </Link>
+                                )
+                            }
+                        >
+                            {
                                 {
-                                    {
-                                        want: "Choose Want to listen on an album page to save it for later.",
-                                        favorites:
-                                            "Mark an album as a favorite, with or without a rating.",
-                                        albums: "Mark a release as listened, rate it or write a review. Dates are optional.",
-                                        archive:
-                                            "Archived albums keep their ratings and history.",
-                                        collection:
-                                            "Add vinyl, CDs, cassettes or digital copies from an album page.",
-                                    }[view]
-                                }
-                            </p>
-                            {view === "albums" && (
-                                <Link
-                                    className={css.textLink}
-                                    href="/settings?tab=imports"
-                                >
-                                    Import albums →
-                                </Link>
-                            )}
-                        </div>
+                                    want: "Choose Want to listen on an album page to save it for later.",
+                                    favorites:
+                                        "Mark an album as a favorite, with or without a rating.",
+                                    albums: "Mark a release as listened, rate it or write a review. Dates are optional.",
+                                    archive:
+                                        "Archived albums keep their ratings and history.",
+                                    collection:
+                                        "Add vinyl, CDs, cassettes or digital copies from an album page.",
+                                }[view]
+                            }
+                        </EmptyState>
                     ) : (
                         <>
                             <div
@@ -907,7 +904,13 @@ export default function Library({
                                 <label className={css.search}>
                                     <Icon name="search" size={17} />
                                     <input
-                                        aria-label="Search library"
+                                        name="libraryQuery"
+                                        aria-label={
+                                            "Search library · " +
+                                            (view === "archive"
+                                                ? "Archive"
+                                                : views[view])
+                                        }
                                         type="search"
                                         placeholder="Search this view"
                                         value={filters.query}
@@ -939,7 +942,8 @@ export default function Library({
                                         ))}
                                 </nav>
                                 <div className={css.tools}>
-                                    <button
+                                    <Button
+                                        tone="secondary"
                                         className={css.outline}
                                         aria-label={
                                             extras
@@ -951,12 +955,12 @@ export default function Library({
                                             setShowFilters(!showFilters)
                                         }
                                     >
-                                        <SymbolIcon name="filter" />
+                                        <Glyph name="filter" />
                                         <span>Filters</span>
                                         {extras ? `(${extras})` : ""}
-                                    </button>
+                                    </Button>
                                     <label className={css.sort}>
-                                        <SymbolIcon name="sort" />
+                                        <Glyph name="sort" />
                                         <select
                                             aria-label="Sort library"
                                             value={sort}
@@ -976,40 +980,20 @@ export default function Library({
                                         </select>
                                         <Icon name="chev-down" size={13} />
                                     </label>
-                                    <div className={css.switcher}>
-                                        {["grid", "list"].map((value) => (
-                                            <button
-                                                key={value}
-                                                aria-label={
-                                                    value === "list"
-                                                        ? "List view"
-                                                        : "Grid view"
-                                                }
-                                                aria-pressed={
-                                                    list === (value === "list")
-                                                }
-                                                onClick={() => {
-                                                    setList(value === "list");
-                                                    try {
-                                                        localStorage.setItem(
-                                                            "melolist-library-view",
-                                                            value,
-                                                        );
-                                                    } catch {
-                                                        /* The in-memory choice still applies. */
-                                                    }
-                                                }}
-                                            >
-                                                <SymbolIcon
-                                                    name={
-                                                        value === "list"
-                                                            ? "list"
-                                                            : "grid"
-                                                    }
-                                                />
-                                            </button>
-                                        ))}
-                                    </div>
+                                    <ViewSwitch
+                                        list={list}
+                                        onChange={(next) => {
+                                            setList(next);
+                                            try {
+                                                localStorage.setItem(
+                                                    "melolist-library-view",
+                                                    next ? "list" : "grid",
+                                                );
+                                            } catch {
+                                                /* The in-memory choice still applies. */
+                                            }
+                                        }}
+                                    />
                                 </div>
                             </div>
                             {showFilters && (
@@ -1051,6 +1035,11 @@ export default function Library({
                                         <option value="rated">Rated</option>
                                         <option value="unrated">Unrated</option>
                                         <option value="high">8.0 and up</option>
+                                        {Array.from({ length: 10 }, (_, i) => (
+                                            <option value={i} key={i}>
+                                                {ratingInterval(i)}
+                                            </option>
+                                        ))}
                                     </select>
                                     {view !== "collection" && (
                                         <label>
@@ -1086,64 +1075,44 @@ export default function Library({
                                 </div>
                             )}
                             {!visible.length ? (
-                                <div className={css.empty}>
-                                    <Icon name="search" size={26} />
-                                    <h2>No matching releases</h2>
-                                    <p>
-                                        Try a different title, artist or filter.
-                                    </p>
-                                    {filters.query.trim().length >= 2 && (
-                                        <Link
-                                            className={css.textLink}
-                                            href={{
-                                                pathname: "/discover",
-                                                query: {
-                                                    q: filters.query.trim(),
-                                                },
-                                            }}
-                                        >
-                                            Search all music for “
-                                            {filters.query.trim()}” →
-                                        </Link>
-                                    )}
-                                </div>
+                                <EmptyState
+                                    title="No matching releases"
+                                    action={
+                                        filters.query.trim().length >= 2 && (
+                                            <Link
+                                                className={css.textLink}
+                                                href={{
+                                                    pathname: "/discover",
+                                                    query: {
+                                                        q: filters.query.trim(),
+                                                    },
+                                                }}
+                                            >
+                                                Search all music for “
+                                                {filters.query.trim()}” →
+                                            </Link>
+                                        )
+                                    }
+                                >
+                                    Try a different title, artist or filter.
+                                </EmptyState>
                             ) : (
                                 <section
                                     className={list ? css.list : css.grid}
                                     ref={records}
                                     onClickCapture={(e) => {
-                                        if (
-                                            e.metaKey ||
-                                            e.ctrlKey ||
-                                            e.shiftKey ||
-                                            e.altKey ||
-                                            !(e.target instanceof Element)
-                                        )
-                                            return;
-                                        const link =
-                                            e.target.closest<HTMLAnchorElement>(
-                                                "a[href^='/albums/']",
-                                            );
-                                        if (!link) return;
-                                        const title = link
-                                            .closest("article")
-                                            ?.querySelector(
-                                                "a[href^='/albums/']:not([aria-hidden])",
-                                            );
-                                        history.replaceState(
-                                            {
-                                                ...history.state,
-                                                libraryReturn: {
-                                                    list,
-                                                    path: link.pathname,
-                                                    top: (
-                                                        title ?? link
-                                                    ).getBoundingClientRect()
-                                                        .top,
+                                        const point = rowPosition(e);
+                                        if (point)
+                                            history.replaceState(
+                                                {
+                                                    ...history.state,
+                                                    libraryReturn: {
+                                                        list,
+                                                        ...point,
+                                                    },
                                                 },
-                                            },
-                                            "",
-                                        );
+                                                "",
+                                            );
                                     }}
                                     aria-label="Saved releases"
                                     aria-busy={saving}
@@ -1167,8 +1136,9 @@ export default function Library({
                                 </section>
                             )}
                             {visible.length > count && (
-                                <button
-                                    className={css.load}
+                                <Button
+                                    tone="secondary"
+                                    className="ui-more"
                                     onClick={() =>
                                         navigate({
                                             count: String(count + batch),
@@ -1177,7 +1147,7 @@ export default function Library({
                                 >
                                     Show more · {visible.length - count}{" "}
                                     remaining
-                                </button>
+                                </Button>
                             )}
                         </>
                     )}
@@ -1212,6 +1182,14 @@ export default function Library({
                     }}
                 />
             )}
+            {firstDuel && view === "albums" && (
+                <div className="flex items-center flex-wrap gap-x-3 mt-3 text-body">
+                    <QuickDuel />
+                    <span className="text-muted">
+                        Your ratings stay the same.
+                    </span>
+                </div>
+            )}
             {logged && view !== "diary" && (
                 <div className={css.logToast}>
                     <ListenSaved
@@ -1235,6 +1213,6 @@ export default function Library({
                     )}
                 </div>
             )}
-        </main>
+        </Main>
     );
 }

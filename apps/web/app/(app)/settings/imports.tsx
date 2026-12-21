@@ -1,10 +1,14 @@
 "use client";
+import { useConfirmation } from "../../_ui/confirmation";
+import { ActionLink, Button } from "../../_ui/controls";
+import { reviewRows, selectedAlbums } from "./import-review";
+import { Modal } from "../../_ui/dialog";
 import { trackAction } from "../../lib/umami";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { QuickDuel } from "../rankings/duel";
 import { request } from "../albums/[mbid]/album-client";
-import { Modal } from "../albums/[mbid]/album-primitives";
+
 import {
     decision,
     skipLabels,
@@ -12,7 +16,6 @@ import {
     skipCounts,
     type Match,
     type PreviewRow,
-    type Selection,
 } from "@melolist/api/imports";
 import ui from "./settings.module.css";
 import css from "./imports.module.css";
@@ -89,12 +92,12 @@ function Instructions() {
         <section className={ui.section}>
             <h2>Import from an app</h2>
             <p>
-                Connect an MCP app to send album lists and ratings here for
-                review.
+                Let an app match your album list and ratings. You choose which
+                matches to save here.
             </p>
-            <Link href="/settings?tab=apps" className={ui.text}>
-                Manage connected apps →
-            </Link>
+            <ActionLink href="/settings?tab=apps" tone="quiet">
+                Connect an app to import albums →
+            </ActionLink>
             <details>
                 <summary>How to import an album list</summary>
                 <ol>
@@ -186,7 +189,8 @@ function Search({
                     {row.album.title} · {row.album.artist}
                 </p>
                 <input
-                    autoFocus
+                    className="ui-field"
+                    name="albumSearch"
                     aria-label="Album search"
                     type="search"
                     value={query}
@@ -237,8 +241,6 @@ function Search({
 }
 
 const score = (n: number) => String(n / 10) + "/10";
-const duplicates = (rows: PreviewRow[], id: string) =>
-    rows.filter((r) => r.match?.id === id).length > 1;
 function Review({
     draft,
     finish,
@@ -255,15 +257,7 @@ function Review({
     const [error, setError] = useState("");
     const [attempt, retry] = useState(0);
     const [filter, setFilter] = useState<"all" | "issues" | "skipped">("all");
-    const issues = new Set(
-        rows.flatMap(({ album, match }, i) =>
-            !match ||
-            duplicates(rows, match.id) ||
-            decision(album, match) === "Replace rating"
-                ? [i]
-                : [],
-        ),
-    );
+    const { issues, duplicates } = reviewRows(rows);
     useEffect(() => {
         const ctl = new AbortController();
         request<PreviewRow[]>(
@@ -275,50 +269,40 @@ function Review({
             .then((data) => {
                 if (ctl.signal.aborted) return;
                 setRows(data);
-                setSelected(
-                    data.flatMap(({ album, match }, i) =>
-                        match &&
-                        !duplicates(data, match.id) &&
-                        [
-                            "Add rating",
-                            "Mark as listened",
-                            "Want to listen",
-                        ].includes(decision(album, match))
-                            ? [i]
-                            : [],
-                    ),
-                );
+                setSelected(reviewRows(data).initial);
             })
             .catch(() => {
                 if (!ctl.signal.aborted) setError("Couldn’t load this draft.");
             });
         return () => ctl.abort();
     }, [draft.id, attempt]);
-    const picks = selected.map((index): Selection => {
-        const row = rows[index]!,
-            m = row.match!;
-        return {
-            index,
-            id: m.id,
-            previous: m.rating,
-            replace: decision(row.album, m) === "Replace rating",
-        };
-    });
+    const picks = selectedAlbums(rows, selected);
     const replacements = picks.filter((p) => p.replace).length;
     const skipped = skippedRows(rows, selected);
     const reasons = skipped.map((row) => row.reason);
+    const { ask, confirmation } = useConfirmation();
+    function reviewChanges() {
+        if (!replacements) return void apply();
+        ask({
+            title: "Replace ratings?",
+            message:
+                "Import " +
+                picks.length +
+                (picks.length === 1
+                    ? " album and replace "
+                    : " albums and replace ") +
+                replacements +
+                (replacements === 1
+                    ? " existing rating?"
+                    : " existing ratings?") +
+                " No diary entries or feed posts will be created.",
+            cancel: "Keep reviewing",
+            confirm: "Import and replace",
+            onConfirm: () => void apply(),
+        });
+    }
     async function apply() {
-        if (
-            replacements &&
-            !window.confirm(
-                "Replace " +
-                    replacements +
-                    (replacements === 1
-                        ? " existing rating?"
-                        : " existing ratings?"),
-            )
-        )
-            return;
+        if (busy || !picks.length) return;
         setBusy(true);
         try {
             const result = await request<{ imported: number }>(
@@ -337,20 +321,16 @@ function Review({
     }
     return (
         <section className={ui.section}>
-            <button onClick={back} className={ui.text} disabled={busy}>
+            {confirmation}
+            <Button onClick={back} tone="quiet" disabled={busy}>
                 ← All imports
-            </button>
+            </Button>
             <h2>{draft.source}</h2>
-            <p>
-                Rated albums count as listened and follow your profile
-                visibility. No diary entries or feed posts are created. Select a
-                replacement only if you want to change an existing rating.
-            </p>
             {error ? (
                 <div role="alert">
                     {error}{" "}
-                    <button
-                        className={ui.pill}
+                    <Button
+                        tone="secondary"
                         onClick={() => {
                             setRows([]);
                             setFilter("all");
@@ -360,16 +340,16 @@ function Review({
                         }}
                     >
                         Reload matches
-                    </button>
+                    </Button>
                 </div>
             ) : !rows.length ? (
                 <p role="status">Matching albums…</p>
             ) : (
                 <>
                     <div className={css.actions}>
-                        <div>
+                        <div role="status">
                             <strong>
-                                {selected.length} of {rows.length} selected
+                                {picks.length} of {rows.length} selected
                             </strong>
                             <small>
                                 {replacements
@@ -377,76 +357,82 @@ function Review({
                                       (replacements === 1
                                           ? " rating change · "
                                           : " rating changes · ")
-                                    : ""}
-                                {rows.length - selected.length} skipped
+                                    : "No ratings replaced · "}
+                                {skipped.length} skipped
                             </small>
                         </div>
-                        <button
-                            disabled={busy || !selected.length}
-                            className={ui.primary}
-                            onClick={apply}
+                        <Button
+                            disabled={busy || !picks.length}
+                            onClick={reviewChanges}
                         >
                             {busy
                                 ? "Importing…"
                                 : "Import " +
-                                  selected.length +
-                                  (selected.length === 1
-                                      ? " album"
-                                      : " albums")}
-                        </button>
+                                  picks.length +
+                                  (picks.length === 1 ? " album" : " albums")}
+                        </Button>
+                        <small>
+                            Rated albums count as listened and follow your
+                            profile visibility. No diary entries or feed posts
+                            are created.
+                        </small>
                     </div>
-                    <div aria-live="polite">
-                        {(skipped.length > 0 || filter === "skipped") && (
-                            <>
-                                <Summary counts={skipCounts(reasons)!} />
-                                <button
-                                    className={ui.text}
-                                    aria-pressed={filter === "skipped"}
-                                    onClick={() =>
-                                        setFilter(
-                                            filter === "skipped"
-                                                ? "all"
-                                                : "skipped",
-                                        )
-                                    }
-                                >
-                                    {filter === "skipped"
-                                        ? "Show all albums"
-                                        : "Review skipped rows"}
-                                </button>
-                                {" · "}
-                                <button
-                                    className={ui.text}
-                                    disabled={busy || !skipped.length}
-                                    onClick={() =>
-                                        downloadSkipped(rows, skipped)
-                                    }
-                                >
-                                    Download skipped rows (JSON)
-                                </button>
-                                <small>
-                                    Save a copy now. Only counts are kept after
-                                    you import.
-                                </small>
-                            </>
-                        )}
-                    </div>
-                    {issues.size > 0 && issues.size < rows.length && (
+                    <div
+                        role="group"
+                        aria-label="Filter import rows"
+                        className={"ui-tabs " + css.filters}
+                    >
                         <button
-                            className={ui.text}
-                            aria-pressed={filter === "issues"}
-                            onClick={() =>
-                                setFilter(
-                                    filter === "issues" ? "all" : "issues",
-                                )
-                            }
+                            aria-pressed={filter === "all"}
+                            onClick={() => setFilter("all")}
                         >
-                            {filter === "issues"
-                                ? "Show all albums"
-                                : "Show only conflicts and missing matches (" +
-                                  issues.size +
-                                  ")"}
+                            All {rows.length} albums
                         </button>
+                        {issues.size > 0 && (
+                            <button
+                                aria-pressed={filter === "issues"}
+                                onClick={() => setFilter("issues")}
+                            >
+                                Review {issues.size}{" "}
+                                {issues.size === 1 ? "issue" : "issues"}
+                            </button>
+                        )}
+                        <button
+                            aria-pressed={filter === "skipped"}
+                            onClick={() => setFilter("skipped")}
+                        >
+                            Skipped ({skipped.length})
+                        </button>
+                    </div>
+                    {filter === "issues" && (
+                        <p>
+                            Check missing or duplicate matches. Select a
+                            replacement only if you want to change an existing
+                            rating.
+                        </p>
+                    )}
+                    {skipped.length > 0 ? (
+                        <details className={css.export}>
+                            <summary>Export skipped rows</summary>
+                            <Summary counts={skipCounts(reasons)!} />
+                            <small>
+                                Save a copy now. Only counts are kept after you
+                                import.
+                            </small>
+                            <Button
+                                tone="secondary"
+                                disabled={busy}
+                                onClick={() => downloadSkipped(rows, skipped)}
+                            >
+                                Download skipped rows (JSON)
+                            </Button>
+                        </details>
+                    ) : (
+                        filter === "skipped" && (
+                            <p role="status">
+                                No skipped rows. All albums are selected.
+                            </p>
+                        )
                     )}
                     <ol className={css.rows}>
                         {rows.map(
@@ -469,7 +455,7 @@ function Review({
                                       : ambiguous
                                         ? "Multiple matches"
                                         : "No match";
-                                const duplicate = m && duplicates(rows, m.id);
+                                const duplicate = m && duplicates.has(m.id);
                                 const disabled =
                                     !m ||
                                     m.archived ||
@@ -478,6 +464,8 @@ function Review({
                                     <li key={i}>
                                         <label>
                                             <input
+                                                name="selected"
+                                                value={i}
                                                 type="checkbox"
                                                 checked={selected.includes(i)}
                                                 disabled={disabled || busy}
@@ -535,13 +523,19 @@ function Review({
                                                     : action}
                                             </span>
                                         </label>
-                                        <button
-                                            className={ui.text}
+                                        <Button
+                                            tone="quiet"
+                                            aria-label={
+                                                (m
+                                                    ? "Change match for "
+                                                    : "Find album ") + a.title
+                                            }
+                                            aria-haspopup="dialog"
                                             disabled={busy}
                                             onClick={() => setSearch(i)}
                                         >
                                             {m ? "Change" : "Find album"}
-                                        </button>
+                                        </Button>
                                     </li>
                                 );
                             },
@@ -561,15 +555,8 @@ function Review({
                                 const others = selected.filter(
                                     (i) => i !== search,
                                 );
-                                const change = decision(
-                                    updated[search]!.album,
-                                    match,
-                                );
                                 if (
-                                    !duplicates(updated, match.id) &&
-                                    change !== "Replace rating" &&
-                                    change !== "Archived" &&
-                                    change !== "Already saved"
+                                    reviewRows(updated).initial.includes(search)
                                 )
                                     others.push(search);
                                 setSelected(others);
@@ -617,21 +604,21 @@ function Batch({ id, expanded = false }: { id: string; expanded?: boolean }) {
         <>
             <div className={ui.row}>
                 {!expanded && (
-                    <Link className={ui.pill} href={batchLink(id)}>
+                    <ActionLink tone="secondary" href={batchLink(id)}>
                         View this batch
-                    </Link>
+                    </ActionLink>
                 )}
-                <Link className={ui.text} href="/settings?tab=profile#pins">
+                <ActionLink tone="quiet" href="/settings?tab=profile#pins">
                     Pin four favorites
-                </Link>
+                </ActionLink>
             </div>
             {data.eligible && (
                 <>
                     <div className={ui.row}>
                         <QuickDuel batch={data.albums.map((a) => a.id)} />
-                        <Link className={ui.text} href="/rankings">
+                        <ActionLink tone="quiet" href="/rankings">
                             Start a round →
-                        </Link>
+                        </ActionLink>
                     </div>
                     <p>Your ratings stay the same.</p>
                 </>
@@ -670,6 +657,19 @@ function Batch({ id, expanded = false }: { id: string; expanded?: boolean }) {
 }
 
 export function Imports({ draftId }: { draftId: string | null }) {
+    const { ask, confirmation } = useConfirmation();
+    const [discarding, setDiscarding] = useState(false);
+    async function discard(id: string) {
+        setDiscarding(true);
+        try {
+            await request(path + "/" + id, "DELETE");
+            refresh((value) => value + 1);
+        } catch {
+            setNotice("Couldn’t discard this draft. Refresh and try again.");
+        } finally {
+            setDiscarding(false);
+        }
+    }
     const [inbox, setInbox] = useState<Inbox | null>(null);
     const [recent, setRecent] = useState("");
     const [loading, setLoading] = useState(true);
@@ -703,9 +703,9 @@ export function Imports({ draftId }: { draftId: string | null }) {
     if (draft?.hasBatch)
         return (
             <section className={ui.section + " " + css.review}>
-                <Link className={ui.text} href="/settings?tab=imports">
+                <ActionLink tone="quiet" href="/settings?tab=imports">
                     ← All imports
-                </Link>
+                </ActionLink>
                 <h2>{draft.source}</h2>
                 <p>
                     {draft.imported} of {draft.count} imported · No diary
@@ -741,6 +741,7 @@ export function Imports({ draftId }: { draftId: string | null }) {
         <div className={css.wrap}>
             <section className={ui.section}>
                 <h2>Album imports</h2>
+                {confirmation}
                 <p>
                     Review lists and ratings before adding them to your library.
                     Drafts expire after seven days.
@@ -758,8 +759,8 @@ export function Imports({ draftId }: { draftId: string | null }) {
                     </p>
                 )}
                 <div className={ui.row}>
-                    <button
-                        className={ui.pill}
+                    <Button
+                        tone="secondary"
                         disabled={loading}
                         onClick={() => {
                             setNotice("");
@@ -768,10 +769,10 @@ export function Imports({ draftId }: { draftId: string | null }) {
                         }}
                     >
                         {loading ? "Loading…" : "Refresh drafts"}
-                    </button>
-                    <Link className={ui.text} href="/library">
+                    </Button>
+                    <ActionLink tone="quiet" href="/library">
                         View library →
-                    </Link>
+                    </ActionLink>
                 </div>
                 {inbox && !inbox.drafts.length && (
                     <p className={css.empty}>
@@ -808,42 +809,37 @@ export function Imports({ draftId }: { draftId: string | null }) {
                             )}
                         </div>
                         {item.hasBatch && (
-                            <Link className={ui.text} href={batchLink(item.id)}>
+                            <ActionLink tone="quiet" href={batchLink(item.id)}>
                                 View batch
-                            </Link>
+                            </ActionLink>
                         )}
                         {item.imported === null && (
                             <>
-                                <button
-                                    className={ui.pill}
+                                <Button
+                                    tone="secondary"
                                     onClick={() => open(item.id)}
                                 >
                                     Review
-                                </button>
-                                <button
-                                    className={ui.text}
-                                    onClick={async () => {
-                                        if (
-                                            !window.confirm(
-                                                "Discard this draft? Your library will stay unchanged.",
-                                            )
-                                        )
-                                            return;
-                                        try {
-                                            await request(
-                                                path + "/" + item.id,
-                                                "DELETE",
-                                            );
-                                            refresh(attempt + 1);
-                                        } catch {
-                                            setNotice(
-                                                "Couldn’t discard this draft. Refresh and try again.",
-                                            );
-                                        }
-                                    }}
+                                </Button>
+                                <Button
+                                    tone="quiet"
+                                    disabled={discarding}
+                                    onClick={() =>
+                                        ask({
+                                            title: "Discard this draft?",
+                                            message:
+                                                "Discard “" +
+                                                item.source +
+                                                "”? Your library will stay unchanged.",
+                                            cancel: "Keep draft",
+                                            confirm: "Discard draft",
+                                            onConfirm: () =>
+                                                void discard(item.id),
+                                        })
+                                    }
                                 >
                                     Discard
-                                </button>
+                                </Button>
                             </>
                         )}
                     </div>

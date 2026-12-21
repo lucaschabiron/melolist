@@ -1,9 +1,10 @@
 "use client";
+import { Button } from "../../_ui/controls";
+import { Modal } from "../../_ui/dialog";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Modal } from "../albums/[mbid]/album-primitives";
+
 import { request } from "../albums/[mbid]/album-client";
-import css from "../albums/[mbid]/album.module.css";
 
 type Impact = {
     likes: number;
@@ -110,10 +111,10 @@ export function RemovalDialog({
                 !error && <p role="status">Checking reactions…</p>
             )}
             {error && <p role="alert">{error}</p>}
-            <div className={css.formButtons} style={{ flexWrap: "wrap" }}>
-                <button className={css.quiet} disabled={busy} onClick={close}>
+            <div className="ui-actions">
+                <Button tone="quiet" disabled={busy} onClick={close}>
                     Cancel
-                </button>
+                </Button>
                 {!impact && error && (
                     <button
                         onClick={() => {
@@ -126,30 +127,26 @@ export function RemovalDialog({
                 )}
                 {impact &&
                     (deleting ? (
-                        <button
+                        <Button
                             disabled={busy}
-                            className={css.danger}
+                            tone="danger"
                             onClick={() => act(false)}
                         >
                             {busy ? "Deleting…" : label}
-                        </button>
+                        </Button>
                     ) : (
                         <>
-                            <button
+                            <Button
                                 disabled={busy}
-                                className={css.quiet}
+                                tone="quiet"
                                 style={{ color: "var(--color-danger)" }}
                                 onClick={() => setDeleting(true)}
                             >
                                 Delete…
-                            </button>
-                            <button
-                                className={css.primary}
-                                disabled={busy}
-                                onClick={() => act(true)}
-                            >
+                            </Button>
+                            <Button disabled={busy} onClick={() => act(true)}>
                                 Hide from profile
-                            </button>
+                            </Button>
                         </>
                     ))}
             </div>

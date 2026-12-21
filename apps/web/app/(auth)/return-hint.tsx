@@ -1,4 +1,5 @@
 "use client";
+import { apiBaseUrl } from "../../lib/config";
 
 import { useEffect, useState, type ReactNode } from "react";
 
@@ -16,6 +17,7 @@ export function ReturnHint({
         title: string;
     } | null>(null);
     useEffect(() => {
+        if (!destination.startsWith("/albums/")) return;
         try {
             const value = JSON.parse(
                 sessionStorage.getItem("melolist.return") ?? "null",
@@ -23,11 +25,36 @@ export function ReturnHint({
             if (
                 typeof value?.title === "string" &&
                 value.target === destination
-            )
+            ) {
                 setContext(value);
+                return;
+            }
         } catch {
             /* Optional context. */
         }
+        // Featured records are resolved on the server. In a new tab there
+        // is no local hint either. Only use the matching public title.
+        const controller = new AbortController();
+        const id = destination.slice("/albums/".length);
+        const url = new URL("catalog/public/album", apiBaseUrl);
+        url.searchParams.set("key", id);
+        void fetch(url, { credentials: "omit", signal: controller.signal })
+            .then((response) => (response.ok ? response.json() : null))
+            .then((data) => {
+                if (
+                    !controller.signal.aborted &&
+                    data?.album?.id === id &&
+                    typeof data.album.title === "string"
+                )
+                    setContext({
+                        target: destination,
+                        title: data.album.title,
+                    });
+            })
+            .catch(() => {
+                /* The generic hint and account flow remain available offline. */
+            });
+        return () => controller.abort();
     }, [destination]);
     if (destination.includes("?tab=rankings&kind="))
         return (

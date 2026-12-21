@@ -1,5 +1,9 @@
 "use client";
-import { useEffect, useMemo, useState } from "react";
+import { Icon } from "../../_ui/icons";
+import { Button } from "../../_ui/controls";
+import { CoverArt } from "../../_ui/artwork";
+import { Modal } from "../../_ui/dialog";
+import { type ReactNode, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -12,13 +16,77 @@ import {
     type Row,
 } from "@melolist/api/rankings";
 import { trackAction } from "../../lib/umami";
-import { CoverArt } from "../_components/primitives";
+
 import { request } from "../albums/[mbid]/album-client";
-import { Modal } from "../albums/[mbid]/album-primitives";
+
 import { art, byline } from "./list";
 import css from "./rankings.module.css";
 
-export function Choice({
+export const duelQuestion = "Which do you prefer?";
+export type Vote = 0 | 1 | "tie" | "skip";
+
+export function duelCommand(pair: [Row, Row], vote: Vote): Command {
+    const right = vote === 1;
+    return {
+        action: typeof vote === "number" ? "win" : vote,
+        itemId: pair[right ? 1 : 0].id,
+        otherId: pair[right ? 0 : 1].id,
+    };
+}
+
+export function DuelChoices({
+    pair,
+    kind,
+    disabled,
+    vote,
+    undo,
+}: {
+    pair: [Row, Row];
+    kind: Kind;
+    disabled: boolean;
+    vote: (choice: Vote) => void;
+    undo?: ReactNode;
+}) {
+    return (
+        <>
+            <div className={css.pair}>
+                <Choice
+                    row={pair[0]}
+                    kind={kind}
+                    pick={() => vote(0)}
+                    disabled={disabled}
+                />
+                <em className="editorial">vs</em>
+                <Choice
+                    row={pair[1]}
+                    kind={kind}
+                    pick={() => vote(1)}
+                    disabled={disabled}
+                />
+            </div>
+            <div className={css.actions}>
+                {undo}
+                <Button
+                    tone="secondary"
+                    className={css.tie}
+                    disabled={disabled}
+                    onClick={() => vote("tie")}
+                >
+                    I like both equally
+                </Button>
+                <button
+                    type="button"
+                    disabled={disabled}
+                    onClick={() => vote("skip")}
+                >
+                    Skip <Icon name="chev-right" size={15} />
+                </button>
+            </div>
+        </>
+    );
+}
+
+function Choice({
     row,
     kind,
     pick,
@@ -32,21 +100,22 @@ export function Choice({
     return (
         <button
             className={css.choice}
-            onClick={pick}
+            type="button"
+            onClick={disabled ? undefined : pick}
             aria-disabled={disabled}
-            aria-label={"Choose " + row.title + " by " + row.artist}
         >
             <CoverArt
                 key={row.id}
+                alt=""
                 priority
                 sizes="(max-width:690px) 43vw, 300px"
                 src={art(row.cover)}
                 title={row.title}
                 seed={row.id}
-                radius={2}
                 className={css.jacket}
             />
-            <strong title={row.title}>{row.title}</strong>
+            <span className="sr-only">Choose </span>
+            <strong title={row.title}>{row.title}</strong>{" "}
             <small title={byline(row, kind)}>{byline(row, kind)}</small>
         </button>
     );
@@ -116,21 +185,15 @@ function Duel({ batch, close }: { batch?: string[]; close: () => void }) {
             closePair(rows, batch ?? []) ?? nextPair(rows, board.history, 100)
         );
     }, [board, batch]);
-    async function choose(index?: number) {
+    async function choose(vote?: Vote) {
         if (!board || !pair || busy) return;
         setBusy(true);
         try {
             if (result) {
                 setBoard(await saveRanking(result, { action: "undo" }));
                 setResult(undefined);
-            } else if (index !== undefined) {
-                setResult(
-                    await saveRanking(board, {
-                        action: "win",
-                        itemId: pair[index]!.id,
-                        otherId: pair[1 - index]!.id,
-                    }),
-                );
+            } else if (vote !== undefined) {
+                setResult(await saveRanking(board, duelCommand(pair, vote)));
             }
         } catch {
             setError(
@@ -191,7 +254,7 @@ function Duel({ batch, close }: { batch?: string[]; close: () => void }) {
                     </div>
                 ) : (
                     <>
-                        <h2>Which would you keep?</h2>
+                        <h2>{duelQuestion}</h2>
                         {pair[0].rating !== null &&
                             pair[0].rating === pair[1].rating && (
                                 <p>
@@ -207,21 +270,12 @@ function Duel({ batch, close }: { batch?: string[]; close: () => void }) {
                                   "."
                                 : "Your ranking is private."}
                         </p>
-                        <div className={css.pair}>
-                            <Choice
-                                row={pair[0]}
-                                kind="albums"
-                                disabled={busy}
-                                pick={() => choose(0)}
-                            />
-                            <em className="editorial">vs</em>
-                            <Choice
-                                row={pair[1]}
-                                kind="albums"
-                                disabled={busy}
-                                pick={() => choose(1)}
-                            />
-                        </div>
+                        <DuelChoices
+                            pair={pair}
+                            kind="albums"
+                            disabled={busy}
+                            vote={choose}
+                        />
                     </>
                 )}
                 <div className={css.actions}>

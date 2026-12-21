@@ -1,10 +1,12 @@
 "use client";
+import { Button } from "../_ui/controls";
+import { Avatar } from "../_ui/artwork";
 
 import type { CommentPage, Reactions } from "@melolist/api";
 import Link from "next/link";
 import { useId, useRef, useState } from "react";
 import { apiBaseUrl } from "../../lib/config";
-import { Avatar } from "./_components/primitives";
+
 import css from "./interactions.module.css";
 
 type Reply = CommentPage["items"][number];
@@ -355,11 +357,14 @@ export function Interactions({ entry }: { entry: Reactions & { id: string } }) {
                                     {draft.length > 800 && (
                                         <span>{maxLength - draft.length}</span>
                                     )}
-                                    <button disabled={!!busy || !draft.trim()}>
+                                    <Button
+                                        type="submit"
+                                        disabled={!!busy || !draft.trim()}
+                                    >
                                         {busy === "posting"
                                             ? "Posting…"
                                             : "Post"}
-                                    </button>
+                                    </Button>
                                 </div>
                             </form>
                         </>

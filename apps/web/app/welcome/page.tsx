@@ -1,5 +1,7 @@
+import { Main } from "../_ui/page";
 import type { Metadata } from "next";
 
+import { GuestHeader } from "../_ui/guest-header";
 import { BrandLogo } from "../brand-logo";
 import Link from "next/link";
 import { EntryLink, FeaturedSelection, RecordShelf } from "./record-shelf";
@@ -20,7 +22,7 @@ export const metadata: Metadata = {
 
 function Join() {
     return (
-        <EntryLink start="signup" className={css.cta} primary>
+        <EntryLink start="signup" className={css.cta} primary showAlbum>
             <svg
                 viewBox="0 0 24 24"
                 width="20"
@@ -61,17 +63,13 @@ export default function Welcome() {
                         }),
                     }}
                 />
-                <header className={css.top}>
-                    <BrandLogo width={143} />
-                    <nav aria-label="Main">
-                        <Link href="/discover">Discover</Link>
-                        <EntryLink start="login">Sign in</EntryLink>
-                        <EntryLink start="signup" className={css.join}>
-                            Join free
-                        </EntryLink>
-                    </nav>
-                </header>
-                <main>
+                <GuestHeader>
+                    <EntryLink start="login">Sign in</EntryLink>
+                    <EntryLink start="signup" primary>
+                        Join free
+                    </EntryLink>
+                </GuestHeader>
+                <Main>
                     <RecordShelf>
                         <Join />
                     </RecordShelf>
@@ -81,7 +79,7 @@ export default function Welcome() {
                             className={css.explore}
                         >
                             <Link href="/discover">Browse music →</Link>
-                            <Link href="/charts">Charts →</Link>
+                            <Link href="/charts">Community charts →</Link>
                             <Link href="/new-releases">New releases →</Link>
                             <Link href="/guides">Listening guides →</Link>
                         </nav>
@@ -92,7 +90,7 @@ export default function Welcome() {
                         </h2>
                         <Join />
                     </section>
-                </main>
+                </Main>
                 <footer className={css.footer}>
                     <a href="#top" aria-label="Back to top">
                         <BrandLogo width={143} />

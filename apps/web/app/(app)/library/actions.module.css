@@ -2,31 +2,22 @@
     margin-top: 16px;
     min-width: 0;
 }
-.controls > button,
-.step,
-.controls footer {
+.controls > button:not([data-tone]),
+.step {
     display: flex;
     align-items: center;
     gap: 12px;
-}
-.controls > button,
-.step {
     width: 100%;
     padding: 12px 0;
-    min-height: 44px;
+    min-height: var(--control-size);
     border-bottom: 1px solid var(--color-line);
     text-align: left;
     overflow-wrap: anywhere;
 }
-.controls button {
-    font-size: 15px;
-    cursor: pointer;
-}
-.controls > button > :nth-child(2),
 .step strong {
     margin-right: auto;
 }
-.controls > button > :nth-child(2) {
+.controls > button > :nth-child(2):not([role="status"]) {
     margin-right: 0;
     margin-left: auto;
 }
@@ -36,18 +27,13 @@
     color: var(--color-muted);
 }
 .controls button[aria-pressed="true"],
-.controls > button:hover {
+.controls > button:not([data-tone]):hover {
     color: var(--color-action);
 }
-.controls footer {
-    justify-content: flex-end;
-    margin-top: 24px;
-    gap: 20px;
-}
 .step button {
-    font-size: 20px;
-    height: 44px;
-    width: 44px;
+    font-size: var(--text-h3);
+    height: var(--control-size);
+    width: var(--control-size);
     border-radius: 50%;
     border: 1px solid var(--color-edge);
 }
@@ -55,34 +41,19 @@
     width: 2em;
     text-align: center;
 }
-.controls button:disabled {
-    opacity: 0.5;
-    cursor: default;
-}
-.controls .save {
-    background: var(--color-action);
-    color: var(--color-on-action);
-    font-weight: 600;
-    padding: 11px 17px;
-    border-radius: var(--radius-control);
-    white-space: nowrap;
-    justify-content: center;
-}
 .editionCopies summary {
     padding: 14px 0;
-    min-height: 44px;
+    min-height: var(--control-size);
     color: var(--color-action);
     cursor: pointer;
 }
-.editionCopies select {
-    display: block;
-    margin-top: 6px;
-    min-height: 44px;
+
+.controls > button[data-tone] {
     width: 100%;
-    font-size: 16px;
-    border-radius: var(--radius-control);
-    border: 1px solid var(--color-edge);
-    padding: 6px;
-    background: var(--color-surface);
-    color: var(--color-ink);
+}
+.controls > button:not([data-tone]) {
+    font-size: var(--text-body);
+}
+.editionCopies select {
+    margin-top: 6px;
 }

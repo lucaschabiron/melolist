@@ -123,3 +123,27 @@ test("continuous rating changes stop with a retry instead of a mixed list", asyn
     await tracks.show(500);
     expect(tracks.snapshot()).toMatchObject({ page: null, status: "error" });
 });
+test("restoring Top 500 validates access before reading beyond the first page", async () => {
+    const offsets: number[] = [];
+    const tracks = new ProfileTracks(page(0, 112), async (offset) => {
+        offsets.push(offset);
+        return page(offset, 112, "v2");
+    });
+    const restore = tracks.restore(500);
+    expect(tracks.snapshot().status).toBe("checking");
+    expect(offsets).toEqual([0]);
+    await restore;
+    expect(offsets).toEqual([0, 100]);
+    expect(tracks.snapshot().page?.items[104]?.recordingId).toBe("v2-105");
+});
+
+test("restoring a profile with revoked access never fetches a second page", async () => {
+    const offsets: number[] = [];
+    const tracks = new ProfileTracks(page(0, 112), async (offset) => {
+        offsets.push(offset);
+        return "denied";
+    });
+    await tracks.restore(500);
+    expect(offsets).toEqual([0]);
+    expect(tracks.snapshot()).toMatchObject({ page: null, status: "denied" });
+});

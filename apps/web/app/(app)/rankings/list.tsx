@@ -1,8 +1,11 @@
 "use client";
+import { SectionLink } from "../../_ui/section-link";
+import { CoverArt } from "../../_ui/artwork";
+import { Icon } from "../../_ui/icons";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import type { Kind, SharedEntry, Row } from "@melolist/api/rankings";
-import { CoverArt, Icon } from "../_components/primitives";
+
 import { request } from "../albums/[mbid]/album-client";
 import css from "./rankings.module.css";
 
@@ -24,7 +27,9 @@ export function RowLink({
     item,
     kind,
     position,
+    fixed,
 }: {
+    fixed?: boolean;
     item: SharedEntry;
     kind: Kind;
     position: number;
@@ -42,11 +47,13 @@ export function RowLink({
                 title={item.title}
                 seed={item.id}
                 size={43}
-                radius={2}
             />
             <div>
                 <strong title={item.title}>{item.title}</strong>
-                <small>{byline(item, kind)}</small>
+                <small>
+                    {fixed && <span className={css.fixed}>Fixed · </span>}
+                    {byline(item, kind)}
+                </small>
             </div>
         </Link>
     );
@@ -66,10 +73,16 @@ export function Standing({
 }) {
     return (
         <li className={css.row} data-up={delta > 0}>
-            <RowLink item={row} kind={kind} position={row.rank} />
+            <RowLink
+                item={row}
+                kind={kind}
+                position={row.rank}
+                fixed={row.manual}
+            />
             {delta !== 0 && (
                 <span
                     className={css.delta}
+                    role="img"
                     aria-label={(delta > 0 ? "Up " : "Down ") + Math.abs(delta)}
                 >
                     {delta > 0 ? "↑" : "↓"}
@@ -81,7 +94,12 @@ export function Standing({
                 className={css.move}
                 data-fixed={row.manual}
                 title={row.manual ? "Fixed position" : "Move to position"}
-                aria-label={"Move " + row.title + " from position " + row.rank}
+                aria-label={
+                    "Move " +
+                    row.title +
+                    (row.manual ? " from fixed position " : " from position ") +
+                    row.rank
+                }
                 onClick={move}
                 disabled={disabled}
             >
@@ -111,14 +129,13 @@ type Publication = Partial<Record<Kind, SharedEntry[]>>;
 export function ProfileRankings({
     handle,
     own,
-    initialKind,
+    selectedKind,
 }: {
     handle: string;
     own: boolean;
-    initialKind?: Kind;
+    selectedKind?: Kind;
 }) {
     const [lists, setLists] = useState<Publication | null>(null);
-    const [chosen, setKind] = useState(initialKind);
     const [error, setError] = useState(false);
     const [attempt, setAttempt] = useState(0);
     useEffect(() => {
@@ -156,13 +173,13 @@ export function ProfileRankings({
             window.removeEventListener("focus", refresh);
             window.removeEventListener("pageshow", restore);
         };
-    }, [handle, initialKind, attempt]);
-    const kind = chosen ?? (lists?.albums ? "albums" : "tracks");
+    }, [handle, attempt]);
+    const kind = selectedKind ?? (lists?.albums ? "albums" : "tracks");
     const items = lists?.[kind];
     return (
         <section className={css.profile}>
             <div className={css.line}>
-                <h2>Rankings</h2>
+                <h2 className="ui-panel-title">Rankings</h2>
                 {own && (
                     <Link className={css.text} href="/rankings">
                         Manage rankings →
@@ -192,26 +209,25 @@ export function ProfileRankings({
                 </p>
             ) : (
                 <>
-                    <nav className={css.tabs} aria-label="Published rankings">
+                    <nav
+                        className={"ui-tabs " + css.tabs}
+                        aria-label="Published rankings"
+                    >
                         {(["albums", "tracks"] as const).map(
                             (k) =>
                                 (lists[k] || k === kind) && (
-                                    <button
+                                    <SectionLink
                                         key={k}
-                                        aria-pressed={kind === k}
-                                        onClick={() => {
-                                            setKind(k);
-                                            window.history.replaceState(
-                                                null,
-                                                "",
-                                                window.location.pathname +
-                                                    "?tab=rankings&kind=" +
-                                                    k,
-                                            );
-                                        }}
+                                        current={kind === k}
+                                        href={
+                                            "/profile/" +
+                                            encodeURIComponent(handle) +
+                                            "?tab=rankings&kind=" +
+                                            k
+                                        }
                                     >
                                         {label(k)}
-                                    </button>
+                                    </SectionLink>
                                 ),
                         )}
                     </nav>

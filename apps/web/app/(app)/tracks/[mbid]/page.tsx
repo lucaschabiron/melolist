@@ -1,10 +1,12 @@
+import { TrackHeader } from "../../../_ui/music";
+import { Main } from "../../../_ui/page";
+import { CoverArt } from "../../../_ui/artwork";
 import { TrackRating } from "./track-rating";
 import { Listen } from "../../../streaming/listen";
 import { cookies } from "next/headers";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { apiBaseUrl } from "../../../../lib/config";
-import { CoverArt } from "../../_components/primitives";
 
 type RecordingResponse = {
     recording: {
@@ -52,6 +54,7 @@ type RecordingResponse = {
 
 type TrackPageProps = {
     params: Promise<{ mbid: string }>;
+    searchParams: Promise<{ edition?: string }>;
 };
 
 function formatDuration(lengthMs: number): string {
@@ -83,7 +86,12 @@ async function fetchRecording(mbid: string): Promise<RecordingResponse | null> {
     return (await response.json()) as RecordingResponse;
 }
 
-export default async function TrackPage({ params }: TrackPageProps) {
+export const metadata = { title: "Track · MeloList" };
+
+export default async function TrackPage({
+    params,
+    searchParams,
+}: TrackPageProps) {
     const { mbid } = await params;
     const data = await fetchRecording(mbid);
     if (!data) notFound();
@@ -95,68 +103,82 @@ export default async function TrackPage({ params }: TrackPageProps) {
         albums.set(key, entries);
     }
 
-    const first = data.appearances[0]?.releaseGroup;
+    const { edition } = await searchParams;
+    const source = data.appearances.find(
+        (item) => item.release.mbid === edition,
+    );
+    const first = (source ?? data.appearances[0])?.releaseGroup;
+    const albumId = first?.mbid ?? data.preview?.id;
+    const albumTitle = first?.title ?? data.preview?.title;
+    const albumHref = albumId
+        ? "/albums/" +
+          albumId +
+          (source
+              ? "?edition=" + source.release.mbid + "#track-" + source.trackId
+              : "")
+        : undefined;
     const year = first?.year ?? data.preview?.date?.slice(0, 4);
     const cover = first?.coverArtUrl ?? data.preview?.image;
     const count = albums.size + (data.preview ? 1 : 0);
     return (
-        <main className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 pb-24 wrap-anywhere">
-            <section className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-4 md:gap-x-8 gap-y-1 pt-7 md:pt-12">
-                <CoverArt
-                    alt=""
-                    priority
-                    src={cover}
-                    title={
-                        first?.title ??
-                        data.preview?.title ??
-                        data.recording.title
-                    }
-                    seed={first?.mbid ?? data.preview?.id ?? data.recording.id}
-                    className="row-span-2 md:row-span-4 size-18 md:size-44"
-                    sizes="(min-width: 768px) 176px, 72px"
-                    radius={4}
-                />
-                <div className="text-caption text-muted self-end">
-                    {[
-                        "Track",
-                        year,
-                        data.recording.lengthMs != null &&
-                            formatDuration(data.recording.lengthMs),
-                    ]
-                        .filter(Boolean)
-                        .join(" · ")}
-                </div>
-                <h1 className="col-span-full row-start-3 md:col-span-1 md:col-start-2 md:row-start-2 mt-3 md:mt-1 text-[28px] sm:text-h1 font-semibold text-ink tracking-tight leading-[1.1] text-balance">
-                    {data.recording.title}
-                </h1>
-                <div className="text-body md:text-[17px] font-medium self-start">
-                    {first?.artistMbid ? (
-                        <Link
-                            className="hover:underline text-action"
-                            href={"/artists/" + first.artistMbid}
-                        >
+        <Main className="ui-frame pb-24 wrap-anywhere">
+            <TrackHeader
+                artwork={
+                    <CoverArt
+                        alt=""
+                        priority
+                        src={cover}
+                        title={
+                            first?.title ??
+                            data.preview?.title ??
+                            data.recording.title
+                        }
+                        seed={
+                            first?.mbid ?? data.preview?.id ?? data.recording.id
+                        }
+                        className="shadow-sm"
+                        sizes="(min-width: 680px) 208px, 24vw"
+                    />
+                }
+                title={data.recording.title}
+                meta={[
+                    "Track",
+                    year,
+                    data.recording.lengthMs != null &&
+                        formatDuration(data.recording.lengthMs),
+                ]
+                    .filter(Boolean)
+                    .join(" · ")}
+                artist={
+                    first?.artistMbid ? (
+                        <Link href={"/artists/" + first.artistMbid}>
                             {data.recording.primaryArtistCredit}
                         </Link>
                     ) : (
                         data.recording.primaryArtistCredit
-                    )}
-                </div>
-                <div className="col-span-full md:col-span-1 mt-3 flex flex-wrap items-center gap-3">
-                    <TrackRating
-                        key={data.recording.id}
-                        id={data.recording.id}
-                        title={data.recording.title}
-                    />
-                    <Listen
-                        kind="track"
-                        id={data.recording.mbid}
-                        title={data.recording.title}
-                        artist={data.recording.primaryArtistCredit}
-                    />
-                </div>
-            </section>
+                    )
+                }
+                album={
+                    albumHref &&
+                    albumTitle && (
+                        <Link href={albumHref}>On {albumTitle} →</Link>
+                    )
+                }
+            >
+                <TrackRating
+                    key={data.recording.id}
+                    id={data.recording.id}
+                    title={data.recording.title}
+                />
+                <Listen
+                    kind="track"
+                    id={data.recording.mbid}
+                    title={data.recording.title}
+                    artist={data.recording.primaryArtistCredit}
+                />
+            </TrackHeader>
 
-            <section hidden={count === 0} className="mt-9 md:mt-12">
+            <section hidden={count === 0}>
                 <div className="flex items-baseline justify-between gap-4 mb-5">
                     <h2
                         className="text-h3 font-medium"
@@ -184,7 +206,6 @@ export default async function TrackPage({ params }: TrackPageProps) {
                                 title={data.preview.title}
                                 seed={data.preview.id}
                                 size={54}
-                                radius={4}
                             />
                             <span>
                                 {data.preview.title} · {data.preview.artist} →
@@ -212,7 +233,11 @@ export default async function TrackPage({ params }: TrackPageProps) {
                             >
                                 <Link
                                     prefetch={false}
-                                    href={href(entries[0]!)}
+                                    href={href(
+                                        source && entries.includes(source)
+                                            ? source
+                                            : entries[0]!,
+                                    )}
                                     className="flex items-center gap-3 md:gap-4 hover:underline"
                                 >
                                     <CoverArt
@@ -221,7 +246,6 @@ export default async function TrackPage({ params }: TrackPageProps) {
                                         title={album.title}
                                         seed={key}
                                         size={48}
-                                        radius={4}
                                     />
                                     <div className="min-w-0 flex-1">
                                         <div className="text-body font-medium text-ink">
@@ -245,14 +269,14 @@ export default async function TrackPage({ params }: TrackPageProps) {
                                 </Link>
                                 {entries.length > 1 && (
                                     <details className="pl-[60px] md:pl-16 mt-1 text-caption text-muted">
-                                        <summary className="cursor-pointer">
+                                        <summary className="cursor-pointer min-h-11 py-3">
                                             {entries.length} appearances
                                         </summary>
                                         {entries.map((item) => (
                                             <Link
                                                 key={item.trackId}
                                                 prefetch={false}
-                                                className="block py-2 hover:underline"
+                                                className="block min-h-11 py-3 hover:underline"
                                                 href={href(item)}
                                             >
                                                 {item.release.title} ·{" "}
@@ -266,6 +290,6 @@ export default async function TrackPage({ params }: TrackPageProps) {
                     })}
                 </div>
             </section>
-        </main>
+        </Main>
     );
 }

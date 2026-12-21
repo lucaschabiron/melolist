@@ -1,7 +1,8 @@
 "use client";
+import { Access } from "./_ui/access";
+import { Button } from "./_ui/controls";
 import { useState } from "react";
 import { useSearchParams, usePathname } from "next/navigation";
-import { BrandLogo } from "./brand-logo";
 import { useSession } from "./lib/auth-client";
 import { authReturn } from "./(auth)/return-path";
 
@@ -34,14 +35,14 @@ function DemoButton({
     }
     return (
         <>
-            <button
-                type="button"
+            <Button
+                tone={compact ? "quiet" : "primary"}
                 disabled={pending}
                 onClick={enter}
                 className={
                     compact
-                        ? "cursor-pointer font-semibold underline underline-offset-3"
-                        : "w-full rounded-control bg-action px-6 py-3 text-body font-medium text-on-action hover:bg-action-hover cursor-pointer disabled:opacity-70"
+                        ? "text-caption font-semibold underline underline-offset-3"
+                        : "w-full"
                 }
             >
                 {pending
@@ -49,7 +50,7 @@ function DemoButton({
                     : compact
                       ? "Open demo"
                       : "Sign in to demo"}
-            </button>
+            </Button>
             {failed && (
                 <span role="alert" className="block text-caption">
                     Demo unavailable. Try again in a minute.
@@ -78,20 +79,15 @@ export function PreviewBanner({ number }: { number: string }) {
 export function PreviewLogin() {
     const { destination } = authReturn(useSearchParams());
     return (
-        <main className="mx-auto flex min-h-[85svh] max-w-[410px] flex-col justify-center px-6 py-12">
-            <BrandLogo width={126} />
-            <h1 className="mt-12 mb-3 text-h2 font-semibold leading-tight tracking-tight">
-                Explore the demo
-            </h1>
-            <p className="mb-6 text-body leading-relaxed text-muted">
-                Try a private library with 12 albums, reviews and two friends in
-                your feed. Changes stay in this preview. Use sample data only.
-            </p>
+        <Access
+            title="Explore the demo"
+            description="Try a private library with 12 albums, reviews and two friends in your feed. Changes stay in this preview. Use sample data only."
+        >
             <DemoButton destination={destination} />
             <p className="mt-4 text-caption text-muted">
                 No email or password needed. Signing out ends access to this
                 library.
             </p>
-        </main>
+        </Access>
     );
 }

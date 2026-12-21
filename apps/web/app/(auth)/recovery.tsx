@@ -1,23 +1,47 @@
 "use client";
-import { BrandLogo } from "../brand-logo";
+import { AccountForm } from "../_ui/account-form";
+import { Access, AccountField } from "../_ui/access";
+import { Button, ActionLink } from "../_ui/controls";
+import { focusInvalid } from "../_ui/field";
 import Link from "next/link";
 import { useState } from "react";
 import { authClient } from "../lib/auth-client";
 
-const input =
-    "w-full mt-2 p-3 rounded-control border border-edge bg-surface focus:outline-2 focus:outline-action";
 export default function Recovery({ reset = false }: { reset?: boolean }) {
     const [busy, setBusy] = useState(false),
         [done, setDone] = useState(false),
         [invalid, setInvalid] = useState(false),
         [error, setError] = useState("");
+    const [fields, setFields] = useState<{
+        email?: string;
+        password?: string;
+        confirmation?: string;
+    }>({});
     async function submit(e: React.FormEvent<HTMLFormElement>) {
         e.preventDefault();
         if (busy) return;
         const data = new FormData(e.currentTarget);
         const newPassword = String(data.get("password") ?? "");
-        if (reset && newPassword !== data.get("confirmation"))
-            return setError("Passwords don’t match.");
+        const issues: typeof fields = {};
+        if (reset) {
+            if (newPassword.length < 8 || newPassword.length > 128)
+                issues.password = "Use 8–128 characters.";
+            if (
+                !data.get("confirmation") ||
+                newPassword !== data.get("confirmation")
+            )
+                issues.confirmation = "Enter the same password again.";
+        } else if (
+            !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(
+                String(data.get("email") ?? "").trim(),
+            )
+        )
+            issues.email = "Enter a valid email address.";
+        setFields(issues);
+        if (Object.keys(issues).length) {
+            focusInvalid(e.currentTarget);
+            return;
+        }
         setBusy(true);
         setError("");
         try {
@@ -53,121 +77,102 @@ export default function Recovery({ reset = false }: { reset?: boolean }) {
         }
     }
     return (
-        <main className="min-h-screen flex justify-center items-center px-6 py-12">
-            <div className="w-full max-w-[390px]">
-                <Link
-                    href="/"
-                    aria-label="MeloList home"
-                    className="inline-block"
-                >
-                    <BrandLogo className="mb-12" />
-                </Link>
-                <h1 className="text-[30px] font-semibold tracking-tight leading-tight">
-                    {invalid
-                        ? "Link unavailable"
-                        : done
-                          ? reset
-                              ? "Password updated"
-                              : "Check your inbox"
-                          : reset
-                            ? "Choose a new password"
-                            : "Forgot your password?"}
-                </h1>
-                <p
-                    role="status"
-                    className="text-muted mt-3 mb-7 leading-relaxed"
-                >
-                    {invalid
-                        ? "This link has expired or has already been used. Request a new link to continue."
-                        : done
-                          ? reset
-                              ? "You’re signed out on all devices. Sign in with your new password."
-                              : "If an account matches that email, you’ll receive a reset link. Check your spam folder too. The link expires in 30 minutes."
-                          : reset
-                            ? "Use 8–128 characters. Changing your password signs you out on all devices."
-                            : "Enter your account email and we’ll send you a link to reset your password."}
-                </p>
-                {!invalid && !done && (
-                    <form onSubmit={submit} className="flex flex-col gap-5">
-                        {reset ? (
-                            <>
-                                <label>
-                                    New password
-                                    <input
-                                        className={input}
-                                        name="password"
-                                        autoComplete="new-password"
-                                        type="password"
-                                        required
-                                        minLength={8}
-                                        maxLength={128}
-                                    />
-                                </label>
-                                <label>
-                                    Confirm password
-                                    <input
-                                        className={input}
-                                        name="confirmation"
-                                        autoComplete="new-password"
-                                        type="password"
-                                        required
-                                        minLength={8}
-                                        maxLength={128}
-                                    />
-                                </label>
-                            </>
-                        ) : (
-                            <label>
-                                Email
-                                <input
-                                    className={input}
-                                    name="email"
-                                    type="email"
-                                    autoComplete="email"
-                                    required
-                                />
-                            </label>
-                        )}
-                        {error && (
-                            <p role="alert" className="text-danger">
-                                {error}
-                            </p>
-                        )}
-                        <button
-                            disabled={busy}
-                            className="cursor-pointer rounded-control bg-action text-on-action py-3 font-semibold disabled:opacity-60"
-                        >
-                            {busy
-                                ? "Please wait…"
-                                : reset
-                                  ? "Reset password"
-                                  : "Send reset link"}
-                        </button>
-                    </form>
-                )}
-                {invalid && (
-                    <Link
-                        className="block text-action underline mb-4"
-                        href="/forgot-password"
-                    >
-                        Request a new link
-                    </Link>
-                )}
-                {done && !reset && (
-                    <button
-                        className="cursor-pointer text-action"
-                        onClick={() => setDone(false)}
-                    >
-                        Try another email
-                    </button>
-                )}
-                <Link
-                    className="block mt-7 text-sm underline underline-offset-4"
-                    href="/login"
-                >
-                    Back to sign in
-                </Link>
+        <Access
+            title={
+                invalid
+                    ? "Link unavailable"
+                    : done
+                      ? reset
+                          ? "Password updated"
+                          : "Check your inbox"
+                      : reset
+                        ? "Choose a new password"
+                        : "Forgot your password?"
+            }
+            description={
+                invalid
+                    ? "This link has expired or has already been used. Request a new link to continue."
+                    : done
+                      ? reset
+                          ? "You’re signed out on all devices. Sign in with your new password."
+                          : "If an account matches that email, you’ll receive a reset link. Check your spam folder too. The link expires in 30 minutes."
+                      : reset
+                        ? "Use 8–128 characters. Changing your password signs you out on all devices."
+                        : "Enter your account email and we’ll send you a link to reset your password."
+            }
+        >
+            {!invalid && !done && (
+                <AccountForm onSubmit={submit} noValidate>
+                    {reset ? (
+                        <>
+                            <AccountField
+                                label="New password"
+                                name="password"
+                                type="password"
+                                autoComplete="new-password"
+                                minLength={8}
+                                maxLength={128}
+                                error={fields.password}
+                                onChange={() =>
+                                    setFields((v) => ({
+                                        ...v,
+                                        password: undefined,
+                                    }))
+                                }
+                            />
+                            <AccountField
+                                label="Confirm password"
+                                name="confirmation"
+                                type="password"
+                                autoComplete="new-password"
+                                minLength={8}
+                                maxLength={128}
+                                error={fields.confirmation}
+                                onChange={() =>
+                                    setFields((v) => ({
+                                        ...v,
+                                        confirmation: undefined,
+                                    }))
+                                }
+                            />
+                        </>
+                    ) : (
+                        <AccountField
+                            label="Email"
+                            name="email"
+                            type="email"
+                            autoComplete="email"
+                            error={fields.email}
+                            onChange={() => setFields({})}
+                        />
+                    )}
+                    {error && (
+                        <p role="alert" className="text-danger">
+                            {error}
+                        </p>
+                    )}
+                    <Button type="submit" disabled={busy}>
+                        {busy
+                            ? "Please wait…"
+                            : reset
+                              ? "Reset password"
+                              : "Send reset link"}
+                    </Button>
+                </AccountForm>
+            )}
+            {invalid && (
+                <ActionLink tone="primary" href="/forgot-password">
+                    Request a new link
+                </ActionLink>
+            )}
+            {done && !reset && (
+                <Button tone="secondary" onClick={() => setDone(false)}>
+                    Try another email
+                </Button>
+            )}
+            <div className="mt-4">
+                <Link href="/login">Back to sign in</Link>
             </div>
-        </main>
+        </Access>
     );
 }

@@ -109,7 +109,8 @@ export class ProfileTracks {
 
     cancel = () => this.controller?.abort();
 
-    refresh = () => this.load(this.state.limit, true);
+    refresh = () => this.restore(this.state.limit);
+    restore = (limit: Limit) => this.load(limit, true);
     show = (limit: Limit) => this.load(limit, this.state.status === "checking");
 
     private async load(limit: Limit, recheck: boolean) {

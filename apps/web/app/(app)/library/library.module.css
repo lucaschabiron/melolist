@@ -1,8 +1,6 @@
 .page {
-    max-width: 1184px;
-    margin: auto;
-    padding: 0 32px 100px;
-    font-size: 15px;
+    padding-bottom: 100px;
+    font-size: var(--text-body);
 }
 .page button,
 .page select,
@@ -16,20 +14,15 @@
 .page button,
 .page a {
     transition:
-        color 0.16s,
-        background 0.16s,
-        border-color 0.16s;
+        color var(--duration-control),
+        background var(--duration-control),
+        border-color var(--duration-control);
 }
 .page svg {
     flex-shrink: 0;
 }
-.hero,
 .summary,
 .summary span,
-.primary,
-.heading,
-.heading nav,
-.heading button,
 .tools,
 .search,
 .controls,
@@ -37,7 +30,6 @@
 .statuses button,
 .outline,
 .sort,
-.switcher,
 .filters,
 .filters label,
 .results,
@@ -45,7 +37,6 @@
 .score,
 .state,
 .manage button,
-.history article > span,
 .selected,
 .toast {
     display: flex;
@@ -54,44 +45,65 @@
 .hero {
     position: relative;
     isolation: isolate;
-    justify-content: space-between;
-    padding: 30px 0;
-    min-height: 222px;
+}
+.hero > div:first-child {
+    max-width: min(100%, 560px);
 }
 .summary {
-    color: var(--color-muted);
-    gap: 12px;
-    margin: 17px 0 25px;
     flex-wrap: wrap;
-    font-size: 15px;
+    gap: 4px 16px;
+    color: var(--color-muted);
+    font-size: var(--text-body);
 }
 .summary span {
-    gap: 6px;
-}
-.summary span + span:before {
-    content: "";
-    width: 3px;
-    height: 3px;
-    background: var(--color-muted);
-    border-radius: 50%;
-    margin-right: 6px;
+    gap: 5px;
 }
 .summary svg,
 .score svg {
     color: var(--color-action);
 }
-.primary {
-    gap: 7px;
-    background: var(--color-action);
-    color: var(--color-on-action);
-    font-size: 15px;
-    font-weight: 650;
-    min-height: 44px;
-    padding: 0 18px;
-    border-radius: var(--radius-control);
+.heroActions a {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--control-size);
 }
-.primary:hover {
-    background: var(--color-action-hover);
+.viewTitle {
+    font-size: var(--text-h3);
+    font-weight: 600;
+    margin-top: 18px;
+}
+@media (min-width: 731px) {
+    .hero {
+        padding-bottom: 12px;
+    }
+    .hero:has(.stack) {
+        min-height: 180px;
+    }
+    .hero > div:first-child {
+        max-width: min(100% - 310px, 480px);
+    }
+    .heading {
+        --tab-gap: clamp(16px, 2.4vw, 32px);
+    }
+}
+@media (max-width: 730px) {
+    .hero > div:first-child {
+        max-width: none;
+    }
+    .summary {
+        font-size: var(--text-caption);
+        margin-bottom: 10px;
+        gap: 8px;
+    }
+    .summary span + span:before {
+        content: "·";
+        margin-right: 3px;
+    }
+}
+@media (max-width: 374px) {
+    .hero .find svg {
+        display: none;
+    }
 }
 .stack {
     position: absolute;
@@ -120,31 +132,7 @@
     transform: translate(-100%, 1%) rotate(-11deg);
 }
 .vinyl {
-    border-radius: 50%;
     transform: translate(31%, 6%);
-    box-shadow:
-        0 8px 20px #0007,
-        inset 0 0 0 1px #ffffff18;
-    background:
-        repeating-radial-gradient(
-            circle,
-            #0002 0 1px,
-            #fff1 1px 2px,
-            transparent 2px 3px
-        ),
-        conic-gradient(
-            from 25deg,
-            #101010,
-            #494949 14%,
-            #161616 21%,
-            #060606 30%,
-            #222 39%,
-            #0a0a0a 50%,
-            #474747 62%,
-            #111 70%,
-            #060606 83%,
-            #101010
-        );
 }
 .art {
     display: block;
@@ -153,51 +141,19 @@
     aspect-ratio: 1;
     object-fit: cover;
 }
-.heading {
-    justify-content: space-between;
-    border-bottom: 1px solid var(--color-line);
-    min-height: 62px;
-    gap: 14px;
-}
-.heading nav {
-    gap: 30px;
-}
-.heading button {
-    height: 62px;
-    gap: 8px;
-    position: relative;
-    color: var(--color-muted);
-    font-weight: 550;
-    font-size: 16px;
-    letter-spacing: -0.015em;
-}
-.heading button[aria-pressed="true"],
-.heading button:hover,
-.identity a:hover,
 .more:hover,
 .results button:hover {
     color: var(--color-ink);
 }
-.heading button[aria-pressed="true"]:after {
-    content: "";
-    height: 2px;
-    position: absolute;
-    bottom: -1px;
-    left: 0;
-    right: 0;
-    background: var(--color-action);
-}
 .search,
 .sort,
 .outline,
-.switcher,
-.filters select,
-.load {
-    height: 38px;
+.filters select {
+    height: var(--control-size);
     gap: 8px;
     border: 1px solid var(--color-edge);
-    border-radius: 8px;
-    font-size: 13px;
+    border-radius: var(--radius-md);
+    font-size: var(--text-caption);
     background: var(--color-surface);
     padding: 0 12px;
     color: var(--color-ink);
@@ -243,18 +199,17 @@
     height: 34px;
     border-radius: var(--radius-control);
     color: var(--color-muted);
-    font-size: 13px;
+    font-size: var(--text-caption);
     gap: 7px;
     background: var(--color-surface);
     border: 1px solid var(--color-line);
 }
 .statuses span {
-    font-size: 12px;
+    font-size: var(--text-fine);
     opacity: 0.67;
 }
 .statuses button:hover,
 .outline:hover,
-.load:hover,
 .outline[aria-expanded="true"],
 .manage button:hover,
 .more:hover {
@@ -285,28 +240,19 @@
     background: var(--color-surface);
     color: var(--color-ink);
 }
-.switcher {
-    padding: 3px;
-    gap: 2px;
-}
-.switcher button,
 .more {
     display: grid;
     place-items: center;
-    width: 32px;
-    height: 30px;
-    border-radius: 5px;
+    width: var(--control-size);
+    height: var(--control-size);
+    border-radius: var(--radius-control);
     color: var(--color-muted);
-}
-.switcher button[aria-pressed="true"] {
-    background: var(--color-tint);
-    color: var(--color-ink);
 }
 .filters {
     gap: 10px;
     flex-wrap: wrap;
     margin: -6px 0 24px;
-    font-size: 13px;
+    font-size: var(--text-caption);
 }
 .filters select {
     background: var(--color-surface);
@@ -322,11 +268,11 @@
     overflow-wrap: anywhere;
     margin: -6px 0 22px;
     gap: 17px;
-    font-size: 13px;
+    font-size: var(--text-caption);
     color: var(--color-muted);
 }
 .results button {
-    min-height: 44px;
+    min-height: var(--control-size);
     gap: 5px;
     color: var(--color-ink);
 }
@@ -341,16 +287,8 @@
     min-width: 0;
     aspect-ratio: 1;
     overflow: hidden;
-    border-radius: 8px;
+    border-radius: var(--radius-cover);
     background: var(--color-surface);
-    box-shadow: 0 5px 16px #0004;
-}
-.sleeve:after {
-    content: "";
-    position: absolute;
-    inset: 0;
-    border: 1px solid var(--color-line);
-    border-radius: inherit;
 }
 .sleeve .art {
     transition: transform 0.26s ease;
@@ -380,7 +318,7 @@
 .grid .score {
     grid-area: score;
     align-self: start;
-    margin-top: 1px;
+    min-height: var(--credit-height);
 }
 .grid .more {
     grid-area: more;
@@ -394,44 +332,17 @@
 .grid .year {
     display: none;
 }
-.identity {
-    min-width: 0;
-    display: grid;
-    gap: 3px;
-    line-height: 1.35;
-}
-.identity > * {
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    display: block;
-}
-.identity > :first-child {
-    font-size: 15px;
-    font-weight: 600;
-    letter-spacing: -0.015em;
-}
-.identity > :last-child {
-    font-size: 13px;
-    color: var(--color-muted);
-}
-.identity a:hover {
-    text-decoration: underline;
-    text-underline-offset: 3px;
-}
 .state,
 .score,
 .date,
-.year,
-.history article > span,
-.history time {
-    font-size: 13px;
+.year {
+    font-size: var(--text-caption);
     color: var(--color-muted);
     gap: 6px;
     white-space: nowrap;
 }
 .state {
-    font-size: 12px;
+    font-size: var(--text-fine);
 }
 .state[data-status="loved"] > svg,
 .manage button[aria-pressed="true"],
@@ -456,7 +367,7 @@
 }
 .labels {
     color: var(--color-muted);
-    font-size: 11px;
+    font-size: var(--text-micro);
     letter-spacing: 0.065em;
     text-transform: uppercase;
 }
@@ -467,54 +378,25 @@
     text-align: right;
 }
 .history {
-    max-width: 900px;
-    margin: 0 auto;
+    margin-top: var(--section-gap);
 }
-.history h2 {
-    margin: 38px 0 10px;
-    font-size: 20px;
+.history :is(h2, h3) {
+    margin: var(--section-gap) 0 10px;
+    font-size: var(--text-h3);
     letter-spacing: -0.035em;
     font-weight: 600;
 }
 .history article {
     display: grid;
     align-items: center;
-    grid-template-columns: 56px minmax(0, 1fr) auto;
+    grid-template-columns: 52px minmax(0, 1fr) auto;
     gap: 15px;
     padding: 14px 0;
     border-bottom: 1px solid var(--color-line);
 }
-.history time {
-    text-align: right;
-}
 .history > p {
     margin-top: 32px;
     color: var(--color-muted);
-}
-.empty {
-    display: grid;
-    gap: 12px;
-    justify-items: center;
-    text-align: center;
-    padding: 80px 10px;
-    color: var(--color-muted);
-}
-.empty h2 {
-    font-size: 24px;
-    color: var(--color-ink);
-    font-weight: 600;
-    letter-spacing: -0.035em;
-    margin: 4px 0 0;
-}
-.empty button {
-    margin-top: 10px;
-}
-.load {
-    display: block;
-    padding: 0 22px;
-    height: 42px;
-    width: fit-content;
-    margin: 36px auto 0;
 }
 .manage {
     display: grid;
@@ -530,7 +412,7 @@
     height: 60px;
 }
 .manage h3 {
-    font-size: 12px;
+    font-size: var(--text-fine);
     color: var(--color-muted);
     margin: 8px 0;
     text-transform: uppercase;
@@ -539,9 +421,9 @@
 .manage button {
     gap: 12px;
     height: 42px;
-    border-radius: 7px;
+    border-radius: var(--radius-control);
     padding: 0 10px;
-    font-size: 14px;
+    font-size: var(--text-label);
 }
 .manage hr {
     border: 0;
@@ -560,10 +442,10 @@
     border-radius: var(--radius-control);
     color: var(--color-on-action);
     font-weight: 550;
-    box-shadow: 0 4px 20px #30221a26;
+    box-shadow: var(--shadow-menu);
     gap: 7px;
     padding: 10px 18px;
-    font-size: 14px;
+    font-size: var(--text-label);
     z-index: 10;
     white-space: nowrap;
 }
@@ -602,9 +484,6 @@
         right: 6%;
         width: 118px;
     }
-    .hero {
-        min-height: 230px;
-    }
     .list .item,
     .labels {
         grid-template-columns: 48px minmax(0, 1fr) 112px 54px 32px;
@@ -621,22 +500,10 @@
 }
 @media (max-width: 730px) {
     .page {
-        padding: 0 18px 80px;
+        padding-bottom: 80px;
     }
     .grid {
         grid-template-columns: repeat(3, minmax(0, 1fr));
-    }
-    .heading {
-        flex-wrap: wrap;
-        gap: 0;
-        border: 0;
-    }
-    .heading nav {
-        border-bottom: 1px solid var(--color-line);
-        width: 100%;
-    }
-    .heading button {
-        height: 49px;
     }
     .search {
         margin-top: 18px;
@@ -644,11 +511,7 @@
         height: 42px;
     }
     .search input {
-        font-size: 16px;
-    }
-    .summary {
-        font-size: 13px;
-        gap: 8px;
+        font-size: var(--text-input);
     }
     .stack {
         width: 14vw;
@@ -664,26 +527,8 @@
         row-gap: 4px;
         column-gap: 12px;
     }
-    .history article .sleeve {
-        grid-row: span 2;
-    }
-    .history article > span {
-        grid-row: 2;
-        grid-column: 2/4;
-        font-size: 12px;
-    }
-    .history time {
-        font-size: 12px;
-    }
-    .history h2 {
-        font-size: 18px;
-    }
-    .hero {
-        padding: 35px 0 25px;
-        min-height: 0;
-    }
-    .summary {
-        margin: 13px 0 20px;
+    .history :is(h2, h3) {
+        font-size: var(--text-review);
     }
 }
 @media (max-width: 560px) {
@@ -695,23 +540,6 @@
         width: 16vw;
         top: 34%;
         right: 5%;
-    }
-    .summary {
-        font-size: 12px;
-        gap: 6px;
-        margin: 11px 0 17px;
-    }
-    .summary span + span:before {
-        margin-right: 0;
-    }
-    .summary span {
-        gap: 4px;
-    }
-    .heading button {
-        font-size: 15px;
-    }
-    .heading nav {
-        gap: 22px;
     }
     .list .item {
         grid-template-columns: 44px minmax(0, 1fr) 44px 30px;
@@ -752,7 +580,7 @@
     .sort,
     .outline {
         padding: 0 8px;
-        font-size: 12px;
+        font-size: var(--text-fine);
         gap: 5px;
     }
     .filters {
@@ -768,21 +596,12 @@
     .sort > svg:first-child {
         display: none;
     }
-    .switcher button {
-        width: 29px;
-    }
-    .page {
-        padding-inline: 15px;
-    }
     .stack {
         top: 29%;
         width: 15vw;
     }
     .record:nth-last-child(3) {
         display: none;
-    }
-    .summary {
-        margin-top: 18px;
     }
 }
 @media (max-width: 369px) {
@@ -804,27 +623,10 @@
 .formats,
 .artists > div,
 .artists a,
-.editDate div,
 .insights article {
     display: flex;
     align-items: center;
     gap: 14px;
-}
-.heroActions {
-    margin-top: 22px;
-    gap: 22px;
-}
-.heroActions button[aria-pressed] {
-    font-size: 15px;
-    color: var(--color-muted);
-}
-.heroActions button:hover,
-.heroActions button[aria-pressed="true"] {
-    color: var(--color-ink);
-}
-.heading nav {
-    flex-wrap: wrap;
-    row-gap: 0;
 }
 .controls .search {
     margin: 0;
@@ -839,36 +641,18 @@
     overflow: hidden;
     text-overflow: ellipsis;
 }
-.history article {
-    grid-template-columns: 52px minmax(0, 1fr) auto;
-}
-.history article .sleeve {
-    grid-row: auto;
-}
-.editDate {
-    display: grid;
-    min-width: 0;
-    grid-template-columns: minmax(0, 1fr);
-    gap: 20px;
-    margin-top: 18px;
-}
-.editDate input {
-    padding: 10px;
-    border: 1px solid var(--color-edge);
-    border-radius: 8px;
-    width: 100%;
-}
-.editDate p,
 .artists p,
 .insights p {
-    font-size: 14px;
+    font-size: var(--text-label);
     color: var(--color-muted);
     line-height: 1.55;
 }
-.editDate div,
 .insights p {
     display: flex;
     justify-content: space-between;
+    gap: 8px;
+    align-items: center;
+    flex-wrap: wrap;
 }
 .formats,
 .artists > div {
@@ -879,9 +663,9 @@
 .formats button {
     border: 1px solid var(--color-line);
     padding: 9px 15px;
-    border-radius: 9px;
+    border-radius: var(--radius-md);
     color: var(--color-muted);
-    font-size: 14px;
+    font-size: var(--text-label);
 }
 .formats strong {
     margin-left: 7px;
@@ -896,7 +680,7 @@
 .artists h2,
 .insights h2 {
     margin: 30px 0 10px;
-    font-size: 24px;
+    font-size: var(--text-section-sm);
     font-weight: 600;
     letter-spacing: -0.03em;
 }
@@ -926,7 +710,7 @@
     min-width: 0;
     padding: 24px;
     border: 1px solid var(--color-line);
-    border-radius: 16px;
+    border-radius: var(--radius-panel);
     background: var(--color-surface);
 }
 .insights h2 {
@@ -957,14 +741,14 @@
 .histogram button {
     flex: 1;
     text-align: center;
-    font-size: 13px;
+    font-size: var(--text-caption);
     color: var(--color-muted);
 }
 .histogram span {
     height: calc(var(--portion) * 104px);
     display: block;
     background: var(--color-action);
-    border-radius: 4px 4px 0 0;
+    border-radius: var(--radius-sm) var(--radius-sm) 0 0;
     margin: 6px 0;
 }
 @media (max-width: 1050px) {
@@ -977,25 +761,11 @@
     }
 }
 @media (max-width: 830px) {
-    .heading nav {
-        column-gap: 18px;
-    }
-    .heading button {
-        height: 44px;
-        font-size: 14px;
-    }
     .insights {
         grid-template-columns: minmax(0, 1fr);
     }
 }
 @media (max-width: 730px) {
-    .heading nav {
-        justify-content: flex-start;
-        column-gap: 20px;
-    }
-    .heading {
-        margin-bottom: 20px;
-    }
     .controls .statuses {
         overflow: visible;
         flex-wrap: wrap;
@@ -1004,11 +774,8 @@
         padding: 16px;
     }
     .formats button {
-        font-size: 13px;
+        font-size: var(--text-caption);
         padding: 8px 10px;
-    }
-    .heroActions {
-        gap: 14px;
     }
 }
 
@@ -1025,11 +792,11 @@
     padding-block: 8px;
 }
 .heroActions a {
-    font-size: 14px;
+    font-size: var(--text-label);
 }
 .histogram button {
-    min-width: 44px;
-    min-height: 44px;
+    min-width: var(--control-size);
+    min-height: var(--control-size);
     cursor: pointer;
 }
 .histogram button[aria-pressed="true"] {
@@ -1051,7 +818,7 @@
         grid-template-columns: 6ch minmax(0, 1fr) 5ch;
         gap: 8px;
         text-align: left;
-        font-size: 15px;
+        font-size: var(--text-body);
         font-variant-numeric: tabular-nums;
     }
     .histogram button::before {
@@ -1076,55 +843,39 @@
     display: none;
 }
 @media (max-width: 730px) {
-    .hero[data-compact="true"] {
-        padding-block: 15px;
-        min-height: 90px;
-        display: block;
-    }
-    .hero[data-compact="true"] h1 {
-        max-width: calc(100% - 112px);
-        font-size: clamp(32px, 8.2vw, 36px);
-        line-height: 1.28;
-    }
-    .hero[data-compact="true"] .summary {
-        margin: 6px 0 0;
-        font-size: 12px;
-    }
-    .hero[data-compact="true"] .heroActions {
-        position: absolute;
-        right: 0;
-        top: 14px;
-        margin: 0;
-    }
-    .hero .primary {
-        min-height: 44px;
-        padding: 0 12px;
-    }
     .hero .stack,
-    .heroActions button[aria-pressed],
-    .hero a.desktopOnly,
+    .heroActions,
     .heading button.desktopOnly {
         display: none;
     }
     .heading {
-        margin: 0;
-        min-height: 0;
-    }
-    .heading nav {
         justify-content: space-between;
-        gap: 6px;
+        --tab-gap: 6px;
     }
     .heading button {
-        font-size: clamp(12px, 3.55vw, 15px);
         gap: 3px;
+    }
+    .hero .find {
+        padding: 8px 10px;
+        font-size: var(--text-label);
     }
     .viewChooser {
         display: block;
         position: relative;
     }
     .viewChooser > button {
+        display: flex;
+        align-items: center;
+        color: var(--color-muted);
+        min-height: var(--control-size);
+        font-weight: 550;
+        font-size: var(--text-label);
+    }
+    .viewChooser > button[data-active="true"] {
+        box-shadow: inset 0 -2px currentColor;
         color: var(--color-action);
     }
+
     .viewChooser > div {
         position: absolute;
         z-index: 5;
@@ -1132,10 +883,10 @@
         top: 100%;
         background: var(--color-surface);
         border: 1px solid var(--color-edge);
-        border-radius: 8px;
+        border-radius: var(--radius-md);
         padding: 6px 14px;
         min-width: 175px;
-        box-shadow: 0 6px 18px #24160820;
+        box-shadow: var(--shadow-menu);
     }
     .viewChooser > div[hidden] {
         display: none;
@@ -1145,8 +896,8 @@
         display: flex;
         align-items: center;
         width: 100%;
-        min-height: 44px;
-        font-size: 15px;
+        min-height: var(--control-size);
+        font-size: var(--text-body);
     }
     .viewChooser > div a {
         color: var(--color-action);
@@ -1160,7 +911,7 @@
     .controls .search {
         grid-area: 1/1;
         min-width: 0;
-        height: 44px;
+        height: var(--control-size);
         padding-inline: 10px;
     }
     .controls .search input {
@@ -1171,7 +922,7 @@
     }
     .controls .tools .outline {
         grid-area: 1/2;
-        height: 44px;
+        height: var(--control-size);
         justify-content: center;
     }
     .tools .outline span {
@@ -1180,19 +931,11 @@
     .controls .sort {
         grid-area: 2/1;
         height: 46px;
-        font-size: 13px;
+        font-size: var(--text-caption);
     }
-    .controls .switcher {
-        grid-area: 2/2;
-        justify-content: center;
-        height: 46px;
-        padding: 0;
-        gap: 0;
-    }
-    .switcher button,
     .more {
-        width: 44px;
-        height: 44px;
+        width: var(--control-size);
+        height: var(--control-size);
     }
     .list .item {
         grid-template-columns: 44px minmax(0, 1fr) 44px 44px;
@@ -1205,13 +948,13 @@
         display: none;
     }
     .statuses button {
-        min-height: 44px;
+        min-height: var(--control-size);
     }
     .filters {
         margin: 0 0 18px;
     }
     .filters select {
-        height: 44px;
+        height: var(--control-size);
     }
 }
 @media (max-width: 359px) {
@@ -1219,10 +962,7 @@
         display: none;
     }
     .controls .search input {
-        font-size: 16px;
-    }
-    .hero .primary {
-        padding-inline: 8px;
+        font-size: var(--text-input);
     }
 }
 
@@ -1236,7 +976,7 @@
     padding: 8px 48px 8px 14px;
     border-radius: var(--radius-control);
     background: var(--color-tint);
-    font-size: 15px;
+    font-size: var(--text-body);
     overflow-wrap: anywhere;
 }
 .receipt > span {
@@ -1252,7 +992,7 @@
     align-items: center;
     color: var(--color-action);
     font-weight: 550;
-    min-height: 44px;
+    min-height: var(--control-size);
     cursor: pointer;
 }
 .receipt > button:hover,
@@ -1263,7 +1003,7 @@
     position: absolute;
     top: 0;
     right: 0;
-    width: 44px;
+    width: var(--control-size);
     justify-content: center;
 }
 .logToast {
@@ -1276,28 +1016,47 @@
 }
 .logToast .receipt {
     border: 1px solid var(--color-edge);
-    box-shadow: 0 6px 16px #30221a24;
-}
-.history .outline {
-    min-height: 44px;
-    min-width: 44px;
-    font-size: 15px;
+    box-shadow: var(--shadow-menu);
 }
 .diaryNote {
     overflow-wrap: anywhere;
     white-space: pre-wrap;
     margin-top: 10px;
-    font-size: 15px;
+    font-size: var(--text-body);
 }
 .diaryNote small {
     display: block;
     font-weight: 600;
     color: var(--color-muted);
 }
-.editDate > strong {
-    overflow-wrap: anywhere;
+@media (max-width: 730px) {
+    .controls :global(.ui-view-switch) {
+        grid-area: 2/2;
+        justify-content: center;
+    }
 }
-.editDate button {
-    min-height: 44px;
-    cursor: pointer;
+
+.ranges {
+    margin-top: 16px;
+}
+.ranges summary {
+    padding-block: 10px;
+    min-height: var(--control-size);
+    color: var(--color-action);
+    font-weight: 550;
+}
+.history .textLink,
+.ranges .textLink,
+.insights p .textLink {
+    min-height: var(--control-size);
+    display: inline-flex;
+    align-items: center;
+}
+.history :global(.ui-panel-title) {
+    margin: 0;
+    font-size: var(--text-panel);
+}
+.insights p:has(b) {
+    margin-top: 4px;
+    min-height: var(--control-size);
 }

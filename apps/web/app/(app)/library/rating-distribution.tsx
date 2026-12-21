@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 import { type CSSProperties, useState } from "react";
 import { ratingInterval as interval } from "./library-data";
 import css from "./library.module.css";
@@ -6,7 +7,9 @@ import css from "./library.module.css";
 export function RatingDistribution({
     bins,
     average,
+    linkToLibrary = false,
 }: {
+    linkToLibrary?: boolean;
     bins: number[];
     average: string | number | null;
 }) {
@@ -25,16 +28,17 @@ export function RatingDistribution({
                         key={i}
                         title={interval(i)}
                         aria-label={
-                            interval(i) +
-                            ", " +
+                            "Release count " +
                             n +
-                            (n === 1 ? " release" : " releases")
+                            " · " +
+                            interval(i) +
+                            " out of 10"
                         }
                         aria-pressed={i === range}
                         onFocus={() => setRange(i)}
                         onClick={() => setRange(i)}
                     >
-                        <small>{n}</small>
+                        <small>{n}</small>{" "}
                         <span
                             style={
                                 {
@@ -54,6 +58,55 @@ export function RatingDistribution({
                       bins[range] +
                       (bins[range] === 1 ? " release" : " releases")}
             </p>
+            {range !== null && linkToLibrary && !!bins[range] && (
+                <Link
+                    className={css.textLink}
+                    href={"/library?rating=" + range}
+                >
+                    View releases rated {interval(range)} →
+                </Link>
+            )}
+            <details className={css.ranges}>
+                <summary>Ratings by range</summary>
+                <table
+                    className="ui-table"
+                    aria-label="Releases by rating range"
+                >
+                    <thead>
+                        <tr>
+                            <th scope="col">Rating</th>
+                            <th scope="col">Releases</th>
+                            {linkToLibrary && <th scope="col">Library</th>}
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {bins.map((n, i) => (
+                            <tr key={i}>
+                                <th scope="row">{interval(i)}</th>
+                                <td>{n}</td>
+                                {linkToLibrary && (
+                                    <td>
+                                        {n ? (
+                                            <Link
+                                                className={css.textLink}
+                                                href={"/library?rating=" + i}
+                                                aria-label={
+                                                    "View releases rated " +
+                                                    interval(i)
+                                                }
+                                            >
+                                                View →
+                                            </Link>
+                                        ) : (
+                                            "—"
+                                        )}
+                                    </td>
+                                )}
+                            </tr>
+                        ))}
+                    </tbody>
+                </table>
+            </details>
         </div>
     );
 }

@@ -12,6 +12,7 @@ export function BrandLogo({
     return (
         <Image
             src={accord}
+            translate="no"
             alt="MeloList"
             width={width}
             height={Math.round((width * 100) / 492)}

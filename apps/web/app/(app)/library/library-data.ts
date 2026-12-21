@@ -1,4 +1,5 @@
-import type { StatusId } from "../albums/[mbid]/album-data";
+import { ratingBin } from "@melolist/api/stats";
+import type { StatusId } from "../../lib/library-status";
 
 export type RecordInfo = {
     title: string;
@@ -116,6 +117,7 @@ function compare(a: Item, b: Item, sort: Sort) {
     }
 }
 export function collection(items: Item[], filters: Filters, sort: Sort) {
+    const bin = /^[0-9]$/.test(filters.rating) ? Number(filters.rating) : null;
     const words = filters.query.trim().split(/\s+/).map(fold).filter(Boolean);
     return items
         .filter((i) => {
@@ -127,6 +129,11 @@ export function collection(items: Item[], filters: Filters, sort: Sort) {
             if (filters.rating === "unrated" && i.rating !== null) return false;
             if (filters.rating === "rated" && i.rating === null) return false;
             if (filters.rating === "high" && (i.rating ?? -1) < 8) return false;
+            if (
+                bin !== null &&
+                (i.rating === null || ratingBin(i.rating) !== bin)
+            )
+                return false;
             if (!words.length) return true;
             const text =
                 fold(i.artist) +

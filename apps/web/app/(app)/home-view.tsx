@@ -1,11 +1,21 @@
 "use client";
+import { Main } from "../_ui/page";
+import { Avatar, CoverArt } from "../_ui/artwork";
+import { RetryNotice, Button, EmptyState, PageTitle } from "../_ui/controls";
+import { Icon } from "../_ui/icons";
 
 import type { HomeFeed, HomeDiscovery } from "@melolist/api";
 import Link from "next/link";
-import { useEffect, useRef, useState, useCallback } from "react";
+import {
+    useEffect,
+    useLayoutEffect,
+    useRef,
+    useState,
+    useCallback,
+} from "react";
 import { useRouter } from "next/navigation";
 import type { myLibrary } from "./my-library";
-import { Avatar, CoverArt, Icon } from "./_components/primitives";
+
 import {
     addToQueue,
     getAlbum,
@@ -120,20 +130,19 @@ function NextListen({
                             <p>
                                 {first ? "Recently viewed" : "Want to listen"}
                             </p>
-                            <h1 className="index-title">{record.title}</h1>
+                            <h2 className="index-title">{record.title}</h2>
                             <span className="editorial">
                                 {record.primaryArtistCredit}
                             </span>
                         </div>
                     </Link>
                     <div className={css.pickActions}>
-                        <button
-                            className={css.primary}
+                        <Button
                             disabled={saving}
                             onClick={() => setAction("listen")}
                         >
                             Log a listen
-                        </button>
+                        </Button>
                         {first && (
                             <>
                                 <button
@@ -197,10 +206,10 @@ function NextListen({
                 </div>
             ) : (
                 <>
-                    <h1 className="index-title">What did you play today?</h1>
                     <form action="/discover" role="search">
                         <input
                             type="search"
+                            className="ui-field"
                             name="q"
                             aria-label="Search for an album or artist"
                             placeholder="Search for an album or artist"
@@ -208,7 +217,7 @@ function NextListen({
                             maxLength={100}
                             required
                         />
-                        <button className={css.primary}>Find music</button>
+                        <Button type="submit">Find music</Button>
                     </form>
                 </>
             )}
@@ -254,7 +263,17 @@ function feedback(item: Suggestion, action: "open" | "hide" | "undo") {
     );
 }
 
-function Shelf({ discovery }: { discovery: HomeDiscovery }) {
+function Shelf({
+    discovery,
+    handle,
+    explore,
+    setExplore,
+}: {
+    discovery: HomeDiscovery;
+    handle: string;
+    explore: boolean;
+    setExplore: (visible: boolean) => void;
+}) {
     const { charts } = discovery;
     const [hidden, setHidden] = useState<string[]>([]);
     const [undo, setUndo] = useState<Suggestion[]>([]);
@@ -305,6 +324,29 @@ function Shelf({ discovery }: { discovery: HomeDiscovery }) {
         page * 4,
         Math.max(0, Math.floor((records.length - 1) / 4) * 4),
     );
+    const rail = useRef<HTMLDivElement>(null);
+    useLayoutEffect(() => {
+        const { shelfReturn, ...state } = history.state ?? {};
+        if (shelfReturn?.handle !== handle) return;
+        history.replaceState(state, "");
+        const records = shelfReturn.popular
+            ? discovery.charts
+            : discovery.picks;
+        const index = records.findIndex((item) => item.mbid === shelfReturn.id);
+        setExplore(shelfReturn.explore);
+        setPopular(shelfReturn.popular);
+        setPage(index === -1 ? shelfReturn.page : Math.floor(index / 4));
+        requestAnimationFrame(() => {
+            const links = Array.from(rail.current?.querySelectorAll("a") ?? []);
+            const target =
+                links.find(
+                    (link) =>
+                        link.getAttribute("href") === albumLink(shelfReturn.id),
+                ) ?? links[0];
+            target?.focus({ preventScroll: true });
+            target?.scrollIntoView({ block: "nearest" });
+        });
+    }, [handle, discovery, setExplore]);
     async function save(item: Suggestion) {
         setNotice("");
         setSaved((old) => ({ ...old, [item.mbid]: "Saving" }));
@@ -384,12 +426,27 @@ function Shelf({ discovery }: { discovery: HomeDiscovery }) {
                       ? "Based on your listening and favorites."
                       : "Rate albums or add favorites to tune your picks."}
             </p>
-            <div aria-live="polite" className={css.rail}>
+            <div ref={rail} aria-live="polite" className={css.rail}>
                 {records.slice(start, start + 4).map((item, i) => (
                     <div key={item.mbid} className={css.tile}>
                         <Link
                             prefetch={false}
                             href={albumLink(item.mbid)}
+                            onNavigate={() => {
+                                history.replaceState(
+                                    {
+                                        ...history.state,
+                                        shelfReturn: {
+                                            handle,
+                                            explore,
+                                            popular,
+                                            page,
+                                            id: item.mbid,
+                                        },
+                                    },
+                                    "",
+                                );
+                            }}
                             onClick={() => {
                                 if ("reason" in item)
                                     void feedback(item, "open").catch(() => {});
@@ -401,7 +458,6 @@ function Shelf({ discovery }: { discovery: HomeDiscovery }) {
                                     src={art(item)}
                                     seed={item.mbid}
                                     title={item.title}
-                                    radius={9}
                                     className="w-full h-full"
                                 />
                             </div>
@@ -551,16 +607,15 @@ function Story({ item, now }: { item: Entry; now: number | null }) {
                         src={art(item)}
                         seed={item.mbid}
                         title={item.title}
-                        radius={7}
                         className="w-full h-full"
                     />
                 </Link>
                 <div className={css.info}>
-                    <h3>
+                    <h2>
                         <Link href={href} prefetch={false}>
                             {item.title}
                         </Link>
-                    </h3>
+                    </h2>
                     <div className={css.credit}>
                         {item.artistId ? (
                             <Link
@@ -753,19 +808,7 @@ function Activity({ initial, handle }: { initial: HomeFeed; handle: string }) {
                     );
             }}
         >
-            <div className={css.heading}>
-                <h2 className="sr-only">Activity</h2>
-                <button
-                    className={css.refresh}
-                    aria-label="Refresh activity"
-                    disabled={!!busy}
-                    onClick={() => load(scope, reviews)}
-                >
-                    <Icon name="rotate" size={16} />
-                    Refresh
-                </button>
-            </div>
-            <div className={css.filters}>
+            <div className={"ui-tabs " + css.filters}>
                 <button
                     aria-pressed={scope === "following"}
                     onClick={() => load("following", reviews)}
@@ -773,10 +816,11 @@ function Activity({ initial, handle }: { initial: HomeFeed; handle: string }) {
                     Following
                 </button>
                 <button
+                    aria-label="Community feed"
                     aria-pressed={scope === "community"}
                     onClick={() => load("community", reviews)}
                 >
-                    Community
+                    Community<span className={css.scopeDetail}> feed</span>
                 </button>
                 <button
                     aria-pressed={scope === "mine"}
@@ -795,6 +839,15 @@ function Activity({ initial, handle }: { initial: HomeFeed; handle: string }) {
                         Reviews<span> only</span>
                     </span>
                 </button>
+                <button
+                    className={css.refresh}
+                    aria-label="Refresh activity"
+                    disabled={!!busy}
+                    onClick={() => load(scope, reviews)}
+                >
+                    <Icon name="rotate" size={16} />
+                    <span>Refresh</span>
+                </button>
             </div>
             <div aria-busy={!!busy}>
                 {busy === "page" ? (
@@ -808,79 +861,79 @@ function Activity({ initial, handle }: { initial: HomeFeed; handle: string }) {
                             <Story key={item.id} item={item} now={now} />
                         ))
                     ) : (
-                        <div className={css.empty}>
-                            <h3>
-                                {reviews
+                        <EmptyState
+                            title={
+                                reviews
                                     ? "No reviews here yet"
                                     : scope === "following"
                                       ? "Your following feed is quiet"
                                       : scope === "mine"
                                         ? "Your activity will appear here"
-                                        : "No activity from other listeners yet"}
-                            </h3>
-                            <p>
-                                {reviews
-                                    ? "Switch back to see ratings and listens."
-                                    : scope === "following"
-                                      ? "Follow listeners to see what they’re playing, rating and reviewing."
-                                      : scope === "mine"
-                                        ? "Rate an album, log a listen or write a review."
-                                        : "Find an album to rate or review, or look up a friend."}
-                            </p>
-                            <button
-                                onClick={() =>
-                                    reviews
-                                        ? load(scope, false)
-                                        : search(scope === "following")
-                                }
-                            >
-                                {reviews
-                                    ? "Show all activity"
-                                    : scope === "following"
-                                      ? "Find people"
-                                      : "Find music"}
-                            </button>
-                        </div>
+                                        : "No activity from other listeners yet"
+                            }
+                            action={
+                                <Button
+                                    onClick={() =>
+                                        reviews
+                                            ? load(scope, false)
+                                            : search(scope === "following")
+                                    }
+                                >
+                                    {reviews
+                                        ? "Show all activity"
+                                        : scope === "following"
+                                          ? "Find people"
+                                          : "Find music"}
+                                </Button>
+                            }
+                        >
+                            {reviews
+                                ? "Switch back to see ratings and listens."
+                                : scope === "following"
+                                  ? "Follow listeners to see what they’re playing, rating and reviewing."
+                                  : scope === "mine"
+                                    ? "Rate an album, log a listen or write a review."
+                                    : "Find an album to rate or review, or look up a friend."}
+                        </EmptyState>
                     ))
                 )}
                 {!busy && !error && !data.next && data.items.length > 0 && (
                     <div className={css.caughtUp}>
                         <p>You’re all caught up.</p>
                         {scope === "following" && (
-                            <button
-                                className={css.more}
+                            <Button
+                                tone="secondary"
+                                className="ui-more"
                                 onClick={() => load("community", reviews)}
                             >
                                 See community activity
-                            </button>
+                            </Button>
                         )}
                     </div>
                 )}
                 {error ? (
-                    <div className={css.empty} role="alert">
-                        Couldn’t load activity.{" "}
-                        <button
-                            onClick={() =>
-                                load(
-                                    scope,
-                                    reviews,
-                                    error === "more" ? data : undefined,
-                                )
-                            }
-                        >
-                            Try again
-                        </button>
-                    </div>
+                    <RetryNotice
+                        onRetry={() =>
+                            load(
+                                scope,
+                                reviews,
+                                error === "more" ? data : undefined,
+                            )
+                        }
+                    >
+                        Couldn’t load activity.
+                    </RetryNotice>
                 ) : (
                     data.next &&
                     busy !== "page" && (
-                        <button
-                            className={css.more}
+                        <Button
+                            tone="secondary"
+                            className="ui-more"
                             onClick={() => load(scope, reviews, data)}
                             disabled={!!busy}
                         >
                             {busy ? "Loading…" : "Show more"}
-                        </button>
+                        </Button>
                     )
                 )}
             </div>
@@ -948,13 +1001,14 @@ function Listeners({ people }: { people: HomeDiscovery["people"] }) {
                     {done.includes(p.handle) ? (
                         <Icon name="check" size={17} />
                     ) : (
-                        <button
+                        <Button
+                            tone="secondary"
                             aria-label={"Follow @" + p.handle}
                             disabled={!!saving}
                             onClick={() => follow(p.handle)}
                         >
                             {saving === p.handle ? "Saving…" : "Follow"}
-                        </button>
+                        </Button>
                     )}
                 </div>
             ))}
@@ -979,11 +1033,8 @@ function Library({ handle, data }: { handle: string; data: Dashboard }) {
             </div>
             {s.libraryItems || s.owned ? (
                 <>
-                    <Link
-                        href="/library?view=stats"
-                        className={css.stats}
-                        aria-label="View your library stats"
-                    >
+                    <Link href="/library?view=stats" className={css.stats}>
+                        <span className="sr-only">View your library stats</span>
                         {[
                             [s.libraryItems, "Albums heard"],
                             [s.tracksRated, "Tracks rated"],
@@ -1008,9 +1059,9 @@ function Library({ handle, data }: { handle: string; data: Dashboard }) {
                         Rate an album or add a favorite to personalize your
                         picks.
                     </p>
-                    <button className={css.find} onClick={() => search()}>
+                    <Button className={css.find} onClick={() => search()}>
                         <Icon name="search" size={16} /> Find music
-                    </button>
+                    </Button>
                 </>
             )}
             {!!listening.length && (
@@ -1029,7 +1080,6 @@ function Library({ handle, data }: { handle: string; data: Dashboard }) {
                                     title={g.title}
                                     seed={g.mbid ?? id}
                                     className="w-full h-full"
-                                    radius={5}
                                 />
                             </Link>
                         ))}
@@ -1058,35 +1108,32 @@ export function HomeView({
         initialFeed.items.length > 0 ||
         dashboard.summary.libraryItems > 0 ||
         dashboard.summary.reviews > 0;
-    const Heading = quiet ? "h2" : "h1";
     const [explore, setExplore] = useState(false);
     return (
-        <main className={css.page}>
-            {quiet && <NextListen handle={handle} dashboard={dashboard} />}
-            <div className="relative">
-                {showFeed && (
-                    <>
-                        <Heading
-                            className={css.title + " index-title page-heading"}
+        <Main className={"ui-frame " + css.page}>
+            {showFeed ? (
+                <PageTitle
+                    actions={
+                        <Button
+                            className={css.mobile}
+                            tone="secondary"
+                            onClick={() => setExplore(!explore)}
                         >
-                            Recent activity
-                        </Heading>
-                        <nav aria-label="Home sections" className={css.mobile}>
-                            <button
-                                aria-pressed={!explore}
-                                onClick={() => setExplore(false)}
-                            >
-                                Activity
-                            </button>
-                            <button
-                                aria-pressed={explore}
-                                onClick={() => setExplore(true)}
-                            >
-                                Picks
-                            </button>
-                        </nav>
-                    </>
-                )}
+                            {explore ? "Activity" : "Picks"}{" "}
+                            <Icon name="chev-right" size={16} />
+                        </Button>
+                    }
+                >
+                    <span className={css.desktop}>Recent activity</span>
+                    <span className={css.mobile}>
+                        {explore ? "Picks" : "Activity"}
+                    </span>
+                </PageTitle>
+            ) : (
+                <PageTitle>What did you play today?</PageTitle>
+            )}
+            {quiet && <NextListen handle={handle} dashboard={dashboard} />}
+            <div>
                 <div
                     className={showFeed ? css.columns : css.solo}
                     data-explore={explore}
@@ -1096,14 +1143,16 @@ export function HomeView({
                     )}
                     <aside className={css.side}>
                         {discovery ? (
-                            <Shelf discovery={discovery} />
+                            <Shelf
+                                discovery={discovery}
+                                handle={handle}
+                                explore={explore}
+                                setExplore={setExplore}
+                            />
                         ) : (
-                            <div className={css.warning} role="alert">
-                                Couldn’t load recommendations.{" "}
-                                <button onClick={() => router.refresh()}>
-                                    Try again
-                                </button>
-                            </div>
+                            <RetryNotice onRetry={() => router.refresh()}>
+                                Couldn’t load recommendations.
+                            </RetryNotice>
                         )}
                         {discovery && <Listeners people={discovery.people} />}
                         {(!quiet ||
@@ -1132,7 +1181,6 @@ export function HomeView({
                                             seed={r.id}
                                             title={r.releaseGroup.title}
                                             size={44}
-                                            radius={5}
                                         />
                                         <span className={css.copy}>
                                             <strong>
@@ -1153,6 +1201,6 @@ export function HomeView({
                     </aside>
                 </div>
             </div>
-        </main>
+        </Main>
     );
 }

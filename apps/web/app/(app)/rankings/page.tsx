@@ -4,6 +4,8 @@ import { apiBaseUrl } from "../../../lib/config";
 import type { Board } from "@melolist/api/rankings";
 import { Rankings } from "./rankings";
 
+export const metadata = { title: "Your rankings · MeloList" };
+
 export default async function RankingsPage({
     searchParams,
 }: {

@@ -1,5 +1,6 @@
 "use client";
-import { useCallback, useId, useRef, useState } from "react";
+import { useState } from "react";
+import { Modal } from "../_ui/dialog";
 import { createPortal } from "react-dom";
 import { useStreamingService } from "./use-service";
 import { apiBaseUrl } from "../../lib/config";
@@ -18,17 +19,11 @@ type Props = { kind: Kind; id: string; title: string; artist?: string };
 export function Listen({ kind, id, title, artist }: Props) {
     const service = useStreamingService();
     const preferred = service === "ask" ? null : service;
-    const heading = useId();
     const [open, setOpen] = useState(false);
     const [result, setResult] = useState<{
         key: string;
         links: Matches;
     } | null>(null);
-    const dialog = useRef<HTMLDialogElement>(null);
-    const mount = useCallback((node: HTMLDialogElement | null) => {
-        dialog.current = node;
-        if (node && !node.open) node.showModal();
-    }, []);
     const key = kind + "/" + id;
     const links = result?.key === key ? result.links : null;
     const query = [artist, title].filter(Boolean).join(" ");
@@ -124,39 +119,11 @@ export function Listen({ kind, id, title, artist }: Props) {
             )}
             {open &&
                 createPortal(
-                    <dialog
-                        ref={mount}
-                        className={css.dialog}
-                        aria-labelledby={heading}
-                        onClose={() => setOpen(false)}
-                        onClick={(event) => {
-                            if (event.target === event.currentTarget)
-                                dialog.current?.close();
-                        }}
-                    >
+                    <Modal label="Listen on" close={() => setOpen(false)}>
                         <div className={css.inner}>
-                            <header>
-                                <h2 id={heading}>
-                                    Listen <em>on</em>
-                                </h2>
-                                <button
-                                    type="button"
-                                    aria-label="Close"
-                                    onClick={() => dialog.current?.close()}
-                                >
-                                    <svg
-                                        viewBox="0 0 24 24"
-                                        width="20"
-                                        height="20"
-                                        fill="none"
-                                        stroke="currentColor"
-                                        strokeWidth="1.8"
-                                        aria-hidden="true"
-                                    >
-                                        <path d="m6 6 12 12M6 18 18 6" />
-                                    </svg>
-                                </button>
-                            </header>
+                            <h2>
+                                Listen <em>on</em>
+                            </h2>
                             <p className={css.credit}>
                                 {title}
                                 {artist && <> · {artist}</>}
@@ -228,9 +195,7 @@ export function Listen({ kind, id, title, artist }: Props) {
                                                         : "Search on " +
                                                           names[service]
                                                 }
-                                                onClick={() =>
-                                                    dialog.current?.close()
-                                                }
+                                                onClick={() => setOpen(false)}
                                             >
                                                 {content}
                                             </a>
@@ -248,7 +213,7 @@ export function Listen({ kind, id, title, artist }: Props) {
                                       : "Links open in a new tab or app."}
                             </p>
                         </div>
-                    </dialog>,
+                    </Modal>,
                     document.body,
                 )}
         </>

@@ -1,8 +1,3 @@
-.page {
-    max-width: 1200px;
-    margin: auto;
-    padding: 0 32px;
-}
 .page button,
 .action {
     cursor: pointer;
@@ -13,7 +8,7 @@
     grid-template-columns: auto minmax(0, 1fr) auto;
     align-items: center;
     gap: 28px;
-    padding: 32px 0 28px;
+    padding: var(--title-inset) 0 18px;
     isolation: isolate;
 }
 .photo {
@@ -28,13 +23,11 @@
 .links,
 .counts,
 .action,
-.tabs,
 .heading,
 .heading a,
 .heading button,
 .members a,
-.modal header,
-.review button,
+.review a,
 .invitation {
     display: flex;
     align-items: center;
@@ -42,7 +35,7 @@
 .meta {
     gap: 7px 15px;
     flex-wrap: wrap;
-    font-size: 13px;
+    font-size: var(--text-caption);
     color: var(--color-muted);
 }
 .meta b {
@@ -58,7 +51,7 @@
 }
 .details p {
     color: var(--color-ink);
-    font-size: 16px;
+    font-size: var(--text-input);
     white-space: pre-line;
     line-height: 1.5;
     margin-top: 12px;
@@ -67,34 +60,11 @@
 .links {
     flex-direction: column;
     align-items: flex-end;
-    gap: 16px;
+    gap: 4px;
     position: relative;
 }
 .action {
-    gap: 7px;
-    min-height: 44px;
-    padding: 0 20px;
-    justify-content: center;
     min-width: 122px;
-    border-radius: var(--radius-control);
-    font-size: 14px;
-    font-weight: 600;
-    background: var(--color-tint);
-    border: 1px solid var(--color-edge);
-    color: var(--color-ink);
-}
-.action[data-primary="true"] {
-    background: var(--color-action);
-    color: var(--color-on-action);
-    border-color: transparent;
-}
-.action:disabled {
-    opacity: 0.7;
-    cursor: progress;
-}
-.action:hover {
-    filter: brightness(1.1);
-    border-color: var(--color-edge);
 }
 .remove {
     display: none;
@@ -111,7 +81,8 @@
     gap: 20px;
 }
 .counts button {
-    font-size: 14px;
+    min-height: var(--control-size);
+    font-size: var(--text-label);
     color: var(--color-muted);
     padding: 5px 0;
 }
@@ -128,56 +99,19 @@
 }
 .links p[role="alert"] {
     color: var(--color-action);
-    font-size: 13px;
-}
-.tabs {
-    gap: 30px;
-    border-bottom: 1px solid var(--color-line);
-    overflow: auto;
-    scrollbar-width: none;
-    scroll-margin-top: 78px;
-}
-.tabs button {
-    position: relative;
-    color: var(--color-muted);
-    font-size: 15px;
-    font-weight: 550;
-    white-space: nowrap;
-    padding: 14px 0;
-}
-.tabs button:hover,
-.tabs button[aria-pressed="true"] {
-    color: var(--color-ink);
-}
-.tabs button[aria-pressed="true"]:after {
-    content: "";
-    position: absolute;
-    bottom: 0;
-    left: 0;
-    right: 0;
-    height: 2px;
-    background: var(--color-action);
+    font-size: var(--text-caption);
 }
 .heading {
     justify-content: space-between;
     margin-bottom: 18px;
     gap: 12px;
 }
-.heading h2,
-.modal h2 {
-    font-size: 21px;
-    font-weight: 600;
-    letter-spacing: -0.025em;
-}
 .heading a,
 .heading button,
 .heading span {
-    font-size: 13px;
+    font-size: var(--text-caption);
     gap: 5px;
     color: var(--color-muted);
-}
-.favorites {
-    margin-top: 32px;
 }
 .shelf {
     display: grid;
@@ -189,9 +123,8 @@
 }
 .art {
     aspect-ratio: 1;
-    box-shadow: 0 10px 24px #0004;
-    border-radius: 9px;
-    transition: transform 0.18s ease-out;
+    border-radius: var(--radius-cover);
+    transition: transform var(--duration-control) ease-out;
 }
 .shelf a:hover .art {
     transform: translateY(-4px);
@@ -210,29 +143,29 @@
     white-space: nowrap;
 }
 .copy strong {
-    font-size: 15px;
+    font-size: var(--text-body);
     font-weight: 600;
 }
 .copy small,
 .numbers small {
     color: var(--color-muted);
-    font-size: 13px;
+    font-size: var(--text-caption);
     margin-top: 2px;
 }
 .shelf .copy {
     margin-top: 13px;
 }
 .shelf strong {
-    font-size: 17px;
+    font-size: var(--text-lead);
     letter-spacing: -0.015em;
 }
 .invitation {
     gap: 12px;
-    font-size: 15px;
+    font-size: var(--text-body);
     color: var(--color-muted);
     padding: 24px;
     border: 1px dashed var(--color-edge);
-    border-radius: 10px;
+    border-radius: var(--radius-md);
 }
 .invitation:hover {
     background: var(--color-surface);
@@ -254,13 +187,13 @@
     padding: 18px 0;
     border-top: 1px solid var(--color-line);
 }
-.review button,
+.review a,
 .members a {
     gap: 14px;
     text-align: left;
     width: 100%;
 }
-.review button:hover strong,
+.review a:hover strong,
 .compare a:hover strong {
     color: var(--color-action);
 }
@@ -292,7 +225,7 @@
     min-width: 0;
 }
 .numbers strong {
-    font-size: 24px;
+    font-size: var(--text-section-sm);
     font-weight: 550;
     letter-spacing: -0.03em;
 }
@@ -316,7 +249,7 @@
     overflow-wrap: anywhere;
 }
 .compare b {
-    font-size: 15px;
+    font-size: var(--text-body);
     font-weight: 550;
 }
 .compare .copy,
@@ -324,7 +257,7 @@
     text-align: left;
 }
 .labels {
-    font-size: 12px;
+    font-size: var(--text-fine);
     color: var(--color-muted);
     padding-bottom: 8px;
 }
@@ -335,12 +268,12 @@
 }
 .labels select {
     max-width: 100%;
-    min-height: 44px;
+    min-height: var(--control-size);
     background: var(--color-surface);
     border: 1px solid var(--color-edge);
     border-radius: var(--radius-control);
     color: var(--color-ink);
-    font-size: 15px;
+    font-size: var(--text-body);
     padding-inline: 8px;
     cursor: pointer;
 }
@@ -355,38 +288,12 @@
     align-items: center;
     overflow-wrap: anywhere;
 }
-.modal {
-    margin: auto;
-    color: var(--color-ink);
-    width: min(440px, 92vw);
-    background: var(--color-surface);
-    border: 1px solid var(--color-edge);
-    border-radius: 18px;
-    max-height: 80dvh;
-    overscroll-behavior: contain;
-}
-.modal::backdrop {
-    background: #000a;
-    backdrop-filter: blur(8px);
-}
-.modal header {
-    position: sticky;
-    top: 0;
-    background: var(--color-surface);
-    border-bottom: 1px solid var(--color-line);
-    padding: 16px 21px;
-    justify-content: space-between;
-    z-index: 1;
-}
-.modal header button {
-    padding: 8px;
-}
 .members {
     padding: 6px 12px 12px;
 }
 .members a {
     padding: 10px;
-    border-radius: 9px;
+    border-radius: var(--radius-md);
 }
 .members a:hover {
     background: var(--color-tint);
@@ -395,7 +302,7 @@
     padding: 28px 8px;
     text-align: center;
     color: var(--color-muted);
-    font-size: 14px;
+    font-size: var(--text-label);
 }
 .members .action {
     margin: 12px auto;
@@ -407,7 +314,7 @@
     .photo > * {
         width: 90px !important;
         height: 90px !important;
-        font-size: 34px !important;
+        font-size: 2.125rem !important;
     }
     .shelf {
         gap: 14px;
@@ -417,25 +324,22 @@
         grid-template-columns: minmax(0, 1fr) minmax(308px, 0.9fr);
     }
     .links {
-        gap: 10px;
+        gap: 4px 12px;
     }
     .counts {
         gap: 13px;
     }
 }
 @media (max-width: 740px) {
-    .page {
-        padding: 0 17px;
-    }
     .identity {
         grid-template-columns: auto minmax(0, 1fr);
-        padding: 30px 0 20px;
-        gap: 20px 16px;
+        padding: var(--title-inset) 0 12px;
+        gap: 14px 16px;
     }
     .photo > * {
         width: 70px !important;
         height: 70px !important;
-        font-size: 27px !important;
+        font-size: 1.6875rem !important;
     }
     .details {
         display: contents;
@@ -448,21 +352,21 @@
         grid-column: 2;
         grid-row: 1;
         align-self: end;
-        margin: 0 0 -12px;
+        margin: 0 0 -8px;
     }
     .meta {
         grid-column: 2;
         grid-row: 2;
         align-self: start;
         gap: 4px 10px;
-        font-size: 12px;
+        font-size: var(--text-fine);
     }
     .details p,
     .links {
         grid-column: 1/-1;
     }
     .details p {
-        font-size: 15px;
+        font-size: var(--text-body);
         margin-top: 0;
     }
     .links {
@@ -472,26 +376,12 @@
         justify-content: space-between;
     }
     .action {
-        font-size: 13px;
+        font-size: var(--text-caption);
         min-width: 100px;
         padding: 0 13px;
     }
     .counts button {
-        font-size: 13px;
-    }
-    .tabs {
-        gap: 10px;
-        justify-content: space-between;
-    }
-    .tabs button {
-        font-size: 14px;
-    }
-    .heading h2,
-    .modal h2 {
-        font-size: 19px;
-    }
-    .favorites {
-        margin-top: 24px;
+        font-size: var(--text-caption);
     }
     .heading {
         margin-bottom: 14px;
@@ -504,7 +394,7 @@
         margin-top: 8px;
     }
     .shelf strong {
-        font-size: 15px;
+        font-size: var(--text-body);
     }
     .columns {
         display: flex;
@@ -534,13 +424,7 @@
         gap: 9px;
     }
     .counts button {
-        font-size: 12px;
-    }
-    .tabs {
-        gap: 5px;
-    }
-    .tabs button {
-        font-size: clamp(12px, 3.8vw, 13px);
+        font-size: var(--text-fine);
     }
     .compare a,
     .labels {
@@ -558,7 +442,7 @@
 .locked [role="status"] {
     color: var(--color-muted);
     max-width: 34ch;
-    font-size: 15px;
+    font-size: var(--text-body);
     margin: 22px auto;
 }
 .locked .links {
@@ -568,23 +452,13 @@
 .owner,
 .manage,
 .member,
-.requests,
-.share {
+.requests {
     display: flex;
     align-items: center;
     gap: 8px;
 }
-.share {
-    min-width: 44px;
-    min-height: 44px;
-    justify-content: center;
-    padding: 0 12px;
-    border: 1px solid var(--color-edge);
-    border-radius: var(--radius-control);
-    font-size: 13px;
-}
 .requests {
-    font-size: 14px;
+    font-size: var(--text-label);
     color: var(--color-action);
     font-weight: 550;
     padding: 4px 0;
@@ -594,12 +468,7 @@
     color: var(--color-on-action);
     padding: 1px 7px;
     border-radius: var(--radius-control);
-    font-size: 12px;
-}
-.modal {
-}
-.modal button {
-    cursor: pointer;
+    font-size: var(--text-fine);
 }
 .member {
     padding: 5px 0;
@@ -609,28 +478,8 @@
     min-width: 0;
     gap: 10px;
 }
-.manage button {
-    font-size: 13px;
-    font-weight: 550;
-    padding: 8px 12px;
-    background: var(--color-tint);
-    border-radius: var(--radius-control);
-    color: var(--color-ink);
-}
-.manage button:not(:only-child):first-child {
-    color: var(--color-on-action);
-    background: var(--color-action);
-}
-.manage button:disabled {
-    opacity: 0.55;
-}
-.manage button:hover,
-.share:hover {
-    filter: brightness(1.15);
-    border-color: var(--color-edge);
-}
 .notice {
-    font-size: 13px;
+    font-size: var(--text-caption);
     color: var(--color-action);
     padding: 10px;
     overflow-wrap: anywhere;
@@ -651,19 +500,6 @@
         min-width: 0;
         padding: 0 10px;
     }
-    .share {
-        padding: 0 10px;
-    }
-}
-@media (max-width: 590px) {
-    .tabs {
-        display: grid;
-        grid-template-columns: repeat(3, 1fr);
-        gap: 0 12px;
-    }
-    .tabs button {
-        font-size: 14px;
-    }
 }
 
 .visitorNote {
@@ -671,7 +507,7 @@
     align-items: center;
     gap: 8px;
     flex-wrap: wrap;
-    font-size: 14px;
+    font-size: var(--text-label);
     color: var(--color-muted);
 }
 .visitorNote a {
@@ -686,21 +522,21 @@
     aspect-ratio: 1;
     align-self: start;
     border: 1px dashed var(--color-edge);
-    border-radius: 8px;
+    border-radius: var(--radius-md);
     color: var(--color-action);
     font-weight: 550;
-    font-size: 14px;
+    font-size: var(--text-label);
 }
 
 .sharedShelf {
     padding-top: 20px;
     margin-top: 12px;
     border-top: 1px solid var(--color-line);
-    font-size: 15px;
+    font-size: var(--text-body);
     overflow-wrap: anywhere;
 }
 .sharedShelf h3 {
-    font-size: 20px;
+    font-size: var(--text-h3);
     font-weight: 600;
     letter-spacing: -0.035em;
 }
@@ -720,7 +556,7 @@
     gap: 4px 18px;
 }
 .sharedShelf button {
-    min-height: 44px;
+    min-height: var(--control-size);
     color: var(--color-action);
     font-weight: 550;
 }
@@ -732,4 +568,31 @@
 .sharedShelf a:hover strong,
 .sharedShelf button:hover {
     text-decoration: underline;
+}
+
+.tabs {
+    scroll-margin-top: var(--header-height);
+}
+.panel {
+    padding-block: var(--section-gap);
+}
+.heading a,
+.heading button {
+    min-height: var(--control-size);
+}
+
+@media (max-width: 620px) {
+    .tabs {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 0 12px;
+    }
+    .tabs a {
+        justify-content: center;
+        text-align: center;
+    }
+    .visitorNote {
+        width: 100%;
+        gap: 4px 12px;
+    }
 }

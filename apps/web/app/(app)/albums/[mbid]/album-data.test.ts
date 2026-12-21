@@ -1,10 +1,6 @@
+import { parseRating } from "../../../lib/ratings";
 import { expect, test } from "bun:test";
-import {
-    metrics,
-    parseRating,
-    editionDetails,
-    type Medium,
-} from "./album-data";
+import { metrics, editionDetails, type Medium } from "./album-data";
 
 function disc(position: number, lengthMs: number | null): Medium {
     return {

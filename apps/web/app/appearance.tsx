@@ -18,6 +18,12 @@ function apply(mode: Mode) {
                 ? "dark"
                 : "light"
             : mode;
+    document
+        .querySelector('meta[name="theme-color"]')
+        ?.setAttribute(
+            "content",
+            getComputedStyle(root).getPropertyValue("--color-canvas").trim(),
+        );
     window.dispatchEvent(new Event(event));
 }
 function change(mode: Mode) {
@@ -58,16 +64,14 @@ export function Appearance() {
     const preference = useSyncExternalStore(subscribe, current, () => "system");
     return (
         <fieldset>
-            <legend className="text-h2 font-semibold tracking-tight">
-                Appearance
-            </legend>
-            <p>Choose a theme for this browser. System follows your device.</p>
-            <div className="mt-4 flex gap-2">
+            <legend className="ui-panel-title">Appearance</legend>
+            <p>
+                Theme changes apply immediately in this browser. System follows
+                your device.
+            </p>
+            <div className="ui-options">
                 {modes.map((mode) => (
-                    <label
-                        key={mode}
-                        className="flex items-center justify-center cursor-pointer gap-1.5 min-h-11 rounded-control border px-2 sm:px-4 text-caption sm:text-body font-medium border-edge has-checked:bg-tint has-checked:border-action has-checked:text-action"
-                    >
+                    <label key={mode}>
                         <input
                             type="radio"
                             name="theme"
@@ -91,9 +95,8 @@ export function ThemeShortcut() {
     );
     return (
         <button
-            role="menuitem"
             type="button"
-            className="flex items-center gap-2.5 w-full min-h-10 rounded-sm px-3 text-caption font-medium text-ink cursor-pointer hover:bg-ink/5"
+            className="flex items-center gap-2.5 w-full min-h-11 rounded-sm px-3 text-caption font-medium text-ink cursor-pointer hover:bg-ink/5"
             onClick={() => change(dark ? "light" : "dark")}
         >
             <svg

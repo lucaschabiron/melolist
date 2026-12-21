@@ -1,13 +1,19 @@
 "use client";
+import { MusicHeader, ViewSwitch } from "../../../_ui/music";
+import { Modal } from "../../../_ui/dialog";
+import { RetryNotice, Button } from "../../../_ui/controls";
+import { Main, PageNotice } from "../../../_ui/page";
+import { Icon, Glyph, StatusGlyph } from "../../../_ui/icons";
 import { Listen } from "../../../streaming/listen";
+import { ArtworkImage, CoverArt } from "../../../_ui/artwork";
 import { responsiveArt } from "../../../lib/artwork";
 import { catalogKey } from "../../catalog-key";
 
 import Link from "next/link";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { apiBaseUrl } from "../../../../lib/config";
 import { request } from "../../albums/[mbid]/album-client";
-import { Icon, StatusGlyph } from "../../_components/primitives";
+
 import {
     type Artist,
     type Catalog,
@@ -88,54 +94,6 @@ function useCatalog(
     };
 }
 
-function Glyph({
-    name,
-}: {
-    name: "grid" | "list" | "share" | "sort" | "star";
-}) {
-    return (
-        <svg
-            aria-hidden="true"
-            width="17"
-            height="17"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="1.7"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-        >
-            {name === "grid"
-                ? [4, 14].flatMap((x) =>
-                      [4, 14].map((y) => (
-                          <rect
-                              x={x}
-                              y={y}
-                              key={x + ":" + y}
-                              width="6"
-                              height="6"
-                              rx="1"
-                          />
-                      )),
-                  )
-                : null}
-            {name === "list" ? (
-                <path d="M4 5h1m4 0h12M4 12h1m4 0h12M4 19h1m4 0h12" />
-            ) : null}
-            {name === "share" ? (
-                <path d="M12 15V3m-5 5 5-5 5 5M5 11H3v9h18v-9h-2" />
-            ) : null}
-            {name === "sort" ? <path d="M8 20V4L4 8m12-4v16l4-4" /> : null}
-            {name === "star" ? (
-                <path
-                    fill="currentColor"
-                    d="m12 2.8 2.8 6 6.6.7-4.9 4.7 1.3 6.6-5.8-3.3-5.8 3.3 1.3-6.6-4.9-4.7 6.6-.7Z"
-                />
-            ) : null}
-        </svg>
-    );
-}
-
 function countryName(code: string | null) {
     if (!code || ["XW", "XE", "XU"].includes(code) || !/^[A-Z]{2}$/.test(code))
         return null;
@@ -143,56 +101,29 @@ function countryName(code: string | null) {
         code,
     );
 }
-function Picture({
-    src,
-    className,
-    alt = "",
-    lazy = false,
-    onFail,
+function Sleeve({
+    release,
+    artistName,
 }: {
-    src: string;
-    alt?: string;
-    className?: string;
-    lazy?: boolean;
-    onFail?: () => void;
+    release: Release;
+    artistName?: string;
 }) {
     return (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img
-            className={className}
-            data-artwork=""
-            decoding="async"
-            fetchPriority={lazy ? "auto" : className ? "high" : "low"}
-            {...(lazy || className
-                ? responsiveArt(
-                      src,
-                      lazy ? "auto, 180px" : "(max-width:690px) 55vw, 380px",
-                  )
-                : {})}
-            src={src}
-            alt={alt}
-            loading={lazy ? "lazy" : "eager"}
-            onError={onFail}
-            ref={(image) => {
-                if (image?.complete && !image.naturalWidth) onFail?.();
-            }}
-        />
-    );
-}
-
-function Sleeve({ release }: { release: Release }) {
-    const [failed, setFailed] = useState<string | null>(null);
-    const src = cover(release);
-    const fallback = !release.musicbrainzId
-        ? ""
-        : `https://coverartarchive.org/release-group/${release.musicbrainzId}/front-500`;
-    const url = failed === src ? fallback : src;
-    return (
         <span className={styles.sleeve} aria-hidden="true">
-            <span className={styles.record} />
-            {url && failed !== fallback && (
-                <Picture src={url} lazy onFail={() => setFailed(url)} />
-            )}
+            <CoverArt
+                seed={catalogKey(release)}
+                src={cover(release)}
+                fallbackSrc={
+                    release.musicbrainzId
+                        ? "https://coverartarchive.org/release-group/" +
+                          release.musicbrainzId +
+                          "/front-500"
+                        : undefined
+                }
+                title={artistName ?? release.title}
+                alt=""
+                sizes="auto, 180px"
+            />
         </span>
     );
 }
@@ -321,7 +252,8 @@ function FavoriteArtist({ id }: { id: string }) {
     return (
         <>
             {data && (
-                <button
+                <Button
+                    tone="secondary"
                     disabled={busy}
                     onClick={toggle}
                     title={
@@ -329,6 +261,7 @@ function FavoriteArtist({ id }: { id: string }) {
                             ? "Remove from favorite artists"
                             : "Add to favorite artists"
                     }
+                    className="ui-square"
                     aria-label="Favorite artist"
                     aria-pressed={data.favorite}
                 >
@@ -337,14 +270,14 @@ function FavoriteArtist({ id }: { id: string }) {
                         filled={data.favorite}
                         size={18}
                     />
-                </button>
+                </Button>
             )}
             {data && data.average !== null && (
                 <span
                     className={styles.myAverage}
                     title="Your average album rating"
                 >
-                    <Glyph name="star" />
+                    <Glyph name="star" filled />
                     {data.average.toFixed(1)} · {data.rated}{" "}
                     {data.rated === 1 ? "album" : "albums"}
                 </span>
@@ -359,8 +292,13 @@ function Hero({ artist, releases }: { artist: Artist; releases: Release[] }) {
     const [copied, setCopied] = useState(false);
     const [showFull, setShowFull] = useState(false);
     const [sharing, setSharing] = useState(false);
-    const info = useRef<HTMLDialogElement>(null);
-    const full = useRef<HTMLDialogElement>(null);
+    const [showAbout, setShowAbout] = useState(false);
+    const hasBio = !!(
+        artist.bio?.trim() ||
+        profile?.connections.length ||
+        profile?.article ||
+        profile?.photo
+    );
     const image = artist.imageUrl !== failed ? artist.imageUrl : null;
     const group = profile?.type === "Group";
     const years =
@@ -392,32 +330,50 @@ function Hero({ artist, releases }: { artist: Artist; releases: Release[] }) {
         }
     }
     return (
-        <section
-            className={styles.hero + " index-band"}
-            aria-label="Artist profile"
-        >
+        <MusicHeader className={styles.hero} aria-label="Artist profile">
             {image ? (
                 <button
                     type="button"
                     className={styles.portrait}
                     onClick={() => {
                         setShowFull(true);
-                        full.current?.showModal();
                     }}
                     aria-label={`View full photo of ${artist.name}`}
                 >
-                    <Picture
+                    <ArtworkImage
+                        {...responsiveArt(
+                            image,
+                            "(max-width:690px) 55vw, 380px",
+                        )}
+                        size={1280}
+                        fetchPriority="high"
+                        data-artwork="portrait"
                         src={image}
                         alt={artist.name}
                         className={styles.photo}
-                        onFail={() => setFailed(image)}
+                        onFailure={() => setFailed(image)}
                     />
                 </button>
             ) : (
                 <div className={styles.artStack} aria-hidden="true">
-                    <div className={styles.vinyl} />
+                    {suggestions.length ? (
+                        <div className={"ui-vinyl " + styles.vinyl} />
+                    ) : (
+                        <CoverArt
+                            seed={artist.name}
+                            title={artist.name}
+                            portrait
+                            src={null}
+                            alt=""
+                            className={styles.initial}
+                        />
+                    )}
                     {suggestions.map((r) => (
-                        <Sleeve key={catalogKey(r)} release={r} />
+                        <Sleeve
+                            key={catalogKey(r)}
+                            release={r}
+                            artistName={artist.name}
+                        />
                     ))}
                 </div>
             )}
@@ -453,19 +409,37 @@ function Hero({ artist, releases }: { artist: Artist; releases: Release[] }) {
                     </p>
                 ) : null}
                 <div className={styles.actions}>
-                    <button
-                        onClick={() => info.current?.showModal()}
-                        aria-haspopup="dialog"
-                    >
-                        About <Icon name="chev-right" size={15} />
-                    </button>
+                    {hasBio ? (
+                        <Button
+                            aria-haspopup="dialog"
+                            onClick={() => setShowAbout(true)}
+                        >
+                            About <Icon name="chev-right" size={15} />
+                        </Button>
+                    ) : (
+                        artist.musicbrainzId && (
+                            <a
+                                className="ui-button"
+                                href={
+                                    "https://musicbrainz.org/artist/" +
+                                    artist.musicbrainzId
+                                }
+                                target="_blank"
+                                rel="noreferrer"
+                            >
+                                MusicBrainz <Icon name="external" size={14} />
+                            </a>
+                        )
+                    )}
                     <Listen
                         kind="artist"
                         id={catalogKey(artist)}
                         title={artist.name}
                     />
-                    <button
+                    <Button
+                        tone="secondary"
                         onClick={share}
+                        className="ui-square"
                         aria-label="Copy artist link"
                         title="Copy artist link"
                     >
@@ -474,7 +448,7 @@ function Hero({ artist, releases }: { artist: Artist; releases: Release[] }) {
                         ) : (
                             <Glyph name="share" />
                         )}
-                    </button>
+                    </Button>
                     <FavoriteArtist
                         key={catalogKey(artist)}
                         id={catalogKey(artist)}
@@ -491,46 +465,34 @@ function Hero({ artist, releases }: { artist: Artist; releases: Release[] }) {
                     />
                 )}
             </div>
-            <dialog
-                ref={info}
-                className={styles.dialog}
-                aria-labelledby="about-title"
-                onClick={(e) => {
-                    if (e.target === e.currentTarget) info.current?.close();
-                }}
-            >
-                <div>
-                    <button
-                        className={styles.close}
-                        aria-label="Close"
-                        onClick={() => info.current?.close()}
-                    >
-                        <Icon name="x" />
-                    </button>
-                    <About artist={artist} />
-                </div>
-            </dialog>
-            {image && (
-                <dialog
-                    ref={full}
-                    className={styles.full}
-                    aria-label={artist.name}
-                    onClick={(e) => {
-                        if (e.target === e.currentTarget) full.current?.close();
-                    }}
+            {showAbout && (
+                <Modal
+                    label={"About " + artist.name}
+                    close={() => setShowAbout(false)}
                 >
-                    <button
-                        className={styles.close}
-                        aria-label="Close photo"
-                        onClick={() => full.current?.close()}
-                    >
-                        <Icon name="x" />
-                    </button>
-                    {showFull && <Picture src={image} alt={artist.name} />}
-                    <Credit artist={artist} />
-                </dialog>
+                    <div className={styles.bio}>
+                        <About artist={artist} />
+                    </div>
+                </Modal>
             )}
-        </section>
+            {image && showFull && (
+                <Modal
+                    wide
+                    label={artist.name}
+                    close={() => setShowFull(false)}
+                >
+                    <div className={styles.full}>
+                        <ArtworkImage
+                            src={image}
+                            size={1280}
+                            data-artwork="portrait"
+                            alt={artist.name}
+                        />
+                        <Credit artist={artist} />
+                    </div>
+                </Modal>
+            )}
+        </MusicHeader>
     );
 }
 
@@ -606,6 +568,7 @@ function Discography({ items }: { items: Release[] }) {
                             <Icon name="search" size={16} />
                             <input
                                 aria-label="Find a release"
+                                name="release"
                                 type="search"
                                 value={query}
                                 onChange={(e) => {
@@ -643,22 +606,10 @@ function Discography({ items }: { items: Release[] }) {
                             </select>
                             <Icon name="chev-down" size={13} />
                         </label>
-                        <div className={styles.switcher}>
-                            <button
-                                aria-pressed={grid}
-                                aria-label="Grid view"
-                                onClick={() => setGrid(true)}
-                            >
-                                <Glyph name="grid" />
-                            </button>
-                            <button
-                                aria-pressed={!grid}
-                                aria-label="List view"
-                                onClick={() => setGrid(false)}
-                            >
-                                <Glyph name="list" />
-                            </button>
-                        </div>
+                        <ViewSwitch
+                            list={!grid}
+                            onChange={(list) => setGrid(!list)}
+                        />
                     </div>
                 )}
             </div>
@@ -682,7 +633,10 @@ function Discography({ items }: { items: Release[] }) {
                                 ))}
                         </select>
                     </label>
-                    <nav aria-label="Release types" className={styles.tabs}>
+                    <nav
+                        aria-label="Release types"
+                        className={"ui-tabs " + styles.tabs}
+                    >
                         {Object.entries({ ...categories, all: "All releases" })
                             .filter(([id]) => counts[id])
                             .map(([id, label]) => (
@@ -730,7 +684,7 @@ function Discography({ items }: { items: Release[] }) {
                                 >
                                     {r.myRating != null ? (
                                         <>
-                                            <Glyph name="star" />
+                                            <Glyph name="star" filled />
                                             {r.myRating.toFixed(1)}
                                         </>
                                     ) : (
@@ -746,7 +700,13 @@ function Discography({ items }: { items: Release[] }) {
                     {items.length ? (
                         <>
                             <p>No releases match these filters.</p>
-                            <button onClick={clear}>Clear filters</button>
+                            <Button
+                                tone="secondary"
+                                className="ui-more"
+                                onClick={clear}
+                            >
+                                Clear filters
+                            </Button>
                         </>
                     ) : (
                         "No releases listed for this artist yet."
@@ -754,13 +714,17 @@ function Discography({ items }: { items: Release[] }) {
                 </div>
             )}
             {filtered.length > count && (
-                <button
-                    className={styles.more}
+                <Button
+                    tone="secondary"
+                    className="ui-more"
                     onClick={() => setCount(count + batch)}
                 >
-                    Show more <span>{filtered.length - count} remaining</span>
+                    Show more{" "}
+                    <span className="text-muted text-caption">
+                        {filtered.length - count} remaining
+                    </span>
                     <Icon name="chev-down" size={14} />
-                </button>
+                </Button>
             )}
         </section>
     );
@@ -779,8 +743,17 @@ export default function ArtistView({
         initialArtist,
         initialReleases,
     );
+    if (expired && !artist)
+        return (
+            <PageNotice
+                title="Artist unavailable"
+                actions={<Button onClick={reload}>Try again</Button>}
+            >
+                We couldn’t load this artist. Try again or find another artist.
+            </PageNotice>
+        );
     return (
-        <main className={styles.page}>
+        <Main className={"ui-frame " + styles.page}>
             {artist ? (
                 <Hero artist={artist} releases={releases ?? []} />
             ) : (
@@ -799,12 +772,11 @@ export default function ArtistView({
                     </div>
                 )
             )}
-            {expired && (!artist || !releases) && (
-                <div className={styles.empty} role="alert">
-                    Couldn’t load the {artist ? "discography" : "artist"}.{" "}
-                    <button onClick={reload}>Try again</button>
-                </div>
+            {expired && !releases && (
+                <RetryNotice onRetry={reload}>
+                    Couldn’t load the discography.
+                </RetryNotice>
             )}
-        </main>
+        </Main>
     );
 }

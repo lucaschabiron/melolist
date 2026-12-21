@@ -1,14 +1,14 @@
 "use client";
+import { useConfirmation } from "../../_ui/confirmation";
+import { Button } from "../../_ui/controls";
+import { today } from "../../lib/display-date";
+import { RatingEditor } from "../../_ui/rating";
+import { Glyph, Icon, StatusGlyph } from "../../_ui/icons";
+import { Modal } from "../../_ui/dialog";
 import { trackAction } from "../../lib/umami";
 import { useEffect, useRef, useState } from "react";
-import { Icon, StatusGlyph } from "../_components/primitives";
-import {
-    Modal,
-    Glyph,
-    RatingEditor,
-    Share,
-    today,
-} from "../albums/[mbid]/album-primitives";
+
+import { Share } from "../albums/[mbid]/album-primitives";
 import { getAlbum } from "../albums/[mbid]/album-client";
 import { editionDetails, type Edition } from "../albums/[mbid]/album-data";
 import type { Flags, LibraryUpdate } from "../albums/[mbid]/album-data";
@@ -94,6 +94,7 @@ function PhysicalEditions({
                         <label key={format + i}>
                             {formats[format]} copy {i + 1}
                             <select
+                                className="ui-field"
                                 value={id}
                                 onChange={(e) => {
                                     const next = ids.slice();
@@ -138,6 +139,7 @@ export type Action = "menu" | "listen" | "copies" | "rate" | "archive";
 export function AlbumActions({
     initial = "menu",
     albumPage = false,
+    selectedEdition,
     editions,
     hasHistory = false,
     title,
@@ -148,6 +150,7 @@ export function AlbumActions({
 }: {
     initial?: Action;
     albumPage?: boolean;
+    selectedEdition?: string;
     editions?: Edition[];
     hasHistory?: boolean;
     title: string;
@@ -176,20 +179,25 @@ export function AlbumActions({
         ),
     );
     const [assigned, setAssigned] = useState(item?.copyEditions ?? {});
+    const { ask, confirmation } = useConfirmation();
     function removeCopy(format: string) {
         const ids = assigned[format];
-        if (ids?.length && ids.length === copies[format]) {
-            if (
-                !window.confirm(
-                    "Remove the last " +
-                        (format === "cd" ? "CD" : format) +
-                        " copy and its saved edition?",
-                )
-            )
-                return;
-            setAssigned({ ...assigned, [format]: ids.slice(0, -1) });
-        }
-        setCopies({ ...copies, [format]: copies[format]! - 1 });
+        const decrement = () =>
+            setCopies({ ...copies, [format]: copies[format]! - 1 });
+        if (!ids?.length || ids.length !== copies[format]) return decrement();
+        ask({
+            title: "Remove this copy?",
+            message:
+                "Removing the last " +
+                (format === "cd" ? "CD" : format) +
+                " copy also removes its saved edition. Your library only changes when you save.",
+            cancel: "Keep copy",
+            confirm: "Remove copy",
+            onConfirm: () => {
+                setAssigned({ ...assigned, [format]: ids.slice(0, -1) });
+                decrement();
+            },
+        });
     }
     async function commit(fields: LibraryUpdate, message: string) {
         if (busy) return;
@@ -235,12 +243,19 @@ export function AlbumActions({
     return (
         <Modal label={label} close={close} busy={busy}>
             <h2>{label}</h2>
+            {confirmation}
             <p>{title}</p>
+            {albumPage && mode === "menu" && !item?.archived && (
+                <p>
+                    You can also log a listen or rate this album on its page.{" "}
+                    {selectedEdition &&
+                        "Use the edition link to share this tracklist."}
+                </p>
+            )}
             <fieldset className={css.controls} disabled={busy}>
                 {mode === "menu" &&
                     (item?.archived ? (
-                        <button
-                            className={css.save}
+                        <Button
                             onClick={() =>
                                 commit(
                                     {
@@ -254,9 +269,26 @@ export function AlbumActions({
                             {hasShelf
                                 ? "Restore to library"
                                 : "Move to Want to listen"}
-                        </button>
+                        </Button>
                     ) : (
                         <>
+                            <button onClick={() => setMode("listen")}>
+                                <Glyph name="headphones" /> Log a listen
+                            </button>
+                            <button onClick={() => setMode("rate")}>
+                                <Glyph name="star" />{" "}
+                                {item?.rating == null
+                                    ? "Rate album"
+                                    : "Your rating"}{" "}
+                                {item?.rating != null && (
+                                    <strong>{item.rating.toFixed(1)}</strong>
+                                )}
+                            </button>
+                            <button onClick={() => setMode("copies")}>
+                                <Glyph name="album" />
+                                Collection{" "}
+                                <small>{copiesText(item?.copies)}</small>
+                            </button>
                             <button
                                 disabled={locked}
                                 aria-pressed={!!item?.heard}
@@ -323,25 +355,19 @@ export function AlbumActions({
                                             <Icon name="check" />
                                         )}
                                     </button>
-                                    <button onClick={() => setMode("rate")}>
-                                        <Glyph name="star" />
-                                        Your rating{" "}
-                                        <strong>
-                                            {item?.rating?.toFixed(1) ?? "—"}
-                                        </strong>
-                                    </button>
-                                    <button onClick={() => setMode("listen")}>
-                                        <Glyph name="headphones" />
-                                        Log a listen
-                                    </button>
                                 </>
                             )}
-                            <button onClick={() => setMode("copies")}>
-                                <Glyph name="album" />
-                                Collection{" "}
-                                <small>{copiesText(item?.copies)}</small>
-                            </button>
-                            {albumPage && <Share />}
+                            {albumPage && (
+                                <>
+                                    <Share album={mbid} />
+                                    {selectedEdition && (
+                                        <Share
+                                            album={mbid}
+                                            edition={selectedEdition}
+                                        />
+                                    )}
+                                </>
+                            )}
                             {hasShelf && (
                                 <button onClick={() => setMode("archive")}>
                                     Archive album…
@@ -354,6 +380,7 @@ export function AlbumActions({
                         <label>
                             Listened on
                             <input
+                                name="listenedAt"
                                 type="date"
                                 value={day}
                                 max={today()}
@@ -365,10 +392,11 @@ export function AlbumActions({
                             listened. Your followers may see this listen in
                             their feed.
                         </p>
-                        <footer>
-                            <button onClick={close}>Cancel</button>
-                            <button
-                                className={css.save}
+                        <div className="ui-actions">
+                            <Button tone="quiet" onClick={close}>
+                                Cancel
+                            </Button>
+                            <Button
                                 disabled={!day || day > today()}
                                 onClick={() =>
                                     commit(
@@ -378,8 +406,8 @@ export function AlbumActions({
                                 }
                             >
                                 Save listen
-                            </button>
-                        </footer>
+                            </Button>
+                        </div>
                     </>
                 )}
                 {mode === "copies" && (
@@ -420,10 +448,11 @@ export function AlbumActions({
                             assigned={assigned}
                             change={setAssigned}
                         />
-                        <footer>
-                            <button onClick={close}>Cancel</button>
-                            <button
-                                className={css.save}
+                        <div className="ui-actions">
+                            <Button tone="quiet" onClick={close}>
+                                Cancel
+                            </Button>
+                            <Button
                                 onClick={() =>
                                     commit(
                                         { copies, copyEditions: assigned },
@@ -432,8 +461,8 @@ export function AlbumActions({
                                 }
                             >
                                 Save collection
-                            </button>
-                        </footer>
+                            </Button>
+                        </div>
                     </>
                 )}
                 {mode === "archive" && (
@@ -444,17 +473,18 @@ export function AlbumActions({
                             posts stay intact. Restore it from the archive at
                             any time.
                         </p>
-                        <footer>
-                            <button onClick={close}>Cancel</button>
-                            <button
-                                className={css.save}
+                        <div className="ui-actions">
+                            <Button tone="quiet" onClick={close}>
+                                Cancel
+                            </Button>
+                            <Button
                                 onClick={() =>
                                     commit({ archived: true }, "Album archived")
                                 }
                             >
                                 Archive
-                            </button>
-                        </footer>
+                            </Button>
+                        </div>
                     </>
                 )}
             </fieldset>

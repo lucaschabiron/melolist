@@ -1,14 +1,19 @@
 "use client";
+import { ReleaseCredit } from "../../../_ui/music";
+import { CoverArt } from "../../../_ui/artwork";
+import { displayDate } from "../../../lib/display-date";
+import { RetryNotice, Button, PageTitle } from "../../../_ui/controls";
+import { StatusGlyph } from "../../../_ui/icons";
 import { RatingDistribution } from "../../library/rating-distribution";
 import { RemovalDialog } from "../../_components/removal-dialog";
 
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { useMemo, useRef, useState } from "react";
+import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ReviewEditor } from "../../albums/[mbid]/album-primitives";
 import { request } from "../../albums/[mbid]/album-client";
-import { CoverArt, StatusGlyph } from "../../_components/primitives";
-import type { StatusId } from "../../albums/[mbid]/album-data";
+
+import type { StatusId } from "../../../lib/library-status";
 import type {
     ProfileSummary,
     ProfileLibraryItem,
@@ -59,19 +64,11 @@ function LibraryCover({
             title={releaseGroup.title}
             seed={releaseGroup.mbid ?? item.id}
             size={size}
-            radius={4}
         />
     );
 }
 
-export function AlbumListTab({
-    items,
-    standalone = false,
-}: {
-    items: ProfileLibraryItem[];
-    standalone?: boolean;
-}) {
-    const Heading = standalone ? "h1" : "h2";
+export function AlbumListTab({ items }: { items: ProfileLibraryItem[] }) {
     const [statusFilter, setStatusFilter] = useState<StatusId | "all">("all");
     const [sort, setSort] = useState<AlbumSortKey>("recent");
 
@@ -87,18 +84,10 @@ export function AlbumListTab({
     }, [items, statusFilter, sort]);
 
     return (
-        <div className="mt-10 flex flex-col gap-8">
-            <header className="flex flex-col gap-4 md:flex-row md:items-baseline md:justify-between md:gap-6">
-                <div className="flex items-baseline gap-4">
-                    <Heading
-                        className={
-                            standalone
-                                ? "text-4xl font-medium tracking-tight"
-                                : "text-h3 font-medium"
-                        }
-                    >
-                        {standalone ? "Library" : "Albums"}
-                    </Heading>
+        <div className="flex flex-col gap-6">
+            <header className="flex flex-col gap-4 md:flex-row md:items-start md:justify-between md:gap-6">
+                <div className="flex items-center gap-4">
+                    <h2 className="ui-panel-title">Albums</h2>
                     <span
                         className="text-caption text-muted"
                         style={{ fontVariantNumeric: "tabular-nums" }}
@@ -106,14 +95,14 @@ export function AlbumListTab({
                         {visible.length} of {items.length}
                     </span>
                 </div>
-                <div className="grid grid-cols-2 gap-2 md:hidden">
+                <div className="grid grid-cols-2 gap-2 md:flex md:items-center md:gap-6">
                     <select
+                        className="ui-field md:hidden"
+                        aria-label="Album status"
                         value={statusFilter}
                         onChange={(e) =>
                             setStatusFilter(e.target.value as StatusId | "all")
                         }
-                        aria-label="Album status"
-                        className="min-w-0 rounded-sm border-[0.5px] border-(--hairline) bg-surface px-3 py-2 text-caption text-ink outline-none"
                     >
                         {STATUS_FILTERS.map((f) => (
                             <option key={f.id} value={f.id}>
@@ -121,53 +110,35 @@ export function AlbumListTab({
                             </option>
                         ))}
                     </select>
+                    <div className="hidden md:block">
+                        <div
+                            className="ui-tabs"
+                            role="group"
+                            aria-label="Album status"
+                        >
+                            {STATUS_FILTERS.map((f) => (
+                                <button
+                                    key={f.id}
+                                    aria-pressed={statusFilter === f.id}
+                                    onClick={() => setStatusFilter(f.id)}
+                                >
+                                    {f.label}
+                                </button>
+                            ))}
+                        </div>
+                    </div>
                     <select
-                        value={sort}
-                        onChange={(e) =>
-                            setSort(e.target.value as AlbumSortKey)
-                        }
+                        className="ui-field md:w-auto"
                         aria-label="Album sort"
-                        className="min-w-0 rounded-sm border-[0.5px] border-(--hairline) bg-surface px-3 py-2 text-caption text-ink outline-none"
-                    >
-                        <option value="recent">Most recent</option>
-                        <option value="rating">Highest rated</option>
-                        <option value="year">Year</option>
-                        <option value="title">A to Z</option>
-                    </select>
-                </div>
-                <div className="hidden md:flex flex-wrap items-center gap-4">
-                    {STATUS_FILTERS.map((f) => {
-                        const active = statusFilter === f.id;
-                        return (
-                            <button
-                                key={f.id}
-                                onClick={() => setStatusFilter(f.id)}
-                                className="shrink-0 bg-transparent border-0 cursor-pointer text-caption font-medium pb-0.5 transition-colors duration-120"
-                                style={{
-                                    color: active
-                                        ? "var(--color-action)"
-                                        : "var(--color-muted)",
-                                    borderBottom: active
-                                        ? "1px solid var(--color-action)"
-                                        : "1px solid transparent",
-                                }}
-                            >
-                                {f.label}
-                            </button>
-                        );
-                    })}
-                    <div className="h-4 w-px bg-(--hairline) mx-1" />
-                    <select
                         value={sort}
                         onChange={(e) =>
                             setSort(e.target.value as AlbumSortKey)
                         }
-                        className="bg-transparent text-caption text-ink outline-none cursor-pointer"
                     >
                         <option value="recent">Most recent</option>
                         <option value="rating">Highest rated</option>
-                        <option value="year">Year (new → old)</option>
-                        <option value="title">A → Z</option>
+                        <option value="year">Newest year</option>
+                        <option value="title">A to Z</option>
                     </select>
                 </div>
             </header>
@@ -193,32 +164,12 @@ export function AlbumListTab({
                         className="grid grid-cols-[44px_minmax(0,1fr)_48px] md:grid-cols-[44px_minmax(0,1fr)_64px_80px_28px_100px] items-center gap-3 md:gap-4 px-3 md:px-5 py-3 border-b-[0.5px] border-(--hairline) last:border-b-0 hover:bg-ink/3 transition-colors duration-120"
                     >
                         <LibraryCover item={album} />
-                        <div className="min-w-0">
-                            {album.releaseGroup.mbid ? (
-                                <Link
-                                    href={`/albums/${album.releaseGroup.mbid}`}
-                                    className="block truncate text-body font-medium text-ink no-underline hover:underline"
-                                >
-                                    {album.releaseGroup.title}
-                                </Link>
-                            ) : (
-                                <div className="truncate text-body font-medium text-ink">
-                                    {album.releaseGroup.title}
-                                </div>
-                            )}
-                            {album.releaseGroup.artistMbid ? (
-                                <Link
-                                    href={`/artists/${album.releaseGroup.artistMbid}`}
-                                    className="block truncate text-caption text-muted no-underline hover:text-ink hover:underline"
-                                >
-                                    {album.releaseGroup.primaryArtistCredit}
-                                </Link>
-                            ) : (
-                                <div className="truncate text-caption text-muted">
-                                    {album.releaseGroup.primaryArtistCredit}
-                                </div>
-                            )}
-                        </div>
+                        <ReleaseCredit
+                            title={album.releaseGroup.title}
+                            artist={album.releaseGroup.primaryArtistCredit}
+                            mbid={album.releaseGroup.mbid}
+                            artistMbid={album.releaseGroup.artistMbid}
+                        />
                         <div className="hidden md:block text-right text-caption text-muted">
                             {album.releaseGroup.year ?? "--"}
                         </div>
@@ -234,7 +185,9 @@ export function AlbumListTab({
                             />
                         </div>
                         <div className="hidden md:block text-right text-caption text-muted truncate">
-                            {new Date(album.updatedAt).toLocaleDateString()}
+                            <time dateTime={album.updatedAt}>
+                                {displayDate(album.updatedAt)}
+                            </time>
                         </div>
                     </div>
                 ))}
@@ -264,23 +217,79 @@ function formatDuration(lengthMs: number | null): string {
 
 export function TrackListTab({
     state,
-    show,
+    tracks,
+    handle,
 }: {
     state: ReturnType<ProfileTracks["snapshot"]>;
-    show: ProfileTracks["show"];
+    tracks: ProfileTracks;
+    handle: string;
 }) {
-    const { page, limit, status } = state;
+    const { limit, status } = state;
+    const page = status === "checking" ? null : state.page;
     const visible = page?.items.slice(0, limit) ?? [];
+    const list = useRef<HTMLDivElement>(null);
+
+    // Keep only navigation intent in this history entry. Data and permissions
+    // are always read again before locating a row in the current revision.
+    useLayoutEffect(() => {
+        const saved = history.state?.profileTracks;
+        if (
+            saved?.handle === handle &&
+            (saved.limit === 100 || saved.limit === 500)
+        ) {
+            void tracks.restore(saved.limit);
+        }
+    }, [tracks, handle]);
+    useLayoutEffect(() => {
+        const saved = history.state?.profileTracks;
+        if (
+            status !== "ready" ||
+            tracks.snapshot() !== state ||
+            saved?.handle !== handle ||
+            !saved.recordingId
+        )
+            return;
+        const frame = requestAnimationFrame(() => {
+            if (!list.current) return;
+            const target = Array.from(
+                list.current.querySelectorAll<HTMLAnchorElement>(
+                    "a[data-recording]",
+                ),
+            ).find((link) => link.dataset.recording === saved.recordingId);
+            history.replaceState(
+                { ...history.state, profileTracks: { handle, limit } },
+                "",
+            );
+            if (!target) {
+                heading.current?.focus();
+                return;
+            }
+            target.focus({ preventScroll: true });
+            const top =
+                saved.top >= 0 && saved.top < window.innerHeight
+                    ? saved.top
+                    : window.innerHeight / 2;
+            window.scrollBy(0, target.getBoundingClientRect().top - top);
+        });
+        return () => cancelAnimationFrame(frame);
+    }, [tracks, state, status, handle, limit]);
+    function show(next: 100 | 500) {
+        history.replaceState(
+            { ...history.state, profileTracks: { handle, limit: next } },
+            "",
+        );
+        return tracks.show(next);
+    }
     const heading = useRef<HTMLHeadingElement>(null);
     const busy = status === "loading" || status === "checking";
     return (
-        <div className="mt-10 flex flex-col gap-8">
-            <header className="relative flex flex-col gap-4 md:flex-row md:items-baseline md:justify-between md:gap-6">
-                <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
+        <div className="flex flex-col gap-6">
+            <header className="relative flex flex-col gap-4 md:flex-row md:items-start md:justify-between md:gap-6">
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
                     <h2
                         ref={heading}
                         tabIndex={-1}
-                        className="text-h3 font-medium"
+                        className="ui-panel-title"
                         style={{ letterSpacing: "-0.005em" }}
                     >
                         Top tracks
@@ -297,7 +306,11 @@ export function TrackListTab({
                     )}
                 </div>
                 {page && page.total > 100 && (
-                    <div className="flex items-center gap-4">
+                    <div
+                        className="ui-tabs"
+                        role="group"
+                        aria-label="Show tracks"
+                    >
                         {TRACK_VIEWS.map((v) => {
                             const active = limit === v.limit;
                             return (
@@ -305,15 +318,6 @@ export function TrackListTab({
                                     key={v.id}
                                     aria-pressed={active}
                                     onClick={() => void show(v.limit)}
-                                    className="min-h-11 shrink-0 bg-transparent border-0 cursor-pointer text-caption font-medium pb-0.5 transition-colors duration-120"
-                                    style={{
-                                        color: active
-                                            ? "var(--color-action)"
-                                            : "var(--color-muted)",
-                                        borderBottom: active
-                                            ? "1px solid var(--color-action)"
-                                            : "1px solid transparent",
-                                    }}
                                 >
                                     {v.label}
                                 </button>
@@ -331,21 +335,18 @@ export function TrackListTab({
                 )}
             </header>
             {status === "error" && (
-                <p role="alert" className="px-4 text-caption text-muted">
-                    Couldn’t load tracks.{" "}
-                    <button
-                        className="min-h-11 underline text-action"
-                        onClick={() => {
-                            heading.current?.focus({ preventScroll: true });
-                            void show(limit);
-                        }}
-                    >
-                        Try again
-                    </button>
-                </p>
+                <RetryNotice
+                    onRetry={() => {
+                        heading.current?.focus({ preventScroll: true });
+                        void show(limit);
+                    }}
+                >
+                    Couldn’t load tracks.
+                </RetryNotice>
             )}
 
             <div
+                ref={list}
                 aria-busy={busy}
                 className="rounded-md border-[0.5px] border-(--hairline) bg-surface overflow-hidden"
                 style={{ fontVariantNumeric: "tabular-nums" }}
@@ -372,14 +373,40 @@ export function TrackListTab({
                         <div className="min-w-0">
                             <Link
                                 prefetch={false}
+                                data-recording={track.recordingId}
+                                onClick={(event) => {
+                                    if (
+                                        event.button ||
+                                        event.ctrlKey ||
+                                        event.metaKey ||
+                                        event.altKey ||
+                                        event.shiftKey
+                                    )
+                                        return;
+                                    history.replaceState(
+                                        {
+                                            ...history.state,
+                                            profileTracks: {
+                                                handle,
+                                                limit,
+                                                recordingId: track.recordingId,
+                                                top: event.currentTarget.getBoundingClientRect()
+                                                    .top,
+                                            },
+                                        },
+                                        "",
+                                    );
+                                }}
                                 href={`/tracks/${track.recordingId}`}
-                                className="block truncate text-body font-medium text-ink no-underline hover:underline"
+                                className="flex min-h-11 flex-col justify-center text-body font-medium text-ink group"
                             >
-                                {track.title}
+                                <span className="truncate group-hover:underline">
+                                    {track.title}
+                                </span>
+                                <span className="truncate text-caption font-normal text-muted">
+                                    {track.releaseGroup.primaryArtistCredit}
+                                </span>
                             </Link>
-                            <div className="truncate text-caption text-muted">
-                                {track.releaseGroup.primaryArtistCredit}
-                            </div>
                         </div>
                         <div className="hidden md:block min-w-0 truncate text-caption text-muted">
                             {track.releaseGroup.title}
@@ -497,7 +524,8 @@ function StatusBreakdownDonut({ counts }: { counts: Record<string, number> }) {
                     fill="none"
                 />
                 {segments.map((seg) => {
-                    const length = (seg.count / total) * circumference;
+                    const length =
+                        (seg.count / Math.max(1, total)) * circumference;
                     const dashArray = `${length} ${circumference - length}`;
                     const dashOffset = -offset;
                     offset += length;
@@ -558,16 +586,19 @@ function StatusBreakdownDonut({ counts }: { counts: Record<string, number> }) {
 export function StatsTab({ summary }: { summary: ProfileSummary | null }) {
     if (!summary || !summary.libraryItems) {
         return (
-            <p className="mt-10 text-caption text-muted">
-                {summary
-                    ? "Stats will appear once there are albums in this library."
-                    : "Stats are unavailable right now."}
-            </p>
+            <div>
+                <h2 className="ui-panel-title">Stats</h2>
+                <p className="mt-4 text-caption text-muted">
+                    {summary
+                        ? "Stats will appear once there are albums in this library."
+                        : "Stats are unavailable right now."}
+                </p>
+            </div>
         );
     }
     return (
-        <div className="mt-10 flex flex-col gap-8">
-            <h2 className="text-h3 font-medium">Stats</h2>
+        <div className="flex flex-col gap-6">
+            <h2 className="ui-panel-title">Stats</h2>
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
                 <StatCard title="Rating distribution">
                     <RatingDistribution
@@ -609,7 +640,6 @@ export function ReviewsTab({
     canManage: boolean;
 }) {
     const router = useRouter();
-    const Heading = standalone ? "h1" : "h2";
     const [sort, setSort] = useState<ReviewSortKey>("recent");
     const [items, setItems] = useState(initialItems);
     const [editing, setEditing] = useState<ProfileReviewItem | null>(null);
@@ -637,11 +667,7 @@ export function ReviewsTab({
 
     const [deleting, setDeleting] = useState<ProfileReviewItem | null>(null);
     return (
-        <div
-            className={
-                standalone ? "flex flex-col gap-2" : "mt-10 flex flex-col gap-8"
-            }
-        >
+        <div className={"flex flex-col gap-6"}>
             {editing && (
                 <ReviewEditor
                     key={editing.id}
@@ -678,53 +704,32 @@ export function ReviewsTab({
                     }}
                 />
             )}
-            <header
-                className={
-                    standalone
-                        ? "page-heading flex flex-col gap-5"
-                        : "flex flex-col gap-4 md:flex-row md:items-baseline md:justify-between md:gap-6"
-                }
-            >
-                <div className="flex items-baseline gap-4">
-                    <Heading
-                        className={
-                            standalone ? "index-title" : "text-h3 font-medium"
-                        }
-                    >
-                        {standalone ? "Your reviews" : "Reviews"}
-                    </Heading>
-                    <span
-                        className="text-caption text-muted"
-                        style={{ fontVariantNumeric: "tabular-nums" }}
-                    >
-                        {sorted.length}
-                    </span>
-                </div>
-                <div className="flex items-center gap-4 -mx-4 sm:mx-0 px-4 sm:px-0 overflow-x-auto h-scroll">
+            <header>
+                {standalone ? (
+                    <PageTitle>Your reviews</PageTitle>
+                ) : (
+                    <h2 className="ui-panel-title">Reviews</h2>
+                )}
+                <div className="ui-tabs" role="group" aria-label="Sort reviews">
                     {REVIEW_SORTS.map((s) => {
                         const active = sort === s.id;
                         return (
                             <button
                                 key={s.id}
                                 onClick={() => setSort(s.id)}
-                                className="shrink-0 bg-transparent border-0 cursor-pointer text-caption font-medium pb-0.5 transition-colors duration-120"
-                                style={{
-                                    color: active
-                                        ? "var(--color-action)"
-                                        : "var(--color-muted)",
-                                    borderBottom: active
-                                        ? "1px solid var(--color-action)"
-                                        : "1px solid transparent",
-                                }}
+                                aria-pressed={active}
                             >
                                 {s.label}
                             </button>
                         );
                     })}
+                    <span className="ml-auto text-caption text-muted">
+                        {sorted.length}{" "}
+                        {sorted.length === 1 ? "review" : "reviews"}
+                    </span>
                 </div>
             </header>
-
-            <div className="flex flex-col gap-6">
+            <div className="flex flex-col gap-6 w-full max-w-[720px] mx-auto">
                 {sorted.map((review) => (
                     <article
                         key={review.id}
@@ -737,10 +742,9 @@ export function ReviewsTab({
                                 title={review.releaseGroup.title}
                                 seed={review.releaseGroup.mbid ?? review.id}
                                 size={56}
-                                radius={6}
                             />
                             <div className="min-w-0 flex-1">
-                                <div className="flex items-baseline justify-between gap-4">
+                                <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
                                     <div className="min-w-0">
                                         {review.releaseGroup.mbid ? (
                                             <Link
@@ -786,12 +790,12 @@ export function ReviewsTab({
                                             fontVariantNumeric: "tabular-nums",
                                         }}
                                     >
-                                        {new Date(
-                                            review.createdAt,
-                                        ).toLocaleDateString()}
+                                        <time dateTime={review.createdAt}>
+                                            {displayDate(review.createdAt)}
+                                        </time>
                                     </div>
                                 </div>
-                                <div className="mt-3 flex items-center gap-3">
+                                <div className="mt-2 flex flex-wrap items-center gap-x-3">
                                     <span
                                         className="text-caption font-medium text-ink"
                                         style={{
@@ -801,23 +805,33 @@ export function ReviewsTab({
                                         {review.rating.toFixed(1)}/10
                                     </span>
                                     {canManage && (
-                                        <div className="flex items-center gap-3 text-caption">
-                                            <button
+                                        <div className="flex flex-wrap items-center gap-2 text-caption">
+                                            <Button
+                                                tone="quiet"
+                                                className="px-2 text-caption"
+                                                aria-label={
+                                                    "Edit review of " +
+                                                    review.releaseGroup.title
+                                                }
                                                 onClick={() =>
                                                     setEditing(review)
                                                 }
-                                                className="bg-transparent border-0 p-0 text-muted cursor-pointer hover:text-ink"
                                             >
                                                 Edit
-                                            </button>
-                                            <button
+                                            </Button>
+                                            <Button
+                                                tone="quiet"
+                                                className="px-2 text-caption"
+                                                aria-label={
+                                                    "Delete review of " +
+                                                    review.releaseGroup.title
+                                                }
                                                 onClick={() =>
                                                     setDeleting(review)
                                                 }
-                                                className="bg-transparent border-0 p-0 text-muted cursor-pointer hover:text-ink"
                                             >
                                                 Delete
-                                            </button>
+                                            </Button>
                                         </div>
                                     )}
                                 </div>

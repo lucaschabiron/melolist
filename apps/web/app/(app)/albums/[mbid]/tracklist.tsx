@@ -1,9 +1,12 @@
 "use client";
+import { RatingEditor } from "../../../_ui/rating";
+import { Glyph, Icon } from "../../../_ui/icons";
+import { Modal } from "../../../_ui/dialog";
 import { catalogKey } from "../../catalog-key";
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { Icon } from "../../_components/primitives";
+
 import {
     type AlbumData,
     type AlbumTrack,
@@ -12,7 +15,7 @@ import {
     editionDetails,
 } from "./album-data";
 import { getRatings, updateTrack } from "./album-client";
-import { Glyph, Modal, RatingEditor } from "./album-primitives";
+
 import css from "./album.module.css";
 
 function EditionPicker({
@@ -48,6 +51,8 @@ function EditionPicker({
             </p>
             <input
                 type="search"
+                name="edition"
+                className="ui-field"
                 aria-label="Find an edition"
                 placeholder="Format, country or year"
                 value={query}
@@ -145,8 +150,31 @@ export function Tracklist({
             });
         return () => ctl.abort();
     }, [id, hasTracks, retry, version]);
+    useEffect(() => {
+        const saved = history.state?.trackReturn;
+        if (
+            !saved ||
+            saved.album !== id ||
+            saved.edition !== version ||
+            !hasTracks
+        )
+            return;
+        const row = document
+            .getElementById("track-" + saved.track)
+            ?.querySelector("a");
+        if (!row) return;
+        const frame = requestAnimationFrame(() => {
+            const state = { ...history.state };
+            delete state.trackReturn;
+            history.replaceState(state, "");
+            row.focus({ preventScroll: true });
+            window.scrollBy(0, row.getBoundingClientRect().top - saved.top);
+        });
+        return () => cancelAnimationFrame(frame);
+    }, [id, version, hasTracks]);
+
     return (
-        <section className={css.tracklist}>
+        <section id="tracklist" tabIndex={-1} className={css.tracklist}>
             <div className={css.sectionHead}>
                 <h2>Tracklist</h2>
                 {editions.length > 1 && (
@@ -217,7 +245,8 @@ export function Tracklist({
                         <span>#</span>
                         <span>Title</span>
                         <span>Your rating</span>
-                        <span aria-label="Duration">
+                        <span>
+                            <span className="sr-only">Duration</span>
                             <Glyph name="clock" size={15} />
                         </span>
                     </div>
@@ -238,14 +267,49 @@ export function Tracklist({
                                         ? ratings?.[recordingId]
                                         : undefined;
                                     return (
-                                        <div key={t.id} className={css.track}>
+                                        <div
+                                            key={t.id}
+                                            id={"track-" + t.id}
+                                            className={css.track}
+                                        >
                                             <span className={css.number}>
                                                 {t.number ?? t.position}
                                             </span>
                                             {recordingId ? (
                                                 <Link
                                                     prefetch={false}
-                                                    href={`/tracks/${recordingId}`}
+                                                    href={
+                                                        "/tracks/" +
+                                                        recordingId +
+                                                        (version
+                                                            ? "?edition=" +
+                                                              version
+                                                            : "")
+                                                    }
+                                                    onClick={(event) => {
+                                                        if (
+                                                            event.button ||
+                                                            event.ctrlKey ||
+                                                            event.metaKey ||
+                                                            event.altKey ||
+                                                            event.shiftKey
+                                                        )
+                                                            return;
+                                                        history.replaceState(
+                                                            {
+                                                                ...history.state,
+                                                                trackReturn: {
+                                                                    album: id,
+                                                                    edition:
+                                                                        version,
+                                                                    track: t.id,
+                                                                    top: event.currentTarget.getBoundingClientRect()
+                                                                        .top,
+                                                                },
+                                                            },
+                                                            "",
+                                                        );
+                                                    }}
                                                 >
                                                     {t.title}
                                                 </Link>

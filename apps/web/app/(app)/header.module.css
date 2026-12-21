@@ -1,0 +1,80 @@
+.links,
+.account {
+    display: flex;
+    align-items: center;
+    min-height: var(--control-size);
+}
+.account {
+    flex-shrink: 0;
+    gap: 12px;
+}
+.links {
+    flex: 1;
+    min-width: 0;
+    gap: clamp(14px, 2vw, 24px);
+    container-type: inline-size;
+    flex-wrap: wrap;
+    overflow-x: auto;
+    row-gap: 0;
+    align-content: center;
+    scrollbar-width: thin;
+    font-size: var(--text-body);
+}
+.links a {
+    flex-shrink: 0;
+    min-width: var(--control-size);
+    min-height: var(--control-size);
+    display: inline-grid;
+    place-items: center;
+    font-weight: 540;
+    color: var(--color-muted);
+    outline-offset: -2px;
+}
+.links a:hover {
+    color: var(--color-ink);
+}
+.links a[aria-current] {
+    color: var(--color-ink);
+    box-shadow: inset 0 -2px var(--color-action);
+}
+.links a[aria-current] span,
+.links a::after {
+    font-weight: 640;
+}
+.links a span,
+.links a::after {
+    grid-area: 1/1;
+}
+/* Reserve the bold width even while another destination is selected. */
+.links a::after {
+    content: attr(data-label);
+    visibility: hidden;
+}
+@media (max-width: 680px) {
+    .links {
+        justify-content: space-between;
+        gap: 4px;
+    }
+    .account {
+        gap: 0;
+    }
+}
+@media (max-width: 399px) {
+    .links {
+        gap: 2px;
+    }
+}
+@media (max-width: 350px) {
+    .links {
+        font-size: var(--text-label);
+        letter-spacing: -0.025em;
+    }
+}
+
+/* Enlarged text gets two balanced rows while preserving the original order. */
+@container (width < 16em) {
+    .links a {
+        flex: 1 1 40%;
+        min-width: 0;
+    }
+}

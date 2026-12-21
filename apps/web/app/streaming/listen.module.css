@@ -4,7 +4,7 @@
     align-items: center;
     justify-content: center;
     gap: 7px;
-    min-height: 44px;
+    min-height: var(--control-size);
     padding: 0 15px 0 12px;
     border-radius: var(--radius-control);
     border: 1px solid var(--color-edge);
@@ -30,53 +30,26 @@
     border-radius: 0 var(--radius-control) var(--radius-control) 0;
     border-left: 0;
     padding: 0;
-    width: 44px;
+    width: var(--control-size);
 }
 .trigger svg,
-.dialog em,
+.inner em,
 .list a[data-direct="true"] span {
     color: var(--color-action);
 }
 .trigger:hover,
 .more:hover,
-.list a:hover,
-.inner header button:hover {
+.list a:hover {
     background: var(--color-tint);
 }
-.dialog {
-    position: fixed;
-    margin: auto;
-    width: min(408px, calc(100% - 32px));
-    max-height: calc(100dvh - 40px);
-    background: var(--color-surface);
-    border: 1px solid var(--color-line);
-    border-radius: 12px;
-    color: var(--color-ink);
-    padding: 0;
-    overscroll-behavior: contain;
-}
-.dialog::backdrop {
-    background: rgb(18 13 8 / 0.56);
-}
-:global(body):has(.dialog[open]) {
-    overflow: hidden;
-}
-.inner {
-    padding: 20px 24px;
-}
-.inner header,
 .list a,
 .list > div,
-.list span,
-.inner header button {
+.list span {
     display: flex;
     align-items: center;
 }
-.inner header {
-    justify-content: space-between;
-}
 .inner h2 {
-    font-size: 32px;
+    font-size: 2rem;
     line-height: 1.15;
     font-weight: 650;
     letter-spacing: -0.05em;
@@ -87,19 +60,11 @@
         Georgia,
         serif;
 }
-.inner header button {
-    cursor: pointer;
-    justify-content: center;
-    width: 44px;
-    height: 44px;
-    border-radius: var(--radius-control);
-    margin-right: -8px;
-}
 .credit,
 .note,
 .list span {
     color: var(--color-muted);
-    font-size: 14px;
+    font-size: var(--text-label);
     line-height: 1.45;
 }
 .credit {
@@ -111,7 +76,7 @@
     gap: 14px;
     min-height: 56px;
     border-top: 1px solid var(--color-line);
-    font-size: 16px;
+    font-size: var(--text-input);
     font-weight: 550;
     margin-inline: -8px;
     padding: 0 8px;
@@ -124,21 +89,18 @@
 .note {
     padding-top: 16px;
     border-top: 1px solid var(--color-line);
-    font-size: 13px;
+    font-size: var(--text-caption);
 }
 @media (max-width: 380px) {
-    .inner {
-        padding: 16px;
-    }
     .list a,
     .list > div {
         gap: 10px;
-        font-size: 15px;
+        font-size: var(--text-body);
     }
 }
 @media (max-width: 400px) {
     .split .trigger {
-        font-size: 13px;
+        font-size: var(--text-caption);
         gap: 5px;
         padding: 0 7px;
     }

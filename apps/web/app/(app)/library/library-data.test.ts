@@ -150,3 +150,31 @@ test("Collection counts distinct releases separately from physical, digital and 
         ]),
     ).toEqual({ releases: 2, physical: 4, digital: 3, other: 2 });
 });
+test("opening a rating interval returns the same albums as the bar, including zero and ten", () => {
+    const list = [
+        debut,
+        post,
+        unknown,
+        { ...debut, id: "d", rating: 10 },
+        { ...debut, id: "e", rating: 8.9 },
+    ];
+    const bins = ratingBins(list);
+    for (const [i, count] of bins.entries()) {
+        const items = collection(
+            list,
+            { ...initial, rating: String(i) },
+            "highest",
+        );
+        expect(items).toHaveLength(count);
+    }
+    expect(
+        collection(list, { ...initial, rating: "9" }, "highest").map(
+            (item) => item.rating,
+        ),
+    ).toEqual([10, 9.4]);
+    expect(
+        collection(list, { ...initial, rating: "0" }, "highest").map(
+            (item) => item.rating,
+        ),
+    ).toEqual([0]);
+});

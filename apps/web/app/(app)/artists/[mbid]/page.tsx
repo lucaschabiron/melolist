@@ -4,6 +4,8 @@ import { apiBaseUrl } from "../../../../lib/config";
 import type { Catalog } from "./artist-data";
 import ArtistView from "./artist-view";
 
+export const metadata = { title: "Artist · MeloList" };
+
 export default async function ArtistDetailPage({
     params,
 }: {

@@ -1,7 +1,7 @@
 "use client";
+import { Access } from "../../_ui/access";
+import { Button, ActionLink } from "../../_ui/controls";
 import { useEffect, useState } from "react";
-import Link from "next/link";
-import { BrandLogo } from "../../brand-logo";
 import { request } from "../../(app)/albums/[mbid]/album-client";
 import css from "./consent.module.css";
 
@@ -57,21 +57,35 @@ export default function Consent() {
         }
     }
     return (
-        <main className={css.page}>
+        <Access
+            title={
+                preview && !error ? (
+                    <>
+                        Connect{" "}
+                        <em className="editorial">
+                            <bdi>{preview.client}</bdi>
+                        </em>
+                    </>
+                ) : (
+                    "Connect to MeloList"
+                )
+            }
+            description={
+                error ? (
+                    "Connection unavailable"
+                ) : preview ? (
+                    <>
+                        Signed in as{" "}
+                        <strong>
+                            <bdi>@{preview.handle}</bdi>
+                        </strong>
+                    </>
+                ) : (
+                    "Checking the connection…"
+                )
+            }
+        >
             <div className={css.content}>
-                <BrandLogo width={137} />
-                <h1>
-                    {preview ? (
-                        <>
-                            Connect{" "}
-                            <em className="editorial">
-                                <bdi>{preview.client}</bdi>
-                            </em>
-                        </>
-                    ) : (
-                        "Connect to MeloList"
-                    )}
-                </h1>
                 {error ? (
                     <>
                         <p role="alert">
@@ -79,67 +93,65 @@ export default function Consent() {
                             connection from your app and check that you’re
                             signed in to the right account.
                         </p>
-                        <Link href="/settings?tab=apps">
+                        <ActionLink href="/settings?tab=apps">
                             Back to connected apps →
-                        </Link>
+                        </ActionLink>
                     </>
-                ) : !preview ? (
-                    <p role="status">Checking the connection…</p>
                 ) : (
-                    <>
-                        <p>
-                            Signed in as <strong>@{preview.handle}</strong>
-                        </p>
-                        <section>
-                            <h2>What this app can do</h2>
-                            <ul>
-                                <li>
-                                    Prepare drafts from album lists and ratings
-                                    you share with it.
-                                </li>
-                                <li>
-                                    Find albums, suggest matches in its own
-                                    drafts and check import status.
-                                </li>
-                            </ul>
-                        </section>
-                        <p>
-                            This app can’t read your library or save changes.
-                            You review every import in MeloList.
-                        </p>
-                        <p>
-                            {preview.publisher ? (
-                                <>
-                                    App details from{" "}
-                                    <strong>{preview.publisher}</strong>.
-                                </>
-                            ) : (
-                                "The app provided its own name."
-                            )}{" "}
-                            {preview.local
-                                ? "Continue only if you started this on this device."
-                                : "Check the return address before allowing access."}
-                            <br />
-                            Return to{" "}
-                            <strong dir="ltr">{preview.destination}</strong>
-                        </p>
-                        <div className={css.actions}>
-                            <button
-                                disabled={busy}
-                                onClick={() => decide("deny")}
-                            >
-                                Cancel
-                            </button>
-                            <button
-                                disabled={busy}
-                                onClick={() => decide("allow")}
-                            >
-                                Allow access
-                            </button>
-                        </div>
-                    </>
+                    preview && (
+                        <>
+                            <section>
+                                <h2>What this app can do</h2>
+                                <ul>
+                                    <li>
+                                        Prepare drafts from album lists and
+                                        ratings you share with it.
+                                    </li>
+                                    <li>
+                                        Find albums, suggest matches in its own
+                                        drafts and check import status.
+                                    </li>
+                                </ul>
+                            </section>
+                            <p>
+                                This app can’t read your library or save
+                                changes. You review every import in MeloList.
+                            </p>
+                            <p>
+                                {preview.publisher ? (
+                                    <>
+                                        App details from{" "}
+                                        <strong>{preview.publisher}</strong>.
+                                    </>
+                                ) : (
+                                    "The app provided its own name."
+                                )}{" "}
+                                {preview.local
+                                    ? "Continue only if you started this on this device."
+                                    : "Check the return address before allowing access."}
+                                <br />
+                                Return to{" "}
+                                <strong dir="ltr">{preview.destination}</strong>
+                            </p>
+                            <div className="ui-actions">
+                                <Button
+                                    tone="secondary"
+                                    disabled={busy}
+                                    onClick={() => decide("deny")}
+                                >
+                                    Cancel
+                                </Button>
+                                <Button
+                                    disabled={busy}
+                                    onClick={() => decide("allow")}
+                                >
+                                    Allow access
+                                </Button>
+                            </div>
+                        </>
+                    )
                 )}
             </div>
-        </main>
+        </Access>
     );
 }

@@ -1,4 +1,7 @@
 "use client";
+import { Main } from "../../../_ui/page";
+import { Avatar, CoverArt } from "../../../_ui/artwork";
+import { displayDate } from "../../../lib/display-date";
 
 import Link from "next/link";
 import { ProfileRankings } from "../../rankings/list";
@@ -10,8 +13,10 @@ import { ProfileTracks, readTracks, type TrackRead } from "./profile-tracks";
 import { apiBaseUrl } from "../../../../lib/config";
 import { RemovalDialog } from "../../_components/removal-dialog";
 import { request } from "../../albums/[mbid]/album-client";
-import { useRouter } from "next/navigation";
-import { Avatar, CoverArt } from "../../_components/primitives";
+import { useRouter, useSearchParams, usePathname } from "next/navigation";
+import { SectionLink } from "../../../_ui/section-link";
+import { rankingKind } from "../../../(auth)/return-path";
+
 import { type ActivityEntry, type ActivityKind } from "./profile-data";
 import {
     AlbumListTab,
@@ -203,7 +208,6 @@ function ActivityItem({
                 title={entry.target}
                 seed={entry.albumMbid ?? entry.target}
                 size={46}
-                radius={5}
             />
             <div className="min-w-0 flex-1">
                 <div className="text-[14px] text-muted">
@@ -285,12 +289,7 @@ function toActivityEntry(item: ProfileActivityItem): ActivityEntry {
         artistMbid: item.releaseGroup.artistMbid,
         rating: item.rating ?? undefined,
         image: item.releaseGroup.coverArtUrl,
-        date: new Date(item.createdAt).toLocaleDateString("en-GB", {
-            month: "short",
-            day: "numeric",
-            year: "2-digit",
-            timeZone: "UTC",
-        }),
+        date: displayDate(item.createdAt),
     };
 }
 
@@ -335,7 +334,7 @@ function LatestActivity({
 
 function PrivateProfile({ profile }: { profile: ProfileData }) {
     return (
-        <main className={css.page}>
+        <Main className={"ui-frame " + css.page}>
             <div className={css.locked}>
                 <section className="flex flex-col items-center text-center">
                     <Avatar
@@ -362,7 +361,7 @@ function PrivateProfile({ profile }: { profile: ProfileData }) {
                     <ProfileLinks profile={profile} />
                 </section>
             </div>
-        </main>
+        </Main>
     );
 }
 
@@ -373,11 +372,7 @@ export default function ProfileView({
     library,
     tracks,
     reviews,
-    initialTab,
-    initialKind,
 }: {
-    initialTab?: string;
-    initialKind?: "albums" | "tracks";
     profile: ProfileData;
     summary: ProfileSummary | null;
     activity: ProfileActivityItem[];
@@ -385,22 +380,13 @@ export default function ProfileView({
     tracks: TrackRead;
     reviews: ProfileReviewItem[];
 }) {
-    const [tab, setTab] = useState<TabId>(
-        TABS.find((t) => t.id === initialTab)?.id ?? "overview",
-    );
-    const [error, setError] = useState(false);
-    function switchTab(next: TabId) {
-        setTab(next);
-        window.history.replaceState(
-            null,
-            "",
-            window.location.pathname +
-                (next === "overview" ? "" : "?tab=" + next),
-        );
-        document
-            .getElementById("profile-tabs")
-            ?.scrollIntoView({ block: "start" });
+    const params = useSearchParams();
+    const pathname = usePathname();
+    const tab = TABS.find((t) => t.id === params.get("tab"))?.id ?? "overview";
+    function section(id: TabId) {
+        return pathname + (id === "overview" ? "" : "?tab=" + id);
     }
+    const [error, setError] = useState(false);
     const router = useRouter();
     const [selected, setSelected] = useState<ProfileActivityItem | null>(null);
     const [hidden, setHidden] = useState<string | null>(null);
@@ -452,105 +438,114 @@ export default function ProfileView({
     }
 
     return (
-        <main className={css.page}>
+        <Main className={"ui-frame " + css.page}>
             <IdentityBar profile={profile} />
             <nav
                 aria-label="Profile sections"
-                className={css.tabs}
+                className={"ui-tabs " + css.tabs}
                 id="profile-tabs"
             >
                 {TABS.map((t) => (
-                    <button
+                    <SectionLink
                         key={t.id}
-                        aria-pressed={tab === t.id}
-                        onClick={() => setTab(t.id)}
+                        href={section(t.id)}
+                        current={tab === t.id}
+                        anchor="profile-tabs"
                     >
                         {t.label}
-                    </button>
+                    </SectionLink>
                 ))}
             </nav>
-            {tab === "overview" && (
-                <>
-                    <Favorites profile={profile} />
-                    <div className={css.columns}>
-                        <div className={css.stream}>
-                            <RecentReviews
-                                reviews={reviews}
-                                open={() => switchTab("reviews")}
-                            />
-                            <LatestActivity
-                                activity={activity.filter(
-                                    (a) => a.id !== hidden,
-                                )}
-                                canDelete={profile.isOwnProfile}
-                                onDelete={(id) =>
-                                    setSelected(
-                                        activity.find((a) => a.id === id) ??
-                                            null,
-                                    )
-                                }
-                            />
-                            {selected && (
-                                <RemovalDialog
-                                    kind="activity"
-                                    id={selected.id}
-                                    title={selected.releaseGroup.title}
-                                    close={() => setSelected(null)}
-                                    done={(hide) => {
-                                        setError(false);
-                                        setHidden(hide ? selected.id : null);
-                                        setSelected(null);
-                                    }}
+            <div className={css.panel}>
+                {tab === "overview" && (
+                    <>
+                        <Favorites profile={profile} />
+                        <div className={css.columns}>
+                            <div className={css.stream}>
+                                <RecentReviews
+                                    reviews={reviews}
+                                    href={section("reviews")}
                                 />
-                            )}
-                            {hidden && (
-                                <p role="status">
-                                    Hidden from profile.{" "}
-                                    <button
-                                        className="underline cursor-pointer"
-                                        onClick={undo}
-                                    >
-                                        Undo
-                                    </button>
-                                </p>
-                            )}
-                            {error && (
-                                <p role="alert">
-                                    Couldn’t restore activity. Try again.
-                                </p>
-                            )}
+                                <LatestActivity
+                                    activity={activity.filter(
+                                        (a) => a.id !== hidden,
+                                    )}
+                                    canDelete={profile.isOwnProfile}
+                                    onDelete={(id) =>
+                                        setSelected(
+                                            activity.find((a) => a.id === id) ??
+                                                null,
+                                        )
+                                    }
+                                />
+                                {selected && (
+                                    <RemovalDialog
+                                        kind="activity"
+                                        id={selected.id}
+                                        title={selected.releaseGroup.title}
+                                        close={() => setSelected(null)}
+                                        done={(hide) => {
+                                            setError(false);
+                                            setHidden(
+                                                hide ? selected.id : null,
+                                            );
+                                            setSelected(null);
+                                        }}
+                                    />
+                                )}
+                                {hidden && (
+                                    <p role="status">
+                                        Hidden from profile.{" "}
+                                        <button
+                                            className="underline cursor-pointer"
+                                            onClick={undo}
+                                        >
+                                            Undo
+                                        </button>
+                                    </p>
+                                )}
+                                {error && (
+                                    <p role="alert">
+                                        Couldn’t restore activity. Try again.
+                                    </p>
+                                )}
+                            </div>
+                            <aside className={css.side}>
+                                <Common profile={profile} />
+                                <Summary
+                                    data={summary}
+                                    href={section("stats")}
+                                />
+                            </aside>
                         </div>
-                        <aside className={css.side}>
-                            <Common profile={profile} />
-                            <Summary
-                                data={summary}
-                                open={() => switchTab("stats")}
-                            />
-                        </aside>
-                    </div>
-                </>
-            )}
-            {tab === "albums" && <AlbumListTab items={library} />}
-            {tab === "tracks" && (
-                <TrackListTab state={trackState} show={top.show} />
-            )}
-            {tab === "rankings" && (
-                <ProfileRankings
-                    key={profile.handle}
-                    handle={profile.handle}
-                    own={profile.isOwnProfile}
-                    initialKind={initialKind}
-                />
-            )}
-            {tab === "stats" && <StatsTab summary={summary} />}
-            {tab === "reviews" && (
-                <ReviewsTab
-                    initialItems={reviews}
-                    canManage={profile.isOwnProfile}
-                />
-            )}
+                    </>
+                )}
+                {tab === "albums" && <AlbumListTab items={library} />}
+                {tab === "tracks" && (
+                    <TrackListTab
+                        state={trackState}
+                        tracks={top}
+                        handle={profile.handle}
+                    />
+                )}
+                {tab === "rankings" && (
+                    <ProfileRankings
+                        key={profile.handle}
+                        handle={profile.handle}
+                        own={profile.isOwnProfile}
+                        selectedKind={rankingKind(tab, params.get("kind"))}
+                    />
+                )}
+                {tab === "stats" && <StatsTab summary={summary} />}
+                {tab === "reviews" && (
+                    <ReviewsTab
+                        initialItems={reviews}
+                        canManage={profile.isOwnProfile}
+                    />
+                )}
 
-            <div className="h-20 md:h-32" />
-        </main>
+                <div className="h-20 md:h-32" />
+            </div>
+        </Main>
     );
 }
