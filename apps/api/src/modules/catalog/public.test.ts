@@ -141,6 +141,84 @@ test.skipIf(!isolated)(
 );
 
 test.skipIf(!isolated)(
+    "Only active bootleg editions move an album to Other releases before selecting originals",
+    async () => {
+        const artist = crypto.randomUUID();
+        try {
+            await db.execute(
+                sql`INSERT INTO artist(id,name) VALUES(${artist},'Example')`,
+            );
+            await db.execute(sql`WITH albums AS (
+                INSERT INTO release_group (artist_id,title,primary_artist_credit,release_type,first_release_date)
+                SELECT ${artist},title,'Example','album',issued::date
+                FROM (VALUES ('Record','2001-01-01'),('Record (Deluxe Edition)','2002-01-01'),
+                    ('Mixed','2003-01-01'),('The Bootleg Series','2004-01-01'),
+                    ('Unknown','2005-01-01'),('Uncached','2006-01-01')) g(title,issued)
+                RETURNING id,title
+            ) INSERT INTO release (release_group_id,title,status,removed_at,merged_into_id)
+                SELECT a.id,a.title,e.status::release_status,e.removed,e.merged FROM albums a
+                JOIN (VALUES ('Record','bootleg',NULL,NULL), ('Record','official',now(),NULL),
+                    ('Record','official',NULL,gen_random_uuid()),('Mixed','bootleg',NULL,NULL),
+                    ('Mixed','official',NULL,NULL),('Record (Deluxe Edition)','official',NULL,NULL),
+                    ('The Bootleg Series','official',NULL,NULL),('Unknown',NULL,NULL,NULL)
+                ) e(title,status,removed,merged) USING (title)`);
+            const page = await publicPage("artist", artist);
+            expect(page).toMatchObject({
+                albums: [
+                    { title: "Record (Deluxe Edition)" },
+                    { title: "Mixed" },
+                    { title: "The Bootleg Series" },
+                    { title: "Unknown" },
+                    { title: "Uncached" },
+                ],
+                otherCount: 1,
+            });
+            expect(await publicPage("artist", artist, 1)).toMatchObject({
+                other: [{ title: "Record", isMainAlbum: false }],
+            });
+        } finally {
+            await db.execute(sql`DELETE FROM artist WHERE id=${artist}`);
+        }
+    },
+);
+
+test.skipIf(!isolated)(
+    "Imported statuses cover unopened albums while a known official edition from either source keeps a mixed group eligible",
+    async () => {
+        const id = crypto.randomUUID();
+        const cold = crypto.randomUUID();
+        const mixed = crypto.randomUUID();
+        const updated = crypto.randomUUID();
+        try {
+            await db.execute(
+                sql`INSERT INTO artist(id,name) VALUES(${id},'Example')`,
+            );
+            await db.execute(sql`INSERT INTO catalog_bootleg_group(mbid,bootleg_only)
+                VALUES (${cold},true),(${mixed},false),(${updated},true)`);
+            await db.execute(sql`WITH albums AS (
+                INSERT INTO release_group (musicbrainz_id,artist_id,title,primary_artist_credit,release_type)
+                VALUES (${cold},${id},'Unopened','Example','album'),
+                    (${mixed},${id},'Mixed','Example','album'),
+                    (${updated},${id},'New pressing','Example','album')
+                RETURNING id,title
+            ) INSERT INTO release(release_group_id,title,status)
+                SELECT id,title,CASE WHEN title='Mixed' THEN 'bootleg' ELSE 'official' END::release_status
+                FROM albums WHERE title<>'Unopened'`);
+            expect(await publicPage("artist", id, 1)).toMatchObject({
+                albums: [{ title: "Mixed" }, { title: "New pressing" }],
+                other: [{ title: "Unopened", isMainAlbum: false }],
+                otherCount: 1,
+            });
+        } finally {
+            await db.execute(sql`DELETE FROM artist WHERE id=${id}`);
+            await db.execute(
+                sql`DELETE FROM catalog_bootleg_group WHERE mbid IN (${cold},${mixed},${updated})`,
+            );
+        }
+    },
+);
+
+test.skipIf(!isolated)(
     "Directories use public sitemap entries, including ties across pages",
     async () => {
         const id = crypto.randomUUID();

@@ -86,3 +86,103 @@ test("use types, edition counts and release timing for noisy catalogues regardle
         discography(rows, true).map((r) => r.firstReleaseDate),
     );
 });
+
+test("bootlegs cannot make a small catalogue crowded or become its only main album", () => {
+    const regular = [
+        album("A", "1990-01-01", 20),
+        album("B", "1991-01-01", 20),
+        album("C", "1992-01-01", 20),
+        album("D", "1993-01-01", 20),
+        album("E", "1994-01-01", 1),
+        album("F", "1995-01-01", 1),
+        album("G", "1996-01-01", 1),
+    ];
+    const tape = { ...album("Tape", "1997-01-01", 20), bootlegOnly: true };
+    expect(main([...regular, tape])).toEqual([
+        "A",
+        "B",
+        "C",
+        "D",
+        "E",
+        "F",
+        "G",
+    ]);
+    expect(main([tape])).toEqual([]);
+    const [listed] = discography([tape], false);
+    expect(listed).toMatchObject({ title: "Tape", isMainAlbum: false });
+    expect(listed).not.toHaveProperty("bootlegOnly");
+});
+
+const url = process.env.TEST_DATABASE_URL;
+const isolated =
+    !!url &&
+    url === process.env.DATABASE_URL &&
+    ["localhost", "127.0.0.1", "[::1]"].includes(new URL(url).hostname);
+
+test.skipIf(!isolated)(
+    "Member discographies retain bootlegs in All releases and exclude them from canonical results",
+    async () => {
+        const { db, sql, account, user } = await import("@melolist/db");
+        const { auth } = await import("../../lib/auth");
+        const { catalogController } = await import("./index");
+        const id = crypto.randomUUID();
+        const email = id + "@example.test";
+        const password = crypto.randomUUID();
+        try {
+            await db.insert(user).values({
+                id,
+                name: "Listener",
+                email,
+                emailVerified: true,
+            });
+            await db.insert(account).values({
+                id,
+                accountId: id,
+                userId: id,
+                providerId: "credential",
+                password: await (await auth.$context).password.hash(password),
+            });
+            const login = await auth.api.signInEmail({
+                body: { email, password },
+                asResponse: true,
+            });
+            const cookie = login.headers.get("set-cookie")!.split(";")[0]!;
+            const read = async (suffix = "") => {
+                const response = await catalogController.handle(
+                    new Request(
+                        "http://localhost/catalog/artists/" +
+                            id +
+                            "/release-groups" +
+                            suffix,
+                        { headers: { cookie } },
+                    ),
+                );
+                expect(response.status).toBe(200);
+                return (await response.json()).releaseGroups;
+            };
+            await db.execute(
+                sql`INSERT INTO artist(id,name) VALUES(${id},'Example')`,
+            );
+            await db.execute(sql`INSERT INTO release_group (id,artist_id,title,primary_artist_credit,release_type,first_release_date)
+                VALUES (${id},${id},'Dated','Example','album',current_date),
+                    (gen_random_uuid(),${id},'Undated','Example','album',NULL)`);
+            await db.execute(sql`INSERT INTO release (release_group_id,title,status)
+                VALUES (${id},'First','bootleg'), (${id},'Second','bootleg')`);
+            expect(await read("?canonical=true")).toMatchObject([
+                { title: "Undated", isMainAlbum: true },
+            ]);
+            expect(await read()).toMatchObject([
+                { title: "Dated", isMainAlbum: false },
+                { title: "Undated", isMainAlbum: true },
+            ]);
+            await db.execute(sql`INSERT INTO release (release_group_id,title,status)
+                VALUES (${id},'Original','official')`);
+            expect(await read("?canonical=true")).toMatchObject([
+                { title: "Dated", isMainAlbum: true },
+            ]);
+        } finally {
+            await db.execute(sql`DELETE FROM "user" WHERE id=${id}`);
+            await db.execute(sql`DELETE FROM artist WHERE id=${id}`);
+        }
+    },
+);

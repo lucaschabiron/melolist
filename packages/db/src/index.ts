@@ -9,6 +9,7 @@ export {
     sql,
     desc,
     asc,
+    getTableColumns,
     inArray,
     notInArray,
     count,
