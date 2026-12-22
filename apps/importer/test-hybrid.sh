@@ -39,6 +39,11 @@ grep -q 'Bootleg delta count mismatch' invalid.log
 test "$(target -Atc "SELECT count(*) FROM catalog_bootleg_group")" -eq 0
 target -v snapshot=hybrid-1 -v expected="$changes" -f /import/bootlegs.sql
 test "$(target -Atc "SELECT mbid,bootleg_only FROM catalog_bootleg_group")" = '00000000-0000-4000-8000-000000000100|t'
+# A group still in the export can lose its last known edition status.
+awk -F '\t' 'BEGIN { OFS=FS } { $6="\\N"; print }' mixed.tsv > mbdump/release
+read_bootlegs
+test "$changes" = 1
+test "$(cut -f 2 bootlegs.tsv)" = '\N'
 target <<'SQL'
 INSERT INTO "user" (id,name,email) VALUES ('listener','Listener','listener@example.test');
 INSERT INTO artist (musicbrainz_id,name) SELECT mbid,name FROM mb_catalog.artist;

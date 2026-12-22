@@ -24,8 +24,8 @@ BEGIN
     THEN RAISE EXCEPTION 'Incomplete edition statuses'; END IF;
 END $$;
 
--- Only groups containing bootlegs need a marker. A NULL delta clears a
--- previous marker when the group now has only non-bootleg editions.
+-- Clear a marker when a group no longer has a known bootleg, even if it
+-- lost its last status. Leave IDs missing from the export untouched.
 CREATE TEMP TABLE changes AS
 WITH classifications AS (
     SELECT e.group_id, CASE WHEN bool_or(s.name = 'Bootleg')
@@ -34,7 +34,7 @@ WITH classifications AS (
     GROUP BY e.group_id
 )
 SELECT g.mbid,c.bootleg_only
-FROM classifications c JOIN source_groups g ON g.id=c.group_id
+FROM source_groups g LEFT JOIN classifications c ON c.group_id=g.id
 LEFT JOIN previous p ON p.mbid=g.mbid
 WHERE c.bootleg_only IS DISTINCT FROM p.bootleg_only;
 \copy changes TO 'bootlegs.tsv'

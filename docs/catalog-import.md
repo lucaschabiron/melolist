@@ -207,7 +207,8 @@ one-shot importer. New snapshots include this step automatically.
    download.
 
 Only groups containing a bootleg need a marker. A false value records a
-mixed group. A later export with solely non-bootleg statuses clears the marker.
+mixed group. When a group is still present in a later export but has no
+known bootleg, its marker is cleared even if all statuses became unknown.
 The job applies just these changes under the catalog lock after checking the
 snapshot and row count. The local subset importer collects the same evidence
 while loading official tracklists. PR previews skip the bulk import.
