@@ -1,7 +1,7 @@
 BEGIN READ ONLY;
 SET LOCAL statement_timeout = '15s';
 SELECT export_id, row_counts, pg_size_pretty(pg_database_size(current_database())) AS database_size
-FROM catalog_import WHERE export_id=:'snapshot' AND status='completed';
+FROM catalog_import WHERE export_id IN (:'snapshot', 'bootlegs-' || :'snapshot') AND status='completed';
 \timing on
 SELECT name, country, popularity FROM mb_catalog.artist
 WHERE left(immutable_unaccent(lower(name)),128) COLLATE "C" LIKE 'radiohead%'

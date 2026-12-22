@@ -1,4 +1,5 @@
 import {
+    boolean,
     integer,
     real,
     primaryKey,
@@ -28,6 +29,13 @@ export const catalogImport = pgTable("catalog_import", {
         enum: ["running", "completed", "failed"],
     }).notNull(),
     rowCounts: jsonb("row_counts").$type<Record<string, number>>(),
+});
+
+// Only groups with at least one bootleg edition in the source export.
+// A mixed group can have only its bootleg pressing in the on-demand cache.
+export const catalogBootlegGroup = pgTable("catalog_bootleg_group", {
+    mbid: uuid("mbid").primaryKey(),
+    bootlegOnly: boolean("bootleg_only").notNull(),
 });
 
 // Provider statistics can arrive before an album is materialised locally.

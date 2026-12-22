@@ -24,6 +24,7 @@ test.skipIf(!process.env.TEST_DATABASE_URL)(
             // Shadow the migrated tables for this connection, including across importer commits.
             for (const name of [
                 "catalog_import",
+                "catalog_bootleg_group",
                 "recording",
                 "catalog_identifier",
                 "artist",
@@ -47,7 +48,22 @@ test.skipIf(!process.env.TEST_DATABASE_URL)(
             ALTER TABLE user_library_item ADD FOREIGN KEY (release_group_id) REFERENCES release_group ON DELETE CASCADE;
         `);
             const read = async (sql: string) => (await client.query(sql)).rows;
+            await cp(sample, dir, { recursive: true });
+            const editions = join(dir, "release");
+            const mixed = await Bun.file(editions).text();
+            const bootlegs = () =>
+                read("SELECT mbid,bootleg_only FROM catalog_bootleg_group");
+            const mbid = "00000000-0000-4000-8000-000000000100";
+            await Bun.write(
+                editions,
+                mixed.replace("\t100\t1\t", "\t100\t2\t"),
+            );
+            await importCatalog(client, dir, "unofficial");
+            expect(await bootlegs()).toEqual([{ mbid, bootleg_only: true }]);
+            expect(await read("SELECT id FROM release")).toEqual([]);
+
             await importCatalog(client, sample, "sample");
+            expect(await bootlegs()).toEqual([{ mbid, bootleg_only: false }]);
             expect(
                 await read(`SELECT primary_artist_credit, release_type, first_release_date::text, release_date::text, country
             FROM release_group g JOIN release r ON r.release_group_id=g.id`),
@@ -75,14 +91,15 @@ test.skipIf(!process.env.TEST_DATABASE_URL)(
             await importCatalog(client, sample, "sample");
             expect(await snapshot()).toEqual(initial);
 
-            await cp(sample, dir, { recursive: true });
             const tracks = join(dir, "track");
             const updated = (await Bun.file(tracks).text()).replace(
                 "Shallows",
                 "Revised",
             );
+            await Bun.write(editions, mixed.split("\n")[0] + "\n");
             await Bun.write(tracks, updated);
             await importCatalog(client, dir, "edited");
+            expect(await bootlegs()).toEqual([]);
             const edited = await snapshot();
             expect(edited[0].title).toBe("Revised");
             expect(edited[0].recording_id).toBe(initial[0].recording_id);
@@ -93,11 +110,13 @@ test.skipIf(!process.env.TEST_DATABASE_URL)(
             JOIN release_track t ON t.medium_id=m.id JOIN user_track_rating u ON u.recording_id=t.recording_id`),
             ).toEqual([{ rating: 85, track: 90 }]);
 
+            await Bun.write(editions, mixed);
             await Bun.write(tracks, "");
             await expect(importCatalog(client, dir, "partial")).rejects.toThrow(
                 "Incomplete",
             );
             expect(await snapshot()).toEqual(edited);
+            expect(await bootlegs()).toEqual([]);
             expect(
                 await read(
                     "SELECT status FROM catalog_import WHERE export_id='partial'",
