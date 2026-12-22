@@ -1,6 +1,37 @@
-import { and, db, eq, release, sql } from "@melolist/db";
+import {
+    and,
+    db,
+    eq,
+    getTableColumns,
+    release,
+    releaseGroup,
+    sql,
+} from "@melolist/db";
 
 const active = sql`${release.removedAt} IS NULL AND ${release.mergedIntoId} IS NULL`;
+
+// The cache can contain just one pressing of a mixed group. Combine all
+// known statuses, including editions without tracks. No evidence means no exclusion.
+export function bootlegOnly(
+    albumId: ReturnType<typeof sql>,
+    mbid: ReturnType<typeof sql>,
+) {
+    return sql<boolean>`(SELECT bool_and(is_bootleg) IS TRUE FROM (
+        SELECT ${release.status}='bootleg' AS is_bootleg FROM ${release}
+        WHERE ${release.releaseGroupId}=${albumId} AND ${active}
+        UNION ALL
+        SELECT bootleg_only FROM catalog_bootleg_group b WHERE b.mbid=${mbid}
+    ) evidence)`;
+}
+
+export const discographyColumns = {
+    ...getTableColumns(releaseGroup),
+    bootlegOnly: bootlegOnly(
+        sql`${releaseGroup.id}`,
+        sql`${releaseGroup.musicbrainzId}`,
+    ),
+};
+
 // PostgreSQL orders the titles for all three readers, including locale-sensitive ties.
 const preference = sql`(${release.status}='official') DESC NULLS LAST,
     ${release.releaseDate} ASC NULLS LAST, ${release.title}, ${release.id}`;

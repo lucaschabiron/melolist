@@ -62,10 +62,19 @@ The API searches a compact snapshot in `mb_catalog.artist` and
 any type. Discographies use the first credited artist, with the full credit
 saved for display.
 
-The Main albums tab uses the same rules for every artist. It starts with dated
-albums and considers soundtracks with comparable distribution. It keeps
-undated albums if none are dated. Deluxe editions and remasters can be grouped with
-an earlier matching title. In catalogues with many one-off releases and
+The Main albums tab uses the same rules for every artist. It first excludes
+groups whose known editions are all bootlegs. An official pressing keeps a
+mixed group eligible, even if the cache holds only its bootleg pressing.
+Groups without status evidence keep the usual treatment. The selection uses
+active editions and the imported MusicBrainz statuses, never the album title.
+This rule runs before checking dates, matching originals or counting reissues.
+Visitors can still find the group under Other releases and members under All
+releases. The album URL, ratings, listens and ownership stay intact.
+
+The selection starts with dated albums and considers soundtracks with
+comparable distribution. It keeps undated albums if none are dated. Deluxe
+editions and remasters can be grouped with an earlier matching title.
+In catalogues with many one-off releases and
 many reissues, the upper quartile of edition counts among reissues provides
 a reference for that artist. Less widely issued releases are more likely
 to appear if they stand apart from the main release dates. Recent studio
@@ -156,7 +165,7 @@ for the one-shot `mb-import` service. Keep restart policy `NEVER`, pin the
 source commit and use no public domain, persistent volume or cron schedule.
 The app and importer share the migrated Postgres database via Railway's
 private network. The importer requires the existing `immutable_unaccent`
-function and `catalog_import` table.
+function, the `catalog_import` table and migration `0039` for edition statuses.
 
 1. Check available database storage and choose an export from
    [MusicBrainz](https://data.metabrainz.org/pub/musicbrainz/data/fullexport/).
@@ -165,28 +174,53 @@ function and `catalog_import` table.
 2. Deploy the pinned commit once. Check runtime logs for both SHA-256
    checks, raw counts and the estimated indexed size. A successful build
    only means the job started.
-3. Check the completed row in `catalog_import`, read-only lookup timings
-   and the final container exit. Deploying the same snapshot again only
-   verifies it. Older timestamps are rejected.
+3. Check the completed rows in `catalog_import`, read-only lookup timings
+   and the final container exit. Deploying an installed snapshot again
+   normally verifies it. Older timestamps are rejected.
 
-The container extracts nine input tables and joins them in disposable
+The container extracts eleven input tables and joins them in disposable
 PostgreSQL storage. This requires temporary space for the archives, extracted
 files, database and sorts. Production receives only the compact output.
-The base catalog and alias indexes publish in separate transactions.
-On an existing snapshot without aliases, the job fetches only the core
-archive, extracts the `artist` and `artist_alias` tables and adds search data.
-It checks that the database is under 2.7 GB before adding aliases. The
-3 GB preflight ceiling for the base catalog is sized for a 5 GB volume with
-room for WAL, sorts and cached details. Check the volume metric as well as
-database size.
+The base catalog, edition statuses and alias indexes publish in separate
+transactions. If an import stopped after publishing the base, the job reads
+the core archive to complete the remaining steps. It checks that the database
+is under 2.7 GB before adding aliases. The 3 GB preflight ceiling for the
+base catalog is sized for a 5 GB volume with room for WAL, sorts and cached
+details. Check the volume metric as well as database size.
+
+### Backfill bootleg status on an existing catalog
+
+Migration `0039` adds `catalog_bootleg_group`, keyed by release group MBID.
+After the API migrates, it can classify active cached editions immediately.
+To cover groups without cached editions, run the following once on the
+one-shot importer. New snapshots include this step automatically.
+
+1. Check the latest completed `hybrid-<timestamp>` in `catalog_import`. Pin
+   `mb-import` to the new code and keep `MB_EXPORT` at that timestamp.
+2. Set `MB_BACKFILL_BOOTLEGS=true` for one run. The job rejects a different
+   timestamp. It downloads the checksummed core archive and reads
+   `release_group`, `release` and `release_status` in disposable storage.
+   Budget disk for the archive, extracted files and temporary database.
+3. Check for a completed `bootlegs-hybrid-<timestamp>` row and inspect
+   `changed_groups` and `bootleg_only` in `row_counts`. Remove the flag before
+   advancing to a newer export. Repeating a completed backfill skips the
+   download.
+
+Only groups containing a bootleg need a marker. A false value records a
+mixed group. When a group is still present in a later export but has no
+known bootleg, its marker is cleared even if all statuses became unknown.
+The job applies just these changes under the catalog lock after checking the
+snapshot and row count. The local subset importer collects the same evidence
+while loading official tracklists. PR previews skip the bulk import.
 
 ### Future updates
 
 Each new timestamp still downloads and transforms a full export. The job
 compares that data with the published catalog on temporary disk and applies
-only added and changed metadata to production. It stops for deltas above
-250,000 rows or a stale base. Each successful update records source counts
-and change counts. There is no automatic schedule or live replication.
+only added and changed metadata to production. It stops for artist and album
+deltas above 250,000 rows or a stale base. Each successful update records
+source counts and change counts. There is no automatic schedule or live
+replication.
 
 Missing and merged IDs are retained pending redirect reconciliation.
 Deleting release groups would cascade into libraries, reviews and activity.
@@ -199,8 +233,8 @@ editions and do not automatically refresh their tracklists.
 From the repository root run `bash apps/importer/test-hybrid.sh`. The test
 builds the image and runs the synthetic sample in two databases inside a
 network-isolated container. It checks rollback on a count mismatch, first
-publish, artist aliases, a metadata delta and preservation of a library
-rating and cache status.
+publish, artist aliases, a metadata delta, bootleg classification, rejection
+of stale data and preservation of a library rating and cache status.
 
 ## Local importer
 

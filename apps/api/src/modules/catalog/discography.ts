@@ -6,9 +6,11 @@ export type DiscographyRow = {
     secondaryTypes: string[] | null;
     firstReleaseDate: string | null;
     editions?: number;
+    bootlegOnly?: boolean;
 };
 
 function isAlbum(row: DiscographyRow) {
+    if (row.bootlegOnly) return false;
     return (
         (row.releaseType === "album" && !row.secondaryTypes?.length) ||
         (row.releaseType === "soundtrack" &&
@@ -123,7 +125,10 @@ export function discography<T extends DiscographyRow>(
     canonical: boolean,
 ) {
     const main = mainAlbums(rows);
-    const annotated = rows.map((r) => ({ ...r, isMainAlbum: main.has(r) }));
+    const annotated = rows.map((r) => {
+        const { bootlegOnly, ...metadata } = r;
+        return { ...metadata, isMainAlbum: main.has(r) };
+    });
     return (
         canonical ? annotated.filter((r) => r.isMainAlbum) : annotated
     ).sort(

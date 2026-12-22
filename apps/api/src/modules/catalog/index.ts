@@ -1,4 +1,4 @@
-import { albumEditions } from "./editions";
+import { albumEditions, discographyColumns } from "./editions";
 import { chartAlbum } from "./songs";
 import { resolveRecording, localArtist } from "./identity";
 import { discography } from "./discography";
@@ -253,7 +253,7 @@ export const catalogController = new Elysia({
             }
 
             const rgs = await db
-                .select()
+                .select(discographyColumns)
                 .from(releaseGroup)
                 .where(and(...filters));
 

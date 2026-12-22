@@ -77,6 +77,15 @@ IS DISTINCT FROM (excluded.artist_id, excluded.primary_artist_credit, excluded.t
     excluded.release_type, excluded.secondary_types, excluded.first_release_date,
     excluded.mb_last_updated, excluded.releases_status) OR rg.last_fetched_at IS NULL;
 
+-- The local importer only materialises official tracklists. Preserve status
+-- evidence for the groups in this subset even when they have no such edition.
+DELETE FROM catalog_bootleg_group b USING mb_release_group g WHERE b.mbid = g.gid;
+INSERT INTO catalog_bootleg_group (mbid, bootleg_only)
+SELECT g.gid, bool_and(s.name = 'Bootleg')
+FROM mb_release r JOIN mb_release_status s ON s.id = r.status
+JOIN mb_release_group g ON g.id = r.release_group
+GROUP BY g.gid HAVING bool_or(s.name = 'Bootleg');
+
 CREATE TEMP TABLE official ON COMMIT DROP AS
 SELECT r.id, r.gid, r.name, r.last_updated, rg.id AS group_id
 FROM mb_release r JOIN mb_release_status s ON s.id = r.status

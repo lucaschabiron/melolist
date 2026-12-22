@@ -1,4 +1,5 @@
 import { localAlbum } from "./identity";
+import { bootlegOnly, discographyColumns } from "./editions";
 import { discography, type DiscographyRow } from "./discography";
 import { rankedSearch } from "./ranked-search";
 import { db, sql, eq, artist, releaseGroup } from "@melolist/db";
@@ -163,25 +164,24 @@ export async function snapshotDiscography(
     >(sql`
         SELECT cached.id, g.mbid AS "musicbrainzId", g.title, kind AS "releaseType", cached.cover_art_url AS "coverArtUrl",
             secondary AS "secondaryTypes", issued::text AS "firstReleaseDate", g.editions, g.credit,
+            ${bootlegOnly(sql`cached.id`, sql`g.mbid`)} AS "bootlegOnly",
             CASE WHEN item.heard THEN 'Listened' WHEN item.wanted THEN 'Want to listen' WHEN item.favorite THEN 'Favorite' WHEN item.owned THEN 'Owned' END AS "libraryStatus",item.rating / 10.0::float AS "myRating"
         FROM mb_catalog.album g LEFT JOIN release_group cached ON cached.musicbrainz_id=g.mbid
         LEFT JOIN user_library_item item ON item.release_group_id=cached.id AND item.user_id=${userId} AND NOT item.archived
         WHERE artist_mbid=${mbid} ${filter}`);
     const native = await db
-        .select()
+        .select(discographyColumns)
         .from(releaseGroup)
         .innerJoin(artist, eq(releaseGroup.artistId, artist.id))
         .where(
             sql`${artist.musicbrainzId}=${mbid} AND ${releaseGroup.removedAt} IS NULL AND ${releaseGroup.mergedIntoId} IS NULL`,
         );
     const included = new Set(rows.map((r) => r.musicbrainzId));
-    const extra = native
-        .map((r) => r.release_group)
-        .filter(
-            (r) =>
-                (!r.musicbrainzId || !included.has(r.musicbrainzId)) &&
-                (canonical || !query.type || r.releaseType === query.type),
-        );
+    const extra = native.filter(
+        (r) =>
+            (!r.musicbrainzId || !included.has(r.musicbrainzId)) &&
+            (canonical || !query.type || r.releaseType === query.type),
+    );
     return discography(
         [
             ...rows.map((r) => ({

@@ -1,4 +1,4 @@
-import { defaultEdition } from "./editions";
+import { bootlegOnly, defaultEdition } from "./editions";
 import { Elysia, t } from "elysia";
 import { db, sql } from "@melolist/db";
 import { coverArtUrl } from "@melolist/musicbrainz";
@@ -134,12 +134,15 @@ async function artistPage(id: string, page: number) {
           : null;
     if (!artist) return null;
     const albums = await rows(
-        sql`SELECT ${album},g.musicbrainz_id external,g.secondary_types secondary FROM ${music} WHERE ${live} AND a.id=${artist.id} ORDER BY g.first_release_date,g.id LIMIT 800`,
+        sql`SELECT ${album},g.musicbrainz_id external,g.secondary_types secondary,
+            ${bootlegOnly(sql`g.id`, sql`g.musicbrainz_id`)} AS "bootlegOnly"
+            FROM ${music} WHERE ${live} AND a.id=${artist.id} ORDER BY g.first_release_date,g.id LIMIT 800`,
     );
     if (snapshot) {
         const byExternal = new Map(albums.map((r) => [r.external, r]));
         const extra =
-            await rows(sql`SELECT s.mbid id,s.title,s.kind,s.secondary,s.issued::text date,s.editions,coalesce(s.credit,${artist.name}::text) artist
+            await rows(sql`SELECT s.mbid id,s.title,s.kind,s.secondary,s.issued::text date,s.editions,coalesce(s.credit,${artist.name}::text) artist,
+                ${bootlegOnly(sql`g.id`, sql`s.mbid`)} AS "bootlegOnly"
             FROM mb_catalog.album s LEFT JOIN release_group g ON g.musicbrainz_id=s.mbid
             WHERE s.artist_mbid=${external} AND g.removed_at IS NULL AND g.merged_into_id IS NULL
             ORDER BY (s.kind='album') DESC,s.editions DESC,s.mbid LIMIT 800`);
@@ -164,6 +167,7 @@ async function artistPage(id: string, page: number) {
             firstReleaseDate: r.date as string | null,
             secondaryTypes: r.secondary as string[] | null,
             editions: r.editions as number | undefined,
+            bootlegOnly: r.bootlegOnly === true,
             date: r.date,
             kind: r.kind,
         })),

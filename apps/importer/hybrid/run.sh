@@ -1,6 +1,10 @@
 #!/usr/bin/env bash
 set -euo pipefail
 umask 077
+if [[ ${RAILWAY_ENVIRONMENT_NAME:-} =~ ^melolist-pr-[1-9][0-9]*$ ]]; then
+    echo "Skipping the catalog import in a PR preview"
+    exit 0
+fi
 scripts=$(cd "$(dirname "$0")" && pwd)
 : "${DATABASE_URL:?Missing target database}" "${MB_EXPORT:?Pin a MusicBrainz export directory}"
 [[ $MB_EXPORT =~ ^[0-9]{8}-[0-9]{6}$ ]] || exit 2
@@ -16,7 +20,17 @@ target() { psql -d "$DATABASE_URL" -X -v ON_ERROR_STOP=1 "$@"; }
 scratch() { psql -X -v ON_ERROR_STOP=1 -h "$work" -U postgres -d postgres "$@"; }
 previous=$(target -Atc "SELECT max(export_id) FROM catalog_import WHERE export_id LIKE 'hybrid-%' AND status='completed'")
 has_search=$(target -Atc "SELECT count(*) FROM catalog_import WHERE export_id='search-$snapshot' AND status='completed'")
-if [[ $previous == "$snapshot" && $has_search -gt 0 ]]; then
+has_bootlegs=$(target -Atc "SELECT count(*) FROM catalog_import WHERE export_id='bootlegs-$snapshot' AND status='completed'")
+# A normal redeploy of an installed catalog must remain a cheap verification.
+backfill=${MB_BACKFILL_BOOTLEGS:-false}
+if [[ $backfill == true && $previous != "$snapshot" ]]; then
+    echo 'Bootleg backfill requires the currently installed export' >&2
+    exit 1
+fi
+if [[ $previous == "$snapshot" && $has_search -gt 0 && ( $has_bootlegs -gt 0 || $backfill != true ) ]]; then
+    if [[ $has_bootlegs -eq 0 ]]; then
+        echo 'Edition statuses pending. Set MB_BACKFILL_BOOTLEGS=true for a one-time backfill.'
+    fi
     echo "$snapshot is already installed"
     target -v snapshot="$snapshot" -f "$scripts/verify.sql"
     exit 0
@@ -25,7 +39,7 @@ if [[ $previous > $snapshot ]]; then
     echo "Refusing to downgrade $previous" >&2
     exit 1
 fi
-target -c "SELECT public.immutable_unaccent('Mélolist'), pg_database_size(current_database())"
+target -c "SELECT public.immutable_unaccent('Mélolist'), pg_database_size(current_database()), 'catalog_bootleg_group'::regclass"
 base="https://data.metabrainz.org/pub/musicbrainz/data/fullexport/$MB_EXPORT"
 download() {
     echo "Downloading $1"
@@ -42,17 +56,20 @@ download() {
     grep -F "*$1" SHA256SUMS | sha256sum -c -
 }
 curl -fsSL --retry 4 "$base/SHA256SUMS" -o SHA256SUMS
+extra=()
 if [[ $previous != "$snapshot" ]]; then
     download mbdump-derived.tar.bz2
     tar -I 'lbzip2 -n 4' -xf mbdump-derived.tar.bz2 --no-same-owner mbdump/release_group_meta
-    extra=(mbdump/{artist_credit_name,iso_3166_1,release_group_primary_type,release_group_secondary_type,release_group,release_group_secondary_type_join})
-else
-    extra=()
+    extra+=(mbdump/{artist_credit_name,iso_3166_1,release_group_primary_type,release_group_secondary_type,release_group_secondary_type_join})
 fi
+if [[ $previous != "$snapshot" || $has_search -eq 0 ]]; then extra+=(mbdump/artist); fi
+if [[ $has_search -eq 0 ]]; then extra+=(mbdump/artist_alias); fi
+if [[ $previous != "$snapshot" || $has_bootlegs -eq 0 ]]; then extra+=(mbdump/release_group); fi
+if [[ $has_bootlegs -eq 0 ]]; then extra+=(mbdump/release mbdump/release_status); fi
 download mbdump.tar.bz2
 echo 'Extracting selected core tables'
 tar -I 'lbzip2 -n 4' -xf mbdump.tar.bz2 --no-same-owner --occurrence=1 \
-    mbdump/{artist,artist_alias} "${extra[@]}"
+    "${extra[@]}"
 echo 'Preparing temporary database'
 initdb -D data --no-sync --auth=trust --encoding=UTF8 --locale=C.UTF-8 -U postgres > init.log
 pg_ctl -D data -l "$work/pg.log" -o "-h '' -k $work -F -c shared_buffers=128MB -c jit=off" start
@@ -95,6 +112,17 @@ if [[ $previous != "$snapshot" ]]; then
     fi
     target -v snapshot="$snapshot" -v previous="$previous" -v expected_artists="$artists" -v expected_albums="$albums" -f "$scripts/$action.sql"
 fi
-publish_search
+if [[ $has_bootlegs -eq 0 ]]; then
+    target -c "\copy catalog_bootleg_group (mbid,bootleg_only) to 'previous-bootlegs.tsv'"
+    changes=$(scratch -qAt -f "$scripts/read-bootlegs.sql")
+    used=$(target -Atc 'SELECT pg_database_size(current_database())')
+    echo "Preparing edition status changes for $changes groups. Current database $used bytes"
+    if [[ ! $changes =~ ^[0-9]+$ ]] || (( used > 3000000000 )); then
+        echo 'Invalid bootleg delta or insufficient space' >&2
+        exit 1
+    fi
+    target -v snapshot="$snapshot" -v expected="$changes" -f "$scripts/bootlegs.sql"
+fi
+if [[ $has_search -eq 0 ]]; then publish_search; fi
 target -v snapshot="$snapshot" -f "$scripts/verify.sql"
 echo "Published $snapshot"
