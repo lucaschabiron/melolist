@@ -20,7 +20,8 @@ target() { psql -d "$DATABASE_URL" -X -v ON_ERROR_STOP=1 "$@"; }
 scratch() { psql -X -v ON_ERROR_STOP=1 -h "$work" -U postgres -d postgres "$@"; }
 previous=$(target -Atc "SELECT max(export_id) FROM catalog_import WHERE export_id LIKE 'hybrid-%' AND status='completed'")
 has_search=$(target -Atc "SELECT count(*) FROM catalog_import WHERE export_id='search-$snapshot' AND status='completed'")
-has_bootlegs=$(target -Atc "SELECT count(*) FROM catalog_import WHERE export_id='bootlegs-$snapshot' AND status='completed'")
+# v1 treated any non-bootleg (including a cancelled release) as official.
+has_bootlegs=$(target -Atc "SELECT count(*) FROM catalog_import WHERE export_id='bootlegs-v2-$snapshot' AND status='completed'")
 # A normal redeploy of an installed catalog must remain a cheap verification.
 backfill=${MB_BACKFILL_BOOTLEGS:-false}
 if [[ $backfill == true && $previous != "$snapshot" ]]; then
