@@ -183,6 +183,42 @@ test.skipIf(!isolated)(
 );
 
 test.skipIf(!isolated)(
+    "An album with bootlegs needs an official edition even when it also has promos or pseudo-releases",
+    async () => {
+        const id = crypto.randomUUID();
+        try {
+            await db.execute(
+                sql`INSERT INTO artist(id,name) VALUES(${id},'Example')`,
+            );
+            await db.execute(sql`WITH albums AS (
+                INSERT INTO release_group (artist_id,title,primary_artist_credit,release_type)
+                SELECT ${id},title,'Example','album'
+                FROM (VALUES ('Promo'),('Promo and tape'),('Pseudo and tape'),('Released')) g(title)
+                RETURNING id,title
+            ) INSERT INTO release (release_group_id,title,status)
+                SELECT a.id,a.title,e.status::release_status FROM albums a
+                JOIN (VALUES ('Promo','promotion'),
+                    ('Promo and tape','bootleg'),('Promo and tape','promotion'),
+                    ('Pseudo and tape','pseudo-release'),('Pseudo and tape','bootleg'),
+                    ('Released','bootleg'),('Released','promotion'),('Released','official')
+                ) e(title,status) USING (title)`);
+            expect(await publicPage("artist", id)).toMatchObject({
+                albums: [{ title: "Promo" }, { title: "Released" }],
+                otherCount: 2,
+            });
+            expect(await publicPage("artist", id, 1)).toMatchObject({
+                other: [
+                    { title: "Promo and tape" },
+                    { title: "Pseudo and tape" },
+                ],
+            });
+        } finally {
+            await db.execute(sql`DELETE FROM artist WHERE id=${id}`);
+        }
+    },
+);
+
+test.skipIf(!isolated)(
     "Imported statuses cover unopened albums while a known official edition from either source keeps a mixed group eligible",
     async () => {
         const id = crypto.randomUUID();
@@ -208,6 +244,11 @@ test.skipIf(!isolated)(
                 albums: [{ title: "Mixed" }, { title: "New pressing" }],
                 other: [{ title: "Unopened", isMainAlbum: false }],
                 otherCount: 1,
+            });
+            await db.execute(sql`INSERT INTO release(release_group_id,title,status)
+                SELECT id,'Radio promo','promotion' FROM release_group WHERE musicbrainz_id=${cold}`);
+            expect(await publicPage("artist", id, 1)).toMatchObject({
+                other: [{ title: "Unopened", isMainAlbum: false }],
             });
         } finally {
             await db.execute(sql`DELETE FROM artist WHERE id=${id}`);

@@ -25,7 +25,7 @@ INSERT INTO catalog_bootleg_group (mbid,bootleg_only)
 SELECT mbid,bootleg_only FROM changed_bootlegs WHERE bootleg_only IS NOT NULL
 ON CONFLICT (mbid) DO UPDATE SET bootleg_only=excluded.bootleg_only;
 INSERT INTO catalog_import (export_id, status, finished_at, row_counts)
-VALUES ('bootlegs-' || :'snapshot','completed',clock_timestamp(),
+VALUES ('bootlegs-v2-' || :'snapshot','completed',clock_timestamp(),
         jsonb_build_object('changed_groups',:expected,
             'bootleg_only',(SELECT count(*) FROM catalog_bootleg_group WHERE bootleg_only)));
 COMMIT;

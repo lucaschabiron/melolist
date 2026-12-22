@@ -176,6 +176,11 @@ test.skipIf(!isolated)(
                 { title: "Undated", isMainAlbum: true },
             ]);
             await db.execute(sql`INSERT INTO release (release_group_id,title,status)
+                VALUES (${id},'Radio promo','promotion')`);
+            expect(await read("?canonical=true")).toMatchObject([
+                { title: "Undated", isMainAlbum: true },
+            ]);
+            await db.execute(sql`INSERT INTO release (release_group_id,title,status)
                 VALUES (${id},'Original','official')`);
             expect(await read("?canonical=true")).toMatchObject([
                 { title: "Dated", isMainAlbum: true },

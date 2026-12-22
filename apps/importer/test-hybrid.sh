@@ -37,6 +37,14 @@ if target -v snapshot=hybrid-1 -v expected=2 -f /import/bootlegs.sql 2>invalid.l
 fi
 grep -q 'Bootleg delta count mismatch' invalid.log
 test "$(target -Atc "SELECT count(*) FROM catalog_bootleg_group")" -eq 0
+# Correct a previously mixed group for Promotion, Cancelled and Pseudo-Release.
+target -c "INSERT INTO catalog_bootleg_group SELECT mbid,false FROM mb_catalog.album"
+for status in 3 4 5; do
+    awk -F '\t' -v status="$status" 'BEGIN { OFS=FS } NR==1 { $6=status } { print }' mixed.tsv > mbdump/release
+    read_bootlegs
+    test "$changes" = 1
+    test "$(cut -f 2 bootlegs.tsv)" = t
+done
 target -v snapshot=hybrid-1 -v expected="$changes" -f /import/bootlegs.sql
 test "$(target -Atc "SELECT mbid,bootleg_only FROM catalog_bootleg_group")" = '00000000-0000-4000-8000-000000000100|t'
 # A group still in the export can lose its last known edition status.
@@ -80,14 +88,23 @@ test "$(cut -f 2 bootlegs.tsv)" = '\N'
 # Edition status can change without altering any album or artist metadata.
 : > artists.tsv
 : > albums.tsv
-target -v snapshot=hybrid-3 -v previous=hybrid-2 -v expected_artists=2 -v expected_albums=1 -f /import/update.sql
-target -v snapshot=hybrid-3 -v expected="$changes" -f /import/bootlegs.sql
+export MB_EXPORT=20260101-000000 DATABASE_URL=postgres
+snapshot="hybrid-$MB_EXPORT"
+target -v snapshot="$snapshot" -v previous=hybrid-2 -v expected_artists=2 -v expected_albums=1 -f /import/update.sql
+scratch -f /import/read-aliases.sql
+target -v snapshot="$snapshot" -v expected=1 -f /import/search.sql
+test "$(target -Atc "SELECT label FROM mb_catalog.alias WHERE k=mb_catalog.fold('kites demo')")" = "Kites Demo"
+# An older classifier on this export still needs a backfill. Neither an
+# ordinary redeploy nor a second backfill may attempt a download.
+target -c "INSERT INTO catalog_import (export_id,status) VALUES ('bootlegs-$snapshot','completed')"
+MB_BACKFILL_BOOTLEGS=false bash /import/run.sh > pending.log
+grep -q 'Edition statuses pending' pending.log
+target -v snapshot="$snapshot" -v expected="$changes" -f /import/bootlegs.sql
+MB_BACKFILL_BOOTLEGS=true bash /import/run.sh > verified.log
+grep -q "bootlegs-v2-$snapshot" verified.log
+test "$(target -Atc "SELECT count(*) FROM catalog_import WHERE export_id='bootlegs-$snapshot' AND status='completed'")" -eq 1
 test "$(target -Atc "SELECT count(*) FROM catalog_bootleg_group")" -eq 0
 test "$(target -Atc "SELECT rating,title,name,releases_status FROM user_library_item i JOIN release_group g ON i.release_group_id=g.id JOIN artist a ON g.artist_id=a.id")" = '85|Revised|Updated|ready'
-scratch -f /import/read-aliases.sql
-target -v snapshot=hybrid-3 -v expected=1 -f /import/search.sql
-test "$(target -Atc "SELECT label FROM mb_catalog.alias WHERE k=mb_catalog.fold('kites demo')")" = "Kites Demo"
-target -v snapshot=hybrid-3 -f /import/verify.sql
 echo 'Hybrid import, rollback, bootleg status, metadata delta and saved library checks passed.'
 TEST
 )"

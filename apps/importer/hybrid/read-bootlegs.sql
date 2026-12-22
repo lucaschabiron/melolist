@@ -29,7 +29,7 @@ END $$;
 CREATE TEMP TABLE changes AS
 WITH classifications AS (
     SELECT e.group_id, CASE WHEN bool_or(s.name = 'Bootleg')
-        THEN bool_and(s.name = 'Bootleg') END AS bootleg_only
+        THEN NOT bool_or(s.name = 'Official') END AS bootleg_only
     FROM edition e JOIN status_name s ON s.id=e.status
     GROUP BY e.group_id
 )

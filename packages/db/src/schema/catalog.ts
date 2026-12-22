@@ -32,7 +32,7 @@ export const catalogImport = pgTable("catalog_import", {
 });
 
 // Only groups with at least one bootleg edition in the source export.
-// A mixed group can have only its bootleg pressing in the on-demand cache.
+// bootleg_only means no Official edition, even if a promo or cancellation exists.
 export const catalogBootlegGroup = pgTable("catalog_bootleg_group", {
     mbid: uuid("mbid").primaryKey(),
     bootlegOnly: boolean("bootleg_only").notNull(),

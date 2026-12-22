@@ -81,7 +81,7 @@ IS DISTINCT FROM (excluded.artist_id, excluded.primary_artist_credit, excluded.t
 -- evidence for the groups in this subset even when they have no such edition.
 DELETE FROM catalog_bootleg_group b USING mb_release_group g WHERE b.mbid = g.gid;
 INSERT INTO catalog_bootleg_group (mbid, bootleg_only)
-SELECT g.gid, bool_and(s.name = 'Bootleg')
+SELECT g.gid, NOT bool_or(s.name = 'Official')
 FROM mb_release r JOIN mb_release_status s ON s.id = r.status
 JOIN mb_release_group g ON g.id = r.release_group
 GROUP BY g.gid HAVING bool_or(s.name = 'Bootleg');

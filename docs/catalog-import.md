@@ -62,11 +62,12 @@ The API searches a compact snapshot in `mb_catalog.artist` and
 any type. Discographies use the first credited artist, with the full credit
 saved for display.
 
-The Main albums tab uses the same rules for every artist. It first excludes
-groups whose known editions are all bootlegs. An official pressing keeps a
-mixed group eligible, even if the cache holds only its bootleg pressing.
-Groups without status evidence keep the usual treatment. The selection uses
-active editions and the imported MusicBrainz statuses, never the album title.
+The Main albums tab uses the same rules for every artist. A group with a
+MusicBrainz `Bootleg` edition needs at least one `Official` edition to remain
+eligible. A promotion, a cancelled release or a pseudo-release cannot supply
+that evidence. An official pressing in either the active cache or the export
+is enough. Groups without a known bootleg keep the usual treatment, including
+groups with no status information. The album title has no bearing on status.
 This rule runs before checking dates, matching originals or counting reissues.
 Visitors can still find the group under Other releases and members under All
 releases. The album URL, ratings, listens and ownership stay intact.
@@ -191,9 +192,11 @@ details. Check the volume metric as well as database size.
 ### Backfill bootleg status on an existing catalog
 
 Migration `0039` adds `catalog_bootleg_group`, keyed by release group MBID.
-After the API migrates, it can classify active cached editions immediately.
-To cover groups without cached editions, run the following once on the
-one-shot importer. New snapshots include this step automatically.
+Deploy the updated API and backfill the installed export once, even if a
+`bootlegs-hybrid-<timestamp>` record already exists. That first classifier
+treated any non-bootleg as an official release. The v2 job updates the
+affected markers in place and preserves the earlier import record. New
+snapshots include this step automatically.
 
 1. Check the latest completed `hybrid-<timestamp>` in `catalog_import`. Pin
    `mb-import` to the new code and keep `MB_EXPORT` at that timestamp.
@@ -201,14 +204,16 @@ one-shot importer. New snapshots include this step automatically.
    timestamp. It downloads the checksummed core archive and reads
    `release_group`, `release` and `release_status` in disposable storage.
    Budget disk for the archive, extracted files and temporary database.
-3. Check for a completed `bootlegs-hybrid-<timestamp>` row and inspect
+3. Check for a completed `bootlegs-v2-hybrid-<timestamp>` row and inspect
    `changed_groups` and `bootleg_only` in `row_counts`. Remove the flag before
    advancing to a newer export. Repeating a completed backfill skips the
    download.
 
-Only groups containing a bootleg need a marker. A false value records a
-mixed group. When a group is still present in a later export but has no
-known bootleg, its marker is cleared even if all statuses became unknown.
+Only groups containing a bootleg need a marker. The existing `bootleg_only`
+column is true when the group has no `Official` edition. A false value means
+the export contains both statuses. When a group is still present in a later
+export but has no known bootleg, its marker is cleared even if all statuses
+became unknown.
 The job applies just these changes under the catalog lock after checking the
 snapshot and row count. The local subset importer collects the same evidence
 while loading official tracklists. PR previews skip the bulk import.
@@ -233,8 +238,9 @@ editions and do not automatically refresh their tracklists.
 From the repository root run `bash apps/importer/test-hybrid.sh`. The test
 builds the image and runs the synthetic sample in two databases inside a
 network-isolated container. It checks rollback on a count mismatch, first
-publish, artist aliases, a metadata delta, bootleg classification, rejection
-of stale data and preservation of a library rating and cache status.
+publish, artist aliases, a metadata delta, bootleg classification, an upgrade
+on the same export, rejection of stale data and preservation of a library
+rating and cache status.
 
 ## Local importer
 

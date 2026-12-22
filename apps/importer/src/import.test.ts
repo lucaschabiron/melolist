@@ -62,6 +62,21 @@ test.skipIf(!process.env.TEST_DATABASE_URL)(
             expect(await bootlegs()).toEqual([{ mbid, bootleg_only: true }]);
             expect(await read("SELECT id FROM release")).toEqual([]);
 
+            for (const [status, name] of [
+                [3, "promotion"],
+                [4, "cancelled"],
+                [5, "pseudo-release"],
+            ] as const) {
+                await Bun.write(
+                    editions,
+                    mixed.replace("\t100\t1\t", "\t100\t" + status + "\t"),
+                );
+                await importCatalog(client, dir, name);
+                expect(await bootlegs()).toEqual([
+                    { mbid, bootleg_only: true },
+                ]);
+            }
+
             await importCatalog(client, sample, "sample");
             expect(await bootlegs()).toEqual([{ mbid, bootleg_only: false }]);
             expect(
