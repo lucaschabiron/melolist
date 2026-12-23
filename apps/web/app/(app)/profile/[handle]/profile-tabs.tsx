@@ -406,6 +406,9 @@ export function TrackListTab({
                                 <span className="truncate text-caption font-normal text-muted">
                                     {track.releaseGroup.primaryArtistCredit}
                                 </span>
+                                <span className="truncate text-caption font-normal text-muted md:hidden">
+                                    {track.releaseGroup.title}
+                                </span>
                             </Link>
                         </div>
                         <div className="hidden md:block min-w-0 truncate text-caption text-muted">
