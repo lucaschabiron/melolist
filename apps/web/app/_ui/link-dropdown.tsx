@@ -38,8 +38,11 @@ export function LinkDropdown({
                 if (
                     event.target instanceof Element &&
                     event.target.closest("a[href]")
-                )
+                ) {
+                    if (event.detail === 0)
+                        event.currentTarget.querySelector("summary")?.focus();
                     event.currentTarget.open = false;
+                }
             }}
             onKeyDown={(event) => {
                 if (event.key === "Escape" && event.currentTarget.open) {
