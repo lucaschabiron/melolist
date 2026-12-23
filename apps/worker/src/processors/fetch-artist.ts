@@ -1,3 +1,4 @@
+import { saveSharedCredits, upsertArtistStub } from "../album-credits";
 import { enqueueImage } from "@melolist/queue";
 import {
     artist,
@@ -126,9 +127,20 @@ export async function processFetchArtist(
         for (const rg of rgs) {
             const mappedType = mapReleaseType(rg);
             const secondaryTypes = rg["secondary-types"] ?? [];
+            // Browsing a collaborator must never transfer ownership.
+            const first = rg["artist-credit"]?.[0]?.artist;
+            const owner =
+                first && first.id !== mbid
+                    ? await upsertArtistStub(
+                          first.id,
+                          first.name,
+                          first["sort-name"] ?? null,
+                          first.disambiguation ?? null,
+                      )
+                    : artistId;
             const rgValues = {
                 musicbrainzId: rg.id,
-                artistId,
+                artistId: owner,
                 primaryArtistCredit: joinArtistCredit(
                     rg["artist-credit"],
                     mb.name,
@@ -151,6 +163,7 @@ export async function processFetchArtist(
                     target: releaseGroup.musicbrainzId,
                     set: rgValues,
                 });
+            await saveSharedCredits(db, rg);
         }
 
         await db

@@ -1,34 +1,5 @@
-import type { MbReleaseGroup } from "@melolist/musicbrainz";
-
-export type ReleaseTypeValue =
-    | "album"
-    | "ep"
-    | "single"
-    | "live"
-    | "compilation"
-    | "mixtape"
-    | "soundtrack"
-    | "other";
-
-export function mapReleaseType(rg: MbReleaseGroup): ReleaseTypeValue {
-    const secondary = rg["secondary-types"] ?? [];
-    if (secondary.includes("Live")) return "live";
-    if (secondary.includes("Compilation")) return "compilation";
-    if (secondary.includes("Soundtrack")) return "soundtrack";
-    if (secondary.includes("Mixtape/Street")) return "mixtape";
-
-    const primary = rg["primary-type"];
-    switch (primary) {
-        case "Album":
-            return "album";
-        case "EP":
-            return "ep";
-        case "Single":
-            return "single";
-        default:
-            return "other";
-    }
-}
+import type { MbReleaseGroup, ReleaseTypeValue } from "@melolist/musicbrainz";
+export { mapReleaseType, type ReleaseTypeValue } from "@melolist/musicbrainz";
 
 export function isCanonicalAlbumReleaseGroup(
     releaseType: ReleaseTypeValue,
