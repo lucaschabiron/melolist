@@ -51,12 +51,22 @@ CREATE TEMP TABLE mb_track(medium int,position int,name text,length int);
 \copy mb_track FROM PROGRAM 'bash "$CREDIT_SCRIPTS/pressing-rows.sh" track'
 ANALYZE mb_medium;
 ANALYZE mb_track;
+-- An official edition can be missing a medium or a complete tracklist.
+-- The archive and COPY commands must still succeed. Only reject its pair.
+CREATE TEMP TABLE incomplete_pressings ON COMMIT DROP AS
+SELECT p.duplicate_key,p.edition,m.id AS medium
+FROM pressing p LEFT JOIN mb_medium m ON m.release=p.edition
+LEFT JOIN mb_track t ON t.medium=m.id
+GROUP BY p.duplicate_key,p.edition,m.id,m.track_count
+HAVING m.id IS NULL OR count(t.position) FILTER (WHERE t.position>0) IS DISTINCT FROM m.track_count;
 DO $$ BEGIN
-    IF EXISTS (SELECT FROM pressing p LEFT JOIN mb_medium m ON m.release=p.edition
-        LEFT JOIN mb_track t ON t.medium=m.id GROUP BY p.edition,m.id,m.track_count
-        HAVING m.id IS NULL OR count(t.position) FILTER(WHERE t.position>0)<>m.track_count)
-    THEN RAISE EXCEPTION 'Incomplete candidate tracklists'; END IF;
+    RAISE NOTICE 'Candidate pairs: %, excluded: % (missing media: %, incomplete media: %)',
+        (SELECT count(*)/2 FROM pressing),
+        (SELECT count(DISTINCT duplicate_key) FROM incomplete_pressings),
+        (SELECT count(*) FROM incomplete_pressings WHERE medium IS NULL),
+        (SELECT count(medium) FROM incomplete_pressings);
 END $$;
+DELETE FROM pressing WHERE duplicate_key IN (SELECT duplicate_key FROM incomplete_pressings);
 \ir duplicates.sql
 
 -- Compare sparse rows and leave groups missing from this export alone.

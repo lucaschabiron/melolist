@@ -160,10 +160,39 @@ cat second.tsv >> mbdump/track
 read_credits
 test "$credit_changes" = 2
 test "$(cut -f 5 credits.tsv | sort -u)" = '00000000-0000-4000-8000-000000000100'
+# Missing media and partial tracklists must only disqualify their own pair.
+# The other two matching editions must still reach the delta unchanged.
+sed 's/100/102/g; s/101/103/g' mbdump/release_group > extra-groups.tsv
+cat extra-groups.tsv >> mbdump/release_group
+awk -F '\t' 'BEGIN { OFS=FS } {
+    $1=203+NR; sub(/[0-9][0-9][0-9]$/, $1, $2); $5+=2; $10="1234567890135"; print
+}' mbdump/release > extra-editions.tsv
+cat extra-editions.tsv >> mbdump/release
+head -n 1 mbdump/medium | sed 's/300/302/g; s/200/204/' > extra-medium.tsv
+cat extra-medium.tsv >> mbdump/medium
+head -n 2 mbdump/track | sed 's/300/302/' > extra-tracks.tsv
+cat extra-tracks.tsv >> mbdump/track
+only_complete_pair() {
+    read_credits
+    test "$credit_changes" = 2
+    test "$(cut -f 5 credits.tsv | sort -u)" = '00000000-0000-4000-8000-000000000100'
+}
+only_complete_pair
+# Both editions now have matching tracks, but one declares an extra track.
+sed 's/302/303/g; s/204/205/' extra-medium.tsv | awk -F '\t' 'BEGIN { OFS=FS } { $8=3; print }' >> mbdump/medium
+sed 's/302/303/' extra-tracks.tsv >> mbdump/track
+only_complete_pair
 sed 's/180001/181000/' mbdump/track > changed.tsv
 cp changed.tsv mbdump/track
 read_credits
 test "$credit_changes" = 0
+# A failed extraction must still prevent the entire delta from being published.
+mv mbdump/track tracks.tsv
+if read_credits 2>missing-track.log; then
+    echo 'Expected a missing track file and archive to fail' >&2
+    exit 1
+fi
+grep -q 'pressing-rows.sh.*track' missing-track.log
 echo 'Hybrid import, rollback, status, credits, duplicate pressings and saved library checks passed.'
 TEST
 )"

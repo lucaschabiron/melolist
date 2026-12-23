@@ -115,6 +115,8 @@ To show one card for a duplicate pressing, require exactly two groups
 with the same lead artist, normalized title and valid 12–14 digit barcode.
 Each must have a single official edition. Match every disc, track position,
 title and positive duration (within 1 ms) across at least two tracks.
+If an edition lacks a medium or a tracklist is incomplete, skip the pair
+and log the count. Archive, extraction and COPY failures still stop the job.
 At display time also require the same known release date. Prefer the group
 with more editions, then the lower MusicBrainz ID. Other releases retains
 the other card. All releases retains both IDs, links and separate ratings.
