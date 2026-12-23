@@ -117,7 +117,11 @@ export function mapReleaseType(releaseGroup: MbReleaseGroup): ReleaseTypeValue {
     const secondaryTypes = releaseGroup["secondary-types"] ?? [];
     if (secondaryTypes.includes("Live")) return "live";
     if (secondaryTypes.includes("Compilation")) return "compilation";
-    if (secondaryTypes.includes("Soundtrack")) return "soundtrack";
+    if (
+        releaseGroup["primary-type"] === "Album" &&
+        secondaryTypes.includes("Soundtrack")
+    )
+        return "soundtrack";
     if (secondaryTypes.includes("Mixtape/Street")) return "mixtape";
 
     switch (releaseGroup["primary-type"]) {

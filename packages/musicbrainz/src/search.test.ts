@@ -1,6 +1,7 @@
 import { describe, expect, it } from "bun:test";
 import type { MbArtistSearchResult, MbReleaseGroupSearchResult } from "./types";
 import {
+    mapReleaseType,
     dedupeAndLimitByMbid,
     mapMusicbrainzArtistSearch,
     mapMusicbrainzReleaseGroupSearch,
@@ -121,4 +122,22 @@ describe("MusicBrainz search mappers", () => {
             },
         ]);
     });
+});
+
+it("keeps singles and EPs out of soundtrack albums", () => {
+    for (const [primary, kind] of [
+        ["Single", "single"],
+        ["EP", "ep"],
+        ["Album", "soundtrack"],
+        ["Other", "other"],
+    ] as const) {
+        expect(
+            mapReleaseType({
+                id: crypto.randomUUID(),
+                title: "Score",
+                "primary-type": primary,
+                "secondary-types": ["Soundtrack"],
+            }),
+        ).toBe(kind);
+    }
 });
