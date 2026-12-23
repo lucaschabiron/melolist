@@ -87,6 +87,12 @@ function PhysicalEditions({
                 open &&
                 physical.map((format) => {
                     const ids = assigned[format] ?? [];
+                    const mediumPattern = new RegExp(`\\b${format}\\b`, "i");
+                    const sortedOptions = [...options].sort(
+                        (a, b) =>
+                            Number(b.formats.some((f) => mediumPattern.test(f))) -
+                            Number(a.formats.some((f) => mediumPattern.test(f))),
+                    );
                     // Offer one unassigned copy at a time, even in a large collection.
                     const slots =
                         ids.length < copies[format]! ? [...ids, ""] : ids;
@@ -110,7 +116,7 @@ function PhysicalEditions({
                                         Unavailable edition
                                     </option>
                                 )}
-                                {options.map(
+                                {sortedOptions.map(
                                     (e) =>
                                         e.id && (
                                             <option key={e.id} value={e.id}>
