@@ -221,7 +221,9 @@ function FavoriteArtist({ id }: { id: string }) {
     } | null>(null);
     const [busy, setBusy] = useState(false),
         [error, setError] = useState(false);
+    const [retry, setRetry] = useState(0);
     useEffect(() => {
+        setError(false);
         const ctl = new AbortController();
         void request<NonNullable<typeof data>>(
             url,
@@ -229,13 +231,15 @@ function FavoriteArtist({ id }: { id: string }) {
             undefined,
             ctl.signal,
         )
-            .then(setData)
+            .then((result) => {
+                if (!ctl.signal.aborted) setData(result);
+            })
             .catch((e) => {
                 if (!ctl.signal.aborted && !String(e).includes("401"))
                     setError(true);
             });
         return () => ctl.abort();
-    }, [url]);
+    }, [url, retry]);
     async function toggle() {
         if (!data || busy) return;
         setBusy(true);
@@ -282,7 +286,12 @@ function FavoriteArtist({ id }: { id: string }) {
                     {data.rated === 1 ? "album" : "albums"}
                 </span>
             )}
-            {error && <span role="alert">Favorites unavailable</span>}
+            {error && !data && (
+                <RetryNotice onRetry={() => setRetry((value) => value + 1)}>
+                    Favorites unavailable
+                </RetryNotice>
+            )}
+            {error && data && <span role="alert">Favorites unavailable</span>}
         </>
     );
 }
