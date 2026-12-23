@@ -520,7 +520,7 @@ function Discography({ items }: { items: Release[] }) {
         return totals;
     }, [items]);
     const defaultTab = counts.album ? "album" : "all";
-    const tab = choice || defaultTab;
+    const tab = choice || (query.trim() || library ? "all" : defaultTab);
     const filtered = useMemo(() => {
         const text = normalize(query);
         return sortDiscography(
@@ -555,7 +555,7 @@ function Discography({ items }: { items: Release[] }) {
                         className={styles.library}
                         onClick={() => {
                             setLibrary(!library);
-                            select(library ? "" : "all");
+                            select("");
                         }}
                     >
                         <Icon name="check" size={14} />
@@ -573,11 +573,7 @@ function Discography({ items }: { items: Release[] }) {
                                 value={query}
                                 onChange={(e) => {
                                     setQuery(e.target.value);
-                                    select(
-                                        e.target.value.trim() || library
-                                            ? "all"
-                                            : "",
-                                    );
+                                    setCount(batch);
                                 }}
                                 placeholder="Find a release"
                             />
