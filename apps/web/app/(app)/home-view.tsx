@@ -530,7 +530,7 @@ function Shelf({
                     <span>
                         {notice || last?.title + " hidden from For you."}
                     </span>
-                    {last && !notice && (
+                    {last && (
                         <button
                             className={css.undoPick}
                             disabled={pending}
