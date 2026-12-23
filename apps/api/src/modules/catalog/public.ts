@@ -1,11 +1,10 @@
-import { bootlegOnly, defaultEdition } from "./editions";
+import { defaultEdition } from "./editions";
 import { Elysia, t } from "elysia";
 import { db, sql } from "@melolist/db";
 import { coverArtUrl } from "@melolist/musicbrainz";
 import { albumScores, discoverable } from "../user/social";
 import { localArtist, localAlbum, resolveRecording } from "./identity";
-import { hasCatalog } from "./hybrid";
-import { discography } from "./discography";
+import { hasCatalog, artistDiscography } from "./hybrid";
 import { chartAlbum } from "./songs";
 import { streamingLinks } from "./streaming";
 import { searchCatalog } from "./search";
@@ -109,7 +108,7 @@ async function filters(forMap = false) {
     };
 }
 
-async function artistPage(id: string, page: number) {
+async function artistPage(id: string, page: number, mainPage: number) {
     const local = await localArtist(id);
     if (local?.removedAt || local?.mergedIntoId) return null;
     const external = local ? local.musicbrainzId : id;
@@ -133,55 +132,40 @@ async function artistPage(id: string, page: number) {
             )
           : null;
     if (!artist) return null;
-    const albums = await rows(
-        sql`SELECT ${album},g.musicbrainz_id external,g.secondary_types secondary,
-            ${bootlegOnly(sql`g.id`, sql`g.musicbrainz_id`)} AS "bootlegOnly"
-            FROM ${music} WHERE ${live} AND a.id=${artist.id} ORDER BY g.first_release_date,g.id LIMIT 800`,
-    );
-    if (snapshot) {
-        const byExternal = new Map(albums.map((r) => [r.external, r]));
-        const extra =
-            await rows(sql`SELECT s.mbid id,s.title,s.kind,s.secondary,s.issued::text date,s.editions,coalesce(s.credit,${artist.name}::text) artist,
-                ${bootlegOnly(sql`g.id`, sql`s.mbid`)} AS "bootlegOnly"
-            FROM mb_catalog.album s LEFT JOIN release_group g ON g.musicbrainz_id=s.mbid
-            WHERE s.artist_mbid=${external} AND g.removed_at IS NULL AND g.merged_into_id IS NULL
-            ORDER BY (s.kind='album') DESC,s.editions DESC,s.mbid LIMIT 800`);
-        for (const row of extra) {
-            const cached = byExternal.get(row.id);
-            if (cached) cached.editions = row.editions;
-            else
-                albums.push({
-                    ...row,
-                    image: coverArtUrl(String(row.id)),
-                    artistId: artist.id,
-                });
-        }
-    }
-    const sorted = discography(
-        albums.map((r) => ({
-            id: String(r.id),
-            title: String(r.title),
-            artist: r.artist,
-            image: r.image,
-            releaseType: String(r.kind),
-            firstReleaseDate: r.date as string | null,
-            secondaryTypes: r.secondary as string[] | null,
-            editions: r.editions as number | undefined,
-            bootlegOnly: r.bootlegOnly === true,
-            date: r.date,
-            kind: r.kind,
-        })),
-        false,
-    );
+    const sorted = (
+        await artistDiscography({
+            mbid: external,
+            localId: local?.id,
+            snapshot: !!snapshot,
+        })
+    ).map((r) => ({
+        id: String(r.id ?? r.musicbrainzId),
+        title: r.title,
+        artist: r.credit ?? artist.name,
+        image: r.coverArtUrl,
+        releaseType: r.releaseType,
+        kind: r.releaseType,
+        firstReleaseDate: r.firstReleaseDate,
+        secondaryTypes: r.secondaryTypes,
+        editions: r.editions,
+        date: r.firstReleaseDate,
+        isMainAlbum: r.isMainAlbum,
+    }));
     const primary = sorted.filter((r) => r.isMainAlbum);
     const other = sorted.filter((r) => !r.isMainAlbum);
     const perPage = 36;
+    const mainPages = Math.max(1, Math.ceil(primary.length / perPage));
+    if (!Number.isInteger(mainPage) || mainPage < 1 || mainPage > mainPages)
+        return null;
     const otherPages = Math.ceil(other.length / perPage);
     if (page > otherPages) return null;
     const otherPage = page || (!primary.length && other.length ? 1 : 0);
     return {
         artist,
-        albums: primary,
+        albums: primary.slice((mainPage - 1) * perPage, mainPage * perPage),
+        mainCount: primary.length,
+        mainPages,
+        mainPage,
         otherCount: other.length,
         otherPage,
         otherPages,
@@ -262,7 +246,12 @@ async function trackPage(id: string) {
         : null;
 }
 
-export async function publicPage(kind: string, key: string, page = 0) {
+export async function publicPage(
+    kind: string,
+    key: string,
+    page = 0,
+    mainPage = 1,
+) {
     if (kind === "discover") {
         if (key) {
             if (key.length < 2 || key.length > 100) return null;
@@ -349,7 +338,7 @@ export async function publicPage(kind: string, key: string, page = 0) {
         };
     }
     if (!uuid.test(key)) return null;
-    if (kind === "artist") return artistPage(key, page);
+    if (kind === "artist") return artistPage(key, page, mainPage);
     if (kind === "album") return albumPage(key);
     if (kind === "track") return trackPage(key);
     if (kind === "review") {
@@ -472,13 +461,20 @@ export const publicCatalog = new Elysia({
     .get(
         "/:kind",
         async ({ params, query, status }) =>
-            (await publicPage(params.kind, query.key ?? "", query.page)) ??
-            status(404),
+            (await publicPage(
+                params.kind,
+                query.key ?? "",
+                query.page,
+                query.mainPage,
+            )) ?? status(404),
         {
             query: t.Object({
                 key: t.Optional(t.String({ maxLength: 150 })),
+                mainPage: t.Optional(
+                    t.Numeric({ minimum: 1, maximum: 100000, multipleOf: 1 }),
+                ),
                 page: t.Optional(
-                    t.Numeric({ minimum: 0, maximum: 100, multipleOf: 1 }),
+                    t.Numeric({ minimum: 0, maximum: 100000, multipleOf: 1 }),
                 ),
             }),
         },

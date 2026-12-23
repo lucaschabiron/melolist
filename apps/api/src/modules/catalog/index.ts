@@ -1,12 +1,11 @@
-import { albumEditions, discographyColumns } from "./editions";
+import { albumEditions } from "./editions";
 import { chartAlbum } from "./songs";
 import { resolveRecording, localArtist } from "./identity";
-import { discography } from "./discography";
 import {
     localOnly,
     resolveAlbum,
     snapshotArtist,
-    snapshotDiscography,
+    artistDiscography,
 } from "./hybrid";
 import { Elysia, t } from "elysia";
 import {
@@ -209,8 +208,8 @@ export const catalogController = new Elysia({
             if (imported && sourceId) {
                 return {
                     artist: local ?? imported,
-                    releaseGroups: await snapshotDiscography(
-                        sourceId,
+                    releaseGroups: await artistDiscography(
+                        { mbid: sourceId, localId: local?.id, snapshot: true },
                         query,
                         user.id,
                     ),
@@ -237,29 +236,17 @@ export const catalogController = new Elysia({
                     console.warn("[artists] queue unavailable"),
                 );
 
-            const filters = [eq(releaseGroup.artistId, artistRow.id)];
-            const canonical = query.canonical === "true";
-            if (canonical) {
-                filters.push(
-                    inArray(releaseGroup.releaseType, ["album", "soundtrack"]),
-                );
-            } else if (query.type) {
-                filters.push(
-                    eq(
-                        releaseGroup.releaseType,
-                        query.type as (typeof releaseGroup.releaseType.enumValues)[number],
-                    ),
-                );
-            }
-
-            const rgs = await db
-                .select(discographyColumns)
-                .from(releaseGroup)
-                .where(and(...filters));
-
             return {
                 artist: artistRow,
-                releaseGroups: discography(rgs, canonical),
+                releaseGroups: await artistDiscography(
+                    {
+                        mbid: artistRow.musicbrainzId,
+                        localId: artistRow.id,
+                        snapshot: false,
+                    },
+                    query,
+                    user.id,
+                ),
                 discographyStatus: discographyIsStale ? "refreshing" : "ready",
             };
         },
