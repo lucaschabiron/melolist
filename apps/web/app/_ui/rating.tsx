@@ -85,8 +85,8 @@ export function DiaryChoice({
     date,
     change,
 }: {
-    date: string;
-    change: (s: string) => void;
+    date: string | null;
+    change: (s: string | null) => void;
 }) {
     return (
         <>
@@ -94,12 +94,12 @@ export function DiaryChoice({
                 <input
                     type="checkbox"
                     name="logListen"
-                    checked={!!date}
-                    onChange={(e) => change(e.target.checked ? today() : "")}
+                    checked={date !== null}
+                    onChange={(e) => change(e.target.checked ? today() : null)}
                 />
                 Also log a listen in my diary
             </label>
-            {date && (
+            {date !== null && (
                 <label>
                     Listened on
                     <input
@@ -134,7 +134,7 @@ export function RatingEditor({
     close: () => void;
 }) {
     const [draft, setDraft] = useState(initial?.toFixed(1) ?? "");
-    const [date, setDate] = useState("");
+    const [date, setDate] = useState<string | null>(null);
     const [logId] = useState(() => crypto.randomUUID());
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState(false);
