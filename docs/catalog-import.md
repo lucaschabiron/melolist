@@ -59,8 +59,42 @@ keeps hybrid discovery and enrichment enabled.
 
 The API searches a compact snapshot in `mb_catalog.artist` and
 `mb_catalog.album`. An album row represents a MusicBrainz release group of
-any type. Discographies use the first credited artist, with the full credit
-saved for display.
+any type. Keep the first artist as the storage owner and the full credit for
+display. Public and member discographies also use `catalog_album_credit`
+to show the same release group and rating under multiple artists.
+
+For albums and EPs, the importer and worker follow structured MusicBrainz
+credits joined by `&`, `and`, `x`, `+`, `,`, `, &` or `, and`. A leading
+`presents` or `pres.` makes the first artist a presenter. Stop at any other
+connector, including `feat.`, so later guests never become joint artists.
+
+The worker checks ambiguous joint credits against Wikidata in the background.
+Match a unique album by release group (P436) and people by artist ID (P434).
+Treat a credited producer (P162) as secondary only when another credited artist
+performs (P175), every performer maps unambiguously, and the producer has no
+performing credit. Missing or conflicting evidence keeps the collaboration.
+Presenters and production-only credits remain visible under Other releases
+and All releases. No artist names, titles or individual IDs drive the rule.
+
+Apply migrations `0040` and `0041` before deploying the API, worker and importer. New
+exports include credits automatically. For an installed export, run the
+hybrid job once with that export and `MB_BACKFILL_CREDITS=true`.
+This downloads the core archive again, stages media, and streams tracks
+for candidate editions without extracting the full track file to disk.
+Allow time for a second pass over the compressed archive. The same run
+repairs misclassified soundtrack rows in the snapshot and cache, and builds
+the sparse promotion and duplicate markers. Verify a completed
+`credits-hybrid-<timestamp>` in `catalog_import`, then unset the flag.
+
+The import indexes credits. Role checks run separately with
+`CATALOG_ENRICH_DAILY` enabled, outside previews and local-only mode,
+subject to the worker database size guard. Every five minutes one worker
+checks up to 40 groups, prioritizing unchecked groups with widely distributed
+artists. Only public group IDs leave the worker. Check progress with
+`SELECT count(*) FILTER (WHERE checked_at IS NULL) AS pending, count(*) AS total FROM catalog_album_credit`.
+Unchanged credits retain their results across imports. Changed credits reset
+the check. Completed checks become eligible again after 90 days. Transport
+errors leave previous results intact.
 
 The Main albums tab uses the same rules for every artist. A group with a
 MusicBrainz `Bootleg` edition needs at least one `Official` edition to remain
@@ -71,6 +105,23 @@ groups with no status information. The album title has no bearing on status.
 This rule runs before checking dates, matching originals or counting reissues.
 Visitors can still find the group under Other releases and members under All
 releases. The album URL, ratings, listens and ownership stay intact.
+
+An all-promotional group also stays outside Main albums. An unknown
+status or a non-promotional edition prevents that classification. Soundtrack
+is an album category only for a primary Album. A Single or EP with that
+secondary tag keeps its primary type.
+
+To show one card for a duplicate pressing, require exactly two groups
+with the same lead artist, normalized title and valid 12–14 digit barcode.
+Each must have a single official edition. Match every disc, track position,
+title and positive duration (within 1 ms) across at least two tracks.
+At display time also require the same known release date. Prefer the group
+with more editions, then the lower MusicBrainz ID. Other releases retains
+the other card. All releases retains both IDs, links and separate ratings.
+
+Both artist pages classify the complete discography before applying filters
+or pagination. Public pages show 36 main albums at a time. The `albums`
+and `releases` page parameters are independent.
 
 The selection starts with dated albums and considers soundtracks with
 comparable distribution. It keeps undated albums if none are dated. Deluxe
@@ -166,7 +217,8 @@ for the one-shot `mb-import` service. Keep restart policy `NEVER`, pin the
 source commit and use no public domain, persistent volume or cron schedule.
 The app and importer share the migrated Postgres database via Railway's
 private network. The importer requires the existing `immutable_unaccent`
-function, the `catalog_import` table and migration `0039` for edition statuses.
+function, the `catalog_import` table and migrations `0039` for edition statuses,
+`0040` for album credits and `0041` for promotion and pressing evidence.
 
 1. Check available database storage and choose an export from
    [MusicBrainz](https://data.metabrainz.org/pub/musicbrainz/data/fullexport/).

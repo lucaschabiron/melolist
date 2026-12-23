@@ -7,10 +7,14 @@ export type DiscographyRow = {
     firstReleaseDate: string | null;
     editions?: number;
     bootlegOnly?: boolean;
+    promotionOnly?: boolean;
+    duplicateKey?: string | null;
+    secondaryCredit?: boolean;
 };
 
 function isAlbum(row: DiscographyRow) {
-    if (row.bootlegOnly) return false;
+    if (row.bootlegOnly || row.promotionOnly || row.secondaryCredit)
+        return false;
     return (
         (row.releaseType === "album" && !row.secondaryTypes?.length) ||
         (row.releaseType === "soundtrack" &&
@@ -19,7 +23,31 @@ function isAlbum(row: DiscographyRow) {
 }
 
 function originalAlbums<T extends DiscographyRow>(rows: T[]) {
-    const candidates = rows.filter(isAlbum);
+    // Only collapse groups verified by the importer. Choose the same card
+    // before/after caching and for every viewer, regardless of library state.
+    const representatives = new Map<string, T>();
+    const candidates: T[] = [];
+    for (const row of rows) {
+        if (!isAlbum(row)) continue;
+        if (!row.duplicateKey || !row.firstReleaseDate || !row.musicbrainzId) {
+            candidates.push(row);
+            continue;
+        }
+        const key = JSON.stringify([
+            row.duplicateKey,
+            row.firstReleaseDate,
+            row.title.trim().toLowerCase(),
+        ]);
+        const current = representatives.get(key);
+        if (
+            !current ||
+            (row.editions ?? 0) > (current.editions ?? 0) ||
+            ((row.editions ?? 0) === (current.editions ?? 0) &&
+                row.musicbrainzId < current.musicbrainzId!)
+        )
+            representatives.set(key, row);
+    }
+    candidates.push(...representatives.values());
     const dated = candidates.filter((r) => r.firstReleaseDate);
     const available = dated.length ? dated : candidates;
     // Collapse a qualified version only if its unqualified title is also
@@ -126,7 +154,13 @@ export function discography<T extends DiscographyRow>(
 ) {
     const main = mainAlbums(rows);
     const annotated = rows.map((r) => {
-        const { bootlegOnly, ...metadata } = r;
+        const {
+            bootlegOnly,
+            promotionOnly,
+            duplicateKey,
+            secondaryCredit,
+            ...metadata
+        } = r;
         return { ...metadata, isMainAlbum: main.has(r) };
     });
     return (

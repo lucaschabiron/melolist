@@ -51,7 +51,7 @@ INSERT INTO release_group AS rg (musicbrainz_id, artist_id, primary_artist_credi
 SELECT g.gid, a.id, c.credit, g.name,
     (CASE WHEN 'Live' = ANY(s.types) THEN 'live'
           WHEN 'Compilation' = ANY(s.types) THEN 'compilation'
-          WHEN 'Soundtrack' = ANY(s.types) THEN 'soundtrack'
+          WHEN p.name='Album' AND 'Soundtrack' = ANY(s.types) THEN 'soundtrack'
           WHEN 'Mixtape/Street' = ANY(s.types) THEN 'mixtape'
           WHEN p.name IN ('Album', 'EP', 'Single') THEN lower(p.name)
           ELSE 'other' END)::release_type,
@@ -77,6 +77,14 @@ IS DISTINCT FROM (excluded.artist_id, excluded.primary_artist_credit, excluded.t
     excluded.release_type, excluded.secondary_types, excluded.first_release_date,
     excluded.mb_last_updated, excluded.releases_status) OR rg.last_fetched_at IS NULL;
 
+DELETE FROM catalog_album_credit c USING mb_release_group g
+WHERE c.group_mbid=g.gid AND NOT EXISTS (SELECT FROM shared_credit s WHERE s.group_mbid=c.group_mbid);
+INSERT INTO catalog_album_credit AS c (group_mbid,artists,presenter)
+SELECT group_mbid,artists,presenter FROM shared_credit
+ON CONFLICT (group_mbid) DO UPDATE SET artists=excluded.artists,presenter=excluded.presenter,
+    checked_at=NULL,producer_only=NULL
+WHERE (c.artists,c.presenter) IS DISTINCT FROM (excluded.artists,excluded.presenter);
+
 -- The local importer only materialises official tracklists. Preserve status
 -- evidence for the groups in this subset even when they have no such edition.
 DELETE FROM catalog_bootleg_group b USING mb_release_group g WHERE b.mbid = g.gid;
@@ -85,6 +93,10 @@ SELECT g.gid, NOT bool_or(s.name = 'Official')
 FROM mb_release r JOIN mb_release_status s ON s.id = r.status
 JOIN mb_release_group g ON g.id = r.release_group
 GROUP BY g.gid HAVING bool_or(s.name = 'Bootleg');
+
+DELETE FROM catalog_album_evidence c USING mb_release_group g WHERE c.mbid=g.gid;
+INSERT INTO catalog_album_evidence (mbid,promotion_only,duplicate_key)
+SELECT mbid,promotion_only,duplicate_key FROM evidence;
 
 CREATE TEMP TABLE official ON COMMIT DROP AS
 SELECT r.id, r.gid, r.name, r.last_updated, rg.id AS group_id

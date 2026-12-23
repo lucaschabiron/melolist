@@ -72,9 +72,27 @@ test.skipIf(
     "daily refresh is repeatable without listeners and preserves local edits and the last good selection",
     async () => {
         const date = new Date().toISOString().slice(0, 10);
+        const partner = crypto.randomUUID();
         const picks = verified(
             [{ artist, id, date, listeners: 750 }],
-            [{ ...group, "first-release-date": date }],
+            [
+                {
+                    ...group,
+                    "first-release-date": date,
+                    "artist-credit": [
+                        { ...group["artist-credit"][0]!, joinphrase: " & " },
+                        {
+                            name: "Partner",
+                            artist: { name: "Partner", id: partner },
+                            joinphrase: " feat. ",
+                        },
+                        {
+                            name: "Guest",
+                            artist: { name: "Guest", id: crypto.randomUUID() },
+                        },
+                    ],
+                },
+            ],
             date,
         );
         try {
@@ -88,7 +106,17 @@ test.skipIf(
                 sql`SELECT title,artist_listeners FROM release_group g JOIN catalog_new_release n ON n.release_group_id=g.id WHERE g.musicbrainz_id=${id}`,
             );
             expect(rows).toEqual([{ title: "Edited", artist_listeners: 750 }]);
+            expect(
+                (
+                    await db.execute(
+                        sql`SELECT artists FROM catalog_album_credit WHERE group_mbid=${id}`,
+                    )
+                ).rows,
+            ).toEqual([{ artists: [artist, partner] }]);
         } finally {
+            await db.execute(
+                sql`DELETE FROM catalog_album_credit WHERE group_mbid=${id}`,
+            );
             await db.execute(
                 sql`DELETE FROM artist WHERE musicbrainz_id=${artist}`,
             );

@@ -281,6 +281,20 @@
             "when": 1797964673148,
             "tag": "0039_catalog_bootleg_groups",
             "breakpoints": true
+        },
+        {
+            "idx": 40,
+            "version": "7",
+            "when": 1798016136836,
+            "tag": "0040_album_credits",
+            "breakpoints": true
+        },
+        {
+            "idx": 41,
+            "version": "7",
+            "when": 1798020534705,
+            "tag": "0041_album_evidence",
+            "breakpoints": true
         }
     ]
 }

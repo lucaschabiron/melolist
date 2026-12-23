@@ -77,6 +77,9 @@ export type Data = Filters & {
     review?: Review;
     profile?: { handle: string; bio: string | null };
     other?: Album[];
+    mainCount?: number;
+    mainPage?: number;
+    mainPages?: number;
     otherCount?: number;
     otherPage?: number;
     otherPages?: number;
@@ -185,7 +188,12 @@ export const sections = [
     "review",
 ];
 export const readPage = cache(
-    async (section: string, key: string, page = 0): Promise<Data | null> => {
+    async (
+        section: string,
+        key: string,
+        page = 0,
+        mainPage = 1,
+    ): Promise<Data | null> => {
         if (!sections.includes(section)) return null;
         if (section === "guides")
             return !key || guides.some((g) => g.slug === key) ? {} : null;
@@ -193,7 +201,8 @@ export const readPage = cache(
             section +
                 "?key=" +
                 encodeURIComponent(key) +
-                (page ? "&page=" + page : ""),
+                (page ? "&page=" + page : "") +
+                (mainPage > 1 ? "&mainPage=" + mainPage : ""),
         );
     },
 );
