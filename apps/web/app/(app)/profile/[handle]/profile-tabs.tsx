@@ -403,6 +403,9 @@ export function TrackListTab({
                                 <span className="truncate group-hover:underline">
                                     {track.title}
                                 </span>
+                                <span className="md:hidden wrap-break-word text-caption font-normal text-muted">
+                                    {track.releaseGroup.title}
+                                </span>
                                 <span className="truncate text-caption font-normal text-muted">
                                     {track.releaseGroup.primaryArtistCredit}
                                 </span>
