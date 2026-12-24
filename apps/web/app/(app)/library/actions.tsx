@@ -7,6 +7,10 @@ import { Glyph, Icon, StatusGlyph } from "../../_ui/icons";
 import { Modal } from "../../_ui/dialog";
 import { trackAction } from "../../lib/umami";
 import { useEffect, useRef, useState } from "react";
+import {
+    displayedEditionId,
+    setCopyEdition,
+} from "../../../lib/collection-edition";
 
 import { Share } from "../albums/[mbid]/album-primitives";
 import { getAlbum } from "../albums/[mbid]/album-client";
@@ -35,25 +39,29 @@ export function copiesText(copies: Record<string, number> = {}) {
 function PhysicalEditions({
     album,
     editions,
+    selectedEdition,
     copies,
     assigned,
     change,
 }: {
     album: string;
     editions?: Edition[];
+    selectedEdition?: string;
     copies: Record<string, number>;
     assigned: Record<string, string[]>;
     change: (editions: Record<string, string[]>) => void;
 }) {
-    const [open, setOpen] = useState(false);
-    const [options, setOptions] = useState(editions);
+    const displayed = displayedEditionId(editions ?? [], selectedEdition);
+    const [open, setOpen] = useState(!!displayed);
+    const [loaded, setLoaded] = useState<Edition[]>();
+    const options = editions ?? loaded;
     const [failed, setFailed] = useState(false);
     useEffect(() => {
         if (!open || options) return;
         const ctl = new AbortController();
         getAlbum(album, null, ctl.signal)
             .then((result) => {
-                if (!ctl.signal.aborted) setOptions(result?.editions ?? []);
+                if (!ctl.signal.aborted) setLoaded(result?.editions ?? []);
             })
             .catch(() => {
                 if (!ctl.signal.aborted) setFailed(true);
@@ -67,6 +75,7 @@ function PhysicalEditions({
     return (
         <details
             className={css.editionCopies}
+            open={open}
             onToggle={(e) => {
                 setFailed(false);
                 setOpen(e.currentTarget.open);
@@ -93,47 +102,57 @@ function PhysicalEditions({
                             Number(b.formats.some((f) => mediumPattern.test(f))) -
                             Number(a.formats.some((f) => mediumPattern.test(f))),
                     );
+                    const choices = sortedOptions.map(
+                        (e) =>
+                            e.id && (
+                                <option key={e.id} value={e.id}>
+                                    {e.id === displayed && "Displayed · "}
+                                    {editionDetails(e)} · {e.title} ·{" "}
+                                    {e.trackCount}{" "}
+                                    {e.trackCount === 1 ? "track" : "tracks"} ·{" "}
+                                    {e.id.slice(0, 8)}
+                                </option>
+                            ),
+                    );
                     // Offer one unassigned copy at a time, even in a large collection.
                     const slots =
                         ids.length < copies[format]! ? [...ids, ""] : ids;
+                    function assign(index: number, id: string) {
+                        change(setCopyEdition(assigned, format, index, id));
+                    }
                     return slots.map((id, i) => (
-                        <label key={format + i}>
-                            {formats[format]} copy {i + 1}
-                            <select
-                                className="ui-field"
-                                value={id}
-                                onChange={(e) => {
-                                    const next = ids.slice();
-                                    if (e.target.value)
-                                        next[i] = e.target.value;
-                                    else next.splice(i, 1);
-                                    change({ ...assigned, [format]: next });
-                                }}
-                            >
-                                <option value="">Edition unspecified</option>
-                                {id && !options.some((o) => o.id === id) && (
-                                    <option value={id}>
-                                        Unavailable edition
-                                    </option>
-                                )}
-                                {sortedOptions.map(
-                                    (e) =>
-                                        e.id && (
-                                            <option key={e.id} value={e.id}>
-                                                {editionDetails(e)} · {e.title}{" "}
-                                                · {e.trackCount}{" "}
-                                                {e.trackCount === 1
-                                                    ? "track"
-                                                    : "tracks"}{" "}
-                                                ·{" "}
-                                                {(
-                                                    e.musicbrainzId ?? e.id
-                                                ).slice(-8)}
-                                            </option>
-                                        ),
-                                )}
-                            </select>
-                        </label>
+                        <div key={format + i}>
+                            <label>
+                                {formats[format]} copy {i + 1}
+                                <select
+                                    className="ui-field"
+                                    value={id}
+                                    onChange={(e) => assign(i, e.target.value)}
+                                >
+                                    <option value="">Edition unspecified</option>
+                                    {id && !options.some((o) => o.id === id) && (
+                                        <option value={id}>
+                                            Unavailable edition
+                                        </option>
+                                    )}
+                                    {choices}
+                                </select>
+                            </label>
+                            {displayed && (
+                                <Button
+                                    tone="quiet"
+                                    aria-label={`Use displayed edition for ${formats[format]} copy ${i + 1}`}
+                                    aria-disabled={id === displayed}
+                                    onClick={() => {
+                                        if (id !== displayed)
+                                            assign(i, displayed);
+                                    }}
+                                >
+                                    {id === displayed && <Icon name="check" />}
+                                    Use displayed edition
+                                </Button>
+                            )}
+                        </div>
                     ));
                 })
             )}
@@ -200,7 +219,9 @@ export function AlbumActions({
             cancel: "Keep copy",
             confirm: "Remove copy",
             onConfirm: () => {
-                setAssigned({ ...assigned, [format]: ids.slice(0, -1) });
+                setAssigned(
+                    setCopyEdition(assigned, format, ids.length - 1, ""),
+                );
                 decrement();
             },
         });
@@ -450,6 +471,7 @@ export function AlbumActions({
                         <PhysicalEditions
                             album={mbid}
                             editions={editions}
+                            selectedEdition={selectedEdition}
                             copies={copies}
                             assigned={assigned}
                             change={setAssigned}
