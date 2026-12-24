@@ -20,6 +20,7 @@ import type {
     ProfileReviewItem,
 } from "./profile-view";
 import type { ProfileTracks } from "./profile-tracks";
+import { afterReviewDeletion } from "./profile-reviews";
 
 type AlbumSortKey = "recent" | "rating" | "year" | "title";
 
@@ -704,7 +705,7 @@ export function ReviewsTab({
                     close={() => setDeleting(null)}
                     done={() => {
                         setItems((current) =>
-                            current.filter((item) => item.id !== deleting.id),
+                            afterReviewDeletion(current, deleting),
                         );
                         setDeleting(null);
                     }}
