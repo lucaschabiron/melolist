@@ -10,7 +10,7 @@ import { useSession } from "../../../lib/auth-client";
 import { trackAction } from "../../../lib/umami";
 import { catalogKey } from "../../catalog-key";
 import { ListenSaved } from "../../library/listen-editor";
-import { diaryLink } from "../../library/library-data";
+import { diaryLink, hasReviewOrDiaryEntry } from "../../library/library-data";
 import { AlbumActions, type Action } from "../../library/actions";
 import { ratingSummary } from "../../../../lib/ratings";
 import { RemovalDialog } from "../../_components/removal-dialog";
@@ -511,12 +511,8 @@ export default function AlbumView({
     const history = state?.history ?? [];
     const changes = state?.ratingChanges ?? [];
     const impression = history.find((entry) => entry.note);
-    const hasHistory = !!(
-        state?.reviews.length ||
-        history.length ||
-        changes.length ||
-        item?.listenedAt
-    );
+    const hasEntries = hasReviewOrDiaryEntry(state);
+    const hasHistory = hasEntries || changes.length > 0;
     function commit(fields: LibraryUpdate) {
         setMessage("");
         void save(fields).catch(() => {});
@@ -869,7 +865,7 @@ export default function AlbumView({
                             ? catalogKey(data.selectedRelease)
                             : undefined
                     }
-                    hasHistory={hasHistory}
+                    hasReviewOrDiaryEntry={hasEntries}
                     close={close}
                     save={async (fields, note) => {
                         await save(fields);

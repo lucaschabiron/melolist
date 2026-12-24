@@ -147,7 +147,7 @@ export function AlbumActions({
     albumPage = false,
     selectedEdition,
     editions,
-    hasHistory = false,
+    hasReviewOrDiaryEntry = false,
     title,
     mbid,
     item,
@@ -158,7 +158,7 @@ export function AlbumActions({
     albumPage?: boolean;
     selectedEdition?: string;
     editions?: Edition[];
-    hasHistory?: boolean;
+    hasReviewOrDiaryEntry?: boolean;
     title: string;
     mbid: string;
     item: Partial<Flags> | null;
@@ -176,7 +176,8 @@ export function AlbumActions({
         }
         if (mode !== "listen") started.current = false;
     }, [mode]);
-    const locked = !!item?.heard && (hasHistory || item.rating != null);
+    const locked =
+        !!item?.heard && (hasReviewOrDiaryEntry || item.rating != null);
     const [day, setDay] = useState(today),
         [id] = useState(() => crypto.randomUUID());
     const [copies, setCopies] = useState<Record<string, number>>(() =>
