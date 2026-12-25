@@ -16,6 +16,7 @@ import {
     skipCounts,
     type Match,
     type PreviewRow,
+    type Selection,
 } from "@melolist/api/imports";
 import ui from "./settings.module.css";
 import css from "./imports.module.css";
@@ -255,7 +256,7 @@ function Review({
     const [search, setSearch] = useState<number | null>(null);
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState("");
-    const [attempt, retry] = useState(0);
+    const [attempt, retry] = useState<{ picks?: Selection[] }>({});
     const [filter, setFilter] = useState<"all" | "issues" | "skipped">("all");
     const { issues, duplicates } = reviewRows(rows);
     useEffect(() => {
@@ -269,7 +270,7 @@ function Review({
             .then((data) => {
                 if (ctl.signal.aborted) return;
                 setRows(data);
-                setSelected(reviewRows(data).initial);
+                setSelected(reviewRows(data, attempt.picks).initial);
             })
             .catch(() => {
                 if (!ctl.signal.aborted) setError("Couldn’t load this draft.");
@@ -332,11 +333,14 @@ function Review({
                     <Button
                         tone="secondary"
                         onClick={() => {
+                            // A failed reload has no rows of its own.
+                            retry({
+                                picks: rows.length ? picks : attempt.picks,
+                            });
                             setRows([]);
                             setFilter("all");
                             setSelected([]);
                             setError("");
-                            retry(attempt + 1);
                         }}
                     >
                         Reload matches

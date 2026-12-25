@@ -4,7 +4,7 @@ import {
     type Selection,
 } from "@melolist/api/imports";
 
-export function reviewRows(rows: PreviewRow[]) {
+export function reviewRows(rows: PreviewRow[], previous?: Selection[]) {
     const seen = new Set<string>();
     const duplicates = new Set<string>();
     for (const { match } of rows) {
@@ -12,22 +12,24 @@ export function reviewRows(rows: PreviewRow[]) {
         if (seen.has(match.id)) duplicates.add(match.id);
         seen.add(match.id);
     }
+    // A draft's source rows keep their indices across match revisions.
+    const picks = previous && new Map(previous.map((p) => [p.index, p]));
     const issues = new Set<number>();
     const initial: number[] = [];
     rows.forEach(({ album, match }, index) => {
-        if (!match || duplicates.has(match.id)) {
+        if (!match) {
             issues.add(index);
             return;
         }
-        switch (decision(album, match)) {
-            case "Replace rating":
-                issues.add(index);
-                break;
-            case "Add rating":
-            case "Mark as listened":
-            case "Want to listen":
+        const action = decision(album, match);
+        if (duplicates.has(match.id) || action === "Replace rating")
+            issues.add(index);
+        if (action === "Archived" || action === "Already saved") return;
+        if (picks) {
+            const pick = picks.get(index);
+            if (pick?.id === match.id && pick.previous === match.rating)
                 initial.push(index);
-        }
+        } else if (!issues.has(index)) initial.push(index);
     });
     return { issues, initial, duplicates };
 }

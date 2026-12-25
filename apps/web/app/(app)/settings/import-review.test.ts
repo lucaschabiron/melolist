@@ -54,3 +54,73 @@ test("duplicate results never select themselves and archived albums stay exclude
     expect([...review.issues]).toEqual([0, 1]);
     expect(review.initial).toEqual([]);
 });
+
+test("reloading a review keeps exclusions even when the draft revision changes", () => {
+    const draft = [row("a", 80), row("b", 70), row("c", 0)];
+    const { initial } = reviewRows(draft);
+    expect(initial).toEqual([0, 1, 2]);
+    const picks = selectedAlbums(
+        draft,
+        initial.filter((i) => i !== 1),
+    );
+    expect(picks.map((pick) => pick.id)).toEqual(["a", "c"]);
+
+    const fresh = draft.map((item) => ({ ...item, revision: 2 }));
+    const retry = reviewRows(fresh, picks);
+    expect(selectedAlbums(fresh, retry.initial)).toEqual(picks);
+    expect(reviewRows(fresh, []).initial).toEqual([]);
+    expect(reviewRows(fresh).initial).toEqual([0, 1, 2]);
+});
+
+test("only changed ratings need fresh approval, including zero and cleared ratings", () => {
+    const draft = [row("a", 80, 60), row("b", 70, 50), row("c", 30, 0)];
+    const picks = selectedAlbums(draft, [0, 1, 2]);
+    const fresh = [row("a", 80, 0), row("b", 70), row("c", 30, 0)];
+    const { initial } = reviewRows(fresh, picks);
+    expect(initial).toEqual([2]);
+    expect(selectedAlbums(fresh, [...initial, 0])).toEqual([
+        { index: 2, id: "c", previous: 0, replace: true },
+        { index: 0, id: "a", previous: 0, replace: true },
+    ]);
+});
+
+test("a pick stays on its source row and cannot transfer to another match", () => {
+    const draft = [row("a", 80), row("b", 70), row("b", 60)];
+    const picks = selectedAlbums(draft, [0, 2]);
+    const fresh = [
+        { ...draft[0]!, match: row("d", 80).match },
+        { ...draft[1]!, match: row("a", 70).match },
+        draft[2]!,
+    ];
+    expect(reviewRows(draft, picks).initial).toEqual([0, 2]);
+    expect(reviewRows(fresh, picks).initial).toEqual([2]);
+});
+
+test("a second retry keeps the newly approved match and the original exclusion", () => {
+    const draft = [row("a", 80), row("b", 70), row("c", 60)];
+    const first = selectedAlbums(draft, [0, 2]);
+    const fresh = draft.map((item, index) => ({
+        ...item,
+        revision: 2,
+        match: index === 2 ? row("d", 60).match : item.match,
+    }));
+    const retry = reviewRows(fresh, first);
+    expect(retry.initial).toEqual([0]);
+    const approved = selectedAlbums(fresh, [...retry.initial, 2]);
+    const next = reviewRows(fresh, approved);
+    expect(selectedAlbums(fresh, next.initial)).toEqual([
+        { index: 0, id: "a", previous: null, replace: false },
+        { index: 2, id: "d", previous: null, replace: false },
+    ]);
+});
+
+test("reloading cannot retain a missing, archived or already saved match", () => {
+    const draft = [row("a", 80), row("b", 70), row("c", null)];
+    const picks = selectedAlbums(draft, [0, 1, 2]);
+    const archived = row("b", 70);
+    archived.match!.archived = true;
+    const saved = row("c", null);
+    saved.match!.wanted = true;
+    const fresh = [{ ...draft[0]!, match: null }, archived, saved];
+    expect(reviewRows(fresh, picks).initial).toEqual([]);
+});
