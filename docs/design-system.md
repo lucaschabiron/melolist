@@ -127,7 +127,7 @@ Run `bun install --frozen-lockfile` at the repository root. Start the local web 
 | `MELOLIST_UI_URL` | Local web origin, default `http://127.0.0.1:3001` |
 | `MELOLIST_UI_BROWSER` | Browser channel, default `chrome` |
 | `MELOLIST_UI_EMAIL`, `MELOLIST_UI_PASSWORD` | Local test account. Member checks skip without these. Keep credentials out of the repository |
-| `MELOLIST_UI_ALBUM` | Album MBID in the test catalog for the review editor |
+| `MELOLIST_UI_ALBUM` | Album MBID in the local test catalog. Use a test album outside Listened, Want to listen and Archive with no rating, reviews or diary entries. The More and Manage tests each save and clear a zero rating, remove Listened and leave two rating changes in the test account’s history. |
 | `MELOLIST_UI_PROFILE` | Handle with at least 105 visible rated tracks for the Top 500 return test |
 | `MELOLIST_UI_PRODUCTION=1` | Run against a local production build and skip the development gallery |
 

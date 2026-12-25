@@ -1,5 +1,6 @@
 import { expect, test, type BrowserContext, type Page } from "@playwright/test";
 import type { PreviewRow } from "@melolist/api/imports";
+import type { ListenerState } from "../../app/(app)/albums/[mbid]/album-data";
 import { checkPage } from "./accessibility";
 
 const email = process.env.MELOLIST_UI_EMAIL;
@@ -145,6 +146,250 @@ test("review fields stay clear of the footer and Escape preserves the draft", as
     await page.getByRole("button", { name: "Keep writing" }).click();
     await expect(text).toHaveValue(draft);
 });
+
+async function rateZeroAndClear(page: Page) {
+    await page.getByRole("button", { name: "Rate album", exact: true }).click();
+    const editor = page.getByRole("dialog", { name: "Your rating" });
+    await editor.getByLabel("Rating", { exact: true }).fill("0");
+    await editor.getByRole("button", { name: "Save rating" }).click();
+    await page.getByRole("button", { name: "More album actions" }).click();
+    const menu = page.getByRole("dialog", { name: "Manage album" });
+    await expect(
+        menu.getByRole("button", { name: "Listened", exact: true }),
+    ).toBeDisabled();
+    await page.keyboard.press("Escape");
+
+    await page.getByRole("button", { name: /Edit album rating/ }).click();
+    await page.getByRole("button", { name: "Clear rating" }).click();
+    await page
+        .getByRole("dialog", { name: "Clear rating?" })
+        .getByRole("button", { name: "Clear rating" })
+        .click();
+    await expect(
+        page.getByRole("button", { name: "Rate album", exact: true }),
+    ).toBeEnabled();
+}
+
+test("clearing a rating allows removing Listened and keeps rating history", async ({
+    page,
+}) => {
+    test.skip(!album, "Requires a local test album.");
+    const at = "2025-01-02T12:00:00Z";
+    const writes: unknown[] = [];
+    let failOnce = true;
+    let heard = false;
+    let rating: number | null = null;
+    const ratingChanges: ListenerState["ratingChanges"] = [];
+    await page.route("**/users/me/library/release-groups/*", async (route) => {
+        const request = route.request();
+        if (request.method() === "PUT") {
+            const fields = request.postDataJSON();
+            writes.push(fields);
+            if (fields.heard === false && failOnce) {
+                failOnce = false;
+                return route.fulfill({ status: 503, json: {} });
+            }
+            if ("rating" in fields) {
+                ratingChanges.unshift({
+                    at,
+                    previous: rating,
+                    rating: fields.rating,
+                });
+                rating = fields.rating;
+                if (rating !== null) heard = true;
+            }
+            if ("heard" in fields) heard = fields.heard;
+            return route.fulfill({ json: { listenInserted: false } });
+        }
+        return route.fulfill({
+            json: {
+                libraryItem: { heard, rating, listenedAt: null },
+                ratingChanges,
+                history: [],
+                reviews: [],
+                mainReview: null,
+            },
+        });
+    });
+
+    await page.goto("/albums/" + encodeURIComponent(album!));
+    const more = page.getByRole("button", { name: "More album actions" });
+    const menu = page.getByRole("dialog", { name: "Manage album" });
+    const listened = menu.getByRole("button", {
+        name: "Listened",
+        exact: true,
+    });
+    await rateZeroAndClear(page);
+    await more.click();
+    await expect(listened).toBeEnabled();
+    await listened.click();
+    await expect(menu.getByRole("alert")).toContainText("Please try again");
+    await expect(listened).toHaveAttribute("aria-pressed", "true");
+    await expect(listened).toBeEnabled();
+    await listened.click();
+    await expect(page.getByText("Listening status removed")).toBeVisible();
+    expect(writes).toEqual([
+        { rating: 0, logId: expect.any(String) },
+        { rating: null, logId: expect.any(String) },
+        { heard: false },
+        { heard: false },
+    ]);
+
+    await page.reload();
+    await more.click();
+    const mark = menu.getByRole("button", { name: "Mark as listened" });
+    await expect(mark).toHaveAttribute("aria-pressed", "false");
+    await page.keyboard.press("Escape");
+    await page.getByText("Rating history", { exact: true }).click();
+    await expect(page.locator("#history li")).toHaveText([
+        /0\.0.*Removed/,
+        /0\.0/,
+    ]);
+    await more.click();
+    await mark.click();
+    await more.click();
+    await expect(listened).toBeEnabled();
+});
+
+async function checkListenedRemoval(page: Page, via: "More" | "Manage") {
+    test.skip(!album, "Requires an unlistened album in the local test catalog.");
+    // Library is server-rendered. Use the local test API for both views.
+    const ref = encodeURIComponent(album!);
+    const endpoint = "/users/me/library/release-groups/" + ref;
+    async function openAlbum() {
+        const [response] = await Promise.all([
+            page.waitForResponse(
+                (r) =>
+                    r.request().method() === "GET" && r.url().endsWith(endpoint),
+            ),
+            page.goto("/albums/" + ref),
+        ]);
+        expect(response.ok()).toBe(true);
+        const api = new URL(response.url());
+        expect(["localhost", "127.0.0.1", "[::1]"]).toContain(api.hostname);
+        const state: ListenerState = await response.json();
+        return { api, state };
+    }
+    const { api, state } = await openAlbum();
+    const { libraryItem, ratingChanges } = state;
+    test.skip(
+        !!(libraryItem?.heard || libraryItem?.wanted || libraryItem?.archived),
+        "Use an album without an existing listening status or queue entry.",
+    );
+    expect(libraryItem?.rating ?? null).toBeNull();
+    expect(state.reviews).toHaveLength(0);
+    expect(state.history).toHaveLength(0);
+    // The catalog accepts an MBID, but library links use the local group ID.
+    const catalog = await page.request.get(
+        new URL("/catalog/release-groups/" + ref, api).href,
+    );
+    expect(catalog.ok()).toBe(true);
+    const { releaseGroup } = await catalog.json();
+    expect(releaseGroup.id).toBeTruthy();
+    const history = page.locator("#history details li");
+    await rateZeroAndClear(page);
+    await expect(history).toHaveCount(ratingChanges.length + 2);
+    await page.getByText("Rating history", { exact: true }).click();
+    await expect(history.first()).toHaveText(/0\.0.*Removed/);
+    await expect(history.nth(1)).toHaveText(/0\.0$/);
+    const beforeRemoval = await history.allTextContents();
+
+    // Keep the album open so More operates on the state from Clear rating.
+    const library = via === "More" ? await page.context().newPage() : page;
+    await library.goto("/library?view=albums");
+    const card = library.getByRole("article").filter({
+        has: library.locator(`a[href="/albums/${releaseGroup.id}"]`),
+    });
+    await expect(card).toBeVisible();
+    const more = page.getByRole("button", { name: "More album actions" });
+    if (via === "More") await more.click();
+    else await card.getByRole("button", { name: /^Manage / }).click();
+    const menu = page.getByRole("dialog", { name: "Manage album" });
+    const listened = menu.getByRole("button", {
+        name: "Listened",
+        exact: true,
+    });
+    await expect(listened).toHaveAttribute("aria-pressed", "true");
+    await expect(listened).toBeEnabled();
+    await listened.click();
+    await expect(page.getByText("Listening status removed")).toBeVisible();
+    if (via === "Manage") await expect(card).toHaveCount(0);
+
+    await library.reload();
+    await expect(
+        library.getByRole("button", { name: "Albums", exact: true }),
+    ).toHaveAttribute("aria-pressed", "true");
+    await expect(card).toHaveCount(0);
+    const { state: persisted } = await openAlbum();
+    expect(persisted.libraryItem).toMatchObject({
+        heard: false,
+        archived: false,
+        rating: null,
+        listenedAt: null,
+    });
+    expect(persisted.ratingChanges).toEqual([
+        { at: expect.any(String), previous: 0, rating: null },
+        { at: expect.any(String), previous: null, rating: 0 },
+        ...ratingChanges,
+    ]);
+    await more.click();
+    await expect(
+        menu.getByRole("button", { name: "Mark as listened" }),
+    ).toHaveAttribute("aria-pressed", "false");
+    await page.keyboard.press("Escape");
+    await page.getByText("Rating history", { exact: true }).click();
+    await expect(history.first()).toBeVisible();
+    await expect(history).toHaveText(beforeRemoval);
+}
+
+test("album More removes Listened after clearing a rating and preserves history", async ({
+    page,
+}) => {
+    await checkListenedRemoval(page, "More");
+});
+
+test("library Manage removes Listened after clearing a rating and preserves history", async ({
+    page,
+}) => {
+    await checkListenedRemoval(page, "Manage");
+});
+
+for (const reason of ["review", "dated listen"]) {
+    test(`a ${reason} keeps Listened locked without a current score`, async ({
+        page,
+    }) => {
+        test.skip(!album, "Requires a local test album.");
+        const at = "2025-01-02T12:00:00Z";
+        const review = {
+            id: "review",
+            createdAt: at,
+            body: "Worth a listen",
+            tags: [],
+            rating: 7,
+        };
+        const dated = reason === "dated listen";
+        await page.route("**/users/me/library/release-groups/*", (route) =>
+            route.fulfill({
+                json: {
+                    libraryItem: {
+                        heard: true,
+                        rating: null,
+                        listenedAt: dated ? at : null,
+                    },
+                    ratingChanges: [],
+                    history: dated ? [{ id: "listen", at, note: null }] : [],
+                    reviews: dated ? [] : [review],
+                    mainReview: dated ? null : review,
+                },
+            }),
+        );
+        await page.goto("/albums/" + encodeURIComponent(album!));
+        await page.getByRole("button", { name: "More album actions" }).click();
+        await expect(
+            page.getByRole("button", { name: "Listened", exact: true }),
+        ).toBeDisabled();
+    });
+}
 
 test("Back reopens the Top 500 at the selected track", async ({ page }) => {
     test.skip(

@@ -27,6 +27,7 @@ import {
     art,
     collection,
     diaryLink,
+    hasReviewOrDiaryEntry,
     formatType,
     initial,
     sorts,
@@ -1158,13 +1159,7 @@ export default function Library({
                     title={editing.title}
                     mbid={editing.mbid}
                     item={editing}
-                    hasHistory={
-                        !!(
-                            editing.reviewed ||
-                            editing.listened ||
-                            editing.plays
-                        )
-                    }
+                    hasReviewOrDiaryEntry={hasReviewOrDiaryEntry(editing)}
                     close={() => setEditing(null)}
                     save={async (fields, message) => {
                         await updateLibrary(editing.mbid!, fields);
