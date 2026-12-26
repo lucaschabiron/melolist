@@ -166,7 +166,7 @@ function History({ album, title }: { album: string; title?: string }) {
         null,
     );
     const [events, setEvents] = useState<Listen[]>([]);
-    const [offset, setOffset] = useState(0);
+    const [{ offset, count }, setRange] = useState({ offset: 0, count: 30 });
     const [more, setMore] = useState(false);
     const [pending, setPending] = useState(true);
     const [error, setError] = useState(false);
@@ -175,19 +175,31 @@ function History({ album, title }: { album: string; title?: string }) {
         const ctl = new AbortController();
         setPending(true);
         setError(false);
-        void request<{ items: Listen[]; hasMore: boolean }>(
-            `users/me/collection/history?limit=30&offset=${offset}${album ? "&album=" + encodeURIComponent(album) : ""}`,
-            "GET",
-            undefined,
-            ctl.signal,
-        )
-            .then((result) => {
-                if (ctl.signal.aborted) return;
-                setEvents((old) =>
-                    offset ? [...old, ...result.items] : result.items,
+        async function loadHistory() {
+            const items: Listen[] = [];
+            let hasMore = true;
+            // The history API limits each request to 100 entries.
+            while (items.length < count && hasMore && !ctl.signal.aborted) {
+                const limit = Math.min(100, count - items.length);
+                const result = await request<{
+                    items: Listen[];
+                    hasMore: boolean;
+                }>(
+                    `users/me/collection/history?limit=${limit}&offset=${offset + items.length}${album ? "&album=" + encodeURIComponent(album) : ""}`,
+                    "GET",
+                    undefined,
+                    ctl.signal,
                 );
-                setMore(result.hasMore);
-            })
+                if (!result.items.length && result.hasMore)
+                    throw new Error("Empty diary page with more entries");
+                items.push(...result.items);
+                hasMore = result.hasMore;
+            }
+            if (ctl.signal.aborted) return;
+            setEvents((old) => (offset ? [...old, ...items] : items));
+            setMore(hasMore);
+        }
+        void loadHistory()
             .catch(() => {
                 if (!ctl.signal.aborted) setError(true);
             })
@@ -195,7 +207,7 @@ function History({ album, title }: { album: string; title?: string }) {
                 if (!ctl.signal.aborted) setPending(false);
             });
         return () => ctl.abort();
-    }, [offset, retry, album]);
+    }, [offset, count, retry, album]);
     const day = (at: string) =>
         new Date(at).toLocaleDateString("en-US", {
             weekday: "long",
@@ -265,7 +277,9 @@ function History({ album, title }: { album: string; title?: string }) {
                 <Button
                     tone="secondary"
                     className="ui-more"
-                    onClick={() => setOffset((n) => n + 30)}
+                    onClick={() =>
+                        setRange({ offset: events.length, count: 30 })
+                    }
                 >
                     Show earlier listens
                 </Button>
@@ -312,7 +326,11 @@ function History({ album, title }: { album: string; title?: string }) {
                                 ),
                             );
                         } else {
-                            setOffset(0);
+                            // Moving or removing a listen can reorder earlier pages.
+                            setRange({
+                                offset: 0,
+                                count: Math.max(30, events.length),
+                            });
                             setRetry((n) => n + 1);
                         }
                         router.refresh();

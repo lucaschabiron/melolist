@@ -342,6 +342,62 @@ async function checkListenedRemoval(page: Page, via: "More" | "Manage") {
     await expect(history).toHaveText(beforeRemoval);
 }
 
+test("diary pagination appends one page and only reloads the full range after a date edit", async ({
+    page,
+}) => {
+    const reads: [number, number][] = [];
+    const rows = Array.from({ length: 121 }, (_, i) => ({
+        id: "listen-" + i,
+        title: "Record " + i,
+        artist: "Example",
+        mbid: null,
+        artistMbid: null,
+        cover: null,
+        at: "2025-01-01T10:00:00Z",
+        note: null,
+    }));
+    await page.route("**/users/me/collection/history?*", (route) => {
+        const params = new URL(route.request().url()).searchParams;
+        const offset = Number(params.get("offset"));
+        const limit = Number(params.get("limit"));
+        reads.push([offset, limit]);
+        return route.fulfill({
+            json: {
+                items: rows.slice(offset, offset + limit),
+                hasMore: offset + limit < rows.length,
+            },
+        });
+    });
+    await page.route("**/users/me/diary/listen-119", (route) => {
+        const { date } = route.request().postDataJSON();
+        const [edited] = rows.splice(119, 1);
+        rows.unshift({ ...edited!, at: date + "T10:00:00Z" });
+        return route.fulfill({ json: { ok: true } });
+    });
+    await page.goto("/library?view=diary");
+    const entries = page
+        .getByRole("region", { name: "Listening history" })
+        .getByRole("article");
+    await expect(entries).toHaveCount(30);
+    reads.length = 0;
+    const more = page.getByRole("button", { name: "Show earlier listens" });
+    for (const count of [60, 90, 120]) {
+        await more.click();
+        await expect(entries).toHaveCount(count);
+    }
+    expect(reads).toEqual([[30, 30], [60, 30], [90, 30]]);
+    reads.length = 0;
+    await entries.last().getByRole("button", { name: /Edit listen/ }).click();
+    await page.locator('input[name="listenedAt"]').fill("2025-01-02");
+    await page.getByRole("button", { name: "Save date" }).click();
+    await expect(entries.first()).toContainText("Record 119");
+    await expect(entries).toHaveCount(120);
+    expect(reads).toEqual([[0, 100], [100, 20]]);
+    await more.click();
+    await expect(entries).toHaveCount(121);
+    expect(reads.at(-1)).toEqual([120, 30]);
+});
+
 test("album More removes Listened after clearing a rating and preserves history", async ({
     page,
 }) => {
