@@ -1,4 +1,5 @@
 import { expect, test, type BrowserContext, type Page } from "@playwright/test";
+import type { PreviewRow } from "@melolist/api/imports";
 import type { ListenerState } from "../../app/(app)/albums/[mbid]/album-data";
 import { checkPage } from "./accessibility";
 
@@ -479,4 +480,184 @@ test("a delayed session keeps Discover aligned without a guest prompt", async ({
     }
     await expect(page.getByRole("navigation", { name: "Main" })).toBeVisible();
     expect(await position()).toEqual(initial);
+});
+
+async function openImportDraft(page: Page) {
+    const draft = {
+        id: "sample-draft",
+        source: "Sample ratings",
+        expiresAt: "2030-01-01T00:00:00Z",
+        count: 3,
+        imported: null,
+        hasBatch: false,
+    };
+    const rows: PreviewRow[] = ["Alpha", "Bravo", "Charlie"].map((title) => ({
+        album: { title, artist: "Example", rating: 80, heard: true },
+        match: {
+            id: title.toLowerCase(),
+            title,
+            artist: "Example",
+            year: null,
+            rating: null,
+            heard: false,
+            wanted: false,
+            archived: false,
+        },
+        ambiguous: false,
+        revision: 1,
+    }));
+    const refreshed = structuredClone(rows);
+    for (const row of refreshed) row.revision = 2;
+    const submissions: unknown[] = [];
+    const path = "**/users/me/imports";
+    const preview = path + "/" + draft.id;
+    await page.route(path, (route) =>
+        route.fulfill({
+            json: { drafts: submissions.length < 2 ? [draft] : [] },
+        }),
+    );
+    await page.route(preview, (route) =>
+        route.fulfill({ json: submissions.length ? refreshed : rows }),
+    );
+    await page.route(preview + "/apply", (route) => {
+        const request = route.request();
+        expect(request.method()).toBe("POST");
+        const body = request.postDataJSON();
+        submissions.push(body);
+        return submissions.length === 1
+            ? route.fulfill({ status: 409, json: { error: "Draft changed" } })
+            : route.fulfill({ json: { imported: body.picks.length } });
+    });
+    await page.route(preview + "/batch", (route) =>
+        route.fulfill({ json: { albums: [], eligible: false } }),
+    );
+    await page.goto("/settings?tab=imports");
+    await page.getByRole("button", { name: "Review", exact: true }).click();
+    await expect(page.getByText("3 of 3 selected")).toBeVisible();
+    return { submissions, refreshed, preview };
+}
+
+test("Reload matches keeps an excluded album out of both import requests", async ({
+    page,
+}) => {
+    const { submissions } = await openImportDraft(page);
+    const bravo = page.getByRole("checkbox", { name: /Bravo/ });
+    await bravo.uncheck();
+    const submit = page.getByRole("button", { name: "Import 2 albums" });
+    await submit.click();
+    const reload = page.getByRole("button", { name: "Reload matches" });
+    await expect(reload).toBeVisible();
+    const picks = [
+        { index: 0, id: "alpha", previous: null, replace: false },
+        { index: 2, id: "charlie", previous: null, replace: false },
+    ];
+    const first = { picks, revision: 1, skipped: ["excluded"] };
+    expect(submissions).toEqual([first]);
+    await reload.click();
+    await expect(page.getByText("2 of 3 selected")).toBeVisible();
+    await expect(bravo).not.toBeChecked();
+    await expect(page.getByRole("checkbox", { name: /Alpha/ })).toBeChecked();
+    await expect(page.getByRole("checkbox", { name: /Charlie/ })).toBeChecked();
+    await submit.click();
+    await expect(page.getByText(/2 albums imported/)).toBeVisible();
+    expect(submissions).toEqual([first, { ...first, revision: 2 }]);
+});
+
+test("a failed reload preserves exclusions while a changed match awaits approval", async ({
+    page,
+}) => {
+    const { submissions, refreshed, preview } = await openImportDraft(page);
+    const charlie = refreshed[2]!.match!;
+    charlie.id = "delta";
+    charlie.title = "Delta";
+    const bravo = page.getByRole("checkbox", { name: /Bravo/ });
+    await bravo.uncheck();
+    const submit = page.getByRole("button", { name: "Import 2 albums" });
+    await submit.click();
+    const reload = page.getByRole("button", { name: "Reload matches" });
+    await expect(reload).toBeVisible();
+    await page.route(
+        preview,
+        (route) => route.fulfill({ status: 503, json: {} }),
+        { times: 1 },
+    );
+    await reload.click();
+    await expect(page.getByRole("main").getByRole("alert")).toContainText(
+        "Couldn’t load this draft.",
+    );
+    await reload.click();
+    await expect(page.getByText("1 of 3 selected")).toBeVisible();
+    await expect(page.getByRole("checkbox", { name: /Alpha/ })).toBeChecked();
+    await expect(bravo).not.toBeChecked();
+    const rematched = page.getByRole("checkbox", { name: /Charlie.*Delta/ });
+    await expect(rematched).not.toBeChecked();
+    await rematched.check();
+    await submit.click();
+    await expect(page.getByText(/2 albums imported/)).toBeVisible();
+    expect(submissions[1]).toEqual({
+        picks: [
+            { index: 0, id: "alpha", previous: null, replace: false },
+            { index: 2, id: "delta", previous: null, replace: false },
+        ],
+        revision: 2,
+        skipped: ["excluded"],
+    });
+});
+
+test("a new match and a newly stored zero require a fresh selection", async ({
+    page,
+}) => {
+    const { refreshed, submissions } = await openImportDraft(page);
+    const alpha = refreshed[0]!.match!;
+    alpha.rating = 0;
+    alpha.heard = true;
+    const charlie = refreshed[2]!.match!;
+    charlie.id = "delta";
+    charlie.title = "Delta";
+    await page.getByRole("button", { name: "Import 3 albums" }).click();
+    await page.getByRole("button", { name: "Reload matches" }).click();
+    await expect(page.getByText("1 of 3 selected")).toBeVisible();
+    const replace = page.getByRole("checkbox", {
+        name: /Alpha.*Replace 0\/10/,
+    });
+    const rematched = page.getByRole("checkbox", { name: /Charlie.*Delta/ });
+    await expect(replace).not.toBeChecked();
+    await expect(rematched).not.toBeChecked();
+    await expect(page.getByRole("checkbox", { name: /Bravo/ })).toBeChecked();
+    await rematched.check();
+    await expect(page.getByText("2 of 3 selected")).toBeVisible();
+    await rematched.uncheck();
+    await replace.check();
+    const submit = page.getByRole("button", { name: "Import 2 albums" });
+    await submit.click();
+    await page.getByRole("button", { name: "Keep reviewing" }).click();
+    await expect(replace).toBeChecked();
+    expect(submissions).toHaveLength(1);
+    await submit.click();
+    await page.getByRole("button", { name: "Import and replace" }).click();
+    await expect(page.getByText(/2 albums imported/)).toBeVisible();
+    expect(submissions[1]).toEqual({
+        picks: [
+            { index: 1, id: "bravo", previous: null, replace: false },
+            { index: 0, id: "alpha", previous: 0, replace: true },
+        ],
+        revision: 2,
+        skipped: ["excluded"],
+    });
+});
+
+test("a new duplicate on reload requires choosing which source row to import", async ({
+    page,
+}) => {
+    const { refreshed } = await openImportDraft(page);
+    refreshed[1]!.match = refreshed[0]!.match;
+    await page.getByRole("button", { name: "Import 3 albums" }).click();
+    await page.getByRole("button", { name: "Reload matches" }).click();
+    await expect(page.getByText("1 of 3 selected")).toBeVisible();
+    await expect(page.getByRole("checkbox", { name: /^Alpha/ })).not.toBeChecked();
+    const bravo = page.getByRole("checkbox", { name: /^Bravo/ });
+    await expect(bravo).not.toBeChecked();
+    await expect(page.getByRole("checkbox", { name: /^Charlie/ })).toBeChecked();
+    await bravo.check();
+    await expect(page.getByText("2 of 3 selected")).toBeVisible();
 });

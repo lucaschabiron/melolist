@@ -1,7 +1,11 @@
 "use client";
 import { useConfirmation } from "../../_ui/confirmation";
 import { ActionLink, Button } from "../../_ui/controls";
-import { reviewRows, selectedAlbums } from "./import-review";
+import {
+    reviewRows,
+    selectedAlbums,
+    type PreviousReview,
+} from "./import-review";
 import { Modal } from "../../_ui/dialog";
 import { trackAction } from "../../lib/umami";
 import { useEffect, useState } from "react";
@@ -255,7 +259,7 @@ function Review({
     const [search, setSearch] = useState<number | null>(null);
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState("");
-    const [attempt, retry] = useState(0);
+    const [attempt, retry] = useState<{ previous?: PreviousReview }>({});
     const [filter, setFilter] = useState<"all" | "issues" | "skipped">("all");
     const { issues, duplicates } = reviewRows(rows);
     useEffect(() => {
@@ -269,7 +273,7 @@ function Review({
             .then((data) => {
                 if (ctl.signal.aborted) return;
                 setRows(data);
-                setSelected(reviewRows(data).initial);
+                setSelected(reviewRows(data, attempt.previous).initial);
             })
             .catch(() => {
                 if (!ctl.signal.aborted) setError("Couldn’t load this draft.");
@@ -332,11 +336,16 @@ function Review({
                     <Button
                         tone="secondary"
                         onClick={() => {
+                            // A failed reload has no rows of its own.
+                            retry({
+                                previous: rows.length
+                                    ? { rows, picks }
+                                    : attempt.previous,
+                            });
                             setRows([]);
                             setFilter("all");
                             setSelected([]);
                             setError("");
-                            retry(attempt + 1);
                         }}
                     >
                         Reload matches
@@ -553,7 +562,7 @@ function Review({
                                 );
                                 setRows(updated);
                                 const others = selected.filter(
-                                    (i) => i !== search,
+                                    (i) => i !== search && rows[i]?.match?.id !== match.id,
                                 );
                                 if (
                                     reviewRows(updated).initial.includes(search)
