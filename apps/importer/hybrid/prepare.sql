@@ -38,7 +38,7 @@ SELECT g.gid, a.gid,
     coalesce(m.editions,0), g.name, nullif(c.label,a.name),
     CASE WHEN 'Live' = ANY(s.types) THEN 'live'
          WHEN 'Compilation' = ANY(s.types) THEN 'compilation'
-         WHEN 'Soundtrack' = ANY(s.types) THEN 'soundtrack'
+         WHEN p.name='Album' AND 'Soundtrack' = ANY(s.types) THEN 'soundtrack'
          WHEN 'Mixtape/Street' = ANY(s.types) THEN 'mixtape'
          WHEN p.name IN ('Album', 'EP', 'Single') THEN lower(p.name)
          ELSE 'other' END, s.types

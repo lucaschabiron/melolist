@@ -24,11 +24,25 @@ has_search=$(target -Atc "SELECT count(*) FROM catalog_import WHERE export_id='s
 has_bootlegs=$(target -Atc "SELECT count(*) FROM catalog_import WHERE export_id='bootlegs-v2-$snapshot' AND status='completed'")
 # A normal redeploy of an installed catalog must remain a cheap verification.
 backfill=${MB_BACKFILL_BOOTLEGS:-false}
+has_credits=$(target -Atc "SELECT count(*) FROM catalog_import WHERE export_id='credits-$snapshot' AND status='completed'")
+credit_backfill=${MB_BACKFILL_CREDITS:-false}
+if [[ $credit_backfill == true && $previous != "$snapshot" ]]; then
+    echo 'Credit backfill requires the currently installed export' >&2
+    exit 1
+fi
+need_credits=false
+if [[ $has_credits -eq 0 && ( $previous != "$snapshot" || $credit_backfill == true ) ]]; then
+    need_credits=true
+    target -c "SELECT 'catalog_album_credit'::regclass,'catalog_album_evidence'::regclass"
+fi
 if [[ $backfill == true && $previous != "$snapshot" ]]; then
     echo 'Bootleg backfill requires the currently installed export' >&2
     exit 1
 fi
-if [[ $previous == "$snapshot" && $has_search -gt 0 && ( $has_bootlegs -gt 0 || $backfill != true ) ]]; then
+if [[ $previous == "$snapshot" && $has_search -gt 0 && $need_credits == false && ( $has_bootlegs -gt 0 || $backfill != true ) ]]; then
+    if [[ $has_credits -eq 0 ]]; then
+        echo 'Album credits pending. Set MB_BACKFILL_CREDITS=true for a one-time backfill.'
+    fi
     if [[ $has_bootlegs -eq 0 ]]; then
         echo 'Edition statuses pending. Set MB_BACKFILL_BOOTLEGS=true for a one-time backfill.'
     fi
@@ -62,11 +76,14 @@ if [[ $previous != "$snapshot" ]]; then
     download mbdump-derived.tar.bz2
     tar -I 'lbzip2 -n 4' -xf mbdump-derived.tar.bz2 --no-same-owner mbdump/release_group_meta
     extra+=(mbdump/{artist_credit_name,iso_3166_1,release_group_primary_type,release_group_secondary_type,release_group_secondary_type_join})
+elif [[ $need_credits == true ]]; then
+    extra+=(mbdump/{artist_credit_name,release_group_primary_type})
 fi
-if [[ $previous != "$snapshot" || $has_search -eq 0 ]]; then extra+=(mbdump/artist); fi
+if [[ $previous != "$snapshot" || $has_search -eq 0 || $need_credits == true ]]; then extra+=(mbdump/artist); fi
 if [[ $has_search -eq 0 ]]; then extra+=(mbdump/artist_alias); fi
-if [[ $previous != "$snapshot" || $has_bootlegs -eq 0 ]]; then extra+=(mbdump/release_group); fi
-if [[ $has_bootlegs -eq 0 ]]; then extra+=(mbdump/release mbdump/release_status); fi
+if [[ $previous != "$snapshot" || $has_bootlegs -eq 0 || $need_credits == true ]]; then extra+=(mbdump/release_group); fi
+if [[ $has_bootlegs -eq 0 || $need_credits == true ]]; then extra+=(mbdump/release mbdump/release_status); fi
+if [[ $need_credits == true ]]; then extra+=(mbdump/medium); fi
 download mbdump.tar.bz2
 echo 'Extracting selected core tables'
 tar -I 'lbzip2 -n 4' -xf mbdump.tar.bz2 --no-same-owner --occurrence=1 \
@@ -123,6 +140,19 @@ if [[ $has_bootlegs -eq 0 ]]; then
         exit 1
     fi
     target -v snapshot="$snapshot" -v expected="$changes" -f "$scripts/bootlegs.sql"
+fi
+if [[ $need_credits == true ]]; then
+    export CREDIT_SCRIPTS="$scripts"
+    target -c "\copy (SELECT mbid,promotion_only,duplicate_key FROM catalog_album_evidence) to 'previous-evidence.tsv'"
+    target -c "\copy (SELECT mbid FROM mb_catalog.album WHERE kind='soundtrack') to 'soundtracks.tsv'"
+    target -c "\copy (SELECT group_mbid,artists,presenter FROM catalog_album_credit) to 'previous-credits.tsv'"
+    changes=$(scratch -qAt -f "$scripts/read-credits.sql")
+    used=$(target -Atc 'SELECT pg_database_size(current_database())')
+    if [[ ! $changes =~ ^[0-9]+$ ]] || (( used > 3000000000 )); then
+        echo 'Invalid credit delta or insufficient space' >&2
+        exit 1
+    fi
+    target -v snapshot="$snapshot" -v expected="$changes" -f "$scripts/credits.sql"
 fi
 if [[ $has_search -eq 0 ]]; then publish_search; fi
 target -v snapshot="$snapshot" -f "$scripts/verify.sql"

@@ -215,7 +215,7 @@ export default async function TrackPage({
                     {Array.from(albums, ([key, entries]) => {
                         const { releaseGroup: album } = entries[0]!;
                         const href = (item: (typeof entries)[number]) =>
-                            `/albums/${album.mbid}?edition=${item.release.mbid}`;
+                            `/albums/${album.mbid}?edition=${item.release.mbid}#track-${item.trackId}`;
                         const label = (item: (typeof entries)[number]) =>
                             [
                                 item.medium.format,

@@ -25,6 +25,8 @@ test.skipIf(!process.env.TEST_DATABASE_URL)(
             for (const name of [
                 "catalog_import",
                 "catalog_bootleg_group",
+                "catalog_album_credit",
+                "catalog_album_evidence",
                 "recording",
                 "catalog_identifier",
                 "artist",
@@ -77,8 +79,61 @@ test.skipIf(!process.env.TEST_DATABASE_URL)(
                 ]);
             }
 
+            await Bun.write(editions, mixed);
+            const secondary = join(dir, "release_group_secondary_type");
+            const originalType = await Bun.file(secondary).text();
+            await Bun.write(
+                secondary,
+                originalType.replace("Live", "Soundtrack"),
+            );
+            await importCatalog(client, dir, "soundtrack-ep");
+            expect(
+                await read(
+                    "SELECT release_type,secondary_types FROM release_group",
+                ),
+            ).toEqual([
+                { release_type: "ep", secondary_types: ["Soundtrack"] },
+            ]);
+            await Bun.write(secondary, originalType);
+            await Bun.write(
+                editions,
+                mixed.replace(/\t100\t[12]\t/g, "\t100\t3\t"),
+            );
+            await importCatalog(client, dir, "only-promotions");
+            expect(
+                await read(
+                    "SELECT mbid,promotion_only FROM catalog_album_evidence",
+                ),
+            ).toEqual([{ mbid, promotion_only: true }]);
+            await Bun.write(editions, mixed);
             await importCatalog(client, sample, "sample");
+            expect(
+                await read("SELECT mbid FROM catalog_album_evidence"),
+            ).toEqual([]);
             expect(await bootlegs()).toEqual([{ mbid, bootleg_only: false }]);
+            const shared = () =>
+                read(
+                    "SELECT group_mbid,artists,presenter FROM catalog_album_credit",
+                );
+            const artists = [
+                "00000000-0000-4000-8000-000000000001",
+                "00000000-0000-4000-8000-000000000002",
+            ];
+            const joint = [{ group_mbid: mbid, artists, presenter: null }];
+            expect(await shared()).toEqual(joint);
+            const creditFile = join(dir, "artist_credit_name");
+            const credit = await Bun.file(creditFile).text();
+            await Bun.write(creditFile, credit.replace("&", "feat."));
+            await Bun.write(editions, mixed);
+            await importCatalog(client, dir, "featured");
+            expect(await shared()).toEqual([]);
+            await Bun.write(creditFile, credit.replace("&", "presents"));
+            await importCatalog(client, dir, "presented");
+            expect(await shared()).toEqual([
+                { group_mbid: mbid, artists, presenter: artists[0] },
+            ]);
+            await importCatalog(client, sample, "joint");
+            expect(await shared()).toEqual(joint);
             expect(
                 await read(`SELECT primary_artist_credit, release_type, first_release_date::text, release_date::text, country
             FROM release_group g JOIN release r ON r.release_group_id=g.id`),
@@ -137,6 +192,69 @@ test.skipIf(!process.env.TEST_DATABASE_URL)(
                     "SELECT status FROM catalog_import WHERE export_id='partial'",
                 ),
             ).toEqual([{ status: "failed" }]);
+            // Two independent imports of the same official pressing can
+            // use different group and track IDs. Never join on title alone.
+            const copyRow = async (
+                file: string,
+                transform: (s: string) => string,
+            ) => {
+                const source = await Bun.file(join(sample, file)).text();
+                await Bun.write(join(dir, file), source + transform(source));
+            };
+            await copyRow("release_group", (s) => s.replaceAll("100", "101"));
+            await Bun.write(
+                join(dir, "release_group_primary_type"),
+                (
+                    await Bun.file(
+                        join(sample, "release_group_primary_type"),
+                    ).text()
+                ).replace("EP", "Album"),
+            );
+            await copyRow("release_group_meta", (s) => s.replace("100", "101"));
+            const barcode = "1234567890128";
+            const pressing = mixed.split("\n")[0]!.split("\t");
+            pressing[9] = barcode;
+            const another = [...pressing];
+            another[0] = "202";
+            another[1] = crypto.randomUUID();
+            another[4] = "101";
+            const publish = async () => {
+                await Bun.write(
+                    editions,
+                    pressing.join("\t") + "\n" + another.join("\t") + "\n",
+                );
+                await importCatalog(client, dir, "duplicates");
+                return read(
+                    "SELECT duplicate_key,count(*)::int AS copies FROM catalog_album_evidence WHERE duplicate_key IS NOT NULL GROUP BY duplicate_key",
+                );
+            };
+            await copyRow("medium", (s) =>
+                s.replaceAll("300", "301").replace("\t200\t", "\t202\t"),
+            );
+            await copyRow("track", (s) =>
+                s
+                    .replaceAll("501", "601")
+                    .replaceAll("502", "602")
+                    .replaceAll("\t300\t", "\t301\t")
+                    .replace("180000", "180001"),
+            );
+            expect(await publish()).toEqual([
+                { duplicate_key: mbid, copies: 2 },
+            ]);
+            expect(await read("SELECT rating FROM user_library_item")).toEqual([
+                { rating: 85 },
+            ]);
+            another[9] = "1234567890135";
+            expect(await publish()).toEqual([]);
+            another[9] = barcode;
+            const original = await Bun.file(tracks).text();
+            await Bun.write(tracks, original.replace("180001", "190000"));
+            expect(await publish()).toEqual([]);
+            await Bun.write(
+                tracks,
+                original.replace("Signal Lights", "Different"),
+            );
+            expect(await publish()).toEqual([]);
         } finally {
             await client.end();
             await rm(dir, { recursive: true, force: true });

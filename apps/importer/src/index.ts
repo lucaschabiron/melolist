@@ -47,6 +47,13 @@ export async function importCatalog(
             await pipeline(createReadStream(join(directory, table)), stream);
             counts[table] = stream.rowCount;
         }
+        for (const file of ["shared-credits", "pressings", "duplicates"]) {
+            await client.query(
+                await Bun.file(
+                    join(import.meta.dir, "../hybrid", file + ".sql"),
+                ).text(),
+            );
+        }
         const sql = await Bun.file(
             join(import.meta.dir, "transform.sql"),
         ).text();

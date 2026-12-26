@@ -161,7 +161,7 @@ export function AlbumListTab({ items }: { items: ProfileLibraryItem[] }) {
                 {visible.map((album) => (
                     <div
                         key={album.id}
-                        className="grid grid-cols-[44px_minmax(0,1fr)_48px] md:grid-cols-[44px_minmax(0,1fr)_64px_80px_28px_100px] items-center gap-3 md:gap-4 px-3 md:px-5 py-3 border-b-[0.5px] border-(--hairline) last:border-b-0 hover:bg-ink/3 transition-colors duration-120"
+                        className="grid grid-cols-[44px_minmax(0,1fr)_48px_20px] md:grid-cols-[44px_minmax(0,1fr)_64px_80px_28px_100px] items-center gap-3 md:gap-4 px-3 md:px-5 py-3 border-b-[0.5px] border-(--hairline) last:border-b-0 hover:bg-ink/3 transition-colors duration-120"
                     >
                         <LibraryCover item={album} />
                         <ReleaseCredit
@@ -178,7 +178,10 @@ export function AlbumListTab({ items }: { items: ProfileLibraryItem[] }) {
                                 ? album.rating.toFixed(1)
                                 : "--"}
                         </div>
-                        <div className="hidden md:flex justify-center text-ink">
+                        <div className="flex justify-center text-ink">
+                            <span className="sr-only">
+                                {album.favorite ? "Favorite" : "Listened"}
+                            </span>
                             <StatusGlyph
                                 kind={album.favorite ? "loved" : "listened"}
                                 size={13}
@@ -402,6 +405,9 @@ export function TrackListTab({
                             >
                                 <span className="truncate group-hover:underline">
                                     {track.title}
+                                </span>
+                                <span className="md:hidden wrap-break-word text-caption font-normal text-muted">
+                                    {track.releaseGroup.title}
                                 </span>
                                 <span className="truncate text-caption font-normal text-muted">
                                     {track.releaseGroup.primaryArtistCredit}

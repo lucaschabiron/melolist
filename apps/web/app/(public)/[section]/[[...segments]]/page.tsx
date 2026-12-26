@@ -46,6 +46,7 @@ type Props = {
     searchParams: Promise<{
         q?: string;
         type?: string;
+        albums?: string;
         releases?: string;
         preview?: string;
         featured?: string;
@@ -106,14 +107,22 @@ async function load(props: Props) {
         )
             key = q.trim().slice(0, 100);
     }
-    const releases =
-        section === "artist" ? (await props.searchParams).releases : undefined;
-    if (
-        releases !== undefined &&
-        (typeof releases !== "string" || !/^([1-9]\d?|100)$/.test(releases))
-    )
-        return null;
-    const data = await readPage(section, key, Number(releases ?? 0));
+    const { releases, albums } =
+        section === "artist" ? await props.searchParams : {};
+    for (const value of [albums, releases]) {
+        if (
+            value !== undefined &&
+            (typeof value !== "string" ||
+                !/^(?:[1-9]\d{0,4}|100000)$/.test(value))
+        )
+            return null;
+    }
+    const data = await readPage(
+        section,
+        key,
+        Number(releases ?? 0),
+        Number(albums ?? 1),
+    );
     const preview =
         section === "listener" && (await props.searchParams).preview === "1";
     if (!data && preview) {
@@ -141,7 +150,7 @@ async function load(props: Props) {
         }
     }
     const meta = describe(section, key, data);
-    if (releases || preview) meta.indexable = false;
+    if (albums || releases || preview) meta.indexable = false;
     return { section, key, data, raw, ...meta };
 }
 export async function generateMetadata(props: Props): Promise<Metadata> {
@@ -207,12 +216,14 @@ const releaseDate = new Intl.DateTimeFormat("en-US", {
     timeZone: "UTC",
 });
 function Albums({
+    id,
     title,
     items = [],
     ranked = false,
     recent = false,
     viewAll,
 }: {
+    id?: string;
     title: string;
     items?: Album[];
     ranked?: boolean;
@@ -222,7 +233,7 @@ function Albums({
     if (!items.length) return null;
     const Shelf = ranked ? "ol" : "ul";
     return (
-        <section>
+        <section id={id}>
             {viewAll ? (
                 <div className={css.range}>
                     <h2>{title}</h2>
@@ -675,18 +686,21 @@ export default async function Page(props: Props) {
         tracks,
         review,
     } = data;
+    const mainPage = data.mainPage ?? 1;
+    const otherPage = data.otherPage ?? 0;
+    function pageUrl(main: number, other: number) {
+        const params = new URLSearchParams();
+        if (main > 1) params.set("albums", String(main));
+        if (other > 0) params.set("releases", String(other));
+        return path + (params.size ? "?" + params.toString() : "");
+    }
     if (
         ["artist", "track", "album", "review"].includes(section) &&
         path !== "/" + section + "/" + raw &&
         (raw.includes("~") || review)
     ) {
         if (review) redirect(path);
-        permanentRedirect(
-            path +
-                (artist && (await props.searchParams).releases
-                    ? "?releases=" + data.otherPage
-                    : ""),
-        );
+        permanentRedirect(artist ? pageUrl(mainPage, otherPage) : path);
     }
     const guide =
         section === "guides" ? guides.find((g) => g.slug === key) : undefined;
@@ -1051,6 +1065,7 @@ export default async function Page(props: Props) {
                 </article>
             )}
             <Albums
+                id={artist ? "albums" : undefined}
                 items={
                     section === "discover"
                         ? []
@@ -1080,6 +1095,30 @@ export default async function Page(props: Props) {
                                     : "Listener picks"
                 }
             />
+            {artist && data.mainPages && data.mainPages > 1 ? (
+                <nav aria-label="Main albums" className={css.line}>
+                    {mainPage > 1 && (
+                        <Link
+                            prefetch={false}
+                            href={pageUrl(mainPage - 1, otherPage) + "#albums"}
+                        >
+                            ← Previous
+                        </Link>
+                    )}
+                    <span>
+                        Page {mainPage} of {data.mainPages} · {data.mainCount}{" "}
+                        albums
+                    </span>
+                    {mainPage < data.mainPages && (
+                        <Link
+                            prefetch={false}
+                            href={pageUrl(mainPage + 1, otherPage) + "#albums"}
+                        >
+                            Next →
+                        </Link>
+                    )}
+                </nav>
+            ) : null}
             {data.otherCount ? (
                 <div id="other" className={css.more}>
                     {data.otherPage ? (
@@ -1098,16 +1137,16 @@ export default async function Page(props: Props) {
                                     <Link
                                         prefetch={false}
                                         href={
-                                            path +
-                                            "?releases=" +
-                                            (data.otherPage - 1) +
+                                            pageUrl(mainPage, otherPage - 1) +
                                             "#other"
                                         }
                                     >
                                         ← Previous
                                     </Link>
                                 ) : albums.length ? (
-                                    <Link href={path + "#other"}>
+                                    <Link
+                                        href={pageUrl(mainPage, 0) + "#other"}
+                                    >
                                         Show less
                                     </Link>
                                 ) : null}
@@ -1118,9 +1157,7 @@ export default async function Page(props: Props) {
                                     <Link
                                         prefetch={false}
                                         href={
-                                            path +
-                                            "?releases=" +
-                                            (data.otherPage + 1) +
+                                            pageUrl(mainPage, otherPage + 1) +
                                             "#other"
                                         }
                                     >
@@ -1133,7 +1170,7 @@ export default async function Page(props: Props) {
                         <Link
                             className={css.line}
                             prefetch={false}
-                            href={path + "?releases=1#other"}
+                            href={pageUrl(mainPage, 1) + "#other"}
                         >
                             Other releases ({data.otherCount}) →
                         </Link>

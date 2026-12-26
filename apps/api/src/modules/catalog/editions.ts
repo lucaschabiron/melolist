@@ -25,7 +25,32 @@ export function bootlegOnly(
     ) evidence)`;
 }
 
+// Every known edition must be promotional. Even a missing status
+// prevents this inference. Ignore retired editions and keep official mixes.
+export function promotionOnly(
+    albumId: ReturnType<typeof sql>,
+    mbid: ReturnType<typeof sql>,
+) {
+    return sql<boolean>`(SELECT bool_and(promo) IS TRUE FROM (
+        SELECT status IS NOT DISTINCT FROM 'promotion' AS promo FROM release
+        WHERE release_group_id=${albumId} AND removed_at IS NULL AND merged_into_id IS NULL
+        UNION ALL
+        SELECT promotion_only FROM catalog_album_evidence WHERE mbid=${mbid}
+    ) evidence)`;
+}
+
+export function duplicateKey(mbid: ReturnType<typeof sql>) {
+    return sql<
+        string | null
+    >`(SELECT duplicate_key FROM catalog_album_evidence WHERE mbid=${mbid})`;
+}
+
 export const discographyColumns = {
+    duplicateKey: duplicateKey(sql`${releaseGroup.musicbrainzId}`),
+    promotionOnly: promotionOnly(
+        sql`${releaseGroup.id}`,
+        sql`${releaseGroup.musicbrainzId}`,
+    ),
     ...getTableColumns(releaseGroup),
     bootlegOnly: bootlegOnly(
         sql`${releaseGroup.id}`,

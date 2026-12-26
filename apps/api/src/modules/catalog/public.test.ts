@@ -9,6 +9,114 @@ const isolated =
     ["localhost", "127.0.0.1", "[::1]"].includes(new URL(url).hostname);
 
 test.skipIf(!isolated)(
+    "Classify the full catalogue before paging either section",
+    async () => {
+        const id = crypto.randomUUID();
+        try {
+            await db.execute(
+                sql`INSERT INTO artist(id,name) VALUES (${id},'Large discography')`,
+            );
+            await db.execute(sql`INSERT INTO release_group (artist_id,title,primary_artist_credit,release_type,first_release_date)
+   SELECT ${id},'Disc '||n,'Test','album', date '1990-01-01'+n FROM generate_series(1,805) n`);
+            const first = await publicPage("artist", id);
+            expect(first).toMatchObject({
+                mainCount: 805,
+                mainPages: 23,
+                mainPage: 1,
+                otherCount: 0,
+            });
+            if (!first || !("other" in first)) throw Error("Missing artist");
+            expect(first.albums).toHaveLength(36);
+            const last = await publicPage("artist", id, 0, 23);
+            if (!last || !("other" in last)) throw Error("Missing last page");
+            expect(last.albums).toHaveLength(13);
+            expect(last.albums.at(-1)?.title).toBe("Disc 805");
+            expect(await publicPage("artist", id, 0, 24)).toBeNull();
+        } finally {
+            await db.execute(sql`DELETE FROM artist WHERE id=${id}`);
+        }
+    },
+);
+test.skipIf(!isolated)(
+    "A verified duplicate keeps both original links but only one main card",
+    async () => {
+        const artist = crypto.randomUUID(),
+            a = crypto.randomUUID(),
+            b = crypto.randomUUID(),
+            c = crypto.randomUUID();
+        try {
+            await db.execute(
+                sql`INSERT INTO artist(id,name) VALUES (${artist},'Example')`,
+            );
+            await db.execute(sql`INSERT INTO release_group (id,musicbrainz_id,artist_id,title,primary_artist_credit,release_type,first_release_date)
+ VALUES (${a},${a},${artist},'Record','A','album','2020-05-01'),
+ (${b},${b},${artist},'Record','A','album','2020-05-01'),
+ (${c},${c},${artist},'Record','A','album','2021-05-01')`);
+            await db.execute(sql`INSERT INTO catalog_album_evidence(mbid,duplicate_key)
+ VALUES (${a},${a}),(${b},${a}),(${c},${a})`);
+            const result = await publicPage("artist", artist, 1);
+            if (!result || !("other" in result)) throw Error("Missing artist");
+            expect(result.albums.map((r) => r.id)).toEqual([
+                [a, b].sort()[0]!,
+                c,
+            ]);
+            expect(result.other.map((r) => r.id)).toEqual([[a, b].sort()[1]!]);
+        } finally {
+            await db.execute(
+                sql`DELETE FROM catalog_album_evidence WHERE duplicate_key=${a}`,
+            );
+            await db.execute(sql`DELETE FROM artist WHERE id=${artist}`);
+        }
+    },
+);
+
+test.skipIf(!isolated)(
+    "Only producers without a performing credit move to Other releases, regardless of credit order",
+    async () => {
+        const a = crypto.randomUUID();
+        const b = crypto.randomUUID();
+        const duet = crypto.randomUUID();
+        const produced = crypto.randomUUID();
+        const reversed = crypto.randomUUID();
+        try {
+            await db.execute(sql`INSERT INTO artist(id,musicbrainz_id,name) VALUES
+                (${a},${a},'First'),(${b},${b},'Second')`);
+            await db.execute(sql`INSERT INTO release_group(musicbrainz_id,artist_id,title,primary_artist_credit,release_type) VALUES
+                (${produced},${a},'Production','First & Second','album'),
+                (${reversed},${b},'Reversed','Second & First','album'),
+                (${duet},${b},'Duet','Second & First','album')`);
+            await db.execute(sql`INSERT INTO catalog_album_credit(group_mbid,artists,producer_only) VALUES
+                (${produced},ARRAY[${a},${b}]::uuid[],ARRAY[${a}]::uuid[]),
+                (${reversed},ARRAY[${b},${a}]::uuid[],ARRAY[${a}]::uuid[]),
+                (${duet},ARRAY[${b},${a}]::uuid[],'{}')`);
+            const first = await publicPage("artist", a, 1);
+            if (!first || !("other" in first))
+                throw new Error("Missing artist page");
+            expect(first.albums.map((r) => r.title)).toEqual(["Duet"]);
+            expect(first.other.map((r) => r.title).sort()).toEqual([
+                "Production",
+                "Reversed",
+            ]);
+            expect(first.otherCount).toBe(2);
+            const second = await publicPage("artist", b);
+            if (!second || !("other" in second))
+                throw new Error("Missing artist page");
+            expect(second.albums.map((r) => r.title).sort()).toEqual([
+                "Duet",
+                "Production",
+                "Reversed",
+            ]);
+            expect(second.otherCount).toBe(0);
+        } finally {
+            await db.execute(
+                sql`DELETE FROM catalog_album_credit WHERE group_mbid IN (${produced},${reversed},${duet})`,
+            );
+            await db.execute(sql`DELETE FROM artist WHERE id IN (${a},${b})`);
+        }
+    },
+);
+
+test.skipIf(!isolated)(
     "Public pages and sitemaps exclude retired lists and respect review and profile visibility",
     async () => {
         const id = crypto.randomUUID();
@@ -193,21 +301,23 @@ test.skipIf(!isolated)(
             await db.execute(sql`WITH albums AS (
                 INSERT INTO release_group (artist_id,title,primary_artist_credit,release_type)
                 SELECT ${id},title,'Example','album'
-                FROM (VALUES ('Promo'),('Promo and tape'),('Pseudo and tape'),('Released')) g(title)
+                FROM (VALUES ('Promo'),('Uncertain'),('Promo and tape'),('Pseudo and tape'),('Released')) g(title)
                 RETURNING id,title
             ) INSERT INTO release (release_group_id,title,status)
                 SELECT a.id,a.title,e.status::release_status FROM albums a
-                JOIN (VALUES ('Promo','promotion'),
+                JOIN (VALUES ('Promo','promotion'),('Promo','promotion'),
+                    ('Uncertain','promotion'),('Uncertain',NULL),
                     ('Promo and tape','bootleg'),('Promo and tape','promotion'),
                     ('Pseudo and tape','pseudo-release'),('Pseudo and tape','bootleg'),
                     ('Released','bootleg'),('Released','promotion'),('Released','official')
                 ) e(title,status) USING (title)`);
             expect(await publicPage("artist", id)).toMatchObject({
-                albums: [{ title: "Promo" }, { title: "Released" }],
-                otherCount: 2,
+                albums: [{ title: "Released" }, { title: "Uncertain" }],
+                otherCount: 3,
             });
             expect(await publicPage("artist", id, 1)).toMatchObject({
                 other: [
+                    { title: "Promo" },
                     { title: "Promo and tape" },
                     { title: "Pseudo and tape" },
                 ],

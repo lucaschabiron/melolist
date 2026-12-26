@@ -283,11 +283,14 @@ function Shelf({
     const [showPopular, setPopular] = useState(!picks.length);
     const popular = !!charts.length && (showPopular || !picks.length);
     const [saved, setSaved] = useState<Record<string, string>>({});
-    const [notice, setNotice] = useState("");
+    const [notice, setNotice] = useState<{
+        message: string;
+        restoreId?: string;
+    } | null>(null);
     const [page, setPage] = useState(0);
     useEffect(() => {
         if (!notice) return;
-        const timer = window.setTimeout(() => setNotice(""), 6000);
+        const timer = window.setTimeout(() => setNotice(null), 6000);
         return () => window.clearTimeout(timer);
     }, [notice]);
     useEffect(() => {
@@ -299,7 +302,7 @@ function Shelf({
     async function changePick(item: Suggestion, restore = false) {
         if (pending) return;
         setPending(true);
-        setNotice("");
+        setNotice(null);
         try {
             await feedback(item, restore ? "undo" : "hide");
             setHidden((old) =>
@@ -310,11 +313,12 @@ function Shelf({
             setUndo((old) => (restore ? old.slice(0, -1) : [...old, item]));
             router.refresh();
         } catch {
-            setNotice(
-                restore
+            setNotice({
+                message: restore
                     ? "Couldn’t restore this pick. Try again."
                     : "Couldn’t hide this pick. Try again.",
-            );
+                restoreId: restore ? item.mbid : undefined,
+            });
         } finally {
             setPending(false);
         }
@@ -348,21 +352,23 @@ function Shelf({
         });
     }, [handle, discovery, setExplore]);
     async function save(item: Suggestion) {
-        setNotice("");
+        setNotice(null);
         setSaved((old) => ({ ...old, [item.mbid]: "Saving" }));
         try {
             const r = await addToQueue(item.mbid);
             if (r.added) void feedback(item, "open").catch(() => {});
             setSaved((old) => ({ ...old, [item.mbid]: "Saved" }));
-            setNotice(
-                r.added
+            setNotice({
+                message: r.added
                     ? item.title + " saved to Want to listen."
                     : item.title + " is already in your library.",
-            );
+            });
             router.refresh();
         } catch {
             setSaved((old) => ({ ...old, [item.mbid]: "" }));
-            setNotice("Couldn’t save " + item.title + ". Try again.");
+            setNotice({
+                message: "Couldn’t save " + item.title + ". Try again.",
+            });
         }
     }
     if (!records.length && !last && !notice) return null;
@@ -528,9 +534,9 @@ function Shelf({
             {(notice || last) && (
                 <div className={css.toast} role="status">
                     <span>
-                        {notice || last?.title + " hidden from For you."}
+                        {notice?.message ?? last?.title + " hidden from For you."}
                     </span>
-                    {last && (
+                    {last && (!notice || notice.restoreId === last.mbid) && (
                         <button
                             className={css.undoPick}
                             disabled={pending}
@@ -541,7 +547,7 @@ function Shelf({
                     )}
                     <button
                         aria-label="Dismiss"
-                        onClick={() => (notice ? setNotice("") : setUndo([]))}
+                        onClick={() => (notice ? setNotice(null) : setUndo([]))}
                     >
                         <Icon name="x" size={15} />
                     </button>

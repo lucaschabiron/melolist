@@ -120,7 +120,7 @@ const isolated =
     ["localhost", "127.0.0.1", "[::1]"].includes(new URL(url).hostname);
 
 test.skipIf(!isolated)(
-    "Member discographies retain bootlegs in All releases and exclude them from canonical results",
+    "Member discographies keep shared ratings and separate secondary credits, bootlegs and promotions",
     async () => {
         const { db, sql, account, user } = await import("@melolist/db");
         const { auth } = await import("../../lib/auth");
@@ -185,6 +185,50 @@ test.skipIf(!isolated)(
             expect(await read("?canonical=true")).toMatchObject([
                 { title: "Dated", isMainAlbum: true },
             ]);
+            await db.execute(
+                sql`UPDATE artist SET musicbrainz_id=${id} WHERE id=${id}`,
+            );
+            await db.execute(
+                sql`UPDATE release_group SET musicbrainz_id=${id} WHERE id=${id}`,
+            );
+            await db.execute(sql`INSERT INTO release_group (musicbrainz_id,artist_id,title,primary_artist_credit,release_type,first_release_date)
+                VALUES (gen_random_uuid(),${id},'Sampler','Example','album',current_date)`);
+            await db.execute(sql`INSERT INTO release(release_group_id,title,status)
+                SELECT id,title,'promotion' FROM release_group WHERE artist_id=${id} AND title='Sampler'`);
+            const joint = crypto.randomUUID();
+            await db.execute(sql`WITH partner AS (
+                INSERT INTO artist(id,name) VALUES (${joint},'Partner') RETURNING id
+            ) INSERT INTO release_group (musicbrainz_id,artist_id,title,primary_artist_credit,release_type,first_release_date)
+              SELECT id,id,'Joint','Partner & Example','album',current_date FROM partner`);
+            try {
+                await db.execute(sql`INSERT INTO catalog_album_credit(group_mbid,artists,presenter)
+                   VALUES (${id},ARRAY[${id},${joint}]::uuid[],${id}),
+                          (${joint},ARRAY[${joint},${id}]::uuid[],NULL)`);
+                await db.execute(sql`INSERT INTO user_library_item(user_id,release_group_id,heard,rating)
+                    SELECT ${id},id,true,85 FROM release_group WHERE musicbrainz_id=${joint}`);
+                expect(await read("?canonical=true")).toMatchObject([
+                    {
+                        title: "Joint",
+                        isMainAlbum: true,
+                        myRating: 8.5,
+                        libraryStatus: "Listened",
+                    },
+                ]);
+                expect(await read("?type=album")).toMatchObject([
+                    { title: "Dated", isMainAlbum: false },
+                    { title: "Joint", isMainAlbum: true },
+                    { title: "Sampler", isMainAlbum: false },
+                    { title: "Undated", isMainAlbum: false },
+                ]);
+            } finally {
+                await db.execute(
+                    sql`DELETE FROM catalog_album_credit WHERE group_mbid IN (${id},${joint})`,
+                );
+                await db.execute(
+                    sql`DELETE FROM user_library_item WHERE user_id=${id}`,
+                );
+                await db.execute(sql`DELETE FROM artist WHERE id=${joint}`);
+            }
         } finally {
             await db.execute(sql`DELETE FROM "user" WHERE id=${id}`);
             await db.execute(sql`DELETE FROM artist WHERE id=${id}`);

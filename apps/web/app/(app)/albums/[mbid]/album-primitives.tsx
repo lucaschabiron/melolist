@@ -141,7 +141,7 @@ export function ReviewEditor({
     );
     const [body, setBody] = useState(review?.body ?? "");
     const [tags, setTags] = useState(review?.tags.join(", ") ?? "");
-    const [date, setDate] = useState("");
+    const [date, setDate] = useState<string | null>(null);
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState("");
     const rating = parseRating(draft);
@@ -198,7 +198,7 @@ export function ReviewEditor({
         tags !== (review?.tags.join(", ") ?? "") ||
         rating !== initialScore ||
         (!!draft && rating === null) ||
-        !!date;
+        date !== null;
     useEffect(() => {
         if (!dirty) return;
         function warn(e: BeforeUnloadEvent) {

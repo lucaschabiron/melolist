@@ -608,6 +608,7 @@ export function Rankings({ initial }: { initial: Board }) {
                                 className="ui-field"
                                 type="number"
                                 name="position"
+                                data-initial-focus
                                 min={1}
                                 max={rows.length}
                                 required

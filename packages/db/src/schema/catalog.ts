@@ -1,5 +1,6 @@
 import {
     boolean,
+    index,
     integer,
     real,
     primaryKey,
@@ -29,6 +30,36 @@ export const catalogImport = pgTable("catalog_import", {
         enum: ["running", "completed", "failed"],
     }).notNull(),
     rowCounts: jsonb("row_counts").$type<Record<string, number>>(),
+});
+
+// Only multi-artist groups. Keep the ordered credit and role evidence
+// together so a replacement credit invalidates its old classification.
+export const catalogAlbumCredit = pgTable(
+    "catalog_album_credit",
+    {
+        groupMbid: uuid("group_mbid").primaryKey(),
+        artists: uuid("artists").array().notNull(),
+        presenter: uuid("presenter"),
+        producerOnly: uuid("producer_only").array(),
+        checkedAt: timestamp("checked_at", { withTimezone: true }),
+        priority: integer("priority").notNull().default(0),
+    },
+    (t) => [
+        index("album_credit_artist_idx").using("gin", t.artists),
+        index("album_credit_refresh_idx").on(
+            t.checkedAt.asc().nullsFirst(),
+            t.priority.desc(),
+            t.groupMbid,
+        ),
+    ],
+);
+
+// Sparse evidence for groups with promotional editions or proven duplicate
+// pressings. A display key never replaces a library or recording ID.
+export const catalogAlbumEvidence = pgTable("catalog_album_evidence", {
+    mbid: uuid("mbid").primaryKey(),
+    promotionOnly: boolean("promotion_only"),
+    duplicateKey: uuid("duplicate_key"),
 });
 
 // Only groups with at least one bootleg edition in the source export.
