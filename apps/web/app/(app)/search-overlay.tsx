@@ -1,4 +1,6 @@
 "use client";
+import { trackAction } from "../lib/analytics";
+import { pageGroup } from "../lib/vitals";
 import { Dialog } from "../_ui/dialog";
 import { MusicSearchInput, searchCategories } from "../_ui/music-search";
 import { CoverArt } from "../_ui/artwork";
@@ -288,6 +290,7 @@ function SearchDialog({
     clear: () => void;
     close: () => void;
 }) {
+    const edited = useRef(false);
     const input = useRef<HTMLInputElement>(null);
     const body = useRef<HTMLDivElement>(null);
     const [query, setQuery] = useState(initialQuery);
@@ -319,6 +322,20 @@ function SearchDialog({
     useLayoutEffect(() => {
         body.current?.scrollTo(0, 0);
     }, [scope, term]);
+
+    // Quick search has no submit button. Wait for settled results, or
+    // count the search immediately when a result is picked with Enter.
+    const incomplete = errors.length > 0;
+    useEffect(() => {
+        if (!ready || pending || incomplete || !edited.current) return;
+        const timer = window.setTimeout(() => {
+            if (!edited.current) return;
+            edited.current = false;
+            trackAction("search-submitted", { source: "quick" });
+            if (!hasResults) trackAction("search-empty", { source: "quick" });
+        }, 600);
+        return () => window.clearTimeout(timer);
+    }, [term, scope, ready, pending, incomplete, hasResults]);
 
     function select(next: Scope) {
         if (query.trim().startsWith("@") && next !== "users") setQuery("");
@@ -382,7 +399,6 @@ function SearchDialog({
                 if (
                     !query.trim() ||
                     !(event.target instanceof Element) ||
-                    !event.target.closest("a[href]") ||
                     event.button ||
                     event.ctrlKey ||
                     event.metaKey ||
@@ -390,6 +406,21 @@ function SearchDialog({
                     event.altKey
                 )
                     return;
+                const link = event.target.closest<HTMLAnchorElement>("a[href]");
+                if (!link) return;
+                const target = pageGroup(link.pathname);
+                if (
+                    target === "track" ||
+                    target === "artist" ||
+                    target === "album" ||
+                    target === "profile"
+                ) {
+                    if (edited.current) {
+                        edited.current = false;
+                        trackAction("search-submitted", { source: "quick" });
+                    }
+                    trackAction("search-selected", { source: "quick", target });
+                }
                 history.replaceState(
                     {
                         ...history.state,
@@ -412,7 +443,10 @@ function SearchDialog({
                         data-initial-focus
                         aria-describedby="search-keys"
                         value={query}
-                        onChange={(e) => setQuery(e.target.value)}
+                        onChange={(e) => {
+                            edited.current = true;
+                            setQuery(e.target.value);
+                        }}
                     />
                     {query && (
                         <button

@@ -5,7 +5,7 @@ import { today } from "../../lib/display-date";
 import { RatingEditor } from "../../_ui/rating";
 import { Glyph, Icon, StatusGlyph } from "../../_ui/icons";
 import { Modal } from "../../_ui/dialog";
-import { trackAction } from "../../lib/umami";
+import { trackAction } from "../../lib/analytics";
 import { useEffect, useRef, useState } from "react";
 
 import { Share } from "../albums/[mbid]/album-primitives";

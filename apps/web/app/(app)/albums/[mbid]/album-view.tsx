@@ -7,7 +7,7 @@ import { Avatar, CoverArt } from "../../../_ui/artwork";
 import { Glyph, Icon, StatusGlyph } from "../../../_ui/icons";
 import { Listen } from "../../../streaming/listen";
 import { useSession } from "../../../lib/auth-client";
-import { trackAction } from "../../../lib/umami";
+import { trackAction } from "../../../lib/analytics";
 import { catalogKey } from "../../catalog-key";
 import { ListenSaved } from "../../library/listen-editor";
 import { diaryLink, hasReviewOrDiaryEntry } from "../../library/library-data";

@@ -206,7 +206,7 @@ function NextListen({
                 </div>
             ) : (
                 <>
-                    <form action="/discover" role="search">
+                    <form data-music-search="" action="/discover" role="search">
                         <input
                             type="search"
                             className="ui-field"
