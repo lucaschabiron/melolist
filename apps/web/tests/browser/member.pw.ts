@@ -645,3 +645,19 @@ test("a new match and a newly stored zero require a fresh selection", async ({
         skipped: ["excluded"],
     });
 });
+
+test("a new duplicate on reload requires choosing which source row to import", async ({
+    page,
+}) => {
+    const { refreshed } = await openImportDraft(page);
+    refreshed[1]!.match = refreshed[0]!.match;
+    await page.getByRole("button", { name: "Import 3 albums" }).click();
+    await page.getByRole("button", { name: "Reload matches" }).click();
+    await expect(page.getByText("1 of 3 selected")).toBeVisible();
+    await expect(page.getByRole("checkbox", { name: /^Alpha/ })).not.toBeChecked();
+    const bravo = page.getByRole("checkbox", { name: /^Bravo/ });
+    await expect(bravo).not.toBeChecked();
+    await expect(page.getByRole("checkbox", { name: /^Charlie/ })).toBeChecked();
+    await bravo.check();
+    await expect(page.getByText("2 of 3 selected")).toBeVisible();
+});

@@ -297,10 +297,24 @@ function History({ album, title }: { album: string; title?: string }) {
                     entry={edit.event}
                     focusNote={edit.note}
                     close={() => setEdit(null)}
-                    saved={() => {
+                    saved={(change) => {
                         setEdit(null);
-                        setOffset(0);
-                        setRetry((n) => n + 1);
+                        if (
+                            change.date === undefined &&
+                            change.note !== undefined
+                        ) {
+                            const note = change.note;
+                            setEvents((old) =>
+                                old.map((event) =>
+                                    event.id === edit.event.id
+                                        ? { ...event, note }
+                                        : event,
+                                ),
+                            );
+                        } else {
+                            setOffset(0);
+                            setRetry((n) => n + 1);
+                        }
                         router.refresh();
                     }}
                 />
