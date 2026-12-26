@@ -1,8 +1,14 @@
 import { localAlbum } from "./identity";
-import { bootlegOnly, discographyColumns } from "./editions";
+import {
+    duplicateKey,
+    promotionOnly,
+    bootlegOnly,
+    discographyColumns,
+} from "./editions";
 import { discography, type DiscographyRow } from "./discography";
+import { artistCredits } from "./credits";
 import { rankedSearch } from "./ranked-search";
-import { db, sql, eq, artist, releaseGroup } from "@melolist/db";
+import { db, sql, releaseGroup, userLibraryItem } from "@melolist/db";
 import {
     coverArtUrl,
     SEARCH_SECTION_LIMIT,
@@ -145,53 +151,105 @@ export async function snapshotArtist(mbid: string) {
     return rows[0] ?? null;
 }
 
-export async function snapshotDiscography(
-    mbid: string,
-    query: { canonical?: string; type?: string },
-    userId: string,
-) {
-    const canonical = query.canonical === "true";
-    const filter = canonical
-        ? sql`AND kind IN ('album','soundtrack')`
-        : query.type
-          ? sql`AND kind=${query.type}`
-          : sql``;
-    const { rows } = await db.execute<
-        DiscographyRow & {
-            musicbrainzId: string;
-            coverArtUrl: string | null;
-        }
-    >(sql`
+type SnapshotRow = DiscographyRow & {
+    musicbrainzId: string;
+    coverArtUrl: string | null;
+    credit: string | null;
+    libraryStatus?: string | null;
+    myRating?: number | null;
+};
+
+const memberColumns = {
+    libraryStatus: sql<
+        string | null
+    >`CASE WHEN ${userLibraryItem.heard} THEN 'Listened'
+        WHEN ${userLibraryItem.wanted} THEN 'Want to listen'
+        WHEN ${userLibraryItem.favorite} THEN 'Favorite'
+        WHEN ${userLibraryItem.owned} THEN 'Owned' END`,
+    myRating: sql<number | null>`${userLibraryItem.rating} / 10.0::float`,
+};
+
+function libraryMatch(albumId: ReturnType<typeof sql>, userId: string) {
+    return sql`${userLibraryItem.releaseGroupId}=${albumId} AND ${userLibraryItem.userId}=${userId}
+        AND NOT ${userLibraryItem.archived}`;
+}
+
+// Load the same complete set for both readers. Never join library data
+// for a public request. A cached group keeps its local link and artwork.
+async function snapshotRows(mbid: string, userId?: string) {
+    const credits = artistCredits(mbid);
+    const library = userId
+        ? sql`, ${memberColumns.libraryStatus} AS "libraryStatus", ${memberColumns.myRating} AS "myRating"`
+        : sql``;
+    const join = userId
+        ? sql`LEFT JOIN ${userLibraryItem} ON ${libraryMatch(sql`cached.id`, userId)}`
+        : sql``;
+    const { rows } = await db.execute<SnapshotRow>(sql`
         SELECT cached.id, g.mbid AS "musicbrainzId", g.title, kind AS "releaseType", cached.cover_art_url AS "coverArtUrl",
             secondary AS "secondaryTypes", issued::text AS "firstReleaseDate", g.editions, g.credit,
+            ${duplicateKey(sql`g.mbid`)} AS "duplicateKey",
+            ${promotionOnly(sql`cached.id`, sql`g.mbid`)} AS "promotionOnly",
             ${bootlegOnly(sql`cached.id`, sql`g.mbid`)} AS "bootlegOnly",
-            CASE WHEN item.heard THEN 'Listened' WHEN item.wanted THEN 'Want to listen' WHEN item.favorite THEN 'Favorite' WHEN item.owned THEN 'Owned' END AS "libraryStatus",item.rating / 10.0::float AS "myRating"
+            ${credits.secondary(sql`g.mbid`)} AS "secondaryCredit"
+            ${library}
         FROM mb_catalog.album g LEFT JOIN release_group cached ON cached.musicbrainz_id=g.mbid
-        LEFT JOIN user_library_item item ON item.release_group_id=cached.id AND item.user_id=${userId} AND NOT item.archived
-        WHERE artist_mbid=${mbid} ${filter}`);
-    const native = await db
-        .select(discographyColumns)
+        ${join}
+        WHERE (g.artist_mbid=${mbid} OR ${credits.includes(sql`g.mbid`)})
+        AND cached.removed_at IS NULL AND cached.merged_into_id IS NULL`);
+    return rows;
+}
+
+export async function artistDiscography(
+    source: { mbid: string | null; localId?: string; snapshot: boolean },
+    query: { canonical?: string; type?: string } = {},
+    userId?: string,
+) {
+    const { mbid, localId, snapshot } = source;
+    const credits = artistCredits(mbid);
+    const rows = snapshot && mbid ? await snapshotRows(mbid, userId) : [];
+    const lookup = db
+        .select({
+            ...discographyColumns,
+            ...(userId ? memberColumns : {}),
+            secondaryCredit: credits.secondary(
+                sql`${releaseGroup.musicbrainzId}`,
+            ),
+        })
         .from(releaseGroup)
-        .innerJoin(artist, eq(releaseGroup.artistId, artist.id))
         .where(
-            sql`${artist.musicbrainzId}=${mbid} AND ${releaseGroup.removedAt} IS NULL AND ${releaseGroup.mergedIntoId} IS NULL`,
+            sql`(${releaseGroup.artistId}=${localId ?? null} OR ${credits.includes(sql`${releaseGroup.musicbrainzId}`)})
+          AND ${releaseGroup.removedAt} IS NULL AND ${releaseGroup.mergedIntoId} IS NULL
+          AND EXISTS (SELECT FROM artist a WHERE a.id=${releaseGroup.artistId}
+            AND a.removed_at IS NULL AND a.merged_into_id IS NULL)`,
         );
+    const native = await (userId
+        ? lookup.leftJoin(
+              userLibraryItem,
+              libraryMatch(sql`${releaseGroup.id}`, userId),
+          )
+        : lookup);
     const included = new Set(rows.map((r) => r.musicbrainzId));
     const extra = native.filter(
-        (r) =>
-            (!r.musicbrainzId || !included.has(r.musicbrainzId)) &&
-            (canonical || !query.type || r.releaseType === query.type),
+        (r) => !r.musicbrainzId || !included.has(r.musicbrainzId),
     );
-    return discography(
+    const canonical = query.canonical === "true";
+    const sorted = discography(
         [
             ...rows.map((r) => ({
                 ...r,
                 coverArtUrl: r.coverArtUrl ?? coverArtUrl(r.musicbrainzId),
             })),
-            ...extra,
+            ...extra.map((r) => ({
+                ...r,
+                credit: r.primaryArtistCredit,
+                editions: undefined,
+            })),
         ],
         canonical,
     );
+    return canonical || !query.type
+        ? sorted
+        : sorted.filter((r) => r.releaseType === query.type);
 }
 
 // Allocate app IDs only for selected albums. Never replace existing cache

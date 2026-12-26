@@ -1,4 +1,5 @@
 import { preview } from "@melolist/db";
+import { startCreditRefresh } from "./credit-roles";
 import { startHealth } from "./catalog-health";
 import { startTracklists } from "./tracklists";
 import { startEnrichment, budgets, byteLimit } from "./enrich";
@@ -107,6 +108,10 @@ const { albums, backfill } = budgets(
     process.env.CATALOG_ENRICH_DAILY,
     process.env.CATALOG_IMPORT_DAILY,
 );
+const stopCredits =
+    !preview && backfill && process.env.CATALOG_LOCAL_ONLY !== "true"
+        ? startCreditRefresh(byteLimit)
+        : null;
 const stopTracklists =
     !preview && process.env.CATALOG_LOCAL_ONLY !== "true"
         ? startTracklists(backfill, byteLimit)
@@ -148,6 +153,7 @@ async function shutdown(signal: string) {
     console.log(`[worker] ${signal} received, closing...`);
     stopBackfill?.();
     stopHealth?.();
+    stopCredits?.();
     stopEnrichment?.();
     stopTracklists?.();
     await Promise.all([worker.close(), images?.close(), stopPortraits?.()]);

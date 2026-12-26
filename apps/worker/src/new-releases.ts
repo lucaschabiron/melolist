@@ -1,3 +1,4 @@
+import { saveSharedCredits } from "./album-credits";
 import { db, sql } from "@melolist/db";
 import {
     coverArtUrl,
@@ -216,6 +217,7 @@ export async function saveNewReleases(picks: ReturnType<typeof verified>) {
                 SELECT ${id},a.id,${joinArtistCredit(group["artist-credit"], credit.name)},${group.title},'album','{}',${date},${coverArtUrl(id)},now(),'pending'
                 FROM artist a WHERE a.musicbrainz_id=${credit.id} AND a.removed_at IS NULL AND a.merged_into_id IS NULL
                 ON CONFLICT(musicbrainz_id) DO NOTHING`);
+            await saveSharedCredits(tx, group);
             await tx.execute(sql`
                 INSERT INTO catalog_new_release(release_group_id,artist_listeners)
                 SELECT id,${listeners} FROM release_group WHERE musicbrainz_id=${id}

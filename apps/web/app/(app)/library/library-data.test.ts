@@ -5,6 +5,7 @@ import {
     collection,
     copyCounts,
     diaryLink,
+    hasReviewOrDiaryEntry,
     initial,
     stats,
     art,
@@ -50,6 +51,44 @@ const unknown: Item = {
     type: "ep",
 };
 const items = [unknown, post, debut];
+
+test("cleared scores alone do not lock Listened on the album or in the library", () => {
+    const at = "2025-01-02T12:00:00Z";
+    const item = {
+        ...unknown,
+        status: "listened" as const,
+        heard: true,
+        wanted: false,
+        favorite: false,
+        archived: false,
+        copies: {},
+        reviewed: false,
+        plays: 0,
+    };
+    const album = {
+        libraryItem: { ...item, listenedAt: null },
+        ratingChanges: [{ at, previous: 7, rating: null }],
+        reviews: [],
+        mainReview: null,
+        history: [],
+    };
+    expect(hasReviewOrDiaryEntry(album)).toBeFalse();
+    expect(hasReviewOrDiaryEntry(item)).toBeFalse();
+
+    const review = { id: "r", body: "Good", rating: 7, tags: [], createdAt: at };
+    expect(hasReviewOrDiaryEntry({ ...album, reviews: [review] })).toBeTrue();
+    expect(hasReviewOrDiaryEntry({ ...item, reviewed: true })).toBeTrue();
+    const listen = { id: "l", at, note: null };
+    expect(hasReviewOrDiaryEntry({ ...album, history: [listen] })).toBeTrue();
+    expect(hasReviewOrDiaryEntry({ ...item, plays: 1 })).toBeTrue();
+    expect(
+        hasReviewOrDiaryEntry({
+            ...album,
+            libraryItem: { ...album.libraryItem, listenedAt: at },
+        }),
+    ).toBeTrue();
+    expect(hasReviewOrDiaryEntry({ ...item, listened: at })).toBeTrue();
+});
 
 test("combine accent-insensitive library search, status, decade, rating and ownership", () => {
     expect(

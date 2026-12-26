@@ -1,41 +1,9 @@
-import {
-    artist,
-    db,
-    eq,
-    musicbrainzFetchLog,
-    releaseGroup,
-} from "@melolist/db";
+import { db, musicbrainzFetchLog, releaseGroup } from "@melolist/db";
 import { coverArtUrl, getReleaseGroup } from "@melolist/musicbrainz";
 import type { Job } from "bullmq";
 import { enqueueFetchReleases, type MusicbrainzJobData } from "@melolist/queue";
 import { joinArtistCredit, mapReleaseType, parseDate } from "../mappers";
-
-async function upsertArtistStub(
-    mbid: string,
-    name: string,
-    sortName: string | null,
-    disambiguation: string | null,
-): Promise<string> {
-    const [inserted] = await db
-        .insert(artist)
-        .values({
-            musicbrainzId: mbid,
-            name,
-            sortName,
-            disambiguation,
-        })
-        .onConflictDoNothing({ target: artist.musicbrainzId })
-        .returning({ id: artist.id });
-
-    if (inserted) return inserted.id;
-
-    const existing = await db
-        .select({ id: artist.id })
-        .from(artist)
-        .where(eq(artist.musicbrainzId, mbid))
-        .limit(1);
-    return existing[0]!.id;
-}
+import { saveSharedCredits, upsertArtistStub } from "../album-credits";
 
 export async function processFetchReleaseGroup(
     job: Job<MusicbrainzJobData["fetch-release-group"]>,
@@ -89,6 +57,7 @@ export async function processFetchReleaseGroup(
                 status: releaseGroup.releasesStatus,
             });
 
+        await saveSharedCredits(db, rg);
         if (row!.status !== "ready" && row!.status !== "seeding") {
             await enqueueFetchReleases(rg.id);
         }

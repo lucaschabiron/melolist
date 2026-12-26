@@ -27,6 +27,7 @@ import {
     art,
     collection,
     diaryLink,
+    hasReviewOrDiaryEntry,
     formatType,
     initial,
     sorts,
@@ -165,7 +166,7 @@ function History({ album, title }: { album: string; title?: string }) {
         null,
     );
     const [events, setEvents] = useState<Listen[]>([]);
-    const [depth, setDepth] = useState(30);
+    const [{ offset, count }, setRange] = useState({ offset: 0, count: 30 });
     const [more, setMore] = useState(false);
     const [pending, setPending] = useState(true);
     const [error, setError] = useState(false);
@@ -178,19 +179,24 @@ function History({ album, title }: { album: string; title?: string }) {
             const items: Listen[] = [];
             let hasMore = true;
             // The history API limits each request to 100 entries.
-            while (items.length < depth && hasMore && !ctl.signal.aborted) {
-                const limit = Math.min(100, depth - items.length);
-                const result = await request<{ items: Listen[]; hasMore: boolean }>(
-                    `users/me/collection/history?limit=${limit}&offset=${items.length}${album ? "&album=" + encodeURIComponent(album) : ""}`,
+            while (items.length < count && hasMore && !ctl.signal.aborted) {
+                const limit = Math.min(100, count - items.length);
+                const result = await request<{
+                    items: Listen[];
+                    hasMore: boolean;
+                }>(
+                    `users/me/collection/history?limit=${limit}&offset=${offset + items.length}${album ? "&album=" + encodeURIComponent(album) : ""}`,
                     "GET",
                     undefined,
                     ctl.signal,
                 );
+                if (!result.items.length && result.hasMore)
+                    throw new Error("Empty diary page with more entries");
                 items.push(...result.items);
                 hasMore = result.hasMore;
             }
             if (ctl.signal.aborted) return;
-            setEvents(items);
+            setEvents((old) => (offset ? [...old, ...items] : items));
             setMore(hasMore);
         }
         void loadHistory()
@@ -201,7 +207,7 @@ function History({ album, title }: { album: string; title?: string }) {
                 if (!ctl.signal.aborted) setPending(false);
             });
         return () => ctl.abort();
-    }, [depth, retry, album]);
+    }, [offset, count, retry, album]);
     const day = (at: string) =>
         new Date(at).toLocaleDateString("en-US", {
             weekday: "long",
@@ -271,7 +277,9 @@ function History({ album, title }: { album: string; title?: string }) {
                 <Button
                     tone="secondary"
                     className="ui-more"
-                    onClick={() => setDepth((n) => n + 30)}
+                    onClick={() =>
+                        setRange({ offset: events.length, count: 30 })
+                    }
                 >
                     Show earlier listens
                 </Button>
@@ -303,9 +311,28 @@ function History({ album, title }: { album: string; title?: string }) {
                     entry={edit.event}
                     focusNote={edit.note}
                     close={() => setEdit(null)}
-                    saved={() => {
+                    saved={(change) => {
                         setEdit(null);
-                        setRetry((n) => n + 1);
+                        if (
+                            change.date === undefined &&
+                            change.note !== undefined
+                        ) {
+                            const note = change.note;
+                            setEvents((old) =>
+                                old.map((event) =>
+                                    event.id === edit.event.id
+                                        ? { ...event, note }
+                                        : event,
+                                ),
+                            );
+                        } else {
+                            // Moving or removing a listen can reorder earlier pages.
+                            setRange({
+                                offset: 0,
+                                count: Math.max(30, events.length),
+                            });
+                            setRetry((n) => n + 1);
+                        }
                         router.refresh();
                     }}
                 />
@@ -1164,13 +1191,7 @@ export default function Library({
                     title={editing.title}
                     mbid={editing.mbid}
                     item={editing}
-                    hasHistory={
-                        !!(
-                            editing.reviewed ||
-                            editing.listened ||
-                            editing.plays
-                        )
-                    }
+                    hasReviewOrDiaryEntry={hasReviewOrDiaryEntry(editing)}
                     close={() => setEditing(null)}
                     save={async (fields, message) => {
                         await updateLibrary(editing.mbid!, fields);

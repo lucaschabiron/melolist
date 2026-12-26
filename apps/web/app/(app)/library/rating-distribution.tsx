@@ -35,7 +35,6 @@ export function RatingDistribution({
                             " out of 10"
                         }
                         aria-pressed={i === range}
-                        onFocus={() => setRange(i)}
                         onClick={() => setRange(i)}
                     >
                         <small>{n}</small>{" "}
