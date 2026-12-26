@@ -93,6 +93,40 @@ test("all member sections keep navigation and titles in place", async ({
     }
 });
 
+test("Undo retries a failed restore but never targets another album's save notice", async ({
+    page,
+}) => {
+    let restores = 0;
+    await page.route("**/users/me/discover/*", (route) => {
+        const { action } = route.request().postDataJSON();
+        return route.fulfill({
+            status: action === "undo" && ++restores === 1 ? 503 : 200,
+            json: {},
+        });
+    });
+    await page.route("**/users/me/backlog/*", (route) =>
+        route.fulfill({ json: { added: true } }),
+    );
+    await page.goto("/");
+    const shelf = page.getByRole("region", { name: "Album recommendations" });
+    const hide = shelf.getByRole("button", { name: /^Not interested in/ });
+    test.skip((await hide.count()) < 2, "Requires two album recommendations.");
+    const undo = shelf.getByRole("button", { name: "Undo" });
+    const toast = shelf.getByRole("status");
+    await hide.first().click();
+    await expect(undo).toBeEnabled();
+    await shelf.getByRole("button", { name: /^Want to listen/ }).first().click();
+    await expect(toast).toContainText("saved to Want to listen");
+    expect(await undo.count()).toBe(0);
+    await toast.getByRole("button", { name: "Dismiss" }).click();
+    await undo.click();
+    await expect(toast).toContainText("Couldn’t restore");
+    await expect(undo).toBeEnabled();
+    await undo.click();
+    await expect(toast).toHaveCount(0);
+    expect(restores).toBe(2);
+});
+
 test("review fields stay clear of the footer and Escape preserves the draft", async ({
     page,
 }) => {
