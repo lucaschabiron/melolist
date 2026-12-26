@@ -23,13 +23,14 @@ export function Listen({ kind, id, title, artist }: Props) {
     const [result, setResult] = useState<{
         key: string;
         links: Matches;
+        failed?: boolean;
     } | null>(null);
     const key = kind + "/" + id;
     const links = result?.key === key ? result.links : null;
     const query = [artist, title].filter(Boolean).join(" ");
     async function show() {
         setOpen(true);
-        if (links) return;
+        if (links && !result?.failed) return;
         try {
             const r = await fetch(
                 new URL("catalog/public/listen/" + key, apiBaseUrl),
@@ -41,7 +42,7 @@ export function Listen({ kind, id, title, artist }: Props) {
             if (!r.ok) throw Error();
             setResult({ key, links: await r.json() });
         } catch {
-            setResult({ key, links: {} });
+            setResult({ key, links: {}, failed: true });
         }
     }
     return (
