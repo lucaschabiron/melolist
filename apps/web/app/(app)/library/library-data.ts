@@ -1,5 +1,6 @@
 import { ratingBin } from "@melolist/api/stats";
 import type { StatusId } from "../../lib/library-status";
+import type { ListenerState } from "../albums/[mbid]/album-data";
 
 export type RecordInfo = {
     title: string;
@@ -27,6 +28,17 @@ export type Item = RecordInfo & {
     updated: string;
     listened: string | null;
 };
+export function hasReviewOrDiaryEntry(source: ListenerState | Item | null) {
+    if (!source) return false;
+    if ("reviews" in source)
+        return !!(
+            source.reviews.length ||
+            source.history?.length ||
+            source.libraryItem?.listenedAt
+        );
+    return !!(source.reviewed || source.listened || source.plays);
+}
+
 export function diaryLink(album?: string | null) {
     return (
         "/library?view=diary" +

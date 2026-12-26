@@ -10,7 +10,7 @@ import { useSession } from "../../../lib/auth-client";
 import { trackAction } from "../../../lib/umami";
 import { catalogKey } from "../../catalog-key";
 import { ListenSaved } from "../../library/listen-editor";
-import { diaryLink } from "../../library/library-data";
+import { diaryLink, hasReviewOrDiaryEntry } from "../../library/library-data";
 import { AlbumActions, type Action } from "../../library/actions";
 import { ratingSummary } from "../../../../lib/ratings";
 import { RemovalDialog } from "../../_components/removal-dialog";
@@ -267,6 +267,8 @@ function Reviews({
     const [sort, setSort] = useState("newest");
     const [offset, setOffset] = useState(0);
     const [data, setData] = useState<Community | null>(null);
+    const [loadedOffset, setLoadedOffset] = useState<number | null>(null);
+    const loading = loadedOffset !== offset || !data;
     const [error, setError] = useState(false);
     const [retry, setRetry] = useState(0);
     useEffect(() => {
@@ -276,6 +278,7 @@ function Reviews({
             .then((result) => {
                 if (!ctl.signal.aborted) {
                     setData(result);
+                    setLoadedOffset(offset);
                     onScores(result.scores);
                 }
             })
@@ -308,7 +311,7 @@ function Reviews({
                 <RetryNotice onRetry={() => setRetry((n) => n + 1)}>
                     Couldn’t load reviews.
                 </RetryNotice>
-            ) : !data ? (
+            ) : loading || !data ? (
                 <p role="status" className={css.empty}>
                     Loading reviews…
                 </p>
@@ -346,15 +349,15 @@ function Reviews({
             {data && (offset > 0 || data.hasMore) && (
                 <div className={css.pager}>
                     <button
-                        disabled={!offset}
-                        onClick={() => setOffset((n) => n - 5)}
+                        disabled={loading || error || !offset}
+                        onClick={() => setOffset(offset - 5)}
                     >
                         Previous
                     </button>
                     <span>Page {1 + offset / 5}</span>
                     <button
-                        disabled={!data.hasMore}
-                        onClick={() => setOffset((n) => n + 5)}
+                        disabled={loading || error || !data.hasMore}
+                        onClick={() => setOffset(offset + 5)}
                     >
                         Next
                     </button>
@@ -511,12 +514,8 @@ export default function AlbumView({
     const history = state?.history ?? [];
     const changes = state?.ratingChanges ?? [];
     const impression = history.find((entry) => entry.note);
-    const hasHistory = !!(
-        state?.reviews.length ||
-        history.length ||
-        changes.length ||
-        item?.listenedAt
-    );
+    const hasEntries = hasReviewOrDiaryEntry(state);
+    const hasHistory = hasEntries || changes.length > 0;
     function commit(fields: LibraryUpdate) {
         setMessage("");
         void save(fields).catch(() => {});
@@ -869,7 +868,7 @@ export default function AlbumView({
                             ? catalogKey(data.selectedRelease)
                             : undefined
                     }
-                    hasHistory={hasHistory}
+                    hasReviewOrDiaryEntry={hasEntries}
                     close={close}
                     save={async (fields, note) => {
                         await save(fields);
