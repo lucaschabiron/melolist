@@ -62,7 +62,7 @@ export function ListenEditor({
     focusNote?: boolean;
     entry: Pick<Listen, "id" | "title"> & Partial<Pick<Listen, "at" | "note">>;
     close: () => void;
-    saved: () => void;
+    saved: (change: { date?: string | null; note?: string | null }) => void;
 }) {
     const original = entry.at?.slice(0, 10);
     const [date, setDate] = useState(original);
@@ -89,19 +89,16 @@ export function ListenEditor({
         setBusy(true);
         setFailed(false);
         try {
-            await request(
-                "users/me/diary/" + entry.id,
-                "PATCH",
-                remove
-                    ? { date: null }
-                    : {
-                          ...(date !== original ? { date } : {}),
-                          ...(note.trim() !== (entry.note ?? "")
-                              ? { note: note.trim() || null }
-                              : {}),
-                      },
-            );
-            saved();
+            const change: { date?: string | null; note?: string | null } = remove
+                ? { date: null }
+                : {
+                      ...(date !== original ? { date } : {}),
+                      ...(note.trim() !== (entry.note ?? "")
+                          ? { note: note.trim() || null }
+                          : {}),
+                  };
+            await request("users/me/diary/" + entry.id, "PATCH", change);
+            saved(change);
         } catch {
             setFailed(true);
             setBusy(false);
