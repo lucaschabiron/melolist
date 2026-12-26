@@ -1,4 +1,5 @@
 import { removal, setHidden } from "./removal";
+import { editReview } from "./library";
 import { test, expect } from "bun:test";
 import { feed, parseCursor } from "./home";
 import { comments, postComment, setLike, deleteComment } from "./interactions";
@@ -253,6 +254,55 @@ test.skipIf(!isolated)(
                 await removal(owner, "activity", id, second.version),
             ).toEqual({ ok: true });
             expect(await comments(id, viewer)).toBeNull();
+        } finally {
+            await cleanup();
+        }
+    },
+);
+test.skipIf(!isolated)(
+    "editing just the promoted review's text applies its rating only on save",
+    async () => {
+        const { owner, group, cleanup } = await fixture();
+        try {
+            const data = { userId: owner, releaseGroupId: group };
+            const reviews = await db
+                .insert(userReview)
+                .values([
+                    { ...data, body: "Earlier", rating: 70, isMain: false },
+                    { ...data, body: "Current", rating: 90, isMain: true },
+                ])
+                .returning();
+            const earlier = reviews.find((review) => !review.isMain);
+            const main = reviews.find((review) => review.isMain);
+            if (!earlier || !main) throw Error("missing reviews");
+            await db.insert(userLibraryItem).values({ ...data, rating: 80 });
+            async function albumRating() {
+                const [album] = await db
+                    .select()
+                    .from(userLibraryItem)
+                    .where(eq(userLibraryItem.userId, owner));
+                return album?.rating;
+            }
+
+            const preview = await removal(owner, "reviews", main.id);
+            if (
+                !preview ||
+                typeof preview === "string" ||
+                !("version" in preview)
+            )
+                throw Error("missing preview");
+            expect(
+                await removal(owner, "reviews", main.id, preview.version),
+            ).toEqual({ ok: true });
+            expect(await albumRating()).toBe(80);
+
+            const saved = await editReview(owner, earlier, {
+                rating: earlier.rating,
+                tags: earlier.tags,
+                body: "Corrected",
+            });
+            expect(saved).toMatchObject({ isMain: true, body: "Corrected" });
+            expect(await albumRating()).toBe(70);
         } finally {
             await cleanup();
         }

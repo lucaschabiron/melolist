@@ -391,6 +391,89 @@ for (const reason of ["review", "dated listen"]) {
     });
 }
 
+for (const [view, kind] of [
+    ["Your reviews", "main"],
+    ["Profile", "main"],
+    ["Your reviews", "secondary"],
+] as const) {
+    test(`${view} explains the rating after deleting the ${kind} review`, async ({
+        page,
+    }) => {
+        const group = process.env.MELOLIST_UI_REVIEW_ALBUM;
+        test.skip(
+            !group,
+            "Use a test album with an earlier 7/10 review and a main 9/10 review.",
+        );
+        // Keep the fixture intact. Fail the first confirmation, then succeed.
+        let attempts = 0;
+        await page.route("**/users/me/reviews/**", async (route) => {
+            if (route.request().method() === "GET")
+                return route.fulfill({
+                    json: {
+                        likes: 0,
+                        comments: 0,
+                        version: "fixture",
+                        listen: false,
+                    },
+                });
+            if (route.request().method() === "DELETE")
+                return route.fulfill({
+                    status: ++attempts === 1 ? 500 : 200,
+                    json: {},
+                });
+            return route.abort();
+        });
+        await page.goto("/reviews");
+        if (view === "Profile") {
+            await page
+                .getByRole("button", { name: "Open profile menu" })
+                .click();
+            const href = await page
+                .getByRole("link", { name: "Profile", exact: true })
+                .getAttribute("href");
+            await page.goto(href + "?tab=reviews");
+        }
+        const highest = page.getByRole("button", { name: "Highest rated" });
+        await highest.click();
+        const reviews = page.getByRole("article").filter({
+            has: page.locator(`a[href="/albums/${group}"]`),
+        });
+        await expect(reviews).toHaveCount(2);
+        const main = reviews.filter({ hasText: "9.0/10" });
+        const earlier = reviews.filter({ hasText: "7.0/10" });
+        const target = kind === "main" ? main : earlier;
+        const dialog = page.getByRole("dialog");
+        const open = target.getByRole("button", { name: /^Delete review of/ });
+        async function remove() {
+            await open.click();
+            await dialog.getByRole("button", { name: "Delete review" }).click();
+        }
+        async function checkNotice(row: typeof main, message: string) {
+            await row.getByRole("button", { name: /^Edit review of/ }).click();
+            await expect(dialog).toContainText(message);
+            await dialog.getByRole("button", { name: "Cancel" }).click();
+        }
+        const updates = "Saving it also updates your album rating.";
+        const keeps = "Saving it keeps your current album rating.";
+        await open.click();
+        await dialog.getByRole("button", { name: "Cancel" }).click();
+        await expect(reviews).toHaveCount(2);
+        expect(attempts).toBe(0);
+
+        await remove();
+        await expect(dialog.getByRole("alert")).toBeVisible();
+        await dialog.getByRole("button", { name: "Cancel" }).click();
+        await expect(reviews).toHaveCount(2);
+        await checkNotice(main, updates);
+        await checkNotice(earlier, keeps);
+
+        await remove();
+        await expect(target).toHaveCount(0);
+        await expect(highest).toHaveAttribute("aria-pressed", "true");
+        await checkNotice(kind === "main" ? earlier : main, updates);
+    });
+}
+
 test("Back reopens the Top 500 at the selected track", async ({ page }) => {
     test.skip(
         !profile,
