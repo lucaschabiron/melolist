@@ -147,7 +147,6 @@
 }
 .ui-access {
     max-width: 400px;
-    min-height: 100svh;
     display: grid;
     align-items: start;
     padding-block: clamp(32px, 11svh, 132px) 36px;
@@ -171,6 +170,17 @@
 }
 .ui-access a:hover {
     text-decoration: underline;
+}
+.ui-signup-notice {
+    color: var(--color-muted);
+    font-size: var(--text-label);
+    line-height: 1.55;
+}
+.ui-access .ui-signup-notice a {
+    display: inline;
+    font-size: inherit;
+    text-decoration: underline;
+    text-underline-offset: 0.15em;
 }
 .ui-notice {
     max-width: 560px;

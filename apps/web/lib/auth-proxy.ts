@@ -65,6 +65,8 @@ export async function proxy(request: NextRequest) {
         )
     )
         return NextResponse.next();
+    if (["/legal", "/privacy", "/terms"].includes(pathname))
+        return NextResponse.next();
     const publicAlias = pathname.match(
         /^\/(artists|albums|tracks|profile)\/([^/]+)$/,
     );

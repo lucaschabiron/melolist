@@ -1,3 +1,4 @@
+import { SiteFooter } from "../_ui/site-footer";
 import { Main } from "../_ui/page";
 import type { Metadata } from "next";
 
@@ -91,15 +92,15 @@ export default function Welcome() {
                         <Join />
                     </section>
                 </Main>
-                <footer className={css.footer}>
+                <SiteFooter>
                     <a href="#top" aria-label="Back to top">
-                        <BrandLogo width={143} />
+                        <BrandLogo width={115} className="w-24 sm:w-[115px]" />
                     </a>
                     <nav aria-label="Footer">
                         <EntryLink start="login">Sign in</EntryLink>
                         <EntryLink start="signup">Create account</EntryLink>
                     </nav>
-                </footer>
+                </SiteFooter>
             </div>
         </FeaturedSelection>
     );

@@ -8,6 +8,7 @@ import {
 } from "react";
 import { usePathname, useSearchParams } from "next/navigation";
 import { ActionLink } from "../_ui/controls";
+import { SiteFooter } from "../_ui/site-footer";
 import { GuestHeader } from "../_ui/guest-header";
 import { Header } from "../(app)/header";
 import { authReturn } from "../(auth)/return-path";
@@ -92,10 +93,10 @@ const SignedIn = createContext(false);
 const VisitorPreview = createContext(false);
 export function Catalogue({
     children,
-    footer,
+    guestLinks,
 }: {
     children: React.ReactNode;
-    footer: React.ReactNode;
+    guestLinks: React.ReactNode;
 }) {
     const { data, isPending } = useHydratedSession();
     const pathname = usePathname();
@@ -189,8 +190,8 @@ export function Catalogue({
                     }}
                 >
                     {children}
-                    {!member && footer}
                 </div>
+                <SiteFooter>{!member && guestLinks}</SiteFooter>
             </SignedIn.Provider>
         </VisitorPreview.Provider>
     );

@@ -172,7 +172,33 @@ export default function SignupPage() {
                         {errors.form}
                     </p>
                 )}
-                <Button type="submit" disabled={loading}>
+                <p id="signup-notice" className="ui-signup-notice">
+                    Your profile is public by default. By creating an account,
+                    you agree to our{" "}
+                    <Link
+                        href="/terms"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                    >
+                        Terms of Use
+                        <span className="sr-only"> (opens in a new tab)</span>
+                    </Link>{" "}
+                    and acknowledge our{" "}
+                    <Link
+                        href="/privacy"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                    >
+                        Privacy Policy
+                        <span className="sr-only"> (opens in a new tab)</span>
+                    </Link>
+                    .
+                </p>
+                <Button
+                    type="submit"
+                    disabled={loading}
+                    aria-describedby="signup-notice"
+                >
                     {loading ? "Creating account…" : "Create account"}
                 </Button>
             </AccountForm>

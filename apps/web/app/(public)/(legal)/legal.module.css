@@ -1,0 +1,36 @@
+.document {
+    max-width: 56ch;
+    margin-inline: auto;
+    padding-block: var(--title-inset) var(--spacing-8);
+    font-size: var(--text-review);
+    line-height: 1.65;
+}
+.updated {
+    font-size: var(--text-label);
+    color: var(--color-muted);
+}
+.document :global(.ui-page-title) {
+    padding-top: 8px;
+}
+.document h2 {
+    margin: 32px 0 8px;
+    font-size: var(--text-panel);
+    line-height: 1.25;
+    font-weight: 650;
+    letter-spacing: -0.025em;
+}
+.document p strong {
+    display: inline;
+    line-height: inherit;
+}
+.document p + p {
+    margin-top: 16px;
+}
+.document a {
+    color: var(--color-action);
+    text-decoration: underline;
+    text-underline-offset: 0.18em;
+}
+.document a:hover {
+    color: var(--color-action-hover);
+}

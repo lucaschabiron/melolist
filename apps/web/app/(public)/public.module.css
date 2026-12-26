@@ -3,7 +3,6 @@
     line-height: 1.55;
     overflow-wrap: anywhere;
 }
-.footer,
 .hero,
 .search,
 .line,
@@ -15,7 +14,6 @@
     align-items: center;
     gap: 20px;
 }
-.footer,
 .hero {
     justify-content: space-between;
 }
@@ -33,12 +31,6 @@
 .prose a,
 .main small a {
     color: var(--color-action);
-}
-.footer {
-    border-top: 1px solid var(--color-line);
-    margin-top: 64px;
-    padding: 24px 0 42px;
-    font-size: var(--text-label);
 }
 .hero {
     padding: 28px 0 8px;
@@ -519,7 +511,7 @@
     }
 }
 @media (scripting: enabled) {
-    .site[data-pending="true"] :is(.cta, footer) {
+    .site[data-pending="true"] .cta {
         visibility: hidden;
     }
 }

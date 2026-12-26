@@ -121,3 +121,68 @@ test("missing guides keep a meaningful title and return path", async ({
     ).toHaveAttribute("href", "/discover");
     await checkPage(page);
 });
+
+test("visitors can read the legal pages from the home footer without signing in", async ({
+    page,
+}) => {
+    await page.goto("/");
+    const footer = page.getByRole("contentinfo");
+    for (const [name, path] of [
+        ["Legal Notice", "/legal"],
+        ["Privacy Policy", "/privacy"],
+        ["Terms of Use", "/terms"],
+    ] as const) {
+        const link = footer.getByRole("link", { name });
+        await expect(link).toHaveAttribute("href", path);
+        await link.press("Enter");
+        await expect(page).toHaveURL(path);
+        await expect(page.getByRole("heading", { level: 1 })).toHaveText(name);
+        await expect(
+            page
+                .getByRole("main")
+                .getByRole("link", {
+                    name: "contact@melolist.com",
+                })
+                .first(),
+        ).toHaveAttribute(
+            "href",
+            "mailto:contact@melolist.com?subject=%5BMeloList%5D%20",
+        );
+        await checkPage(page);
+    }
+});
+
+test("sign-up keeps entered details while reading the terms and privacy policy", async ({
+    page,
+}) => {
+    await page.setViewportSize({ width: 320, height: 700 });
+    await page.goto("/signup");
+    const form = page.locator("main form");
+    const username = form.getByLabel("Username");
+    await expect(
+        form.getByRole("button", { name: "Create account" }),
+    ).toHaveAccessibleDescription(
+        /Your profile is public by default.*agree to our Terms of Use.*acknowledge our Privacy Policy/,
+    );
+    await username.fill("newlistener");
+    await form.getByLabel("Password", { exact: true }).focus();
+    for (const name of ["Terms of Use", "Privacy Policy"]) {
+        await page.keyboard.press("Tab");
+        const link = form.getByRole("link", { name });
+        await expect(link).toBeFocused();
+        const opened = page.waitForEvent("popup");
+        await link.press("Enter");
+        const policy = await opened;
+        await expect(policy.getByRole("heading", { level: 1 })).toHaveText(
+            name,
+        );
+        await checkPage(policy);
+        await policy.close();
+    }
+    await page.keyboard.press("Tab");
+    await expect(
+        form.getByRole("button", { name: "Create account" }),
+    ).toBeFocused();
+    await expect(username).toHaveValue("newlistener");
+    await checkPage(page);
+});

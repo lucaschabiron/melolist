@@ -6,15 +6,12 @@
     font-family: var(--font-geist-sans), sans-serif;
     overflow: clip;
 }
-.footer,
 .hero,
 .guide,
 .end {
     width: var(--width);
     margin: auto;
 }
-.footer,
-.footer nav,
 .cta,
 .caption,
 .caption button,
@@ -25,26 +22,14 @@
     display: flex;
     align-items: center;
 }
-.footer,
 .sampleTitle {
     justify-content: space-between;
-}
-.footer nav {
-    gap: 34px;
-    font-size: var(--text-body);
-    font-weight: 500;
-}
-.footer nav {
-    color: var(--color-muted);
 }
 .page a {
     transition:
         background 0.2s,
         color 0.2s,
         transform 0.2s;
-}
-.footer a:hover {
-    color: var(--color-action);
 }
 .cta {
     border-radius: var(--radius-control);
@@ -481,13 +466,6 @@
 .end .cta {
     margin: 36px auto 0;
 }
-.footer {
-    padding: 32px 0 52px;
-    border-top: 1px solid var(--color-line);
-}
-.footer img {
-    width: 115px;
-}
 @media (max-width: 980px) {
     .page {
         --width: calc(100% - var(--gutter) * 2);
@@ -519,10 +497,6 @@
 @media (max-width: 740px) {
     .page {
         --width: min(100% - var(--gutter) * 2, 540px);
-    }
-    .footer nav {
-        gap: 17px;
-        font-size: var(--text-label);
     }
     .hero,
     .guide {
@@ -610,15 +584,6 @@
     }
     .end {
         padding: 64px 10px;
-    }
-    .footer {
-        padding: 25px 0 45px;
-    }
-    .footer img {
-        width: 96px;
-    }
-    .footer nav {
-        font-size: var(--text-caption);
     }
 }
 @media (max-width: 410px) {
