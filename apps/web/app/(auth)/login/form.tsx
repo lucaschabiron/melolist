@@ -1,4 +1,5 @@
 "use client";
+import { trackAction } from "../../lib/analytics";
 import { AccountForm } from "../../_ui/account-form";
 import { ReturnHint } from "../return-hint";
 import { authReturn } from "../return-path";
@@ -93,6 +94,7 @@ export default function LoginPage() {
                 setErrors({ form: error.message ?? "Sign in failed." });
                 return;
             }
+            trackAction("login-succeeded");
             router.push(destination);
         } catch {
             setErrors({

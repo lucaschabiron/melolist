@@ -1,4 +1,6 @@
 "use client";
+import { trackMember } from "../lib/analytics";
+import { pageGroup } from "../lib/vitals";
 import { Avatar } from "../_ui/artwork";
 import { authReturn } from "../(auth)/return-path";
 import css from "./header.module.css";
@@ -250,6 +252,11 @@ export function Header() {
     const router = useRouter();
     const pathname = usePathname();
     const { data: session, isPending } = useHydratedSession();
+
+    const member = !!session?.user;
+    useEffect(() => {
+        if (member && pageGroup(pathname)) trackMember();
+    }, [member, pathname]);
 
     const handleSignOut = async () => {
         await signOut();

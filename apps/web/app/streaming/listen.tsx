@@ -1,4 +1,5 @@
 "use client";
+import { trackAction } from "../lib/analytics";
 import { useState } from "react";
 import { Modal } from "../_ui/dialog";
 import { createPortal } from "react-dom";
@@ -29,6 +30,7 @@ export function Listen({ kind, id, title, artist }: Props) {
     const links = result?.key === key ? result.links : null;
     const query = [artist, title].filter(Boolean).join(" ");
     async function show() {
+        trackAction("streaming-opened", { kind });
         setOpen(true);
         if (links && !result?.failed) return;
         try {
@@ -64,6 +66,12 @@ export function Listen({ kind, id, title, artist }: Props) {
                         }
                         target="_blank"
                         rel="noopener noreferrer"
+                        onClick={() =>
+                            trackAction("streaming-clicked", {
+                                kind,
+                                provider: preferred,
+                            })
+                        }
                         aria-label={"Listen on " + names[preferred]}
                     >
                         <svg
@@ -196,7 +204,16 @@ export function Listen({ kind, id, title, artist }: Props) {
                                                         : "Search on " +
                                                           names[service]
                                                 }
-                                                onClick={() => setOpen(false)}
+                                                onClick={() => {
+                                                    trackAction(
+                                                        "streaming-clicked",
+                                                        {
+                                                            kind,
+                                                            provider: service,
+                                                        },
+                                                    );
+                                                    setOpen(false);
+                                                }}
                                             >
                                                 {content}
                                             </a>

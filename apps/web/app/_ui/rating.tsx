@@ -1,5 +1,6 @@
 "use client";
-import { useId, useState } from "react";
+import { trackAction } from "../lib/analytics";
+import { useEffect, useId, useRef, useState } from "react";
 import { parseRating } from "../lib/ratings";
 import { today } from "../lib/display-date";
 import { Button } from "./controls";
@@ -133,6 +134,11 @@ export function RatingEditor({
     ) => Promise<void>;
     close: () => void;
 }) {
+    const opened = useRef(false);
+    useEffect(() => {
+        if (!opened.current) trackAction("rating-started");
+        opened.current = true;
+    }, []);
     const [draft, setDraft] = useState(initial?.toFixed(1) ?? "");
     const [date, setDate] = useState<string | null>(null);
     const [logId] = useState(() => crypto.randomUUID());

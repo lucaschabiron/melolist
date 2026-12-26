@@ -1,4 +1,4 @@
-import { trackAction } from "../../../lib/umami";
+import { trackAction } from "../../../lib/analytics";
 import { apiBaseUrl } from "../../../../lib/config";
 import type {
     AlbumData,
@@ -42,8 +42,14 @@ export async function getAlbum(
     return "jobId" in data ? null : data;
 }
 const library = (id: string) => `users/me/library/release-groups/${id}`;
-export const addToQueue = (id: string) =>
-    request<{ added: boolean }>("users/me/backlog/" + id, "PUT");
+export async function addToQueue(id: string) {
+    const result = await request<{ added: boolean }>(
+        "users/me/backlog/" + id,
+        "PUT",
+    );
+    if (result.added) trackAction("queue-added");
+    return result;
+}
 export const readLibrary = (id: string) => request<ListenerState>(library(id));
 export async function updateLibrary(id: string, fields: LibraryUpdate) {
     const { listenInserted } = await request<{ listenInserted: boolean }>(
@@ -52,6 +58,8 @@ export async function updateLibrary(id: string, fields: LibraryUpdate) {
         fields,
     );
     if (listenInserted) trackAction("listen-saved");
+    if (fields.favorite === true) trackAction("favorite-added");
+    if (fields.wanted === true) trackAction("queue-added");
     if (fields.rating != null) trackAction("album-rated");
 }
 export async function saveReview(

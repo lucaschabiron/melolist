@@ -15,7 +15,7 @@ import {
     type Kind,
     type Row,
 } from "@melolist/api/rankings";
-import { trackAction } from "../../lib/umami";
+import { trackAction } from "../../lib/analytics";
 
 import { request } from "../albums/[mbid]/album-client";
 

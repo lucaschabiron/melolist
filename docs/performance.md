@@ -26,7 +26,34 @@ Create a website for `melolist.com` in the self-hosted Umami instance. MeloList 
 
 Initial page views and pathname changes count once each. Query strings and fragments are ignored. Music detail, listener and review paths are grouped. No titles, identifiers, notes or search terms are included. External referrers are reduced to the origin. Settings, authentication and OAuth pages have no page views. The browser sends screen size, language and host. Like any direct HTTP destination, the collector receives the visitor's network address and user agent. Review retention and privacy disclosures before enabling collection.
 
-Actions use fixed paths and names only. `signup-requested` means the signup request succeeded, not that email verification finished. `library-added` counts a new entry observed on an album page. `album-rated` and `track-rated` count saved ratings, including edits. `review-created` counts new reviews. `duel-voted` counts wins and ties. `import-applied` counts successful nonempty imports. No scores, review text, account IDs or import contents are sent. Both page views and actions respect Do Not Track and Global Privacy Control. Web Vitals remain independent.
+Actions use fixed paths, names and bounded properties. `signup-requested` means the signup request succeeded, not that email verification finished. `library-added` counts a new entry observed on an album page. `album-rated` and `track-rated` count saved ratings, including edits. `review-created` counts new reviews. `duel-voted` counts wins and ties. `import-applied` counts successful nonempty imports. No scores, review text, account IDs or import contents are sent. Both page views and actions respect Do Not Track and Global Privacy Control. Web Vitals remain independent.
+
+### Journeys and segments
+
+Use `trackAction` in `apps/web/app/lib/analytics.ts`. Extend its typed event list instead of passing arbitrary metadata to the collector. The Umami adapter sends allowlisted properties with `event` and anonymous flags with `identify`, without a distinct user ID. All messages honor Do Not Track, Global Privacy Control and the preview flag. No extra cookies, tracking IDs or browser storage are required.
+
+| Journey | Events in order | Interpretation |
+| --- | --- | --- |
+| Discover | `search-submitted` → `search-selected` or `search-empty` | `source` is `discover` or `quick`. Quick search counts after results settle for 600 ms or at selection. An empty results view can also come from a direct link. |
+| Browse | `catalog-clicked`, `review-clicked` | Intent to open a catalog page or review. Check the subsequent grouped page view for navigation. `target` is a route family. |
+| Streaming | `streaming-opened` → `streaming-clicked` | The preferred provider can bypass the picker. Only the kind and provider are measured. An outbound click does not establish playback. |
+| Account | `signup-clicked` → `signup-started` → `signup-requested`, or `login-clicked` → `login-succeeded` | Starting means the first form edit. Email verification and subsequent login may happen in different browsers. |
+| Library | `rating-started` → `album-rated` or `track-rated`, `favorite-added`, `queue-added`, `listen-started` → `listen-saved` | Opening an editor is separate from saving. Counts include repeat actions. Use the database for account-level firsts and returns. |
+
+In Journeys, start with `/track` and show both views and events. For funnels, allow intervening steps. Keep the unfiltered report as a baseline. Use these saved segment rules in Umami.
+
+| Segment | Rule |
+| --- | --- |
+| No automation signal | Tag matches `^standard$` |
+| Suspected automation | Tag matches `^(automated\|rapid)$` |
+| Engaged visitors | Session property `engaged` is `yes` after a measured action, excluding empty results alone |
+| Music explorers | Session property `explorer` is `yes` after a catalog click, search or selection |
+| High intent | Session property `highIntent` is `yes` after account entry, signup activity, a provider click or opening a rating editor |
+| Members | Session property `member` is `yes` after an authenticated header on a measured route, successful login or member action |
+
+Tags apply to individual views and actions from rollout onward. WebDriver or HeadlessChrome marks automated traffic. Six measured views within two seconds in one document mark the sixth and subsequent hits as rapid for 30 seconds from the last burst. These are signals, not proof. Independent requests, full reloads and visitors who mimic normal browsers can evade them. Both categories retain their hits but do not set positive session flags. Earlier flags still apply. Umami sessions can span visits and segments can overlap. Selecting only engaged sessions biases conversion and bounce rates.
+
+To run the Chrome checks, use a local sample catalog with a disposable verified member. Set `NEXT_PUBLIC_UMAMI_URL=https://stats.example.invalid` and a fictional valid UUID in `NEXT_PUBLIC_UMAMI_WEBSITE_ID` before building. Run `MELOLIST_UI_ANALYTICS=1 bun run test:ui analytics.pw.ts` in `apps/web` with `MELOLIST_UI_URL`, `MELOLIST_UI_EMAIL` and `MELOLIST_UI_PASSWORD` set locally. The suite intercepts the collector and outbound streaming link.
 
 ## Diary returns
 

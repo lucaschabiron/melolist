@@ -7,7 +7,7 @@ import {
     type PreviousReview,
 } from "./import-review";
 import { Modal } from "../../_ui/dialog";
-import { trackAction } from "../../lib/umami";
+import { trackAction } from "../../lib/analytics";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { QuickDuel } from "../rankings/duel";

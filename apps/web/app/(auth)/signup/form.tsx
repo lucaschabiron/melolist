@@ -3,13 +3,13 @@ import { AccountForm } from "../../_ui/account-form";
 import { ReturnHint } from "../return-hint";
 import { authReturn } from "../return-path";
 import { useSearchParams } from "next/navigation";
-import { trackAction } from "../../lib/umami";
+import { trackAction } from "../../lib/analytics";
 
 import { Access, AccountField } from "../../_ui/access";
 import { Button } from "../../_ui/controls";
 import { focusInvalid } from "../../_ui/field";
 import Link from "next/link";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { signUp } from "../../lib/auth-client";
 
 type FieldErrors = {
@@ -20,6 +20,11 @@ type FieldErrors = {
 };
 
 export default function SignupPage() {
+    const started = useRef(false);
+    function start() {
+        if (!started.current) trackAction("signup-started");
+        started.current = true;
+    }
     const [username, setUsername] = useState("");
     const [email, setEmail] = useState("");
     const [password, setPassword] = useState("");
@@ -117,6 +122,7 @@ export default function SignupPage() {
                     value={username}
                     error={errors.username}
                     onChange={(e) => {
+                        start();
                         setUsername(e.target.value);
                         setErrors((prev) => ({
                             ...prev,
@@ -134,6 +140,7 @@ export default function SignupPage() {
                     value={email}
                     error={errors.email}
                     onChange={(e) => {
+                        start();
                         setEmail(e.target.value);
                         setErrors((prev) => ({
                             ...prev,
@@ -151,6 +158,7 @@ export default function SignupPage() {
                     error={errors.password}
                     hint="Use at least 8 characters."
                     onChange={(e) => {
+                        start();
                         setPassword(e.target.value);
                         setErrors((prev) => ({
                             ...prev,

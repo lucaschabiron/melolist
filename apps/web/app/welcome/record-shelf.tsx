@@ -46,12 +46,18 @@ export function EntryLink({
     const href = album ? featuredPath(album, start) : "/" + start;
     if (!primary)
         return (
-            <Link className={className} href={href} prefetch={false}>
+            <Link
+                data-entry={start}
+                className={className}
+                href={href}
+                prefetch={false}
+            >
                 {children}
             </Link>
         );
     return (
         <ActionLink
+            data-entry={start}
             tone="primary"
             className={className}
             prefetch={false}

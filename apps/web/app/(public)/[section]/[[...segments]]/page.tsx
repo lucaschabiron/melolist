@@ -1,3 +1,4 @@
+import { EmptySearch } from "../../../analytics";
 import { LinkDropdown } from "../../../_ui/link-dropdown";
 import { MusicHeader, TrackHeader } from "../../../_ui/music";
 import { Main, PageNotice } from "../../../_ui/page";
@@ -490,6 +491,7 @@ function Results({
     return (
         <>
             <Search query={query} filter={active} />
+            {empty && <EmptySearch key={query + ":" + active} />}
             <p className="sr-only" role="status" aria-atomic="true">
                 {list.length + listeners.length} results for {query}
             </p>
@@ -648,6 +650,7 @@ function Search({ query, filter = "all" }: { query: string; filter?: string }) {
                 Discover
             </PageTitle>
             <Form
+                data-music-search=""
                 className={css.search}
                 action="/discover"
                 key={query + filter}

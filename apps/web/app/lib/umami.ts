@@ -1,17 +1,5 @@
 import { pageGroup } from "./vitals";
-
-// Events use fixed labels and locations, even when triggered from a private page.
-const actions = {
-    "signup-requested": "/signup",
-    "library-added": "/library",
-    "album-rated": "/library",
-    "listen-started": "/library",
-    "listen-saved": "/library",
-    "track-rated": "/library",
-    "review-created": "/reviews",
-    "duel-voted": "/rankings",
-    "import-applied": "/imports",
-};
+import type { Measurement } from "./analytics";
 
 export function collector(base?: string, website?: string) {
     if (
@@ -68,13 +56,10 @@ export function sourceDomain(referrer: string, hostname: string) {
     }
 }
 
-function sendVisit(
-    url: string,
-    referrer?: string,
-    name?: keyof typeof actions,
-) {
+export function send({ type, ...fields }: Measurement) {
     if (
         !config ||
+        process.env.NEXT_PUBLIC_PREVIEW_PR ||
         typeof window === "undefined" ||
         navigator.doNotTrack === "1" ||
         (navigator as Navigator & { globalPrivacyControl?: boolean })
@@ -87,9 +72,7 @@ function sendVisit(
         hostname: location.hostname,
         language: navigator.language,
         screen: screen.width + "x" + screen.height,
-        url,
-        referrer,
-        name,
+        ...fields,
     };
     void fetch(config.endpoint, {
         method: "POST",
@@ -98,22 +81,6 @@ function sendVisit(
         referrerPolicy: "no-referrer",
         redirect: "error",
         keepalive: true,
-        body: JSON.stringify({ type: "event", payload }),
+        body: JSON.stringify({ type, payload }),
     }).catch(() => {});
-}
-
-export function trackAction(name: keyof typeof actions) {
-    sendVisit(actions[name], undefined, name);
-}
-
-export function trackPage(pathname: string, previous: string | null) {
-    if (!config) return;
-    const url = analyticsPath(pathname);
-    if (!url) return;
-    sendVisit(
-        url,
-        previous === null
-            ? sourceDomain(document.referrer, location.hostname)
-            : analyticsPath(previous),
-    );
 }
