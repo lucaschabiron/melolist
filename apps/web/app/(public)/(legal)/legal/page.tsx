@@ -5,7 +5,7 @@ import { PageTitle } from "../../../_ui/controls";
 export const metadata = {
     title: "Legal Notice · MeloList",
     description:
-        "Who runs MeloList, how to get in touch and where the music data comes from.",
+        "Publisher and hosting details, contact information and credits for MeloList’s catalogue and artwork.",
     alternates: { canonical: "/legal" },
 };
 
@@ -13,23 +13,27 @@ export default function LegalNotice() {
     return (
         <>
             <PageTitle>Legal Notice</PageTitle>
-            <h2>Who runs MeloList?</h2>
             <p>
-                I run <Link href="/">MeloList</Link> from France as a personal
-                project. It’s free to use, carries no advertising and earns no
+                <Link href="/">MeloList</Link> is an independent, non-commercial
+                music service published in France by a private individual. The
+                service is free, carries no advertising and generates no
                 revenue.
             </p>
+
+            <h2>Contact</h2>
             <p>
-                As a non-professional publisher, I list my hosting provider’s
-                details under{" "}
-                <a href="https://www.legifrance.gouv.fr/loda/article_lc/LEGIARTI000049568614/">
-                    Article 1-1, II of France’s Law on Confidence in the Digital
-                    Economy
-                </a>
-                . The <Link href="/privacy">Privacy Policy</Link> identifies who
-                is responsible for personal data.
+                Visitors, members and public authorities can contact the
+                publisher in English or French at <Contact />. No account is
+                required.
             </p>
-            <h2>Hosting</h2>
+            <p>
+                For questions about personal data, see the{" "}
+                <Link href="/privacy">Privacy Policy</Link>. To report unlawful
+                content or a copyright infringement, follow the{" "}
+                <Link href="/terms#report-a-problem">reporting procedure</Link>.
+            </p>
+
+            <h2>Hosting provider</h2>
             <p>
                 <a href="https://railway.com/legal/terms">
                     Railway Corporation
@@ -41,34 +45,29 @@ export default function LegalNotice() {
                 <br />
                 United States
             </p>
-            <h2>Contact and right of reply</h2>
+
+            <h2>Corrections and right of reply</h2>
             <p>
-                You can reach me in English or French at <Contact />. Members,
-                visitors and public authorities can use this address without a
-                MeloList account.
+                If a page names or identifies you, you can request a correction
+                by sending the publisher the page link, the relevant passage and
+                your proposed correction.
             </p>
             <p>
-                If a page names or identifies you, you can email me the page
-                link, the passage in question and your proposed correction. If
-                you wish to exercise your right of reply, the{" "}
                 <a href="https://www.legifrance.gouv.fr/loda/article_lc/LEGIARTI000049568614/">
-                    French rules on publication and replies
+                    Article 1-1 of France’s Law on Confidence in the Digital
+                    Economy
                 </a>{" "}
-                explain how to do so.
+                sets out the rules for non-professional publishers and the
+                procedure for exercising your right of reply.
             </p>
+
+            <h2>Catalogue and artwork credits</h2>
             <p>
-                For unlawful posts or copyright issues, see{" "}
-                <Link href="/terms#report-a-problem">Report a problem</Link>.
-            </p>
-            <h2>Music data and artwork</h2>
-            <p>
-                MeloList uses{" "}
+                Catalogue data comes from{" "}
                 <a href="https://musicbrainz.org/doc/About/Data_License">
                     MusicBrainz
-                </a>{" "}
-                catalogue data and{" "}
-                <a href="https://listenbrainz.org/">ListenBrainz</a> listening
-                statistics. MusicBrainz releases its core data under{" "}
+                </a>
+                . Its core data is available under{" "}
                 <a href="https://creativecommons.org/publicdomain/zero/1.0/">
                     CC0
                 </a>{" "}
@@ -76,7 +75,8 @@ export default function LegalNotice() {
                 <a href="https://creativecommons.org/licenses/by-nc-sa/3.0/">
                     CC BY-NC-SA 3.0
                 </a>
-                .
+                . <a href="https://listenbrainz.org/">ListenBrainz</a> provides
+                listening statistics.
             </p>
             <p>
                 Album covers may come from the{" "}
@@ -84,9 +84,9 @@ export default function LegalNotice() {
                     Cover Art Archive
                 </a>
                 . Artist pages may include material from Wikipedia, Wikimedia
-                Commons and Deezer. Check the source links on each page for
-                credits and licence details. The rights to artwork and
-                photographs remain with their respective owners.
+                Commons and Deezer. Individual pages link to sources and licence
+                details. Artwork and photographs remain the property of their
+                respective rights holders.
             </p>
         </>
     );

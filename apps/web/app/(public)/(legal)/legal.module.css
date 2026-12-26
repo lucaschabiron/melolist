@@ -19,10 +19,21 @@
     font-weight: 650;
     letter-spacing: -0.025em;
 }
-.document p strong {
+.document strong {
     display: inline;
     line-height: inherit;
 }
+.document ul {
+    list-style: disc;
+    padding-inline-start: 1.25em;
+}
+.document li + li {
+    margin-top: 12px;
+}
+.document li::marker {
+    color: var(--color-muted);
+}
+.document ul + p,
 .document p + p {
     margin-top: 16px;
 }

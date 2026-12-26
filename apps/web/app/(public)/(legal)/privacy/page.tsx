@@ -5,7 +5,7 @@ import { PageTitle } from "../../../_ui/controls";
 export const metadata = {
     title: "Privacy Policy · MeloList",
     description:
-        "See who can view your music, how MeloList uses your data and how to manage or delete it.",
+        "Learn who can see your activity, how MeloList uses your personal data and how to exercise your rights.",
     alternates: { canonical: "/privacy" },
 };
 
@@ -14,134 +14,170 @@ export default function PrivacyPolicy() {
         <>
             <PageTitle>Privacy Policy</PageTitle>
             <p>
-                I’m <strong>Lucas Chabiron</strong>, the data controller for
-                MeloList, a personal project based in France. Email me at{" "}
-                <Contact />. I don’t sell your data or use it for advertising.
+                <strong>Lucas Chabiron</strong>, based in France, is the data
+                controller for MeloList. For privacy enquiries, contact{" "}
+                <Contact />. MeloList does not sell personal data or use it for
+                advertising.
             </p>
-            <h2>Who can see your music?</h2>
+
+            <h2>Profile visibility</h2>
             <p>
-                <strong>New profiles are public by default.</strong> Once you
-                verify your email, anyone can see your username, bio, pinned
-                albums and published reviews with their ratings. Search engines
-                may index these pages. Members can also see your library and
+                <strong>Profiles are public by default.</strong> Once you verify
+                your email, anyone can see your username, bio, pinned albums and
+                published reviews, including their ratings. Search engines may
+                index these pages. Other members can also see your library and
                 activity.
             </p>
             <p>
-                Turn on <strong>Private profile</strong> in{" "}
+                Enable <strong>Private profile</strong> in{" "}
                 <Link href="/settings?tab=privacy">Settings → Privacy</Link> to
                 limit your library, activity and reviews to approved followers.
-                Existing followers keep access until you remove them. Members
-                with your link may still see your username and photo. Post
-                authors can see comments you leave on their posts. Going public
-                accepts pending follow requests.
+                Existing followers retain access until you remove them. Making
+                your profile public again accepts all pending follow requests.
             </p>
             <p>
-                <strong>Diary notes are private.</strong> Others may see that
-                you listened to an album. Your email, details about individual
-                physical copies and import drafts also stay private.
-            </p>
-            <h2>What I use and why</h2>
-            <p>
-                <strong>Our agreement.</strong> You can browse without an
-                account. Sign-up requires a username, email address and password
-                for verification, sign-in and recovery. MeloList stores a
-                password hash.
+                Members with a link to a private profile may still see the
+                username and photo. Authors can see comments on their posts.
             </p>
             <p>
-                To provide the features you choose under the{" "}
-                <Link href="/terms">Terms of Use</Link>, I use your optional
-                photo, bio, location, preferences, ratings, listens, collection,
-                rankings, posts, likes and follows. Public ratings can count
-                towards charts. Recommendations reflect your activity, feedback
-                and shared tastes with public listeners.
+                <strong>Diary notes always stay private.</strong> Your listening
+                activity may be visible to others. Your email address, import
+                drafts and details of individual physical copies remain private.
+            </p>
+
+            <h2>How MeloList uses your data</h2>
+            <p>
+                <strong>Providing the service.</strong> You can browse the
+                catalogue without an account. Registration requires a username,
+                email address and password for verification, sign-in and account
+                recovery.
             </p>
             <p>
-                <strong>Legitimate interests.</strong> I use IP addresses,
-                browser details, request logs and reports to secure the site,
-                fix errors and investigate abuse. Visit statistics help me
-                improve the site.
+                To fulfil the <Link href="/terms">Terms of Use</Link>, MeloList
+                uses your profile details, preferences, ratings, listening
+                history, collection, rankings, posts, likes and follows to
+                provide the features you choose. Public ratings can contribute
+                to charts. Recommendations draw on your activity, feedback and
+                shared tastes with members who have public profiles.
             </p>
             <p>
-                <strong>Legal obligations.</strong> I handle privacy requests
-                and retain or disclose records when required by law.
-            </p>
-            <h2>Cookies and statistics</h2>
-            <p>
-                Session cookies keep you signed in. Your browser remembers
-                choices such as your theme and library layout until you change
-                them or clear site data. It also keeps some navigation choices
-                for the tab session.
+                <strong>Legitimate interests.</strong> MeloList uses IP
+                addresses, browser information, access logs and reports to
+                protect accounts, resolve technical issues and investigate
+                abuse. Usage statistics help improve the service.
             </p>
             <p>
-                Analytics requests pass through Cloudflare to my self-hosted{" "}
-                <a href="https://docs.umami.is/docs/sessions">Umami</a>{" "}
-                instance. Umami uses IP and browser information to group visits.
-                It groups activity by signals such as sign-in, interest in music
-                and possible automated traffic. Events include page categories,
-                actions, referring sites, language and screen size. They exclude
-                account IDs, searches, review text and rating values. MeloList
-                skips these events and performance measurements when your
-                browser signals Do Not Track or Global Privacy Control.
+                <strong>Legal obligations.</strong> MeloList handles privacy
+                requests and retains or discloses records as required by law.
             </p>
-            <h2>Who else receives data?</h2>
+
+            <h2>Cookies and audience measurement</h2>
             <p>
-                Railway hosts the app and database in Amsterdam. Processing can
-                also take place outside the European Economic Area, including in
-                the US.{" "}
+                Session cookies keep you signed in. Your browser saves your
+                theme and library layout until you change them or clear site
+                data. Some navigation preferences last only until you close the
+                tab.
+            </p>
+            <p>
+                MeloList uses IP addresses and browser information to group
+                activity into visits. Statistics cover page categories, actions,
+                referring sites, language and screen size. They also help
+                distinguish signed-in activity, interest in music and suspected
+                automated traffic. They exclude account identifiers, search
+                terms, review text and individual rating values.
+            </p>
+            <p>
+                MeloList skips audience and performance measurement when your
+                browser sends a <strong>Do Not Track</strong> or{" "}
+                <strong>Global Privacy Control</strong> signal.
+            </p>
+
+            <h2>Who receives your data</h2>
+            <p>
+                <strong>Hosting and delivery.</strong> Railway hosts MeloList
+                and its database in Amsterdam. Network providers process
+                connection details to deliver pages, protect the site and
+                support audience measurement.
+            </p>
+            <p>
+                <strong>Email.</strong> Email providers process addresses and
+                message content to deliver account emails and forward enquiries
+                to the publisher.
+            </p>
+            <p>
+                <strong>External services.</strong> Image providers receive
+                connection details when your browser loads artwork. Streaming
+                services receive a request when you follow a link. Apps you
+                authorise can submit albums and ratings and check import
+                progress. Only you can approve an import. You can revoke access
+                in <Link href="/settings?tab=apps">Settings → Apps</Link>.
+            </p>
+
+            <h2>International transfers</h2>
+            <p>
+                Some providers may process data outside the European Economic
+                Area, including in the United States.{" "}
                 <a href="https://railway.com/legal/dpa">
                     Railway’s data processing terms
                 </a>{" "}
-                provide for the EU-US Data Privacy Framework where certification
-                applies or EU standard contractual clauses otherwise. You can
-                ask me for a copy of the applicable safeguards.
+                provide for the EU–US Data Privacy Framework where certification
+                applies and EU standard contractual clauses otherwise. You can
+                request a copy of the applicable safeguards.
             </p>
-            <p>
-                <a href="https://documentation.mailjet.com/hc/en-us/articles/360042712274-Where-is-my-personal-data-stored">
-                    Mailjet
-                </a>{" "}
-                delivers account emails. Image hosts receive connection details
-                when your browser loads artwork. Streaming services receive
-                requests when you follow their links. An authorised app can
-                submit albums and ratings and check import progress. Only you
-                can approve the import. Revoke access in{" "}
-                <Link href="/settings?tab=apps">Settings → Apps</Link>.
-            </p>
-            <h2>Retention and deletion</h2>
-            <p>
-                I keep your profile, library and posts until you remove them or{" "}
-                <Link href="/settings?tab=account">delete your account</Link>. A
-                new sign-up can replace an unverified account after seven days.
-                Import drafts expire after seven days. Applying a draft clears
-                the submitted rows and keeps a summary until expiry. Search
-                engines may keep old pages until they revisit them.
-            </p>
-            <p>
-                Cloudflare forwards messages sent to the contact address to my
-                mailbox at Purelymail. I keep reports while resolving them and
-                any related dispute. Access to{" "}
-                <a href="https://docs.railway.com/observability/logs">
-                    Railway logs
-                </a>{" "}
-                depends on the hosting plan, up to 90 days.
-            </p>
-            <p>
-                I keep detailed Umami analytics for one year. A daily job
-                removes older event and session details. For long-term
-                statistics, I keep only monthly totals for page views, actions,
-                visits and sessions. These totals contain no visitor
-                identifiers, browsing histories or device details. Older copies
-                may remain in backups until those backups rotate out.
-            </p>
+
+            <h2>How long data is kept</h2>
+            <ul>
+                <li>
+                    <strong>Account and content.</strong> Your profile, library
+                    and posts remain until you remove them or{" "}
+                    <Link href="/settings?tab=account">
+                        delete your account
+                    </Link>
+                    . A new registration can replace an unverified account after
+                    seven days. Search engines may show older versions of public
+                    pages until they revisit them.
+                </li>
+                <li>
+                    <strong>Import drafts.</strong> Drafts expire after seven
+                    days. Once you apply a draft, only a summary remains until
+                    expiry.
+                </li>
+                <li>
+                    <strong>Audience statistics.</strong> MeloList keeps
+                    detailed visit records for one year. Older records are
+                    removed daily. After that, only monthly totals for page
+                    views, actions, visits and sessions remain. These totals
+                    contain no visitor identifiers, browsing histories or device
+                    details.
+                </li>
+                <li>
+                    <strong>Service logs.</strong>{" "}
+                    <a href="https://docs.railway.com/observability/logs">
+                        Railway retains logs
+                    </a>{" "}
+                    for up to 90 days, depending on the hosting plan.
+                </li>
+                <li>
+                    <strong>Reports.</strong> MeloList keeps reports until the
+                    issue and any related dispute are resolved.
+                </li>
+            </ul>
+            <p>Backups may contain deleted records until the backups expire.</p>
+
             <h2>Your rights</h2>
             <p>
-                Email <Contact /> to request access, correction, erasure,
-                restriction or a portable copy where applicable. You can object
-                to processing based on legitimate interests, withdraw any
-                consent you gave and leave instructions for your data after
-                death under French law. I may need to verify your identity. I
-                normally respond within one month. You can complain to{" "}
+                You can request access to your data, corrections, deletion,
+                restrictions on processing or a portable copy where applicable.
+                You can object to processing based on legitimate interests and
+                withdraw any consent you have given. French law also allows you
+                to leave instructions for your data after death.
+            </p>
+            <p>
+                To exercise these rights, email <Contact />. MeloList may need
+                to verify your identity and normally responds within one month.
+                You can also lodge a complaint with{" "}
                 <a href="https://www.cnil.fr/fr/adresser-une-plainte">
-                    France’s CNIL
+                    France’s data protection authority (CNIL)
                 </a>{" "}
                 or your local data protection authority.
             </p>

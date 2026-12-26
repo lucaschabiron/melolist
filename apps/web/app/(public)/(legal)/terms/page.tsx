@@ -5,7 +5,7 @@ import { PageTitle } from "../../../_ui/controls";
 export const metadata = {
     title: "Terms of Use · MeloList",
     description:
-        "The rules for sharing music and reviews on MeloList, how to report a problem and how reports are handled.",
+        "Read the rules for using MeloList, sharing reviews and reporting content.",
     alternates: { canonical: "/terms" },
 };
 
@@ -14,70 +14,89 @@ export default function TermsOfUse() {
         <>
             <PageTitle>Terms of Use</PageTitle>
             <p>
-                MeloList is a free, independent music diary and community. You
-                can browse the catalogue without an account. When you create an
-                account, you agree to these terms.
+                MeloList is a free service for keeping a listening diary,
+                organising a music collection and sharing reviews. You can
+                browse the catalogue without an account. By creating an account,
+                you agree to these terms.
             </p>
-            <h2>Your account and your audience</h2>
+
+            <h2>Account security and privacy</h2>
             <p>
-                Use an email address you control, keep your password private and
-                let me know if someone else gains access to your account. Choose
-                a username you’re comfortable sharing.
+                Use an email address you control, keep your password
+                confidential and contact MeloList promptly if you suspect
+                unauthorised access. Choose a username you are comfortable
+                sharing publicly.
             </p>
             <p>
-                <strong>New profiles are public by default.</strong> Your
-                published reviews can appear in search results. You can switch
-                to a private profile in{" "}
+                <strong>Profiles are public by default.</strong> Published
+                reviews may appear in search results. You can make your profile
+                private in{" "}
                 <Link href="/settings?tab=privacy">Settings → Privacy</Link>.
                 The <Link href="/privacy">Privacy Policy</Link> explains who can
                 see your activity and what stays private.
             </p>
-            <h2>Sharing music and opinions</h2>
+
+            <h2>Community standards</h2>
+            <ul>
+                <li>
+                    Keep criticism focused on the music. Do not harass, threaten
+                    or impersonate others, or publish hateful or unlawful
+                    content.
+                </li>
+                <li>
+                    Share only material you have the right to publish. Respect
+                    other people’s privacy and obtain permission before sharing
+                    personal information about them.
+                </li>
+                <li>
+                    Do not post spam, use fake accounts to manipulate ratings,
+                    bypass access controls or disrupt the service.
+                </li>
+            </ul>
+
+            <h2>Rights in your content</h2>
             <p>
-                Strong opinions about music are welcome. Keep criticism focused
-                on the music. Don’t harass, threaten or impersonate people, post
-                hateful or unlawful material, or share someone’s private
-                information without permission.
+                You retain ownership of your writing and images. You grant the
+                publisher a non-exclusive, worldwide, royalty-free licence to
+                store and copy your contributions, resize images and display
+                your content to the audience permitted by your settings.
             </p>
             <p>
-                Only upload text and images you have the right to share. Don’t
-                post spam, manipulate ratings with fake accounts, bypass access
-                controls or interfere with the service.
+                This licence applies solely to operating MeloList and ends when
+                you delete the content or your account.
             </p>
-            <h2>Your work stays yours</h2>
-            <p>
-                You keep the rights to your writing and images. You give me a
-                non-exclusive, royalty-free, worldwide licence to store and copy
-                them, resize images for display and show your contributions on
-                MeloList to the audience allowed by your settings. This
-                permission covers only running MeloList and ends when you delete
-                the content or your account.
-            </p>
+
             <h2 id="report-a-problem">Report a problem</h2>
             <p>
-                Anyone can email <Contact /> in English or French. Include the
-                exact page link, identify the item and explain why it breaks
-                these rules or the law. For copyright concerns, identify the
-                original work and your connection to it.
+                Anyone can report content in English or French by emailing{" "}
+                <Contact />. Include a direct link to the page, identify the
+                content and explain why you believe it violates these terms or
+                the law. For copyright claims, identify the original work and
+                your relationship to it.
             </p>
             <p>
-                For an illegal content report, include your name and email and
-                confirm in good faith that the information is accurate and
-                complete. You can omit identifying details when reporting
+                For reports of illegal content, include your name and email
+                address and confirm that you believe the information is accurate
+                and complete. You may omit identifying details when reporting
                 suspected child sexual abuse or exploitation. Never download or
-                forward that material.
+                forward such material.
             </p>
-            <h2>How I handle reports</h2>
+
+            <h2>Moderation and appeals</h2>
             <p>
-                I review reports personally. If I can reach you, I’ll
-                acknowledge your report and explain the outcome. I may remove
-                content or restrict an account, depending on the seriousness of
-                the harm and any repeated violations. I’ll explain the reason to
-                the affected member where possible and lawful. If you think I
-                made a mistake, reply with any context I missed and I’ll
-                reconsider.
+                The publisher reviews each report and, where contact details are
+                available, acknowledges receipt and communicates the outcome.
+                Depending on the severity of the violation and any previous
+                incidents, the publisher may remove content or restrict an
+                account.
             </p>
-            <h2>Leaving MeloList and changes to the service</h2>
+            <p>
+                Affected members receive an explanation where possible and
+                lawful. To request a review, reply to the decision with any
+                relevant information.
+            </p>
+
+            <h2>Account deletion</h2>
             <p>
                 You can permanently delete your account in{" "}
                 <Link href="/settings?tab=account">
@@ -86,13 +105,18 @@ export default function TermsOfUse() {
                 . This also removes your library, posts and discussions on your
                 posts.
             </p>
+
+            <h2>Service changes and applicable law</h2>
             <p>
-                Features may change and the site may be unavailable at times.
-                Keep a separate copy of anything you can’t afford to lose. I’ll
-                announce significant changes to these terms on MeloList. French
-                law applies, subject to any mandatory protections you have where
-                you live. See the <Link href="/legal">Legal Notice</Link> for
-                publisher and hosting details.
+                Features may change and access may be interrupted. Keep a
+                separate copy of content you want to preserve. MeloList will
+                announce significant changes to these terms on the site.
+            </p>
+            <p>
+                French law governs these terms, subject to any mandatory
+                protections that apply where you live. The{" "}
+                <Link href="/legal">Legal Notice</Link> provides publisher and
+                hosting details.
             </p>
         </>
     );
