@@ -1,0 +1,15 @@
+[Unit]
+Description=Archive monthly MeloList counts and expire one-year-old Umami detail
+After=docker.service
+Requires=docker.service
+StartLimitIntervalSec=1h
+StartLimitBurst=3
+
+[Service]
+Type=oneshot
+StandardInput=file:/opt/umami/melolist/retention.sql
+ExecStart=/bin/docker exec -i umami-db-1 psql -X -v ON_ERROR_STOP=1 -U postgres -d umami
+TimeoutStartSec=5min
+Restart=on-failure
+RestartSec=10min
+NoNewPrivileges=yes
