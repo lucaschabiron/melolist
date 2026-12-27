@@ -1,3 +1,6 @@
+import { AlbumSequence } from "../../../_ui/album-sequence";
+import type { SequenceTrack } from "../../../../lib/public-music";
+import { duration } from "../../../lib/duration";
 import { TrackHeader } from "../../../_ui/music";
 import { Main } from "../../../_ui/page";
 import { CoverArt } from "../../../_ui/artwork";
@@ -9,6 +12,7 @@ import { notFound, redirect } from "next/navigation";
 import { apiBaseUrl } from "../../../../lib/config";
 
 type RecordingResponse = {
+    sequence?: SequenceTrack[];
     recording: {
         id: string;
         mbid: string;
@@ -54,30 +58,31 @@ type RecordingResponse = {
 
 type TrackPageProps = {
     params: Promise<{ mbid: string }>;
-    searchParams: Promise<{ edition?: string }>;
+    searchParams: Promise<{ edition?: string; track?: string }>;
 };
-
-function formatDuration(lengthMs: number): string {
-    const totalSeconds = Math.round(lengthMs / 1000);
-    const minutes = Math.floor(totalSeconds / 60);
-    const seconds = totalSeconds % 60;
-    return `${minutes}:${seconds.toString().padStart(2, "0")}`;
-}
 
 function yearOf(dateString: string | null): string {
     return dateString?.slice(0, 4) ?? "--";
 }
 
-async function fetchRecording(mbid: string): Promise<RecordingResponse | null> {
+async function fetchRecording(
+    mbid: string,
+    edition?: string,
+    track?: string,
+): Promise<RecordingResponse | null> {
+    const uuid = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
+    if (!uuid.test(mbid)) return null;
+    const endpoint = new URL(`catalog/recordings/${mbid}`, apiBaseUrl);
+    if (typeof edition === "string" && uuid.test(edition))
+        endpoint.searchParams.set("edition", edition);
+    if (typeof track === "string" && uuid.test(track))
+        endpoint.searchParams.set("track", track);
     const cookieStore = await cookies();
     const cookieHeader = cookieStore.toString();
-    const response = await fetch(
-        new URL(`catalog/recordings/${mbid}`, apiBaseUrl),
-        {
-            headers: cookieHeader ? { cookie: cookieHeader } : undefined,
-            cache: "no-store",
-        },
-    );
+    const response = await fetch(endpoint, {
+        headers: cookieHeader ? { cookie: cookieHeader } : undefined,
+        cache: "no-store",
+    });
 
     if (response.status === 401) redirect("/login");
     if (response.status === 404) return null;
@@ -93,7 +98,8 @@ export default async function TrackPage({
     searchParams,
 }: TrackPageProps) {
     const { mbid } = await params;
-    const data = await fetchRecording(mbid);
+    const { edition, track } = await searchParams;
+    const data = await fetchRecording(mbid, edition, track);
     if (!data) notFound();
     const albums = new Map<string, RecordingResponse["appearances"]>();
     for (const item of data.appearances) {
@@ -103,10 +109,10 @@ export default async function TrackPage({
         albums.set(key, entries);
     }
 
-    const { edition } = await searchParams;
-    const source = data.appearances.find(
-        (item) => item.release.mbid === edition,
-    );
+    const current = data.sequence?.find((t) => t.current);
+    const source =
+        data.appearances.find((item) => item.trackId === current?.trackId) ??
+        data.appearances.find((item) => item.release.mbid === edition);
     const first = (source ?? data.appearances[0])?.releaseGroup;
     const albumId = first?.mbid ?? data.preview?.id;
     const albumTitle = first?.title ?? data.preview?.title;
@@ -145,7 +151,7 @@ export default async function TrackPage({
                     "Track",
                     year,
                     data.recording.lengthMs != null &&
-                        formatDuration(data.recording.lengthMs),
+                        duration(data.recording.lengthMs),
                 ]
                     .filter(Boolean)
                     .join(" · ")}
@@ -178,13 +184,22 @@ export default async function TrackPage({
                 />
             </TrackHeader>
 
+            {albumTitle && (
+                <AlbumSequence
+                    tracks={data.sequence}
+                    album={albumTitle}
+                    member
+                />
+            )}
+            {count === 0 && (
+                <p className="text-muted">
+                    No album editions are listed for this recording yet.
+                </p>
+            )}
             <section hidden={count === 0}>
                 <div className="flex items-baseline justify-between gap-4 mb-5">
-                    <h2
-                        className="text-h3 font-medium"
-                        style={{ letterSpacing: "-0.005em" }}
-                    >
-                        Appears on
+                    <h2 className="text-section font-semibold tracking-tight">
+                        Albums and editions
                     </h2>
                     <span
                         className="text-caption text-muted"
@@ -194,7 +209,7 @@ export default async function TrackPage({
                     </span>
                 </div>
 
-                <div className="rounded-md border-[0.5px] border-(--hairline) bg-surface overflow-hidden">
+                <div className="border-t border-line">
                     {data.preview && (
                         <Link
                             className="flex items-center gap-4 px-3 md:px-5 py-4 hover:underline"
@@ -229,7 +244,7 @@ export default async function TrackPage({
                         return (
                             <div
                                 key={key}
-                                className="px-3 md:px-5 py-3 border-b-[0.5px] border-(--hairline) last:border-b-0"
+                                className="px-2 md:px-3 py-3 border-b border-line"
                             >
                                 <Link
                                     prefetch={false}

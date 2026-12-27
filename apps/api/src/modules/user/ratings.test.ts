@@ -171,7 +171,20 @@ test.skipIf(!isolated)(
                 8.5,
             );
             assert.equal((await request(a, "GET", alias)).rating, 8.5);
+            assert.deepEqual((await request(a, "GET", alias)).scores, {
+                count: 2,
+                average: 8.8,
+            });
+            await updateProfile(users[1], { isPrivate: true });
+            assert.deepEqual((await request(b, "GET", id)).scores, {
+                count: 1,
+                average: 8.5,
+            });
             await request(a, "DELETE", alias);
+            assert.deepEqual((await request(a, "GET", alias)).scores, {
+                count: 0,
+                average: null,
+            });
             assert.equal((await request(a, "GET", id)).rating, null);
             assert.equal((await request(b, "GET", alias)).rating, 9);
         } finally {

@@ -9,6 +9,65 @@ const isolated =
     ["localhost", "127.0.0.1", "[::1]"].includes(new URL(url).hostname);
 
 test.skipIf(!isolated)(
+    "Tracks A–Z and the track page agree on duration and public scores, including zero",
+    async () => {
+        const id = crypto.randomUUID();
+        try {
+            await db.execute(sql`INSERT INTO "user"(id,name,username,email,email_verified,created_at,updated_at)
+                VALUES(${id},'Test',${id.slice(0, 12)},${id + "@example.test"},true,now(),now())`);
+            await db.execute(
+                sql`INSERT INTO artist(id,name) VALUES (${id},'Test')`,
+            );
+            await db.execute(sql`INSERT INTO release_group(id,artist_id,title,primary_artist_credit)
+                VALUES (${id},${id},'Example','Test')`);
+            await db.execute(
+                sql`INSERT INTO release(id,release_group_id,title) VALUES (${id},${id},'Example')`,
+            );
+            await db.execute(
+                sql`INSERT INTO release_medium(id,release_id,position) VALUES (${id},${id},1)`,
+            );
+            await db.execute(
+                sql`INSERT INTO recording(id,title,length_ms) VALUES (${id},${"! " + id},178000)`,
+            );
+            await db.execute(sql`INSERT INTO release_track(medium_id,position,title,recording_id,length_ms)
+                VALUES (${id},1,${"! " + id},${id},178000)`);
+            await db.execute(
+                sql`INSERT INTO user_track_rating(user_id,recording_id,rating) VALUES (${id},${id},0)`,
+            );
+            const entry = async () =>
+                (await directory("track", 1))?.entries.find(
+                    (row) => row.id === id,
+                );
+            const scores = { count: 1, average: 0 };
+            expect(await entry()).toMatchObject({ ms: 178000, ...scores });
+            expect(await publicPage("track", id)).toMatchObject({
+                track: { ms: 178000, scores },
+            });
+            await db.execute(sql`INSERT INTO release_track(id,medium_id,position,title,recording_id,length_ms)
+                VALUES (${id},${id},2,'Reprise',${id},178000)`);
+            const repeat = await publicPage("track", id, 0, 1, id);
+            expect(repeat).toMatchObject({
+                track: {
+                    scores,
+                    sequence: [
+                        { current: false, position: 1 },
+                        { current: true, position: 2 },
+                    ],
+                },
+            });
+            await db.execute(
+                sql`UPDATE "user" SET email_verified=false WHERE id=${id}`,
+            );
+            expect(await entry()).toMatchObject({ count: 0, average: null });
+        } finally {
+            await db.execute(sql`DELETE FROM "user" WHERE id=${id}`);
+            await db.execute(sql`DELETE FROM artist WHERE id=${id}`);
+            await db.execute(sql`DELETE FROM recording WHERE id=${id}`);
+        }
+    },
+);
+
+test.skipIf(!isolated)(
     "Classify the full catalogue before paging either section",
     async () => {
         const id = crypto.randomUUID();

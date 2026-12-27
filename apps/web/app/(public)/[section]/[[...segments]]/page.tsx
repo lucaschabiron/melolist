@@ -1,8 +1,10 @@
+import { AlbumSequence } from "../../../_ui/album-sequence";
 import { EmptySearch } from "../../../analytics";
 import { LinkDropdown } from "../../../_ui/link-dropdown";
 import { MusicHeader, TrackHeader } from "../../../_ui/music";
 import { Main, PageNotice } from "../../../_ui/page";
 import { ActionLink } from "../../../_ui/controls";
+import { duration } from "../../../lib/duration";
 import { Search } from "../../search";
 import { searchCategories } from "../../../_ui/music-search";
 import { displayDate } from "../../../lib/display-date";
@@ -50,6 +52,7 @@ type Props = {
         albums?: string;
         releases?: string;
         preview?: string;
+        track?: string;
         featured?: string;
         start?: string;
     }>;
@@ -118,11 +121,19 @@ async function load(props: Props) {
         )
             return null;
     }
+    const trackId =
+        section === "track" ? (await props.searchParams).track : undefined;
+    const occurrence =
+        typeof trackId === "string" &&
+        /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(trackId)
+            ? trackId
+            : undefined;
     const data = await readPage(
         section,
         key,
         Number(releases ?? 0),
         Number(albums ?? 1),
+        occurrence,
     );
     const preview =
         section === "listener" && (await props.searchParams).preview === "1";
@@ -415,11 +426,6 @@ function Filters({ data, keyName }: { data: Data; keyName: string }) {
         </nav>
     );
 }
-function duration(ms: number | null) {
-    if (!ms) return "";
-    const s = Math.round(ms / 1000);
-    return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0");
-}
 function Results({
     data,
     query,
@@ -647,6 +653,9 @@ export default async function Page(props: Props) {
         (raw.includes("~") || review)
     ) {
         if (review) redirect(path);
+        const current = track?.sequence?.find((t) => t.current);
+        if (current && current.trackId === (await props.searchParams).track)
+            permanentRedirect(path + "?track=" + current.trackId);
         permanentRedirect(artist ? pageUrl(mainPage, otherPage) : path);
     }
     const guide =
@@ -734,6 +743,14 @@ export default async function Page(props: Props) {
                         </Link>
                     }
                 >
+                    {track.scores && (
+                        <p className="basis-full text-body font-medium">
+                            {ratingSummary(
+                                track.scores.average,
+                                track.scores.count,
+                            ) ?? "No public ratings yet"}
+                        </p>
+                    )}
                     <Member target={"/tracks/" + track.id} />
                     <Listen
                         kind="track"
@@ -986,6 +1003,9 @@ export default async function Page(props: Props) {
                 </p>
             )}
 
+            {track && release && (
+                <AlbumSequence tracks={track.sequence} album={release.title} />
+            )}
             {album && !tracks?.length && (
                 <section>
                     <h2>Tracklist</h2>
@@ -1000,7 +1020,10 @@ export default async function Page(props: Props) {
                             className={css.line}
                             prefetch={false}
                             key={i}
-                            href={url("track", t.id, t.title)}
+                            href={
+                                url("track", t.id, t.title) +
+                                (t.trackId ? "?track=" + t.trackId : "")
+                            }
                         >
                             <small>{String(i + 1).padStart(2, "0")}</small>
                             <strong>{t.title}</strong>

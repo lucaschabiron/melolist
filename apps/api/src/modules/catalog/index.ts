@@ -1,3 +1,4 @@
+import { albumSequence } from "./sequence";
 import { albumEditions } from "./editions";
 import { chartAlbum } from "./songs";
 import { resolveRecording, localArtist } from "./identity";
@@ -262,7 +263,7 @@ export const catalogController = new Elysia({
 
     .get(
         "/recordings/:mbid",
-        async ({ params: { mbid }, status }) => {
+        async ({ params: { mbid }, status, query }) => {
             if (!UUID_RE.test(mbid))
                 return status(400, { error: "invalid mbid" });
 
@@ -313,10 +314,25 @@ export const catalogController = new Elysia({
                     asc(releaseTrack.position),
                 );
 
-            const first = rows[0];
+            const first =
+                rows.find(
+                    (row) =>
+                        row.trackId === query.track &&
+                        (!query.edition || row.release.id === query.edition),
+                ) ??
+                rows.find((row) => row.release.id === query.edition) ??
+                rows[0];
+            const sequence = first
+                ? await albumSequence(
+                      first.releaseGroup.id,
+                      entity.id,
+                      first.trackId,
+                  )
+                : [];
             const preview = first ? undefined : await chartAlbum(entity.id);
             return {
                 preview,
+                sequence,
                 recording: {
                     id: entity.id,
                     songId: entity.songId,
@@ -352,6 +368,10 @@ export const catalogController = new Elysia({
             };
         },
         {
+            query: t.Object({
+                edition: t.Optional(t.String()),
+                track: t.Optional(t.String()),
+            }),
             auth: true,
             params: t.Object({ mbid: t.String() }),
         },

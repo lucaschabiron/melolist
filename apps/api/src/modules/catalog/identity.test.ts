@@ -1,5 +1,6 @@
 import { test, expect } from "bun:test";
 import { db, sql } from "@melolist/db";
+import { albumSequence } from "./sequence";
 import { recordingRating } from "../user/ratings";
 import {
     localArtist,
@@ -85,6 +86,27 @@ test.skipIf(!isolated)(
             await db.execute(
                 sql`INSERT INTO user_track_rating(user_id,recording_mbid,rating) VALUES(${uid},${mbid},0)`,
             );
+            const sequence = await albumSequence(uid, canonical);
+            expect(sequence.map((t) => t.position)).toEqual([1, 2, 3]);
+            expect(sequence[0]).toMatchObject({
+                total: 4,
+                current: true,
+                id: canonical,
+            });
+            const repeated = await albumSequence(
+                uid,
+                canonical,
+                sequence[1]!.trackId,
+            );
+            expect(repeated.map((t) => t.current)).toEqual([
+                false,
+                true,
+                false,
+                false,
+            ]);
+            expect(
+                await albumSequence(uid, canonical, sequence[2]!.trackId),
+            ).toEqual([]);
             const byAlias = (await recordingRating(uid, mbid))!;
             const byId = (await recordingRating(uid, canonical))!;
             expect(await byAlias.read()).toBe(0);

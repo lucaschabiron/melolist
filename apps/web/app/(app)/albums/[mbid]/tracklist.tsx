@@ -283,7 +283,9 @@ export function Tracklist({
                                                         recordingId +
                                                         (version
                                                             ? "?edition=" +
-                                                              version
+                                                              version +
+                                                              "&track=" +
+                                                              t.id
                                                             : "")
                                                     }
                                                     onClick={(event) => {

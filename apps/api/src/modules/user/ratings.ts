@@ -1,4 +1,5 @@
 import { and, db, eq, userTrackRating } from "@melolist/db";
+import { trackScores } from "./social";
 import { resolveRecording } from "../catalog/identity";
 
 export function ratingToDb(value: number) {
@@ -36,6 +37,7 @@ export async function recordingRating(userId: string, reference: string) {
         eq(userTrackRating.recordingId, recordingId),
     );
     return {
+        scores: () => trackScores(recordingId),
         async read() {
             const [row] = await db
                 .select({ rating: userTrackRating.rating })

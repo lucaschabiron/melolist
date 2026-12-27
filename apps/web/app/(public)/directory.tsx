@@ -1,3 +1,5 @@
+import { duration } from "../lib/duration";
+import { ratingSummary } from "../../lib/ratings";
 import { CoverArt } from "../_ui/artwork";
 import { CatalogLink as Link } from "./member";
 import {
@@ -87,6 +89,33 @@ function Entries({ directory }: { directory: Directory }) {
                                 <strong>{item.display}</strong>
                                 <small>{item.detail}</small>
                             </div>
+                            {kind === "track" && (
+                                <div className={css.trackInfo}>
+                                    {item.average != null && (
+                                        <span>
+                                            <span aria-hidden="true">
+                                                ★ {item.average.toFixed(1)}{" "}
+                                                <span className={css.votes}>
+                                                    (
+                                                    {item.count?.toLocaleString(
+                                                        "en-US",
+                                                    )}
+                                                    )
+                                                </span>
+                                            </span>
+                                            <span className="sr-only">
+                                                {ratingSummary(
+                                                    item.average,
+                                                    item.count,
+                                                )}
+                                            </span>
+                                        </span>
+                                    )}
+                                    {item.ms != null && (
+                                        <small>{duration(item.ms)}</small>
+                                    )}
+                                </div>
+                            )}
                         </Link>
                     </li>
                 ))}

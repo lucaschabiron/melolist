@@ -16,6 +16,9 @@ export type Directory = {
         display: string;
         detail: string | null;
         image: string | null;
+        ms?: number | null;
+        count?: number;
+        average?: number | null;
     }[];
 };
 

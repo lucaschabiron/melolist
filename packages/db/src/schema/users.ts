@@ -212,6 +212,7 @@ export const userTrackRating = pgTable(
             table.recordingMbid,
         ),
         index("user_track_rating_user_id_idx").on(table.userId),
+        index("user_track_rating_recording_id_idx").on(table.recordingId),
         index("user_track_rating_recording_mbid_idx").on(table.recordingMbid),
         index("user_track_rating_updated_at_idx").on(table.updatedAt),
     ],

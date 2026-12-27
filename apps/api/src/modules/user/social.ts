@@ -16,6 +16,22 @@ export async function albumScores(id: string) {
     return rows[0]!;
 }
 
+export function trackScoresQuery(id: string | ReturnType<typeof sql>) {
+    return sql`
+        SELECT count(*)::int AS count, round(avg(t.rating)/10,1)::float AS average
+        FROM user_track_rating t JOIN "user" u ON u.id=t.user_id
+        LEFT JOIN user_profile p ON p."userId"=u.id
+        WHERE t.recording_id=${id} AND ${discoverable}`;
+}
+
+export async function trackScores(id: string) {
+    const { rows } = await db.execute<{
+        count: number;
+        average: number | null;
+    }>(trackScoresQuery(id));
+    return rows[0]!;
+}
+
 type List = "followers" | "following" | "requests";
 
 function connections(id: string, type: List, owner: boolean) {

@@ -22,6 +22,11 @@ const nextConfig = {
     async redirects() {
         return [
             {
+                source: "/tracks",
+                destination: "/discover/tracks",
+                permanent: false,
+            },
+            {
                 source: "/release-groups/:id",
                 destination: "/albums/:id",
                 permanent: true,
