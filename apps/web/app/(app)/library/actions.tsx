@@ -2,9 +2,15 @@
 import { useConfirmation } from "../../_ui/confirmation";
 import { Button } from "../../_ui/controls";
 import { today } from "../../lib/display-date";
-import { RatingEditor } from "../../_ui/rating";
+import { parseRating } from "../../lib/ratings";
+import {
+    RatingEditor,
+    ListenDate,
+    RatingVisibility,
+    Score,
+} from "../../_ui/rating";
 import { Glyph, Icon, StatusGlyph } from "../../_ui/icons";
-import { Modal } from "../../_ui/dialog";
+import { DialogForm, Modal } from "../../_ui/dialog";
 import { trackAction } from "../../lib/analytics";
 import { useEffect, useRef, useState } from "react";
 
@@ -180,6 +186,7 @@ export function AlbumActions({
         !!item?.heard && (hasReviewOrDiaryEntry || item.rating != null);
     const [day, setDay] = useState(today),
         [id] = useState(() => crypto.randomUUID());
+    const [ratingDraft, setRatingDraft] = useState<string | null>(null);
     const [copies, setCopies] = useState<Record<string, number>>(() =>
         Object.fromEntries(
             Object.keys(formats).map((k) => [k, item?.copies?.[k] ?? 0]),
@@ -224,6 +231,72 @@ export function AlbumActions({
             );
         }
     }
+    if (mode === "listen") {
+        const rating = ratingDraft === null ? null : parseRating(ratingDraft);
+        const invalid =
+            !day || day > today() || (ratingDraft !== null && rating === null);
+        return (
+            <Modal label="Log a listen" close={close} busy={busy}>
+                <DialogForm
+                    busy={busy}
+                    error={error}
+                    onSave={() => {
+                        if (!invalid)
+                            return commit(
+                                {
+                                    listenedAt: day,
+                                    logId: id,
+                                    ...(rating !== null ? { rating } : {}),
+                                },
+                                "Listen logged",
+                            );
+                    }}
+                    actions={
+                        <>
+                            <Button
+                                tone="quiet"
+                                disabled={busy}
+                                onClick={close}
+                            >
+                                Cancel
+                            </Button>
+                            <Button type="submit" disabled={busy || invalid}>
+                                {busy
+                                    ? "Saving…"
+                                    : ratingDraft !== null
+                                      ? "Save rating and listen"
+                                      : "Save listen"}
+                            </Button>
+                        </>
+                    }
+                >
+                    <h2>Log a listen</h2>
+                    <p>{title}</p>
+                    <ListenDate date={day} change={setDay} />
+                    <label className={css.rateChoice}>
+                        <input
+                            type="checkbox"
+                            checked={ratingDraft !== null}
+                            onChange={(e) =>
+                                setRatingDraft(
+                                    e.target.checked
+                                        ? (item?.rating?.toFixed(1) ?? "")
+                                        : null,
+                                )
+                            }
+                        />
+                        {item?.rating == null
+                            ? "Add a rating"
+                            : "Update my rating"}
+                    </label>
+                    {ratingDraft !== null && (
+                        <Score draft={ratingDraft} setDraft={setRatingDraft} />
+                    )}
+                    <RatingVisibility listenOnly={ratingDraft === null} />
+                </DialogForm>
+            </Modal>
+        );
+    }
     if (mode === "rate")
         return (
             <RatingEditor
@@ -244,7 +317,6 @@ export function AlbumActions({
     const label = {
         menu: "Manage album",
         copies: "Your collection",
-        listen: "Log a listen",
         archive: "Archive this album?",
     }[mode];
     return (
@@ -382,41 +454,6 @@ export function AlbumActions({
                             )}
                         </>
                     ))}
-                {mode === "listen" && (
-                    <>
-                        <label>
-                            Listened on
-                            <input
-                                name="listenedAt"
-                                type="date"
-                                value={day}
-                                max={today()}
-                                onChange={(e) => setDay(e.target.value)}
-                            />
-                        </label>
-                        <p>
-                            Adds one diary entry and marks the album as
-                            listened. Your followers may see this listen in
-                            their feed.
-                        </p>
-                        <div className="ui-actions">
-                            <Button tone="quiet" onClick={close}>
-                                Cancel
-                            </Button>
-                            <Button
-                                disabled={!day || day > today()}
-                                onClick={() =>
-                                    commit(
-                                        { listenedAt: day, logId: id },
-                                        "Listen logged",
-                                    )
-                                }
-                            >
-                                Save listen
-                            </Button>
-                        </div>
-                    </>
-                )}
                 {mode === "copies" && (
                     <>
                         <p>

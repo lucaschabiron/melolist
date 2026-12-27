@@ -394,6 +394,13 @@
     padding: 14px 0;
     border-bottom: 1px solid var(--color-line);
 }
+.history > .diaryPrompt {
+    margin: 0 0 16px;
+    line-height: 1.55;
+}
+.history article > button {
+    max-width: 36vw;
+}
 .history > p {
     margin-top: 32px;
     color: var(--color-muted);

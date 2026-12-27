@@ -1,4 +1,5 @@
 "use client";
+import { useAudience } from "../lib/use-audience";
 import { trackAction } from "../lib/analytics";
 import { useEffect, useId, useRef, useState } from "react";
 import { parseRating } from "../lib/ratings";
@@ -66,6 +67,11 @@ function RatingBar({
                         setHover(null);
                     }}
                 >
+                    {[1, 5, 10].includes(i + 1) && (
+                        <small aria-hidden="true" className={css.tick}>
+                            {i + 1}
+                        </small>
+                    )}
                     {(hover ?? active) === i + 1 && (
                         <small aria-hidden="true" className={css.ratingPreview}>
                             {i + 1}
@@ -79,6 +85,76 @@ function RatingBar({
                 </button>
             ))}
         </div>
+    );
+}
+
+export function RatingVisibility({
+    track = false,
+    listenOnly = false,
+}: {
+    track?: boolean;
+    listenOnly?: boolean;
+}) {
+    const { audience, retry } = useAudience();
+    return (
+        <p role="status">
+            {audience === "loading" ? (
+                "Checking visibility…"
+            ) : audience === "error" ? (
+                <>
+                    Visibility depends on your profile settings.{" "}
+                    <button className="underline" type="button" onClick={retry}>
+                        Check again
+                    </button>
+                </>
+            ) : (
+                <>
+                    {audience === "private"
+                        ? "Only approved followers"
+                        : "Members"}{" "}
+                    can see your{" "}
+                    {track
+                        ? "track rating."
+                        : listenOnly
+                          ? "listening activity."
+                          : "rating and activity."}
+                </>
+            )}
+            {!track && " Only you can read your diary notes."}
+        </p>
+    );
+}
+
+export function ListenDate({
+    date,
+    change,
+}: {
+    date: string;
+    change: (s: string) => void;
+}) {
+    const hint = useId();
+    const invalid = !date || date > today();
+    return (
+        <>
+            <label>
+                Listened on
+                <input
+                    type="date"
+                    name="listenedAt"
+                    required
+                    max={today()}
+                    value={date}
+                    aria-invalid={invalid || undefined}
+                    aria-describedby={invalid ? hint : undefined}
+                    onChange={(e) => change(e.target.value)}
+                />
+            </label>
+            {invalid && (
+                <p role="alert" id={hint}>
+                    Choose today or an earlier date.
+                </p>
+            )}
+        </>
     );
 }
 
@@ -100,19 +176,7 @@ export function DiaryChoice({
                 />
                 Also log a listen in my diary
             </label>
-            {date !== null && (
-                <label>
-                    Listened on
-                    <input
-                        type="date"
-                        name="listenedAt"
-                        required
-                        max={today()}
-                        value={date}
-                        onChange={(e) => change(e.target.value)}
-                    />
-                </label>
-            )}
+            {date !== null && <ListenDate date={date} change={change} />}
         </>
     );
 }
@@ -123,10 +187,12 @@ export function RatingEditor({
     save,
     close,
     diary = false,
+    track = false,
 }: {
     title: string;
     initial: number | null;
     diary?: boolean;
+    track?: boolean;
     save: (
         rating: number | null,
         date?: string,
@@ -225,9 +291,18 @@ export function RatingEditor({
                         )}
                         <Button
                             type="submit"
-                            disabled={busy || rating === null}
+                            disabled={
+                                busy ||
+                                rating === null ||
+                                date === "" ||
+                                (!!date && date > today())
+                            }
                         >
-                            {busy ? "Saving…" : "Save rating"}
+                            {busy
+                                ? "Saving…"
+                                : date !== null
+                                  ? "Save rating and listen"
+                                  : "Save rating"}
                         </Button>
                     </>
                 }
@@ -235,6 +310,7 @@ export function RatingEditor({
                 <h2>Rate {title}</h2>
                 <Score draft={draft} setDraft={setDraft} />
                 {diary && <DiaryChoice date={date} change={setDate} />}
+                {(diary || track) && <RatingVisibility track={track} />}
             </DialogForm>
         </Modal>
     );
@@ -282,7 +358,9 @@ export function Score({
                     Use a number from 0 to 10 with up to one decimal place.
                 </p>
             ) : (
-                <small id={description}>0–10, decimals allowed</small>
+                <small id={description}>
+                    Type 0–10 above, including decimals.
+                </small>
             )}
         </div>
     );
