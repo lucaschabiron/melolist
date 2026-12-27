@@ -18,6 +18,8 @@ Filter the worker logs for `[portraits]`. Counts are cumulative per worker since
 
 ## Optional Umami analytics
 
+For exact catalog pages and ordered paths, see [owner-only catalog analytics](admin-analytics.md). The optional first-party report reuses the event stream and keeps its catalog references out of Umami.
+
 Create a website for `melolist.com` in the self-hosted Umami instance. MeloList calls Umami's event API directly from the browser. The dashboard, login, database and tracker script can stay private.
 
 - Publish `/api/send` over HTTPS. Allow unauthenticated OPTIONS and POST with JSON from `https://melolist.com`. Preserve the Umami CORS headers (allow origin, POST and Content-Type) and avoid redirects, cache, access challenges or login pages on this endpoint. Forward the real client IP only through trusted proxies.
