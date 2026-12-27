@@ -58,6 +58,8 @@ import {
     putObject,
 } from "@melolist/storage";
 import { authPlugin } from "../../lib/auth-plugin";
+import { canReadAnalytics } from "../analytics/access";
+import { analyticsReport, reportQuery } from "../analytics/report";
 import {
     albumScores,
     discoverable,
@@ -199,6 +201,16 @@ export const userController = new Elysia({
     .onBeforeHandle(({ set }) => {
         set.headers["cache-control"] = "private, no-store";
     })
+    .get(
+        "/me/analytics",
+        ({ user, status, query }) => {
+            if (!canReadAnalytics(user)) return status(404);
+            const options = reportQuery.safeParse(query);
+            if (!options.success) return status(400);
+            return analyticsReport(options.data);
+        },
+        { auth: true },
+    )
     .get(
         "/me/rankings/:kind",
         ({ user, params }) => getBoard(user.id, params.kind),
@@ -468,6 +480,7 @@ export const userController = new Elysia({
                 handle: user.username ?? null,
                 displayName: user.username ?? user.name,
                 email: user.email,
+                canReadAnalytics: canReadAnalytics(user),
                 imageUrl: user.image ?? null,
                 bio: profile?.bio ?? null,
                 location: profile?.location ?? null,

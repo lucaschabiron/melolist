@@ -1,4 +1,5 @@
 export * from "./auth";
+export * from "./audience";
 export * from "./users";
 export * from "./artists";
 export * from "./release-groups";
