@@ -813,8 +813,15 @@ export default async function Page(props: Props) {
                                 {release.artist}
                             </Link>
                         )}
-                        {!!album?.votes && (
-                            <p>{ratingSummary(album.rating, album.votes)}</p>
+                        {album && target && (
+                            <p className={css.albumRating}>
+                                {ratingSummary(album.rating, album.votes)}
+                                <Member
+                                    target={target}
+                                    albumTitle={album.title}
+                                    intent="rate"
+                                />
+                            </p>
                         )}
                         {album?.genres?.length ? (
                             <p>{album.genres.join(" · ")}</p>
@@ -849,11 +856,26 @@ export default async function Page(props: Props) {
                             )
                         )}
                         {target && (
-                            <div className={css.heroActions}>
-                                <Member
-                                    target={target}
-                                    albumTitle={album?.title}
-                                />
+                            <div
+                                className={css.heroActions}
+                                data-album={album ? true : undefined}
+                            >
+                                {album ? (
+                                    <>
+                                        <Member
+                                            target={target}
+                                            albumTitle={album.title}
+                                            intent="review"
+                                        />
+                                        <Member
+                                            target={target}
+                                            albumTitle={album.title}
+                                            intent="listen"
+                                        />
+                                    </>
+                                ) : (
+                                    <Member target={target} />
+                                )}
                                 {artist ? (
                                     <Listen
                                         kind="artist"

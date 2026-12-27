@@ -135,7 +135,7 @@ test("review fields stay clear of the footer and Escape preserves the draft", as
         "Set MELOLIST_UI_ALBUM to an album MBID in the test catalog.",
     );
     await page.goto("/albums/" + encodeURIComponent(album!));
-    await page.getByRole("button", { name: /^(New|Write) review$/ }).click();
+    await page.getByRole("button", { name: /^(New review|Write a review)$/ }).click();
     const text = page.getByRole("textbox", { name: /Review \(required/ });
     const draft = "First line\nSecond line\nThird line\nFourth line\nLast line";
     await text.fill(draft);
@@ -179,6 +179,35 @@ test("review fields stay clear of the footer and Escape preserves the draft", as
     await page.keyboard.press("Escape");
     await page.getByRole("button", { name: "Keep writing" }).click();
     await expect(text).toHaveValue(draft);
+});
+
+test("Log a listen resumes once and saves an optional zero in the same request", async ({ page }) => {
+    test.skip(!album, "Requires a local test album.");
+    const writes: unknown[] = [];
+    await page.route("**/users/me/library/release-groups/*", (route) => {
+        if (route.request().method() !== "PUT") return route.continue();
+        writes.push(route.request().postDataJSON());
+        return route.fulfill({ json: { listenInserted: true } });
+    });
+    const path = "/albums/" + encodeURIComponent(album!);
+    await page.goto(path + "?action=listen");
+    const dialog = page.getByRole("dialog", { name: "Log a listen" });
+    await expect(dialog).toBeVisible();
+    await expect(page).toHaveURL(path);
+    const date = dialog.getByLabel("Listened on");
+    await date.fill("2125-01-02");
+    await expect(date).toHaveAccessibleDescription("Choose today or an earlier date.");
+    await expect(dialog.getByRole("button", { name: "Save listen" })).toBeDisabled();
+    await date.fill("2025-01-02");
+    await dialog.getByLabel("Add a rating").check();
+    await dialog.getByLabel("Rating", { exact: true }).fill("0");
+    await expect(dialog).toContainText("Only you can read your diary notes.");
+    await dialog.getByRole("button", { name: "Save rating and listen" }).click();
+    await expect(page.getByText(/Rated 0.0 · Listen logged for Jan 2, 2025/)).toBeVisible();
+    expect(writes).toEqual([{ listenedAt: "2025-01-02", logId: expect.any(String), rating: 0 }]);
+    await page.reload();
+    await expect(page.getByRole("button", { name: "Log a listen" })).toBeEnabled();
+    await expect(dialog).toBeHidden();
 });
 
 async function rateZeroAndClear(page: Page) {

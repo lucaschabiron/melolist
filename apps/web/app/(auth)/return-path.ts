@@ -4,6 +4,13 @@ export function rankingKind(tab: unknown, kind: unknown) {
         : undefined;
 }
 
+export function albumIntent(value: unknown) {
+    return value === "listen" || value === "review" || value === "rate"
+        ? value
+        : undefined;
+}
+export type AlbumIntent = NonNullable<ReturnType<typeof albumIntent>>;
+
 // Keep only destinations supported by the login flow across account creation.
 export function authReturn(params: Pick<URLSearchParams, "get">) {
     const next = params.get("next");
@@ -23,6 +30,11 @@ export function authReturn(params: Pick<URLSearchParams, "get">) {
     ) {
         destination = next;
         query.set("next", next);
+        const action = albumIntent(params.get("action"));
+        if (next.startsWith("/albums/") && action) {
+            destination += "?action=" + action;
+            query.set("action", action);
+        }
     } else if (
         profile &&
         /^[a-z0-9_.]{2,30}$/i.test(profile) &&

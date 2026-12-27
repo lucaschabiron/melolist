@@ -35,7 +35,7 @@ export function ReturnHint({
         // Featured records are resolved on the server. In a new tab there
         // is no local hint either. Only use the matching public title.
         const controller = new AbortController();
-        const id = destination.slice("/albums/".length);
+        const id = destination.split("?")[0]!.slice("/albums/".length);
         const url = new URL("catalog/public/album", apiBaseUrl);
         url.searchParams.set("key", id);
         void fetch(url, { credentials: "omit", signal: controller.signal })
@@ -73,7 +73,13 @@ export function ReturnHint({
             ) : (
                 "this album"
             )}{" "}
-            to rate or review it.
+            {destination.endsWith("?action=listen")
+                ? "to log a listen."
+                : destination.endsWith("?action=review")
+                  ? "to write a review."
+                  : destination.endsWith("?action=rate")
+                    ? "to rate it."
+                    : "to rate or review it."}
         </>
     );
 }

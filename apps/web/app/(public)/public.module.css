@@ -57,6 +57,20 @@
     font-weight: 550;
     color: var(--color-action);
 }
+.hero .albumRating {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0 16px;
+    font-size: var(--text-body);
+}
+.rateLink {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--control-size);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+}
 .heroActions {
     display: flex;
     align-items: center;
@@ -496,6 +510,19 @@
     margin-top: var(--spacing-6);
 }
 @media (max-width: 540px) {
+    .heroActions[data-album] {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 8px;
+    }
+    .heroActions[data-album] > :first-child {
+        grid-column: 1/-1;
+        font-size: var(--text-body);
+        font-weight: 620;
+    }
+    .heroActions[data-album] > :last-child {
+        justify-self: stretch;
+    }
     .site .cta {
         padding-inline: 10px;
         font-size: var(--text-caption);
