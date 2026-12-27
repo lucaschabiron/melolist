@@ -1,6 +1,6 @@
 "use client";
 import { trackAction } from "../lib/analytics";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Modal } from "../_ui/dialog";
 import { createPortal } from "react-dom";
 import { useStreamingService } from "./use-service";
@@ -21,6 +21,7 @@ export function Listen({ kind, id, title, artist }: Props) {
     const service = useStreamingService();
     const preferred = service === "ask" ? null : service;
     const [open, setOpen] = useState(false);
+    const latestOpen = useRef(0);
     const [result, setResult] = useState<{
         key: string;
         links: Matches;
@@ -32,6 +33,8 @@ export function Listen({ kind, id, title, artist }: Props) {
     async function show() {
         trackAction("streaming-opened", { kind });
         setOpen(true);
+        // Even reopening cached links supersedes a pending lookup for another pick.
+        const opening = ++latestOpen.current;
         if (links && !result?.failed) return;
         try {
             const r = await fetch(
@@ -42,9 +45,12 @@ export function Listen({ kind, id, title, artist }: Props) {
                 },
             );
             if (!r.ok) throw Error();
-            setResult({ key, links: await r.json() });
+            const matches: Matches = await r.json();
+            if (opening === latestOpen.current)
+                setResult({ key, links: matches });
         } catch {
-            setResult({ key, links: {}, failed: true });
+            if (opening === latestOpen.current)
+                setResult({ key, links: {}, failed: true });
         }
     }
     return (
