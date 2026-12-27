@@ -49,6 +49,15 @@ const nextConfig = {
                   ]
                 : []),
             {
+                source: "/admin/:path*",
+                headers: [
+                    { key: "X-Robots-Tag", value: "noindex, nofollow" },
+                    { key: "Referrer-Policy", value: "no-referrer" },
+                    { key: "X-Frame-Options", value: "DENY" },
+                    { key: "Cache-Control", value: "private, no-store" },
+                ],
+            },
+            {
                 source: "/connect/:path*",
                 headers: [
                     {
