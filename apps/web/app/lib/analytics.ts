@@ -51,7 +51,7 @@ export type Measurement =
     | { type: "identify"; data: Properties };
 
 export function createAnalytics(
-    emit: (message: Measurement) => void,
+    emit: (message: Measurement, pathname?: string) => void,
     automated: boolean,
     clock = () => performance.now(),
 ) {
@@ -90,7 +90,7 @@ export function createAnalytics(
                     ? undefined
                     : sourceDomain(document.referrer, location.hostname)
                 : analyticsPath(previous);
-        emit({ type: "event", url, tag: traffic(now), referrer });
+        emit({ type: "event", url, tag: traffic(now), referrer }, pathname);
     }
 
     function action(...[name, details]: Action) {

@@ -115,11 +115,19 @@ for (const control of ["globalPrivacyControl", "doNotTrack"]) {
                 control,
             );
             const { hits } = await collect(page);
+            const audience: string[] = [];
+            page.on("request", (request) => {
+                if (request.url().endsWith("/catalog/audience"))
+                    audience.push(request.method());
+            });
+            await page.goto("/discover");
+            await expect(page.getByRole("searchbox")).toBeVisible();
             await page.goto("/signup");
             await page.getByLabel("Username").fill("neverrecordthis");
             await page.getByRole("link", { name: "Sign in" }).click();
             await expect(page.getByLabel("Email or username")).toBeEnabled();
             expect(hits).toHaveLength(0);
+            expect(audience).toHaveLength(0);
         },
     );
 }

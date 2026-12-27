@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Contact } from "../contact";
-import { PageTitle } from "../../../_ui/controls";
+import { LegalTitle } from "../legal-title";
 
 export const metadata = {
     title: "Legal Notice · MeloList",
@@ -12,7 +12,7 @@ export const metadata = {
 export default function LegalNotice() {
     return (
         <>
-            <PageTitle>Legal Notice</PageTitle>
+            <LegalTitle updated="2026-12-26">Legal Notice</LegalTitle>
             <p>
                 <Link href="/">MeloList</Link> is an independent, non-commercial
                 music service published in France by a private individual. The
