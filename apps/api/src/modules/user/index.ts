@@ -1112,7 +1112,7 @@ export const userController = new Elysia({
                       ? sql`r.rating ASC,`
                       : sql``;
             const [scores, reviews] = await Promise.all([
-                albumScores(rg.id, user.id),
+                albumScores(rg.id),
                 db.execute(sql`
                     SELECT r.id,r.rating/10.0::float AS rating,r.body,r.tags,r.created_at AS "createdAt",
                            u.username AS handle, u.image
