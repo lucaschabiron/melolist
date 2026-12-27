@@ -1,6 +1,6 @@
 import type { MouseEvent } from "react";
 
-type RowPosition = { path: string; top: number };
+export type RowPosition = { path: string; top: number; id?: string };
 
 // Use the visible title even if the click landed on its duplicate cover link.
 export function rowPosition(event: MouseEvent): RowPosition | null {
@@ -15,7 +15,7 @@ export function rowPosition(event: MouseEvent): RowPosition | null {
     )
         return null;
     const link = event.target.closest<HTMLAnchorElement>(
-        "a[href^='/albums/'],a[href^='/tracks/'],a[href^='/artists/']",
+        "a[href^='/albums/'],a[href^='/tracks/'],a[href^='/artists/'],a[href^='/library?view=diary&album=']",
     );
     if (!link) return null;
     const title =
@@ -26,6 +26,7 @@ export function rowPosition(event: MouseEvent): RowPosition | null {
             : link;
     return {
         path: link.pathname,
+        id: title?.id || undefined,
         top: (title ?? link).getBoundingClientRect().top,
     };
 }
@@ -34,7 +35,12 @@ export function rowPosition(event: MouseEvent): RowPosition | null {
 export function restoreRow(container: HTMLElement | null, point: RowPosition) {
     const target = Array.from(
         container?.querySelectorAll<HTMLAnchorElement>("a[href]") ?? [],
-    ).find((link) => link.tabIndex >= 0 && link.pathname === point.path);
+    ).find(
+        (link) =>
+            link.tabIndex >= 0 &&
+            link.pathname === point.path &&
+            (!point.id || link.id === point.id),
+    );
     if (!target) return;
     target.focus({ preventScroll: true });
     const top =
