@@ -15,6 +15,7 @@ import { authReturn } from "../(auth)/return-path";
 import { memberPath } from "../../lib/catalog-links";
 import Link from "next/link";
 import { useHydratedSession } from "../lib/auth-client";
+import { PendingSearch, type Submission } from "./search";
 import css from "./public.module.css";
 
 export function Member({
@@ -108,6 +109,10 @@ export function Catalogue({
     const member = !!data?.user && !preview;
     const contents = useRef<HTMLDivElement>(null);
     const pending = isPending && !preview;
+    const search = useRef<Submission | null>(null);
+    useLayoutEffect(() => {
+        search.current = null;
+    }, [pathname, params]);
     useLayoutEffect(() => {
         if (pending) return;
         const { catalogueReturn: saved, ...state } = history.state ?? {};
@@ -189,7 +194,9 @@ export function Catalogue({
                         );
                     }}
                 >
-                    {children}
+                    <PendingSearch.Provider value={search}>
+                        {children}
+                    </PendingSearch.Provider>
                 </div>
                 <SiteFooter>{!member && guestLinks}</SiteFooter>
             </SignedIn.Provider>

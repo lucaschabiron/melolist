@@ -2,8 +2,9 @@ import { EmptySearch } from "../../../analytics";
 import { LinkDropdown } from "../../../_ui/link-dropdown";
 import { MusicHeader, TrackHeader } from "../../../_ui/music";
 import { Main, PageNotice } from "../../../_ui/page";
-import { ActionLink, Button, PageTitle } from "../../../_ui/controls";
-import { MusicSearchInput, searchCategories } from "../../../_ui/music-search";
+import { ActionLink } from "../../../_ui/controls";
+import { Search } from "../../search";
+import { searchCategories } from "../../../_ui/music-search";
 import { displayDate } from "../../../lib/display-date";
 import { CoverArt } from "../../../_ui/artwork";
 import { ratingSummary } from "../../../../lib/ratings";
@@ -11,7 +12,6 @@ import { Listen } from "../../../streaming/listen";
 import { authReturn } from "../../../(auth)/return-path";
 import { featuredMatch } from "../../../welcome/featured";
 import { CatalogLink as Link } from "../../member";
-import Form from "next/form";
 import { Browse } from "../../directory";
 import { parseDirectory, directoryPath } from "../../../../lib/directory";
 import { notFound, permanentRedirect, redirect } from "next/navigation";
@@ -490,27 +490,13 @@ function Results({
     const leadMusic = all && listeners.length === 0;
     return (
         <>
-            <Search query={query} filter={active} />
+            <Search key={query + ":" + active} query={query} filter={active} />
             {empty && <EmptySearch key={query + ":" + active} />}
             <p className="sr-only" role="status" aria-atomic="true">
-                {list.length + listeners.length} results for {query}
+                {list.length + listeners.length}{" "}
+                {list.length + listeners.length === 1 ? "result" : "results"}{" "}
+                for {query}
             </p>
-            <nav className="ui-tabs ui-search-tabs" aria-label="Filter results">
-                {searchCategories.map(({ filter: key, label }) => (
-                    <Link
-                        key={key}
-                        prefetch={false}
-                        aria-current={active === key ? "page" : undefined}
-                        href={
-                            "/discover?q=" +
-                            encodeURIComponent(query) +
-                            (key === "all" ? "" : "&type=" + key)
-                        }
-                    >
-                        {label}
-                    </Link>
-                ))}
-            </nav>
             {data.suggestion && list.length > 0 && (
                 <p className={css.suggestion}>
                     Showing results for{" "}
@@ -554,7 +540,10 @@ function Results({
                 </section>
             )}
             {active === "albums" ? (
-                <Albums items={data.albums ?? []} title="Albums" />
+                <Albums
+                    items={data.albums ?? []}
+                    title={`${data.albums?.length ?? 0} ${data.albums?.length === 1 ? "album" : "albums"} for “${query}”`}
+                />
             ) : (
                 <ol
                     aria-label={
@@ -630,51 +619,6 @@ function Results({
         </>
     );
 }
-function Search({ query, filter = "all" }: { query: string; filter?: string }) {
-    const category = searchCategories.find((c) => c.filter === filter);
-    return (
-        <header>
-            <PageTitle
-                actions={
-                    query || filter !== "all" ? (
-                        <ActionLink tone="quiet" href="/discover">
-                            {query ? "Clear search" : "All music"}
-                        </ActionLink>
-                    ) : (
-                        <ActionLink tone="quiet" href="#browse">
-                            Browse <span aria-hidden="true">↓</span>
-                        </ActionLink>
-                    )
-                }
-            >
-                Discover
-            </PageTitle>
-            <Form
-                data-music-search=""
-                className={css.search}
-                action="/discover"
-                key={query + filter}
-            >
-                <MusicSearchInput
-                    className="ui-field"
-                    minLength={2}
-                    defaultValue={query}
-                    required
-                    aria-label={
-                        filter === "all"
-                            ? "Search music and listeners"
-                            : "Search " + category?.label.toLowerCase()
-                    }
-                />
-                {filter !== "all" && (
-                    <input type="hidden" name="type" value={filter} />
-                )}
-                <Button type="submit">Search</Button>
-            </Form>
-        </header>
-    );
-}
-
 export default async function Page(props: Props) {
     const page = await load(props);
     if (!page) notFound();

@@ -66,7 +66,15 @@ for (const width of [390, 1440]) {
                 name: "Filter results",
             });
             const albums = tabs.getByRole("link", { name: "Albums" });
+            await expect(albums).toBeVisible();
+            await field.fill("Blonde");
             await albums.click();
+            await expect(field).toHaveValue("Blonde");
+            await expect(page).toHaveURL(
+                (url) =>
+                    url.searchParams.get("q") === "Blonde" &&
+                    url.searchParams.get("type") === "albums",
+            );
             await expect(albums).toHaveAttribute("aria-current", "page");
             await field.fill("Dummy");
             await field.press("Enter");
@@ -82,6 +90,22 @@ for (const width of [390, 1440]) {
         });
     });
 }
+
+test("typing during a search preserves the next query for filters", async ({
+    page,
+}) => {
+    await page.goto("/discover");
+    const field = page.getByRole("searchbox");
+    await field.fill("Radiohead");
+    await field.press("Enter");
+    await field.fill("Blonde");
+    const tabs = page.getByRole("navigation", { name: "Filter results" });
+    await tabs.getByRole("link", { name: "Albums" }).click();
+    await expect(page).toHaveURL(/q=Blonde&type=albums/);
+    await expect(field).toHaveValue("Blonde");
+    await page.goBack();
+    await expect(field).toHaveValue("Radiohead");
+});
 
 test.describe("Account forms without JavaScript", () => {
     test.use({ javaScriptEnabled: false });
