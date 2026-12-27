@@ -376,6 +376,84 @@ async function checkListenedRemoval(page: Page, via: "More" | "Manage") {
     await expect(history).toHaveText(beforeRemoval);
 }
 
+for (const via of ["link", "browser", "failed album"]) {
+    test(`album diary returns to the exact listen via ${via}`, async ({
+        page,
+    }) => {
+        await page.setViewportSize({ width: 375, height: 812 });
+        const album = "00000000-0000-4000-8000-000000000001";
+        const rows = Array.from({ length: 95 }, (_, i) => ({
+            id: "listen-" + (i + 1),
+            title: "Twilight",
+            artist: "Example",
+            mbid: [1, 74].includes(i)
+                ? album
+                : "00000000-0000-4000-8000-000000000002",
+            artistMbid: null,
+            cover: null,
+            at: "2025-02-02T10:00:00Z",
+            note: "Entry " + (i + 1),
+        }));
+        await page.route("**/users/me/collection/history?*", (route) => {
+            const params = new URL(route.request().url()).searchParams;
+            const filter = params.get("album");
+            if (filter && via === "failed album")
+                return route.fulfill({ status: 503, json: {} });
+            const matches = filter
+                ? rows.filter((r) => r.mbid === filter)
+                : rows;
+            const offset = Number(params.get("offset"));
+            const end = offset + Number(params.get("limit"));
+            return route.fulfill({
+                json: {
+                    items: matches.slice(offset, end),
+                    hasMore: end < matches.length,
+                },
+            });
+        });
+        await page.goto("/library?view=diary");
+        const diary = page.getByRole("region", { name: "Listening history" });
+        const entries = diary.getByRole("article");
+        const more = diary.getByRole("button", {
+            name: "Show earlier listens",
+        });
+        await expect(entries).toHaveCount(30);
+        for (const count of [60, 90]) {
+            await more.click();
+            await expect(entries).toHaveCount(count);
+        }
+        const compare = entries.nth(74).getByRole("link", {
+            name: /Album listens/,
+        });
+        await compare.evaluate((el) => el.scrollIntoView({ block: "center" }));
+        await compare.focus();
+        const top = () =>
+            compare.evaluate((el) => el.getBoundingClientRect().top);
+        const before = await top();
+        await page.keyboard.press("Enter");
+        await expect(page).toHaveURL("/library?view=diary&album=" + album);
+        const back = diary.getByRole("link", { name: /All diary entries/ });
+        if (via === "failed album") {
+            await expect(diary.getByRole("alert")).toContainText(
+                "Couldn’t load your listening history.",
+            );
+        } else {
+            await expect(entries).toHaveCount(2);
+            await expect(entries).toContainText(["Entry 2", "Entry 75"]);
+        }
+        if (via === "browser") await page.goBack();
+        else await back.click();
+        await expect(page).toHaveURL("/library?view=diary");
+        await expect(entries).toHaveCount(90);
+        await expect(compare).toBeFocused();
+        await expect
+            .poll(async () => Math.abs((await top()) - before))
+            .toBeLessThan(2);
+        await more.click();
+        await expect(entries).toHaveCount(95);
+    });
+}
+
 test("diary pagination appends one page and only reloads the full range after a date edit", async ({
     page,
 }) => {

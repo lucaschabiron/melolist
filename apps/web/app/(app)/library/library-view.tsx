@@ -1,5 +1,6 @@
 "use client";
 import { rowPosition, restoreRow } from "../../_ui/list-position";
+import { diaryReturn, openAlbumDiary } from "../../../lib/diary-navigation";
 import { ReleaseCredit, ViewSwitch } from "../../_ui/music";
 import { Main } from "../../_ui/page";
 import { Avatar, CoverArt } from "../../_ui/artwork";
@@ -10,6 +11,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
     Fragment,
+    type MouseEvent,
     useRef,
     useEffect,
     useLayoutEffect,
@@ -162,15 +164,37 @@ function RecordCard({ item, edit }: { item: Item; edit: () => void }) {
 
 function History({ album, title }: { album: string; title?: string }) {
     const router = useRouter();
+    const section = useRef<HTMLElement>(null);
+    const back = useRef<HTMLAnchorElement>(null);
+    const [origin] = useState(() =>
+        album || typeof window === "undefined"
+            ? null
+            : diaryReturn(window.history.state),
+    );
+    const restore = useRef(origin?.point);
     const [edit, setEdit] = useState<{ event: Listen; note: boolean } | null>(
         null,
     );
     const [events, setEvents] = useState<Listen[]>([]);
-    const [{ offset, count }, setRange] = useState({ offset: 0, count: 30 });
+    const [{ offset, count }, setRange] = useState({
+        offset: 0,
+        count: Math.max(30, origin?.count ?? 0),
+    });
     const [more, setMore] = useState(false);
     const [pending, setPending] = useState(true);
     const [error, setError] = useState(false);
     const [retry, setRetry] = useState(0);
+    useLayoutEffect(() => {
+        if (album && history.state?.fromDiary) {
+            back.current?.focus({ preventScroll: true });
+            back.current?.scrollIntoView({ block: "center" });
+        }
+    }, [album]);
+    useLayoutEffect(() => {
+        if (pending || error || !restore.current) return;
+        restoreRow(section.current, restore.current);
+        restore.current = undefined;
+    }, [pending, error]);
     useEffect(() => {
         const ctl = new AbortController();
         setPending(true);
@@ -208,6 +232,13 @@ function History({ album, title }: { album: string; title?: string }) {
             });
         return () => ctl.abort();
     }, [offset, count, retry, album]);
+    function compareListens(e: MouseEvent<HTMLAnchorElement>) {
+        const point = rowPosition(e);
+        if (!point) return;
+        e.preventDefault();
+        openAlbumDiary(history, e.currentTarget.href, point, events.length);
+    }
+
     const day = (at: string) =>
         new Date(at).toLocaleDateString("en-US", {
             weekday: "long",
@@ -217,13 +248,26 @@ function History({ album, title }: { album: string; title?: string }) {
             year: "numeric",
         });
     return (
-        <section className={css.history} aria-label="Listening history">
+        <section
+            ref={section}
+            className={css.history}
+            aria-label="Listening history"
+        >
             {album && (
                 <>
                     <h2 className="ui-panel-title">
                         {title ?? events[0]?.title ?? "Album diary"}
                     </h2>
-                    <Link href={diaryLink()} className={css.textLink}>
+                    <Link
+                        ref={back}
+                        href={diaryLink()}
+                        className={css.textLink}
+                        onNavigate={(e) => {
+                            if (!history.state?.fromDiary) return;
+                            e.preventDefault();
+                            history.back();
+                        }}
+                    >
                         ← All diary entries
                     </Link>
                 </>
@@ -246,15 +290,33 @@ function History({ album, title }: { album: string; title?: string }) {
                                     {event.note}
                                 </p>
                             )}
-                            <button
-                                className={css.textLink}
-                                onClick={() => setEdit({ event, note: true })}
-                                aria-haspopup="dialog"
-                            >
-                                {event.note
-                                    ? "Edit private note"
-                                    : "Add private note"}
-                            </button>
+                            <div className={css.listenActions}>
+                                {!album && event.mbid && (
+                                    <Link
+                                        id={"listen-" + event.id}
+                                        href={diaryLink(event.mbid)}
+                                        prefetch={false}
+                                        className={css.textLink}
+                                        aria-label={
+                                            "Album listens for " + event.title
+                                        }
+                                        onClick={compareListens}
+                                    >
+                                        Album listens
+                                    </Link>
+                                )}
+                                <button
+                                    className={css.textLink}
+                                    onClick={() =>
+                                        setEdit({ event, note: true })
+                                    }
+                                    aria-haspopup="dialog"
+                                >
+                                    {event.note
+                                        ? "Edit private note"
+                                        : "Add private note"}
+                                </button>
+                            </div>
                         </div>
                         <Button
                             tone="secondary"
