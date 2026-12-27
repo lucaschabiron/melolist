@@ -1,7 +1,19 @@
 import { test } from "bun:test";
 import assert from "node:assert/strict";
-import { db, account, user, recording, eq, inArray, sql } from "@melolist/db";
+import {
+    db,
+    account,
+    user,
+    recording,
+    eq,
+    inArray,
+    sql,
+    artist,
+    releaseGroup,
+    userLibraryItem,
+} from "@melolist/db";
 import { userController } from "./index";
+import { updateProfile } from "./social";
 import { auth } from "../../lib/auth";
 async function login(id: string) {
     const password = crypto.randomUUID();
@@ -24,6 +36,67 @@ const isolated =
     !!url &&
     url === process.env.DATABASE_URL &&
     ["localhost", "127.0.0.1", "[::1]"].includes(new URL(url).hostname);
+test.skipIf(!isolated)(
+    "the album average includes the signed-in member and excludes private and archived ratings",
+    async () => {
+        const ids = ["listener", "fan", "hidden"].map(
+            (prefix) => prefix + crypto.randomUUID().slice(0, 8),
+        );
+        const group = crypto.randomUUID(),
+            aid = crypto.randomUUID();
+        try {
+            await db.insert(user).values(
+                ids.map((id) => ({
+                    id,
+                    username: id,
+                    email: id + "@example.test",
+                    name: "Test",
+                    emailVerified: true,
+                })),
+            );
+            const cookie = await login(ids[0]!);
+            await db.insert(artist).values({ id: aid, name: "Test" });
+            await db.insert(releaseGroup).values({
+                id: group,
+                artistId: aid,
+                title: "Album",
+                primaryArtistCredit: "Test",
+                releaseType: "album",
+            });
+            await db.insert(userLibraryItem).values(
+                ids.map((userId, i) => ({
+                    userId,
+                    releaseGroupId: group,
+                    heard: true,
+                    rating: [0, 95, 100][i]!,
+                    archived: i === 2,
+                })),
+            );
+            const scores = async () => {
+                const response = await userController.handle(
+                    new Request(
+                        "http://localhost/users/release-groups/" +
+                            group +
+                            "/community",
+                        { headers: { cookie } },
+                    ),
+                );
+                assert.equal(response.status, 200);
+                return (await response.json()).scores;
+            };
+            assert.deepEqual(await scores(), { count: 2, average: 4.8 });
+            await updateProfile(ids[0]!, { isPrivate: true });
+            assert.deepEqual(await scores(), { count: 1, average: 9.5 });
+            await updateProfile(ids[1]!, { isPrivate: true });
+            assert.deepEqual(await scores(), { count: 0, average: null });
+        } finally {
+            await db.delete(user).where(inArray(user.id, ids));
+            await db.delete(releaseGroup).where(eq(releaseGroup.id, group));
+            await db.delete(artist).where(eq(artist.id, aid));
+        }
+    },
+);
+
 test.skipIf(!isolated)(
     "members can edit and clear only their own recording ratings through either identifier",
     async () => {
