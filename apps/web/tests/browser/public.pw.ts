@@ -7,6 +7,29 @@ for (const width of [390, 1440]) {
             viewport: { width, height: 844 },
             colorScheme: width === 390 ? "light" : "dark",
         });
+        test("the shelf remembers the chosen album and the diary example can collapse", async ({
+            page,
+        }) => {
+            await page.goto("/");
+            const choice = page.getByRole("button", {
+                name: "Blonde by Frank Ocean",
+            });
+            await choice.click();
+            const start = page
+                .getByRole("link", { name: "Start with Blonde" })
+                .first();
+            await start.press("Enter");
+            await expect(page).not.toHaveURL((url) => url.pathname === "/");
+            await page.goBack();
+            await expect(choice).toHaveAttribute("aria-pressed", "true");
+            await expect(start).toBeFocused();
+            const diary = page.getByRole("button", {
+                name: /Keep a listening diary/,
+            });
+            await expect(page.getByText(/Private note/)).toHaveCount(2);
+            await diary.press("Enter");
+            await expect(diary).toHaveAttribute("aria-expanded", "false");
+        });
         test("sign-in explains errors and focuses the first invalid field", async ({
             page,
         }) => {
