@@ -58,7 +58,24 @@ export type Review = Album & {
     posted: string;
     rating: number;
 };
-export type Track = { id: string; title: string; ms: number | null };
+export type SequenceTrack = {
+    id: string | null;
+    trackId: string;
+    edition: string;
+    title: string;
+    ms: number | null;
+    position: number;
+    total: number;
+    current: boolean;
+};
+export type Track = {
+    id: string;
+    trackId?: string;
+    title: string;
+    ms: number | null;
+    scores?: { average: number | null; count: number };
+    sequence?: SequenceTrack[];
+};
 export type Filters = {
     chartDecades?: number[];
     years?: number[];
@@ -193,6 +210,7 @@ export const readPage = cache(
         key: string,
         page = 0,
         mainPage = 1,
+        track?: string,
     ): Promise<Data | null> => {
         if (!sections.includes(section)) return null;
         if (section === "guides")
@@ -202,7 +220,8 @@ export const readPage = cache(
                 "?key=" +
                 encodeURIComponent(key) +
                 (page ? "&page=" + page : "") +
-                (mainPage > 1 ? "&mainPage=" + mainPage : ""),
+                (mainPage > 1 ? "&mainPage=" + mainPage : "") +
+                (track ? "&track=" + encodeURIComponent(track) : ""),
         );
     },
 );

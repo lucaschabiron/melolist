@@ -392,6 +392,24 @@
     align-items: center;
     width: 100%;
 }
+.directory .trackInfo {
+    margin-inline-start: auto;
+    flex: none;
+    display: grid;
+    gap: 2px;
+    justify-items: end;
+    color: var(--color-action);
+    font-variant-numeric: tabular-nums;
+    font-weight: 600;
+}
+.trackInfo .votes {
+    color: var(--color-muted);
+    font-size: var(--text-caption);
+    font-weight: 450;
+}
+.trackInfo small {
+    font-weight: 400;
+}
 .directory .art {
     width: 48px;
     flex: none;

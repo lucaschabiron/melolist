@@ -2,7 +2,13 @@ import { defaultEdition } from "./editions";
 import { Elysia, t } from "elysia";
 import { db, sql } from "@melolist/db";
 import { coverArtUrl } from "@melolist/musicbrainz";
-import { albumScores, discoverable } from "../user/social";
+import { albumSequence } from "./sequence";
+import {
+    albumScores,
+    trackScores,
+    trackScoresQuery,
+    discoverable,
+} from "../user/social";
 import { localArtist, localAlbum, resolveRecording } from "./identity";
 import { hasCatalog, artistDiscography } from "./hybrid";
 import { chartAlbum } from "./songs";
@@ -209,7 +215,7 @@ async function albumPage(id: string) {
             sql`SELECT ${album},d.genres FROM ${music} LEFT JOIN catalog_album_metadata d ON d.album_id=g.id WHERE ${live} AND g.id=${local.id}`,
         ),
         rows(sql`WITH choice AS (${defaultEdition(local.id)})
-        SELECT t.recording_id id,t.title,t.length_ms AS ms FROM release_track t JOIN release_medium m ON m.id=t.medium_id
+        SELECT t.id AS "trackId",t.recording_id id,t.title,t.length_ms AS ms FROM release_track t JOIN release_medium m ON m.id=t.medium_id
         WHERE m.release_id=(SELECT id FROM choice) AND t.recording_id IS NOT NULL ORDER BY m.position,t.position LIMIT 500`),
         rows(sql`SELECT ${album} FROM ${music} WHERE ${live} AND g.id<>${local.id}
         AND (a.id=${local.artistId} OR EXISTS(SELECT 1 FROM catalog_album_metadata own JOIN catalog_album_metadata rel ON rel.album_id=g.id WHERE own.album_id=${local.id} AND own.genres && rel.genres))
@@ -226,22 +232,36 @@ async function albumPage(id: string) {
     };
 }
 
-async function trackPage(id: string) {
+async function trackPage(id: string, track?: string) {
     const r = await resolveRecording(id);
     if (!r) return null;
     const albums = await rows(
-        sql`SELECT DISTINCT ${album} FROM ${recordings} WHERE ${edition} AND t.recording_id=${r.id} ORDER BY date,id LIMIT 60`,
+        sql`SELECT ${album},${track ? sql`bool_or(t.id=${track})` : sql`false`} AS selected
+        FROM ${recordings} WHERE ${edition} AND t.recording_id=${r.id}
+        GROUP BY g.id,a.id ORDER BY selected DESC,date,g.id LIMIT 60`,
     );
     const preview = albums.length ? undefined : await chartAlbum(r.id);
     if (preview) albums.push(preview);
+    const [scores, sequence] = await Promise.all([
+        trackScores(r.id),
+        albums[0] && !preview
+            ? albumSequence(
+                  String(albums[0].id),
+                  r.id,
+                  albums[0].selected ? track : undefined,
+              )
+            : [],
+    ]);
     return albums.length
         ? {
               track: {
                   id: r.id,
                   title: r.title ?? preview?.song,
                   ms: r.lengthMs,
+                  scores,
+                  sequence,
               },
-              albums,
+              albums: albums.map(({ selected: _selected, ...item }) => item),
           }
         : null;
 }
@@ -251,6 +271,7 @@ export async function publicPage(
     key: string,
     page = 0,
     mainPage = 1,
+    track?: string,
 ) {
     if (kind === "discover") {
         if (key) {
@@ -340,7 +361,7 @@ export async function publicPage(
     if (!uuid.test(key)) return null;
     if (kind === "artist") return artistPage(key, page, mainPage);
     if (kind === "album") return albumPage(key);
-    if (kind === "track") return trackPage(key);
+    if (kind === "track") return trackPage(key, track);
     if (kind === "review") {
         const [review] = await reviews(sql`x.id=${key}`, true);
         return review ? { review } : null;
@@ -371,13 +392,17 @@ export async function directory(kind: string, page: number) {
             ? sql`SELECT a.image_url image,coalesce(nullif(a.disambiguation,''),a.country) detail FROM artist a WHERE a.id=s.id`
             : kind === "album"
               ? sql`SELECT g.cover_art_url image,concat_ws(' · ',g.primary_artist_credit,extract(year FROM g.first_release_date)::int) detail FROM release_group g WHERE g.id=s.id`
-              : sql`SELECT g.cover_art_url image,concat_ws(' · ',g.primary_artist_credit,g.title) detail FROM ${recordings}
-                    WHERE ${edition} AND t.recording_id=s.id ORDER BY g.first_release_date,g.id LIMIT 1`;
+              : sql`SELECT d.*, scores.* FROM (
+                    SELECT g.cover_art_url image,concat_ws(' · ',g.primary_artist_credit,g.title) detail,coalesce(b.length_ms,t.length_ms) ms
+                    FROM ${recordings} JOIN recording b ON b.id=t.recording_id
+                    WHERE ${edition} AND t.recording_id=s.id
+                    ORDER BY g.first_release_date,g.id,r.release_date,r.id,m.position,t.position LIMIT 1
+                ) d CROSS JOIN LATERAL (${trackScoresQuery(sql`s.id`)}) scores`;
     const entries = await rows(sql`WITH slice AS (
         SELECT id,label,display,count(*) OVER ()::int total FROM (${sources[kind]}) catalogue
         ORDER BY lower(display),id LIMIT ${directorySize} OFFSET ${(page - 1) * directorySize}
     )
-    SELECT s.*,d.image,d.detail FROM slice s CROSS JOIN LATERAL (${details}) d
+    SELECT s.*,d.* FROM slice s CROSS JOIN LATERAL (${details}) d
     ORDER BY lower(s.display),s.id`);
     if (!entries.length) return null;
     const total = Number(entries[0]!.total);
@@ -466,10 +491,12 @@ export const publicCatalog = new Elysia({
                 query.key ?? "",
                 query.page,
                 query.mainPage,
+                query.track,
             )) ?? status(404),
         {
             query: t.Object({
                 key: t.Optional(t.String({ maxLength: 150 })),
+                track: t.Optional(t.String({ format: "uuid" })),
                 mainPage: t.Optional(
                     t.Numeric({ minimum: 1, maximum: 100000, multipleOf: 1 }),
                 ),

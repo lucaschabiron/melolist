@@ -295,6 +295,13 @@
             "when": 1798020534705,
             "tag": "0041_album_evidence",
             "breakpoints": true
+        },
+        {
+            "idx": 42,
+            "version": "7",
+            "when": 1798401570227,
+            "tag": "0042_track_rating_scores",
+            "breakpoints": true
         }
     ]
 }

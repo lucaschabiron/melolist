@@ -210,6 +210,43 @@ test("Log a listen resumes once and saves an optional zero in the same request",
     await expect(dialog).toBeHidden();
 });
 
+test("a track keeps the album edition and refreshes the site rating after an edit", async ({ page }) => {
+    test.skip(!album, "Requires an album with multiple tracks.");
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto("/albums/" + encodeURIComponent(album!));
+    const tracks = page.locator('#tracklist a[href^="/tracks/"]');
+    test.skip((await tracks.count()) < 2, "Requires two tracks on one edition.");
+    let rated = false;
+    await page.route(/\/users\/me\/track-ratings\/[a-f0-9-]+$/, (route) => {
+        if (route.request().method() === "PUT") {
+            expect(route.request().postDataJSON()).toEqual({ rating: 0 });
+            rated = true;
+            return route.fulfill({ json: {} });
+        }
+        return route.fulfill({
+            json: {
+                rating: rated ? 0 : null,
+                scores: rated ? { count: 2, average: 4.8 } : { count: 1, average: 9.5 },
+            },
+        });
+    });
+    const target = await tracks.first().getAttribute("href");
+    const edition = new URL(target!, page.url()).searchParams.get("edition");
+    expect(edition).toBeTruthy();
+    await tracks.first().press("Enter");
+    await expect(page.getByText("One listener rated this 9.5")).toBeVisible();
+    await checkPage(page);
+    await page.getByRole("button", { name: "Rate track" }).click();
+    await page.getByLabel("Rating", { exact: true }).fill("0");
+    await page.getByRole("button", { name: "Save rating" }).click();
+    await expect(page.getByText("4.8 from 2 ratings")).toBeVisible();
+    const nearby = page.locator('section[aria-labelledby="sequence-heading"] a').first();
+    await nearby.press("Enter");
+    await expect(page).toHaveURL((url) =>
+        url.searchParams.get("edition") === edition && url.pathname + url.search !== target,
+    );
+});
+
 async function rateZeroAndClear(page: Page) {
     await page.getByRole("button", { name: "Rate album", exact: true }).click();
     const editor = page.getByRole("dialog", { name: "Your rating" });

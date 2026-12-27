@@ -91,6 +91,28 @@ for (const width of [390, 1440]) {
     });
 }
 
+test("Tracks opens the track directory and a recording with its album context", async ({
+    page,
+}) => {
+    test.skip(
+        !process.env.MELOLIST_UI_ALBUM,
+        "Requires a local catalog with recordings.",
+    );
+    await page.setViewportSize({ width: 320, height: 780 });
+    await page.goto("/tracks");
+    await expect(page).toHaveURL("/discover/tracks");
+    await expect(page.getByRole("searchbox")).toHaveAccessibleName(
+        "Search tracks",
+    );
+    await checkPage(page);
+    const row = page.locator('main a[href^="/track/"]').first();
+    const title = await row.locator("strong").innerText();
+    await row.press("Enter");
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(title);
+    await expect(page.getByRole("link", { name: /^On .+ →$/ })).toBeVisible();
+    await checkPage(page);
+});
+
 test("typing during a search preserves the next query for filters", async ({
     page,
 }) => {

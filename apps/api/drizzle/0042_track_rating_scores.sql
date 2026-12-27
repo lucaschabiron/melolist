@@ -1,0 +1,1 @@
+CREATE INDEX "user_track_rating_recording_id_idx" ON "user_track_rating" USING btree ("recording_id");

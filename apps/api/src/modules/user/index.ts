@@ -1462,7 +1462,13 @@ export const userController = new Elysia({
             withRecordingRating(
                 user.id,
                 params.recordingMbid,
-                async (rating) => ({ rating: await rating.read() }),
+                async (rating) => {
+                    const [value, scores] = await Promise.all([
+                        rating.read(),
+                        rating.scores(),
+                    ]);
+                    return { rating: value, scores };
+                },
             ),
         { auth: true, params: t.Object({ recordingMbid: t.String() }) },
     )
