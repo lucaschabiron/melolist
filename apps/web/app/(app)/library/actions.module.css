@@ -1,3 +1,15 @@
+.rateChoice {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-height: var(--control-size);
+    cursor: pointer;
+}
+.rateChoice input {
+    width: 18px;
+    height: 18px;
+    accent-color: var(--color-action);
+}
 .controls {
     margin-top: 16px;
     min-width: 0;

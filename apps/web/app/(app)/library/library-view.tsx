@@ -18,7 +18,12 @@ import {
     useTransition,
 } from "react";
 
-import { ListenEditor, ListenSaved, type SavedListen } from "./listen-editor";
+import {
+    ListenEditor,
+    ListenSaved,
+    listenConfirmation,
+    type SavedListen,
+} from "./listen-editor";
 import { QuickDuel } from "../rankings/duel";
 import { RatingDistribution } from "./rating-distribution";
 import { AlbumActions, formats, copiesText } from "./actions";
@@ -160,7 +165,17 @@ function RecordCard({ item, edit }: { item: Item; edit: () => void }) {
     );
 }
 
-function History({ album, title }: { album: string; title?: string }) {
+function History({
+    album,
+    title,
+    suggestion,
+    log,
+}: {
+    album: string;
+    title?: string;
+    suggestion?: Item;
+    log: (item: Item) => void;
+}) {
     const router = useRouter();
     const [edit, setEdit] = useState<{ event: Listen; note: boolean } | null>(
         null,
@@ -248,6 +263,7 @@ function History({ album, title }: { album: string; title?: string }) {
                             )}
                             <button
                                 className={css.textLink}
+                                aria-label={`${event.note ? "Edit" : "Add"} private note for ${event.title}, ${day(event.at)}, entry ${i + 1}`}
                                 onClick={() => setEdit({ event, note: true })}
                                 aria-haspopup="dialog"
                             >
@@ -259,7 +275,7 @@ function History({ album, title }: { album: string; title?: string }) {
                         <Button
                             tone="secondary"
                             aria-haspopup="dialog"
-                            aria-label={"Edit listen for " + event.title}
+                            aria-label={`Edit listen for ${event.title}, ${day(event.at)}, entry ${i + 1}`}
                             onClick={() => setEdit({ event, note: false })}
                         >
                             Edit
@@ -283,6 +299,27 @@ function History({ album, title }: { album: string; title?: string }) {
                 >
                     Show earlier listens
                 </Button>
+            ) : !events.length && !album && suggestion ? (
+                <>
+                    <h2>What did you listen to?</h2>
+                    <p className={css.diaryPrompt}>
+                        Your diary starts with a date. Choose an album you’ve
+                        rated or find another one.
+                    </p>
+                    <article>
+                        <Sleeve item={suggestion} />
+                        <div className="min-w-0">
+                            <Identity item={suggestion} />
+                            <small>Rated {suggestion.rating?.toFixed(1)}</small>
+                        </div>
+                        <Button
+                            onClick={() => log(suggestion)}
+                            aria-haspopup="dialog"
+                        >
+                            Log a listen
+                        </Button>
+                    </article>
+                </>
             ) : !events.length ? (
                 <EmptyState
                     title={
@@ -662,6 +699,7 @@ export default function Library({
     const [list, setList] = useState(false);
     const records = useRef<HTMLElement>(null);
     const [editing, setEditing] = useState<Item | null>(null);
+    const [diaryVersion, setDiaryVersion] = useState(0);
     const [logged, setLogged] = useState<SavedListen | null>(null);
     const [notice, setNotice] = useState("");
     const [saving, startTransition] = useTransition();
@@ -852,8 +890,24 @@ export default function Library({
             {view === "favorites" && <ArtistShelf />}
             {view === "diary" ? (
                 <History
-                    key={album}
+                    key={album + ":" + diaryVersion}
                     album={album}
+                    suggestion={
+                        album
+                            ? undefined
+                            : heard
+                                  .filter(
+                                      (i) =>
+                                          i.mbid &&
+                                          i.rating != null &&
+                                          !i.plays &&
+                                          !i.listened,
+                                  )
+                                  .sort((a, b) =>
+                                      b.updated.localeCompare(a.updated),
+                                  )[0]
+                    }
+                    log={setEditing}
                     title={
                         album
                             ? all.find((item) => item.mbid === album)?.title
@@ -1188,6 +1242,7 @@ export default function Library({
             )}{" "}
             {editing?.mbid && (
                 <AlbumActions
+                    initial={view === "diary" ? "listen" : "menu"}
                     title={editing.title}
                     mbid={editing.mbid}
                     item={editing}
@@ -1196,16 +1251,23 @@ export default function Library({
                     save={async (fields, message) => {
                         await updateLibrary(editing.mbid!, fields);
                         const dated = fields.listenedAt && fields.logId;
-                        setLogged(
-                            dated
-                                ? {
-                                      id: dated,
-                                      mbid: editing.mbid!,
-                                      title: editing.title,
-                                  }
-                                : null,
-                        );
-                        onSave(dated ? "" : message);
+                        const entry = dated
+                            ? {
+                                  id: dated,
+                                  date: fields.listenedAt,
+                                  rating: fields.rating,
+                                  mbid: editing.mbid!,
+                                  title: editing.title,
+                              }
+                            : null;
+                        if (entry && view === "diary") {
+                            setDiaryVersion((version) => version + 1);
+                            setLogged(null);
+                            onSave(listenConfirmation(entry));
+                        } else {
+                            setLogged(entry);
+                            onSave(entry ? "" : message);
+                        }
                     }}
                 />
             )}

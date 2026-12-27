@@ -6,7 +6,7 @@ import { Button } from "../../../_ui/controls";
 
 import { profileAudience } from "../../audience";
 import { reviewFields } from "@melolist/api/reviews";
-import { request } from "./album-client";
+import { useAudience } from "../../../lib/use-audience";
 import { useLayoutEffect, useEffect, useRef, useState } from "react";
 import { Glyph } from "../../../_ui/icons";
 import { DialogForm, Modal } from "../../../_ui/dialog";
@@ -153,45 +153,7 @@ export function ReviewEditor({
     useLayoutEffect(() => {
         if (error) submit.current?.focus();
     }, [error]);
-    const [audience, setAudience] = useState<
-        "public" | "private" | "loading" | "error"
-    >("loading");
-    const [retry, setRetry] = useState(0);
-    useEffect(() => {
-        let controller: AbortController | undefined;
-        const refresh = () => {
-            controller?.abort();
-            controller = new AbortController();
-            const { signal } = controller;
-            setAudience("loading");
-            void request<{ isPrivate: boolean }>(
-                "users/me",
-                "GET",
-                undefined,
-                signal,
-            )
-                .then((me) => {
-                    if (!signal.aborted)
-                        setAudience(
-                            typeof me.isPrivate !== "boolean"
-                                ? "error"
-                                : me.isPrivate
-                                  ? "private"
-                                  : "public",
-                        );
-                })
-                .catch(() => {
-                    if (!signal.aborted) setAudience("error");
-                });
-        };
-        refresh();
-        window.addEventListener("focus", refresh);
-        return () => {
-            controller?.abort();
-            window.removeEventListener("focus", refresh);
-        };
-    }, [retry]);
-    const ready = audience === "private" || audience === "public";
+    const { audience, ready, retry } = useAudience();
     const initialScore = review?.rating ?? initial;
     const dirty =
         body !== (review?.body ?? "") ||
@@ -267,10 +229,7 @@ export function ReviewEditor({
                         ) : (
                             <>
                                 Couldn’t verify visibility.{" "}
-                                <button
-                                    type="button"
-                                    onClick={() => setRetry((n) => n + 1)}
-                                >
+                                <button type="button" onClick={retry}>
                                     Retry
                                 </button>
                             </>
@@ -305,7 +264,9 @@ export function ReviewEditor({
                                 ? "Saving…"
                                 : review
                                   ? "Save changes"
-                                  : "Save review"}
+                                  : date
+                                    ? "Save review and listen"
+                                    : "Save review"}
                         </Button>
                     </>
                 }

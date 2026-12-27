@@ -18,7 +18,7 @@
 .bars {
     display: flex;
     align-items: center;
-    margin-top: 3px;
+    margin: 3px 0 12px;
     gap: 4px;
 }
 .bars button {
@@ -44,6 +44,13 @@
 }
 .bars button span {
     background: var(--color-action);
+}
+.bars .tick {
+    position: absolute;
+    top: calc(50% + 10px);
+    left: 50%;
+    transform: translateX(-50%);
+    font-variant-numeric: tabular-nums;
 }
 .bars .ratingPreview {
     display: block;

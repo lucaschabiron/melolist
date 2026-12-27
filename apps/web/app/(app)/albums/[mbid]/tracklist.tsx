@@ -365,6 +365,7 @@ export function Tracklist({
             )}
             {editing && (editing.recordingId ?? editing.recordingMbid) && (
                 <RatingEditor
+                    track
                     title={editing.title}
                     initial={
                         ratings?.[

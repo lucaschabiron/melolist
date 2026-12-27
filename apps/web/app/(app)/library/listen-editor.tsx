@@ -13,7 +13,30 @@ import { diaryLink, type Listen } from "./library-data";
 
 import css from "./library.module.css";
 
-export type SavedListen = { id: string; title: string; mbid: string };
+export type SavedListen = {
+    id: string;
+    title: string;
+    mbid: string;
+    rating?: number | null;
+    date?: string;
+};
+
+export function listenConfirmation({
+    date,
+    rating,
+}: Pick<SavedListen, "date" | "rating">) {
+    const score = rating != null ? "Rated " + rating.toFixed(1) + " · " : "";
+    const when = date
+        ? " for " +
+          new Date(date + "T12:00:00Z").toLocaleDateString("en-US", {
+              month: "short",
+              day: "numeric",
+              year: "numeric",
+              timeZone: "UTC",
+          })
+        : "";
+    return score + "Listen logged" + when;
+}
 
 export function ListenSaved({
     entry,
@@ -29,7 +52,8 @@ export function ListenSaved({
     return (
         <div className={css.receipt}>
             <span role="status">
-                {added ? "Private note saved" : "Listen logged"} · {entry.title}
+                {added ? "Private note saved" : listenConfirmation(entry)} ·{" "}
+                {entry.title}
             </span>
             {!added && (
                 <button onClick={() => setOpen(true)}>Add private note</button>
@@ -89,14 +113,15 @@ export function ListenEditor({
         setBusy(true);
         setFailed(false);
         try {
-            const change: { date?: string | null; note?: string | null } = remove
-                ? { date: null }
-                : {
-                      ...(date !== original ? { date } : {}),
-                      ...(note.trim() !== (entry.note ?? "")
-                          ? { note: note.trim() || null }
-                          : {}),
-                  };
+            const change: { date?: string | null; note?: string | null } =
+                remove
+                    ? { date: null }
+                    : {
+                          ...(date !== original ? { date } : {}),
+                          ...(note.trim() !== (entry.note ?? "")
+                              ? { note: note.trim() || null }
+                              : {}),
+                      };
             await request("users/me/diary/" + entry.id, "PATCH", change);
             saved(change);
         } catch {

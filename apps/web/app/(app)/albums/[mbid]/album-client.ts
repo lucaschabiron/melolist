@@ -1,5 +1,5 @@
 import { trackAction } from "../../../lib/analytics";
-import { apiBaseUrl } from "../../../../lib/config";
+import { request } from "../../../lib/request";
 import type {
     AlbumData,
     Community,
@@ -9,24 +9,7 @@ import type {
 } from "./album-data";
 import type { Release } from "../../artists/[mbid]/artist-data";
 
-export async function request<T>(
-    path: string,
-    method = "GET",
-    body?: unknown,
-    signal?: AbortSignal,
-): Promise<T> {
-    const timeout = AbortSignal.timeout(15000);
-    const r = await fetch(new URL(path, apiBaseUrl), {
-        method,
-        credentials: "include",
-        cache: "no-store",
-        signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
-        headers: body ? { "Content-Type": "application/json" } : undefined,
-        body: body ? JSON.stringify(body) : undefined,
-    });
-    if (!r.ok) throw new Error(`Request failed (${r.status})`);
-    return r.json();
-}
+export { request };
 
 export async function getAlbum(
     mbid: string,
