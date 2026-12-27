@@ -7,11 +7,12 @@ import {
     type ComponentProps,
 } from "react";
 import { usePathname, useSearchParams } from "next/navigation";
+import { Icon } from "../_ui/icons";
 import { ActionLink } from "../_ui/controls";
 import { SiteFooter } from "../_ui/site-footer";
 import { GuestHeader } from "../_ui/guest-header";
 import { Header } from "../(app)/header";
-import { authReturn } from "../(auth)/return-path";
+import { authReturn, type AlbumIntent } from "../(auth)/return-path";
 import { memberPath } from "../../lib/catalog-links";
 import Link from "next/link";
 import { useHydratedSession } from "../lib/auth-client";
@@ -21,9 +22,11 @@ import css from "./public.module.css";
 export function Member({
     target,
     albumTitle,
+    intent,
 }: {
     target?: string;
     albumTitle?: string;
+    intent?: AlbumIntent;
 }) {
     const { data } = useHydratedSession();
     const preview = useContext(VisitorPreview);
@@ -33,7 +36,7 @@ export function Member({
         new URLSearchParams(
             destination.startsWith("/profile/")
                 ? { profile: destination.slice(9) }
-                : { next: destination },
+                : { next: destination, ...(intent ? { action: intent } : {}) },
         ),
     );
     function rememberAlbum() {
@@ -44,7 +47,7 @@ export function Member({
         try {
             sessionStorage.setItem(
                 "melolist.return",
-                JSON.stringify({ target: destination, title }),
+                JSON.stringify({ target: links.destination, title }),
             );
         } catch {
             // The validated return path also works without storage.
@@ -68,6 +71,33 @@ export function Member({
                     Join free
                 </ActionLink>
             </>
+        );
+    if (intent === "rate")
+        return (
+            <Link
+                className={css.rateLink}
+                href={data?.user && !preview ? links.destination : links.login}
+                onClick={rememberAlbum}
+            >
+                {data?.user && !preview ? "Rate album" : "Sign in to rate"}
+            </Link>
+        );
+    if (intent)
+        return (
+            <ActionLink
+                className={css.cta}
+                tone={intent === "review" ? "primary" : "secondary"}
+                href={data?.user && !preview ? links.destination : links.login}
+                onClick={rememberAlbum}
+            >
+                {intent === "review" ? (
+                    <>
+                        <Icon name="edit" size={17} /> Write a review
+                    </>
+                ) : (
+                    "Log a listen"
+                )}
+            </ActionLink>
         );
     const action = target.startsWith("/profile/")
         ? "follow"

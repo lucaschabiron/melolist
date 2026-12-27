@@ -1,4 +1,5 @@
 "use client";
+import type { AlbumIntent } from "../../../(auth)/return-path";
 import { RatingEditor } from "../../../_ui/rating";
 import { RetryNotice, Button } from "../../../_ui/controls";
 import { MusicHeader, RatingButton } from "../../../_ui/music";
@@ -9,7 +10,7 @@ import { Listen } from "../../../streaming/listen";
 import { useSession } from "../../../lib/auth-client";
 import { trackAction } from "../../../lib/analytics";
 import { catalogKey } from "../../catalog-key";
-import { ListenSaved } from "../../library/listen-editor";
+import { ListenSaved, type SavedListen } from "../../library/listen-editor";
 import { diaryLink, hasReviewOrDiaryEntry } from "../../library/library-data";
 import { AlbumActions, type Action } from "../../library/actions";
 import { ratingSummary } from "../../../../lib/ratings";
@@ -260,7 +261,9 @@ function ReviewText({ review }: { review: Review }) {
 function Reviews({
     id,
     onScores,
+    refresh,
 }: {
+    refresh: number;
     id: string;
     onScores: (scores: Community["scores"]) => void;
 }) {
@@ -286,7 +289,7 @@ function Reviews({
                 if (!ctl.signal.aborted) setError(true);
             });
         return () => ctl.abort();
-    }, [id, sort, offset, retry, onScores]);
+    }, [id, sort, offset, retry, onScores, refresh]);
     return (
         <section className={css.reviews}>
             <div className={css.sectionHead}>
@@ -432,7 +435,9 @@ export default function AlbumView({
     mbid,
     initial,
     requested,
+    intent,
 }: {
+    intent?: AlbumIntent;
     requested: string | null;
     mbid: string;
     initial: AlbumData | null;
@@ -468,9 +473,38 @@ export default function AlbumView({
     const [scores, setScores] = useState<Community["scores"] | null>(null);
     const [selected, setSelected] = useState<Review | null>(null);
     const [message, setMessage] = useState("");
-    const [loggedId, setLoggedId] = useState<string>();
-    function saved(message: string, id?: string) {
-        setLoggedId(id);
+    const [logged, setLogged] =
+        useState<Pick<SavedListen, "id" | "date" | "rating">>();
+    const [refresh, setRefresh] = useState(0);
+    const resumed = useRef(false);
+    useEffect(() => {
+        if (!intent || !state || resumed.current) return;
+        const url = new URL(window.location.href);
+        if (url.searchParams.get("action") !== intent) return;
+        resumed.current = true;
+        url.searchParams.delete("action");
+        window.history.replaceState(window.history.state, "", url);
+        if (state.libraryItem?.archived) return;
+        if (intent === "listen") setAction("listen");
+        setModal(
+            intent === "listen"
+                ? "library"
+                : intent === "rate"
+                  ? "score"
+                  : "review",
+        );
+    }, [intent, state]);
+    function saved(message: string, fields: LibraryUpdate) {
+        const { logId, listenedAt, rating, archived } = fields;
+        setLogged(
+            logId && listenedAt
+                ? { id: logId, date: listenedAt, rating }
+                : undefined,
+        );
+        if (rating !== undefined || archived !== undefined) {
+            setScores(null);
+            setRefresh((n) => n + 1);
+        }
         setMessage(message);
     }
     function manage(next: Action) {
@@ -514,6 +548,8 @@ export default function AlbumView({
     const history = state?.history ?? [];
     const changes = state?.ratingChanges ?? [];
     const impression = history.find((entry) => entry.note);
+    const previous = changes[0]?.previous;
+    const showChange = previous != null && score != null && previous !== score;
     const hasEntries = hasReviewOrDiaryEntry(state);
     const hasHistory = hasEntries || changes.length > 0;
     function commit(fields: LibraryUpdate) {
@@ -598,6 +634,19 @@ export default function AlbumView({
                             <>
                                 <Button
                                     disabled={disabled}
+                                    className={css.reviewAction}
+                                    aria-haspopup="dialog"
+                                    onClick={() => {
+                                        setSelected(null);
+                                        setModal("review");
+                                    }}
+                                >
+                                    <Icon name="edit" size={18} />
+                                    {review ? "New review" : "Write a review"}
+                                </Button>
+                                <Button
+                                    tone="secondary"
+                                    disabled={disabled}
                                     onClick={() => manage("listen")}
                                 >
                                     Log a listen
@@ -635,16 +684,6 @@ export default function AlbumView({
                                 <Button
                                     tone="quiet"
                                     disabled={disabled}
-                                    onClick={() => {
-                                        setSelected(null);
-                                        setModal("review");
-                                    }}
-                                >
-                                    {review ? "New review" : "Write review"}
-                                </Button>
-                                <Button
-                                    tone="quiet"
-                                    disabled={disabled}
                                     onClick={() => manage("menu")}
                                     aria-label="More album actions"
                                 >
@@ -661,11 +700,11 @@ export default function AlbumView({
                     before making changes.
                 </p>
             )}
-            {message === "Listen logged" && loggedId && !error ? (
+            {message === "Listen logged" && logged && !error ? (
                 <ListenSaved
-                    key={loggedId}
+                    key={logged.id}
                     entry={{
-                        id: loggedId,
+                        ...logged,
                         title: album.title,
                         mbid: catalogKey(album),
                     }}
@@ -706,11 +745,26 @@ export default function AlbumView({
                     {editionNotice}
                 </p>
             )}
+            {history.length > 1 && (
+                <section className={css.recap} aria-label="Listening summary">
+                    <div>
+                        <strong>{history.length} listens</strong> · Last
+                        listened {dateLabel(history[0]!.at)}
+                    </div>
+                    {showChange && (
+                        <div>
+                            Previous rating {previous.toFixed(1)} → Now{" "}
+                            <strong>{score.toFixed(1)}</strong>
+                        </div>
+                    )}
+                    <Link href={diaryLink(album.id)}>View diary →</Link>
+                </section>
+            )}
             <nav className={css.jumps} aria-label="Album sections">
                 <a href="#tracklist">Tracklist ↓</a>
                 {hasHistory && (
                     <a href="#history">
-                        {item?.listenedAt
+                        {history.length === 1 && item?.listenedAt
                             ? "Last listened " + dateLabel(item.listenedAt)
                             : "Your history"}{" "}
                         ↓
@@ -853,7 +907,7 @@ export default function AlbumView({
                     View on MusicBrainz <Icon name="external" size={13} />
                 </a>
             )}
-            <Reviews id={mbid} onScores={setScores} />
+            <Reviews id={mbid} onScores={setScores} refresh={refresh} />
             {artist && <More artist={artist} id={mbid} />}
             {modal === "library" && (
                 <AlbumActions
@@ -872,7 +926,7 @@ export default function AlbumView({
                     close={close}
                     save={async (fields, note) => {
                         await save(fields);
-                        saved(note, fields.logId);
+                        saved(note, fields);
                     }}
                 />
             )}
@@ -886,7 +940,7 @@ export default function AlbumView({
                         save({ rating, listenedAt, logId }).then(() =>
                             saved(
                                 listenedAt ? "Listen logged" : "Rating updated",
-                                logId,
+                                { logId, listenedAt, rating },
                             ),
                         )
                     }
@@ -906,7 +960,11 @@ export default function AlbumView({
                                 draft.listenedAt
                                     ? "Listen logged"
                                     : "Review saved",
-                                draft.requestId,
+                                {
+                                    logId: draft.requestId,
+                                    listenedAt: draft.listenedAt,
+                                    rating: draft.rating,
+                                },
                             ),
                         )
                     }
@@ -920,6 +978,8 @@ export default function AlbumView({
                     close={close}
                     done={() => {
                         close();
+                        setScores(null);
+                        setRefresh((n) => n + 1);
                         loadLibrary();
                     }}
                 />

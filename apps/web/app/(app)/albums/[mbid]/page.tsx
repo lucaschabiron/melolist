@@ -1,6 +1,7 @@
 import { cookies } from "next/headers";
 import { notFound } from "next/navigation";
 import { apiBaseUrl } from "../../../../lib/config";
+import { albumIntent } from "../../../(auth)/return-path";
 import AlbumView from "./album-view";
 import type { AlbumData } from "./album-data";
 
@@ -10,11 +11,11 @@ export default async function AlbumDetailPage({
     params,
     searchParams,
 }: {
-    searchParams: Promise<{ edition?: string }>;
+    searchParams: Promise<{ edition?: string; action?: string }>;
     params: Promise<{ mbid: string }>;
 }) {
     const { mbid } = await params;
-    const { edition } = await searchParams;
+    const { edition, action } = await searchParams;
     const uuid = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
     const requested =
         typeof edition === "string" && uuid.test(edition) ? edition : null;
@@ -44,6 +45,7 @@ export default async function AlbumDetailPage({
             mbid={mbid}
             requested={requested}
             initial={data}
+            intent={albumIntent(action)}
         />
     );
 }

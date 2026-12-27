@@ -34,6 +34,20 @@ test("login, signup and email callback preserve only supported internal paths", 
     expect(roundTrip({ connect })).toBe("/connect/mcp?" + connect);
 });
 
+test("only album pages can resume an album action after authentication", () => {
+    for (const action of ["listen", "review", "rate"]) {
+        expect(roundTrip({ next: "/albums/" + id, action })).toBe(
+            "/albums/" + id + "?action=" + action,
+        );
+        expect(roundTrip({ next: "/tracks/" + id, action })).toBe(
+            "/tracks/" + id,
+        );
+    }
+    expect(roundTrip({ next: "/albums/" + id, action: "listen&other=x" })).toBe(
+        "/albums/" + id,
+    );
+});
+
 test("member ranking links preserve only a complete supported tab and kind", () => {
     const profile = "listener.1";
     for (const kind of ["albums", "tracks"])
