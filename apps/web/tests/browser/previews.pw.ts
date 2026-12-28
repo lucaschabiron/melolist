@@ -29,6 +29,23 @@ test("album and track previews load only on consent and fall back to search", as
     const dialog = page.getByRole("dialog", { name: "Apple Music preview" });
     const allow = dialog.getByRole("button", { name: "Allow once and load" });
     await expect(previews.nth(1)).toBeVisible();
+    const layout = await page.evaluate(() => {
+        const numbers = document.querySelectorAll(
+            "main a[href^='/track/'] > small:first-child",
+        );
+        return {
+            overflow: document.documentElement.scrollWidth - innerWidth,
+            tracks: numbers.length,
+            wrapped: Array.from(numbers).filter(
+                (el) =>
+                    el.getBoundingClientRect().height >
+                    Math.ceil(parseFloat(getComputedStyle(el).lineHeight)),
+            ).length,
+        };
+    });
+    expect(layout.tracks).toBeGreaterThan(0);
+    expect(layout.overflow).toBe(0);
+    expect(layout.wrapped).toBe(0);
     expect(lookups).toEqual([]);
     await previews.first().press("Enter");
     await expect(allow).toBeVisible();

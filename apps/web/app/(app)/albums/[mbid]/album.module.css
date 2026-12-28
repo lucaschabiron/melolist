@@ -839,6 +839,11 @@ a.artist:hover {
     }
 }
 @media (max-width: 359px) {
+    .track,
+    .columnLabels {
+        grid-template-columns: 22px minmax(0, 1fr) var(--control-size) 54px 44px;
+        gap: 4px;
+    }
     .actions button {
         font-size: var(--text-caption);
     }

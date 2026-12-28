@@ -602,3 +602,7 @@
     border-bottom: 0;
     min-height: var(--control-size);
 }
+.trackRow .line > small:first-child {
+    flex-shrink: 0;
+    white-space: nowrap;
+}
