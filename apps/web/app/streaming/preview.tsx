@@ -7,6 +7,8 @@ import { Modal } from "../_ui/dialog";
 import { Glyph, Icon } from "../_ui/icons";
 import { applePlayer, destination } from "./links";
 import { lookupLinks } from "./lookup";
+import { setPreviewChoice, usePreviewChoice } from "./preview-consent";
+import { PreviewNotice, StorageWarning } from "./preview-preference";
 import css from "./preview.module.css";
 
 type Item = {
@@ -52,8 +54,7 @@ export function MusicPreview({
     );
 }
 
-// Each opening owns its lookup and its single-use consent. Closing the
-// native dialog unmounts the entire player, including in a quick duel.
+// Closing the dialog cancels its lookup and unmounts the player.
 function PreviewDialog({
     kind,
     id,
@@ -62,7 +63,7 @@ function PreviewDialog({
     close,
 }: Item & { close: () => void }) {
     const [match, setMatch] = useState<{ apple?: string; failed?: boolean }>();
-    const [allowed, setAllowed] = useState(false);
+    const { choice, temporary } = usePreviewChoice();
     const [attempt, setAttempt] = useState(0);
 
     useEffect(() => {
@@ -105,7 +106,7 @@ function PreviewDialog({
                         Try again
                     </Button>
                 </>
-            ) : allowed ? (
+            ) : choice === "allow" ? (
                 <iframe
                     className={css.player}
                     title={"Apple Music preview of " + title}
@@ -114,33 +115,43 @@ function PreviewDialog({
                     referrerPolicy="no-referrer"
                     allow="encrypted-media"
                 />
+            ) : choice === "block" ? (
+                <>
+                    <p role="status">
+                        Apple Music previews are off in this browser.
+                    </p>
+                    <Button
+                        tone="quiet"
+                        onClick={() => setPreviewChoice("ask")}
+                    >
+                        Change choice
+                    </Button>
+                </>
             ) : (
                 <>
+                    <PreviewNotice />
                     <p>
-                        Apple may use cookies and collect device and listening
-                        data to run and improve its player.{" "}
-                        <a
-                            className={css.privacy}
-                            href="https://www.apple.com/legal/privacy/data/en/apple-music-web/"
-                            target="_blank"
-                            rel="noopener noreferrer"
-                        >
-                            Apple Music privacy
-                        </a>
+                        Allow the player for all previews? This browser
+                        remembers your choice for six months. You can change it
+                        at any time.
                     </p>
                     <div className={css.actions}>
-                        <Button tone="secondary" onClick={close}>
-                            Cancel
+                        <Button
+                            tone="secondary"
+                            onClick={() => setPreviewChoice("block")}
+                        >
+                            Block
                         </Button>
                         <Button
                             tone="secondary"
-                            onClick={() => setAllowed(true)}
+                            onClick={() => setPreviewChoice("allow")}
                         >
-                            Allow once and load
+                            Allow and load
                         </Button>
                     </div>
                 </>
             )}
+            {player && temporary && <StorageWarning />}
             {match && (
                 <div className={css.footer}>
                     <a
@@ -153,6 +164,14 @@ function PreviewDialog({
                             : "Search on Apple Music"}
                         <Icon name="external" size={15} />
                     </a>
+                    {player && choice === "allow" && (
+                        <Button
+                            tone="quiet"
+                            onClick={() => setPreviewChoice("block")}
+                        >
+                            Turn off previews
+                        </Button>
+                    )}
                     {kind === "album" && player && (
                         <span>Editions may vary.</span>
                     )}

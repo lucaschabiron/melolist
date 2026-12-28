@@ -40,6 +40,9 @@
 .actions {
     justify-content: flex-end;
 }
+.actions button {
+    flex: 1 1 9rem;
+}
 .footer {
     justify-content: space-between;
     border-top: 1px solid var(--color-line);

@@ -33,6 +33,7 @@
 .document li::marker {
     color: var(--color-muted);
 }
+.document p + fieldset,
 .document ul + p,
 .document p + p {
     margin-top: 16px;

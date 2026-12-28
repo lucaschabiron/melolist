@@ -16,6 +16,7 @@ import { Icon } from "../../_ui/icons";
 import { useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { apiBaseUrl } from "../../../lib/config";
+import { PreviewPreference } from "../../streaming/preview-preference";
 import { useStreamingService } from "../../streaming/use-service";
 import { names, type Provider } from "../../streaming/links";
 import { marks } from "../../streaming/marks";
@@ -662,6 +663,10 @@ function Privacy({ me }: { me: MeResponse }) {
                         </Button>
                     )}
                 </div>
+            </div>
+            <div className={css.section} id="apple-music-previews">
+                <h2>Apple Music previews</h2>
+                <PreviewPreference />
             </div>
             {list && me.handle && (
                 <Connections

@@ -31,7 +31,11 @@ A completed round highlights an entry into the top ten, a new leader or the larg
 
 ## Optional Apple Music previews
 
-**Preview** opens the same dialog from a duel, a quick comparison or a public or member album tracklist. The catalogue lookup uses the release group or recording ID. A missing or ambiguous match offers a search. A match offers a direct Apple Music link and a one-time choice to load the [official player](https://artists.apple.com/support/1117-apple-music-marketing-tools). Apple controls playback, availability and edition. Closing the dialog removes the player. There is no playback requirement, vote, rating or diary entry.
+**Preview** opens the same dialog from a duel, a quick comparison or a public or member album tracklist. The catalogue lookup uses the release group or recording ID. A missing or ambiguous match offers a search. A match offers a direct Apple Music link and a choice to load the [official player](https://artists.apple.com/support/1117-apple-music-marketing-tools). Apple controls playback, availability and edition. Closing the dialog removes the player. There is no playback requirement, vote, rating or diary entry.
+
+The first matched preview asks before loading Apple’s player. **Allow and load** and **Block** apply across duels and album pages for six calendar months in this browser. Opening another preview does not extend the period. Closing without choosing leaves the question open. A blocked preview keeps the external link available.
+
+Change the choice under **Settings → Privacy → Apple Music previews** or on the public **Privacy Policy** page. **Ask next time** clears the choice. **Turn off previews** in a loaded player blocks previews and removes the frame, including in other open tabs. The versioned local storage entry contains only the decision and timestamp. If storage is unavailable, the page displays a warning and keeps the decision in memory until reload.
 
 The player runs on Apple's origin only after consent. See [Apple's web player privacy notice](https://www.apple.com/legal/privacy/data/en/apple-music-web/) and [link and credit guidance](https://marketing.services.apple/apple-music-identity-guidelines). Keep the [iTunes Search API](https://performance-partners.apple.com/search-api) limited to catalogue matching. MeloList never extracts, proxies or caches audio. Apple documents embedding on websites and does not specifically address ranking duels. Reassess the terms before changing the player or tying playback to voting.
 

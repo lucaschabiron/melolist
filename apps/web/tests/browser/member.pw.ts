@@ -919,13 +919,48 @@ test("preview shortcuts never vote or undo a duel", async ({ page }) => {
     const trigger = duel.getByRole("button", { name: /^Preview / }).first();
     await trigger.press("ArrowRight");
     await trigger.press("Enter");
-    const cancel = page
+    const block = page
         .getByRole("dialog", { name: "Apple Music preview" })
-        .getByRole("button", { name: "Cancel" });
-    await cancel.press("ArrowLeft");
-    await cancel.press("z");
-    await cancel.click();
+        .getByRole("button", { name: "Block" });
+    await block.press("ArrowLeft");
+    await block.press("z");
+    await block.press("Escape");
     await expect(trigger).toBeFocused();
     await expect(covers).toHaveText(pair);
     expect(writes).toEqual([]);
+});
+
+test("Apple Music previews respect the browser privacy setting across tabs", async ({
+    page,
+}) => {
+    await page.goto("/rankings");
+    const preview = page
+        .getByRole("button", { name: /^Preview .* on Apple Music$/ })
+        .first();
+    test.skip(!(await preview.count()), "Requires two eligible albums.");
+    await page.route("**/catalog/public/listen/album/*", (route) =>
+        route.fulfill({ json: { apple: "123" } }),
+    );
+    await page.route("https://embed.music.apple.com/**", (route) =>
+        route.fulfill({ contentType: "text/html", body: "<p>Test player</p>" }),
+    );
+    const settings = await page.context().newPage();
+    await settings.goto("/settings?tab=privacy");
+    const group = settings.getByRole("group", { name: "Apple Music previews" });
+    await group.getByRole("radio", { name: "Allow" }).check();
+    await settings.reload();
+    await expect(group.getByRole("radio", { name: "Allow" })).toBeChecked();
+    await preview.click();
+    const frame = page.locator('iframe[title^="Apple Music preview"]');
+    await expect(frame).toHaveCount(1);
+    await group.getByRole("radio", { name: "Block" }).check();
+    await expect(frame).toHaveCount(0);
+    await expect(
+        page.getByRole("button", { name: "Change choice" }),
+    ).toBeVisible();
+    await group.getByRole("radio", { name: "Ask next time" }).check();
+    await expect(
+        page.getByRole("button", { name: "Allow and load" }),
+    ).toBeVisible();
+    await settings.close();
 });
