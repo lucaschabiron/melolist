@@ -1,5 +1,5 @@
 "use client";
-import { MusicPreview } from "../../../streaming/preview";
+import { MusicPreview, PreviewTracklist } from "../../../streaming/preview";
 import { RatingEditor } from "../../../_ui/rating";
 import { Glyph, Icon } from "../../../_ui/icons";
 import { Modal } from "../../../_ui/dialog";
@@ -179,7 +179,12 @@ export function Tracklist({
     }, [id, version, hasTracks]);
 
     return (
-        <section id="tracklist" tabIndex={-1} className={css.tracklist}>
+        <PreviewTracklist
+            scope={id + ":" + (version ?? "")}
+            id="tracklist"
+            tabIndex={-1}
+            className={css.tracklist}
+        >
             <div className={css.sectionHead}>
                 <div className={css.trackHeading}>
                     <h2>Tracklist</h2>
@@ -415,6 +420,6 @@ export function Tracklist({
                     }}
                 />
             )}
-        </section>
+        </PreviewTracklist>
     );
 }

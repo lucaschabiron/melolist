@@ -1,4 +1,4 @@
-import { MusicPreview } from "../../../streaming/preview";
+import { MusicPreview, PreviewTracklist } from "../../../streaming/preview";
 import { AlbumSequence } from "../../../_ui/album-sequence";
 import { EmptySearch } from "../../../analytics";
 import { LinkDropdown } from "../../../_ui/link-dropdown";
@@ -1008,7 +1008,7 @@ export default async function Page(props: Props) {
                 <AlbumSequence tracks={track.sequence} album={release.title} />
             )}
             {album && (
-                <section>
+                <PreviewTracklist scope={album.id}>
                     <div className={css.trackHeading}>
                         <h2>Tracklist</h2>
                         <MusicPreview
@@ -1046,7 +1046,7 @@ export default async function Page(props: Props) {
                             />
                         </div>
                     ))}
-                </section>
+                </PreviewTracklist>
             )}
             {review && (
                 <article className={css.prose}>

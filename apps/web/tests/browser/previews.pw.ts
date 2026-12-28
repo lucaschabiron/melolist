@@ -26,8 +26,8 @@ test("album and track previews load only on consent and fall back to search", as
     const previews = page.getByRole("button", {
         name: /^Preview .* on Apple Music$/,
     });
-    const dialog = page.getByRole("dialog", { name: "Apple Music preview" });
-    const allow = dialog.getByRole("button", { name: "Allow and load" });
+    const dock = page.getByRole("region", { name: "Apple Music preview" });
+    const allow = dock.getByRole("button", { name: "Allow and load" });
     await expect(previews.nth(1)).toBeVisible();
     const layout = await page.evaluate(() => {
         const numbers = document.querySelectorAll(
@@ -49,46 +49,90 @@ test("album and track previews load only on consent and fall back to search", as
     expect(lookups).toEqual([]);
     await previews.first().press("Enter");
     await expect(allow).toBeVisible();
+    await expect(dock).toHaveCSS("position", "fixed");
+    await expect(previews.first()).toHaveAttribute("aria-expanded", "true");
+    await expect(
+        dock.getByRole("button", { name: "Close preview" }),
+    ).toBeFocused();
     expect(lookups[0]).toContain("/listen/album/");
     expect(frames).toEqual([]);
     await allow.click();
     await expect
         .poll(() => frames)
         .toEqual(["https://embed.music.apple.com/fr/album/123"]);
-    await dialog.getByRole("button", { name: "Close" }).press("Escape");
+    await dock.getByRole("button", { name: "Close preview" }).press("Escape");
     await expect(previews.first()).toBeFocused();
+    await expect(dock).toHaveCount(0);
+    await expect(previews.first()).toHaveAttribute("aria-expanded", "false");
+    expect(
+        await page.evaluate(
+            () => getComputedStyle(document.body).paddingBottom,
+        ),
+    ).toBe("0px");
     await expect(
         page.locator('iframe[title^="Apple Music preview"]'),
     ).toHaveCount(0);
 
     await previews.nth(1).click();
     await expect(
-        dialog.getByRole("link", { name: "Search on Apple Music" }),
+        dock.getByRole("link", { name: "Search on Apple Music" }),
     ).toBeVisible();
     expect(lookups[1]).toContain("/listen/track/");
     await expect(allow).toHaveCount(0);
-    await dialog.getByRole("button", { name: "Try again" }).click();
+    await dock.getByRole("button", { name: "Try again" }).click();
     await expect(allow).toHaveCount(0);
     await expect
         .poll(() => frames.at(-1))
         .toBe("https://embed.music.apple.com/fr/song/123");
 
+    await previews.first().click();
+    await expect(dock).toHaveCount(1);
+    await expect(dock.locator("iframe")).toHaveAttribute(
+        "src",
+        /\/album\/123$/,
+    );
+    await expect(previews.nth(1)).toHaveAttribute("aria-expanded", "false");
+    await previews.last().press("Enter");
+    await expect(dock.locator("iframe")).toHaveAttribute("src", /\/song\/123$/);
+    await expect(page.locator("iframe")).toHaveCount(1);
+    for (const width of [320, 390, 1280]) {
+        await page.setViewportSize({ width, height: 780 });
+        await page.evaluate(() =>
+            window.scrollTo(0, document.documentElement.scrollHeight),
+        );
+        await expect
+            .poll(() =>
+                dock.evaluate((el) => {
+                    const rect = el.getBoundingClientRect();
+                    const bottom = document
+                        .querySelector("footer")!
+                        .getBoundingClientRect().bottom;
+                    return (
+                        Math.abs(rect.bottom - innerHeight) <= 1 &&
+                        bottom <= rect.top + 1 &&
+                        el.scrollWidth <= el.clientWidth &&
+                        document.documentElement.scrollWidth <= innerWidth
+                    );
+                }),
+            )
+            .toBe(true);
+    }
     await page.reload();
     await previews.first().click();
-    const frame = dialog.locator("iframe");
+    const frame = dock.locator("iframe");
     await expect(frame).toHaveCount(1);
     await expect(allow).toHaveCount(0);
-    await dialog.getByRole("button", { name: "Turn off previews" }).click();
+    await dock.getByRole("button", { name: "Turn off previews" }).click();
     await expect(frame).toHaveCount(0);
     await page.reload();
     await previews.nth(1).click();
-    const change = dialog.getByRole("button", { name: "Change choice" });
+    const change = dock.getByRole("button", { name: "Change choice" });
     await expect(change).toBeVisible();
     await expect(frame).toHaveCount(0);
     await expect(allow).toHaveCount(0);
     await change.click();
     await expect(allow).toBeVisible();
-    await dialog.getByRole("button", { name: "Block", exact: true }).click();
+    await dock.getByRole("button", { name: "Block", exact: true }).click();
     await expect(change).toBeVisible();
     await expect(frame).toHaveCount(0);
     const privacy = await page.context().newPage();

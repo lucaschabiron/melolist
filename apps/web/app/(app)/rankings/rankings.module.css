@@ -52,6 +52,10 @@
     position: sticky;
     top: calc(var(--header-height) + 24px);
 }
+/* Let a taller duel scroll with the page while its player is open. */
+.duels:has([data-preview-panel]) {
+    position: static;
+}
 @media (max-height: 780px) {
     .duels {
         position: static;

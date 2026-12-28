@@ -1,5 +1,5 @@
 "use client";
-import { MusicPreview } from "../../streaming/preview";
+import { MusicPreview, PreviewGroup } from "../../streaming/preview";
 import { Icon } from "../../_ui/icons";
 import { Button } from "../../_ui/controls";
 import { CoverArt } from "../../_ui/artwork";
@@ -49,7 +49,9 @@ export function DuelChoices({
     undo?: ReactNode;
 }) {
     return (
-        <>
+        <PreviewGroup
+            scope={disabled ? "" : [kind, pair[0].id, pair[1].id].join(":")}
+        >
             <div className={css.pair}>
                 <Choice
                     row={pair[0]}
@@ -83,7 +85,7 @@ export function DuelChoices({
                     Skip <Icon name="chev-right" size={15} />
                 </button>
             </div>
-        </>
+        </PreviewGroup>
     );
 }
 

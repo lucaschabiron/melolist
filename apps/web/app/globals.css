@@ -16,7 +16,12 @@ body {
     text-rendering: optimizeLegibility;
 }
 
+html {
+    scroll-padding-bottom: var(--preview-height, 0px);
+}
+
 body {
+    padding-bottom: var(--preview-height, 0px);
     font-family: var(--font-geist-sans), sans-serif;
 }
 

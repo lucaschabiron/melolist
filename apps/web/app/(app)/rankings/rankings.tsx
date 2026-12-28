@@ -225,7 +225,7 @@ export function Rankings({ initial }: { initial: Board }) {
             blocked ||
             (e.target instanceof HTMLElement &&
                 e.target.closest(
-                    "input,textarea,select,[contenteditable=true],dialog,[data-preview]",
+                    "input,textarea,select,[contenteditable=true],dialog,[data-preview],[data-preview-panel]",
                 ))
         )
             return;

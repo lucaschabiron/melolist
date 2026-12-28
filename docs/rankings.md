@@ -31,7 +31,11 @@ A completed round highlights an entry into the top ten, a new leader or the larg
 
 ## Optional Apple Music previews
 
-**Preview** opens the same dialog from a duel, a quick comparison or a public or member album tracklist. The catalogue lookup uses the release group or recording ID. A missing or ambiguous match offers a search. A match offers a direct Apple Music link and a choice to load the [official player](https://artists.apple.com/support/1117-apple-music-marketing-tools). Apple controls playback, availability and edition. Closing the dialog removes the player. There is no playback requirement, vote, rating or diary entry.
+**Preview** opens a single inline player below the two covers and voting controls in Rankings and quick comparisons. Switch sides without closing it. The selected button stays highlighted. Voting, skipping or changing the pair removes the player. Arrow keys and Z on the preview controls do not change the ranking.
+
+Public and member album pages share a bottom player for the album and its tracks. The page reserves its measured height so the last track and footer stay reachable. Changing editions closes the player. On either screen, selecting a different item replaces the player and cancels any pending lookup. Select the same preview again, use **Close preview**, or press Escape on a preview control to dismiss it.
+
+The catalogue lookup uses the release group or recording ID. A missing or ambiguous match offers a search. A match offers a direct Apple Music link and a choice to load the [official player](https://artists.apple.com/support/1117-apple-music-marketing-tools). Apple controls playback, availability and edition. There is no playback requirement, vote, rating or diary entry.
 
 The first matched preview asks before loading Apple’s player. **Allow and load** and **Block** apply across duels and album pages for six calendar months in this browser. Opening another preview does not extend the period. Closing without choosing leaves the question open. A blocked preview keeps the external link available.
 

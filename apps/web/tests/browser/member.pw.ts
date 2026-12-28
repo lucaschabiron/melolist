@@ -919,15 +919,32 @@ test("preview shortcuts never vote or undo a duel", async ({ page }) => {
     const trigger = duel.getByRole("button", { name: /^Preview / }).first();
     await trigger.press("ArrowRight");
     await trigger.press("Enter");
-    const block = page
-        .getByRole("dialog", { name: "Apple Music preview" })
-        .getByRole("button", { name: "Block" });
+    const panel = duel.getByRole("region", { name: "Apple Music preview" });
+    const block = panel.getByRole("button", { name: "Block" });
+    await expect(panel).toBeVisible();
+    await expect(
+        panel.getByRole("button", { name: "Close preview" }),
+    ).toBeFocused();
+    await expect(trigger).toHaveAttribute("aria-expanded", "true");
     await block.press("ArrowLeft");
     await block.press("z");
     await block.press("Escape");
     await expect(trigger).toBeFocused();
+    await expect(panel).toHaveCount(0);
+    await trigger.click();
+    const right = duel.getByRole("button", { name: /^Preview / }).last();
+    await right.click();
+    await expect(panel).toHaveCount(1);
+    await expect(trigger).toHaveAttribute("aria-expanded", "false");
+    await expect(right).toHaveAttribute("aria-expanded", "true");
+    await expect(panel.getByRole("strong")).toHaveText(
+        await covers.last().locator("strong").innerText(),
+    );
     await expect(covers).toHaveText(pair);
     expect(writes).toEqual([]);
+    await duel.getByRole("button", { name: "Skip" }).click();
+    await expect(panel).toHaveCount(0);
+    expect(writes).toEqual(["skip"]);
 });
 
 test("Apple Music previews respect the browser privacy setting across tabs", async ({
