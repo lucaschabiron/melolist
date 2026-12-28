@@ -125,6 +125,12 @@ test("album and track previews load only on consent and fall back to search", as
     await expect(page.locator("iframe")).toHaveCount(1);
     for (const width of [320, 390, 1280]) {
         await page.setViewportSize({ width, height: 780 });
+        const trackLink = page.locator("main a[href^='/track/']").last();
+        const available = await trackLink.evaluate((link) => {
+            const row = link.parentElement!;
+            return link.clientWidth / row.clientWidth;
+        });
+        expect(available).toBeGreaterThan(0.7);
         await expect
             .poll(() =>
                 dock.evaluate((el) => {

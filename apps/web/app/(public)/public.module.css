@@ -581,12 +581,12 @@
 
 .trackHeading,
 .trackRow {
-    display: flex;
     align-items: center;
-    gap: 12px;
     max-width: 850px;
 }
 .trackHeading {
+    display: flex;
+    gap: 12px;
     flex-wrap: wrap;
     margin-bottom: 16px;
 }
@@ -594,6 +594,8 @@
     margin: 0;
 }
 .trackRow {
+    display: grid;
+    grid-template-columns: 56px minmax(0, 1fr);
     border-bottom: 1px solid var(--color-line);
     gap: 8px;
 }
@@ -606,7 +608,6 @@
     color: var(--color-action);
 }
 .trackRow .line {
-    flex: 1;
     min-width: 0;
     border-bottom: 0;
     min-height: var(--control-size);
