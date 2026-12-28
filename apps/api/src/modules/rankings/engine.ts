@@ -110,80 +110,82 @@ export function rank(entries: Entry[], history: Event[]) {
 }
 
 const key = (a: string, b: string) => (a < b ? a + ":" + b : b + ":" + a);
-const pattern = [
-    "near",
-    "explore",
-    "near",
-    "near",
-    "wide",
-    "near",
-    "explore",
-    "near",
-    "wide",
-    "near",
-    "near",
-    "explore",
-    "near",
-    "near",
-    "wide",
-    "near",
-    "explore",
-    "near",
-    "near",
-    "explore",
-];
+const coverageTarget = 3;
 
-// Scan a small neighbourhood of each item rather than all N(N-1)/2 pairs.
-// Replay deterministically after a reload or an undo.
-export function nextPair(
-    rows: Row[],
-    history: Event[],
-    cutoff: number,
-): [Row, Row] | null {
+// Weighted draw through the ranked list. Advancing by the golden ratio
+// spreads consecutive draws across the list and replays exactly on Undo.
+function pickFocus(pool: Row[], step: number) {
+    let fewest = coverageTarget;
+    for (const row of pool) fewest = Math.min(fewest, row.plays);
+    // At equal exposure the rank multiplier falls from 9 at #1 to 3 at
+    // #21, approaching 1 for the tail. No display limit enters the draw.
+    const weights = pool.map((row) => {
+        if (fewest < coverageTarget && row.plays !== fewest) return 0;
+        const top = 1 + 8 / (1 + (row.rank - 1) / 20) ** 2;
+        return top / (1 + row.plays);
+    });
+    const fraction = (step * ((Math.sqrt(5) - 1) / 2)) % 1;
+    let draw = fraction * weights.reduce((sum, w) => sum + w, 0);
+    for (let i = 0; i < pool.length; i++) {
+        draw -= weights[i]!;
+        if (draw < 0) return pool[i]!;
+    }
+    return pool[0]!;
+}
+
+export function nextPair(rows: Row[], history: Event[]): [Row, Row] | null {
     const pool = rows.filter((r) => !r.manual);
     const n = pool.length;
     if (n < 2) return null;
     const duels = history.filter((e) => "otherId" in e);
-    const step = duels.length,
-        mode = pattern[step % pattern.length];
-    const recent = new Map<string, number>();
-    duels
-        .slice(-12)
-        .forEach((e, i) => recent.set(key(e.itemId, e.otherId), i + 1));
-    const last = duels.at(-1);
-    let best = -Infinity,
-        pair: [Row, Row] | null = null;
-    for (let i = 0; i < n - 1; i++) {
-        const a = pool[i]!;
-        for (let j = i + 1; j < Math.min(n, i + 8); j++) {
-            const offset = mode === "wide" ? Math.floor((n - i - 1) * 0.35) : 0;
-            const b = pool[Math.min(n - 1, j + offset)]!;
-            const used = recent.get(key(a.id, b.id));
-            const repeats =
-                last &&
-                [a, b].some(
-                    (r) => last.itemId === r.id || last.otherId === r.id,
-                );
-            const uncertainty = 1 / (1 + a.plays) + 1 / (1 + b.plays);
-            const near = 1 / (1 + Math.abs(a.score - b.score));
-            const focus =
-                1 / Math.sqrt(a.rank) +
-                (cutoff > 0 && cutoff < n
-                    ? 0.75 / (1 + Math.abs(a.rank - cutoff) / 5)
-                    : 0);
-            const value =
-                uncertainty * (mode === "explore" ? 3 : 1) +
-                (mode === "wide" ? 0 : near) +
-                focus * (mode === "explore" ? 0.08 : 1) -
-                (used ? 30 + used * 5 : 0) -
-                (repeats && n >= 4 ? 10 : 0);
-            if (value > best) {
-                best = value;
-                pair = (step + i) % 2 ? [b, a] : [a, b];
-            }
+    // Keep at least one pair available even when the board is tiny.
+    const pairWindow = Math.min(12, (n * (n - 1)) / 2 - 1);
+    const recent = new Set(
+        duels
+            .slice(Math.max(0, duels.length - pairWindow))
+            .map((e) => key(e.itemId, e.otherId)),
+    );
+    const coolingDown = new Set<string>();
+    const cooldown = Math.min(5, Math.floor(n / 4));
+    for (const e of duels.slice(Math.max(0, duels.length - cooldown))) {
+        coolingDown.add(e.itemId);
+        coolingDown.add(e.otherId);
+    }
+    function preferFresh(choices: Row[]) {
+        const fresh = choices.filter((r) => !coolingDown.has(r.id));
+        return fresh.length ? fresh : choices;
+    }
+    const available = (a: Row, b: Row) =>
+        a !== b && !recent.has(key(a.id, b.id));
+    // At most 12 pairs are blocked, so larger boards always have a partner.
+    const anchors =
+        n > recent.size + 1
+            ? pool
+            : pool.filter((a) => pool.some((b) => available(a, b)));
+    const a = pickFocus(preferFresh(anchors), duels.length);
+    const opponents = preferFresh(pool.filter((b) => available(a, b)));
+    const meetings = new Map<string, number>();
+    for (const e of duels) {
+        if (e.itemId !== a.id && e.otherId !== a.id) continue;
+        const id = e.itemId === a.id ? e.otherId : e.itemId;
+        meetings.set(id, (meetings.get(id) ?? 0) + 1);
+    }
+    // Prefer a nearby, less compared opponent. Gradually widen the search
+    // when the same neighbours have already faced each other.
+    let best = Infinity;
+    let b = opponents[0]!;
+    for (const row of opponents) {
+        const cost =
+            Math.min(coverageTarget, row.plays) +
+            Math.abs(row.score - a.score) +
+            Math.abs(row.rank - a.rank) / 20 +
+            (meetings.get(row.id) ?? 0) * 0.5;
+        if (cost < best) {
+            best = cost;
+            b = row;
         }
     }
-    return pair;
+    return duels.length % 2 ? [b, a] : [a, b];
 }
 
 // Ratings are stored in tenths. Prefer two albums from the batch, then

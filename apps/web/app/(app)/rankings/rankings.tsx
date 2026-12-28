@@ -76,10 +76,7 @@ export function Rankings({ initial }: { initial: Board }) {
     const [sharing, setSharing] = useState(false);
     const [scope, setScope] = useState(0);
     const rows = useMemo(() => rank(entries, history), [entries, history]);
-    const pair = useMemo(
-        () => nextPair(rows, history, limit),
-        [rows, history, limit],
-    );
+    const pair = useMemo(() => nextPair(rows, history), [rows, history]);
     const available = rows.filter((r) => !r.manual).length;
     const sessionSize = Math.max(
         1,
@@ -418,9 +415,10 @@ export function Rankings({ initial }: { initial: Board }) {
                         <summary>How are these ranked?</summary>
                         <p>
                             Your ratings set the starting order. Unrated {kind}{" "}
-                            start together. Duels help separate close calls and
-                            give less compared {kind} a chance. A tie counts
-                            equally for both. Skipping adds no votes.
+                            start together. Duels prioritize {kind} you’ve
+                            compared the least, then favor close matches near
+                            the top. A tie counts equally for both. Skipping
+                            adds no votes.
                         </p>
                         <p>
                             {kind === "tracks"

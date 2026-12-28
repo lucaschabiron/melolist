@@ -13,7 +13,15 @@ The main navigation opens `/rankings` for albums or `/rankings?kind=tracks` for 
 
 The interactive page and shared lists use the same deterministic engine in `apps/api/src/modules/rankings/engine.ts`. Stored ratings in tenths give each entry a starting score of `0.045 × (rating − 60)`, with missing ratings starting at zero. Explicit zero ratings remain distinct. Equal scores use the local ID as a stable tiebreaker.
 
-The engine fits a regularized Bradley–Terry model over all eligible comparisons. A win contributes one win, a tie half a win per side. Skips advance the round without affecting scores. Every twenty prompts target twelve close comparisons, five undercompared pairs and three wider comparisons. The selector scans a bounded neighborhood and favors the top and the selected cutoff while avoiding recent repeats where possible.
+The engine fits a regularized Bradley–Terry model over all eligible comparisons. A win contributes one win, a tie half a win per side. Skips advance the round without affecting scores. The display limit only changes the list. Switching from Top 100 to another view keeps the same duel.
+
+### Choosing a duel
+
+1. Give recently shown entries a break of up to five prompts where possible. Exclude the last twelve pairs in either order, shortening that window on small boards to keep at least one pair available.
+2. Pick the first entry from those with the fewest comparisons until each has three wins, losses or ties in total. After that, all available entries participate. At either stage, weight the draw by `(1 + 8 / (1 + (rank − 1) / 20)²) / (1 + comparisons)`. At equal exposure, #1 carries three times the weight of #21. The weight decreases smoothly, so the rest of the board stays in rotation.
+3. Choose an opponent by proximity in score and rank, favoring entries below three comparisons and penalizing previous meetings. Skipped pairs count as previous meetings and leave comparison totals unchanged.
+
+The draw uses the number of previous prompts, including skips, so a reload or Undo reproduces the pair and its left/right order. Both album and track boards use the same selector. Selection leaves the scoring model and saved choices unchanged.
 
 Rounds last up to ten prompts, capped by the number of unique pairs. Left and right arrow keys choose a side. Z or Undo removes the most recent duel or manual placement action. Manual positions reserve a slot and exclude the entry from duels until released. The newest placement takes precedence on collisions. Search includes entries outside the displayed top. Changing the display limit never changes publication settings.
 
