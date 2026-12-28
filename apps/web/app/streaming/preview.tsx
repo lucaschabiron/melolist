@@ -207,6 +207,13 @@ function PreviewPanel({
         return () => controller.abort();
     }, [kind, id, attempt]);
 
+    // The consent action disappears when the choice changes. Keep focus
+    // inside the panel so Escape still closes it (including in Quick Duel).
+    function changeChoice(next: Parameters<typeof setPreviewChoice>[0]) {
+        dismiss.current?.focus({ preventScroll: true });
+        setPreviewChoice(next);
+    }
+
     const player = applePlayer(kind, match?.apple, navigator.language);
     const link = destination("apple", kind, artist + " " + title, match?.apple);
     return (
@@ -247,6 +254,9 @@ function PreviewPanel({
                             <Button
                                 tone="secondary"
                                 onClick={() => {
+                                    dismiss.current?.focus({
+                                        preventScroll: true,
+                                    });
                                     setMatch(undefined);
                                     setAttempt((n) => n + 1);
                                 }}
@@ -270,7 +280,7 @@ function PreviewPanel({
                             </p>
                             <Button
                                 tone="quiet"
-                                onClick={() => setPreviewChoice("ask")}
+                                onClick={() => changeChoice("ask")}
                             >
                                 Change choice
                             </Button>
@@ -286,13 +296,13 @@ function PreviewPanel({
                             <div className={css.actions}>
                                 <Button
                                     tone="secondary"
-                                    onClick={() => setPreviewChoice("block")}
+                                    onClick={() => changeChoice("block")}
                                 >
                                     Block
                                 </Button>
                                 <Button
                                     tone="secondary"
-                                    onClick={() => setPreviewChoice("allow")}
+                                    onClick={() => changeChoice("allow")}
                                 >
                                     Allow and load
                                 </Button>
@@ -316,7 +326,7 @@ function PreviewPanel({
                         {player && choice === "allow" && (
                             <Button
                                 tone="quiet"
-                                onClick={() => setPreviewChoice("block")}
+                                onClick={() => changeChoice("block")}
                             >
                                 Turn off previews
                             </Button>

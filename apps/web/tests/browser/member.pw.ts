@@ -937,14 +937,14 @@ test("preview shortcuts never vote or undo a duel", async ({ page }) => {
     await expect(panel).toHaveCount(1);
     await expect(trigger).toHaveAttribute("aria-expanded", "false");
     await expect(right).toHaveAttribute("aria-expanded", "true");
-    await expect(panel.getByRole("strong")).toHaveText(
+    await expect(panel.locator("strong")).toHaveText(
         await covers.last().locator("strong").innerText(),
     );
     await expect(covers).toHaveText(pair);
     expect(writes).toEqual([]);
     await duel.getByRole("button", { name: "Skip" }).click();
     await expect(panel).toHaveCount(0);
-    expect(writes).toEqual(["skip"]);
+    await expect.poll(() => writes).toEqual(["skip"]);
 });
 
 test("Apple Music previews respect the browser privacy setting across tabs", async ({

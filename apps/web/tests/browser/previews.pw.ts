@@ -97,12 +97,10 @@ test("album and track previews load only on consent and fall back to search", as
     await expect(page.locator("iframe")).toHaveCount(1);
     for (const width of [320, 390, 1280]) {
         await page.setViewportSize({ width, height: 780 });
-        await page.evaluate(() =>
-            window.scrollTo(0, document.documentElement.scrollHeight),
-        );
         await expect
             .poll(() =>
                 dock.evaluate((el) => {
+                    window.scrollTo(0, document.documentElement.scrollHeight);
                     const rect = el.getBoundingClientRect();
                     const bottom = document
                         .querySelector("footer")!
@@ -134,6 +132,9 @@ test("album and track previews load only on consent and fall back to search", as
     await expect(allow).toBeVisible();
     await dock.getByRole("button", { name: "Block", exact: true }).click();
     await expect(change).toBeVisible();
+    await expect(
+        dock.getByRole("button", { name: "Close preview" }),
+    ).toBeFocused();
     await expect(frame).toHaveCount(0);
     const privacy = await page.context().newPage();
     await privacy.goto("/privacy");

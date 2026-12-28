@@ -113,7 +113,8 @@
     font-size: inherit;
     line-height: inherit;
 }
-.content > * + * {
+.content > * + *,
+.content > p + p {
     margin-top: 8px;
 }
 .actions,
