@@ -29,6 +29,20 @@ Library offers a first comparison when two albums can be compared and the listen
 
 A completed round highlights an entry into the top ten, a new leader or the largest rise. If no positions changed, it names the current leader. Changes compare the order with and without this round’s comparisons and keep manual placements.
 
+## Optional Apple Music previews
+
+**Preview** opens a single inline player below the two covers and voting controls in Rankings and quick comparisons. Switch sides without closing it. The selected button stays highlighted. Voting, skipping or changing the pair removes the player. Arrow keys and Z on the preview controls do not change the ranking.
+
+Public and member album pages share a bottom player for the album and its tracks. The page reserves its measured height so the last track and footer stay reachable. Changing editions closes the player. On either screen, selecting a different item replaces the player and cancels any pending lookup. Select the same preview again, use **Close preview**, or press Escape on a preview control to dismiss it.
+
+The catalogue lookup uses the release group or recording ID. A missing or ambiguous match offers a search. A match offers a direct Apple Music link and a choice to load the [official player](https://artists.apple.com/support/1117-apple-music-marketing-tools). Apple controls playback, availability and edition. There is no playback requirement, vote, rating or diary entry.
+
+The first matched preview asks before loading Apple’s player. **Allow and load** and **Block** apply across duels and album pages for six calendar months in this browser. Opening another preview does not extend the period. Closing without choosing leaves the question open. A blocked preview keeps the external link available.
+
+Change the choice under **Settings → Privacy → Apple Music previews** or on the public **Privacy Policy** page. **Ask next time** clears the choice. **Turn off previews** in a loaded player blocks previews and removes the frame, including in other open tabs. The versioned local storage entry contains only the decision and timestamp. If storage is unavailable, the page displays a warning and keeps the decision in memory until reload.
+
+The player runs on Apple's origin only after consent. See [Apple's web player privacy notice](https://www.apple.com/legal/privacy/data/en/apple-music-web/) and [link and credit guidance](https://marketing.services.apple/apple-music-identity-guidelines). Keep the [iTunes Search API](https://performance-partners.apple.com/search-api) limited to catalogue matching. MeloList never extracts, proxies or caches audio. Apple documents embedding on websites and does not specifically address ranking duels. Reassess the terms before changing the player or tying playback to voting.
+
 ## Persistence and visibility
 
 Migration 0019 adds a board and an event log per user and kind. Authenticated reads and writes go through `/users/me/rankings/:kind`. A write includes the board revision and a command. A row lock serializes changes. Stale revisions or ineligible entries return 409 and require a reload. No command updates library ratings.

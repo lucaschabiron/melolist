@@ -900,3 +900,84 @@ test("a new duplicate on reload requires choosing which source row to import", a
     await bravo.check();
     await expect(page.getByText("2 of 3 selected")).toBeVisible();
 });
+
+test("preview shortcuts never vote or undo a duel", async ({ page }) => {
+    const writes: string[] = [];
+    await page.route("**/users/me/rankings/albums", (route) => {
+        if (route.request().method() !== "POST") return route.continue();
+        writes.push(route.request().postDataJSON().command.action);
+        return route.fulfill({ json: { revision: 1 } });
+    });
+    await page.route("**/catalog/public/listen/album/*", (route) =>
+        route.fulfill({ json: { apple: "123" } }),
+    );
+    await page.goto("/rankings");
+    const duel = page.getByRole("article", { name: "Duel controls" });
+    const covers = duel.getByRole("button", { name: /^Choose / });
+    test.skip((await covers.count()) < 2, "Requires two eligible albums.");
+    const pair = await covers.allTextContents();
+    const trigger = duel.getByRole("button", { name: /^Preview / }).first();
+    await trigger.press("ArrowRight");
+    await trigger.press("Enter");
+    const panel = duel.getByRole("region", { name: "Apple Music preview" });
+    const block = panel.getByRole("button", { name: "Block" });
+    await expect(panel).toBeVisible();
+    await expect(
+        panel.getByRole("button", { name: "Close preview" }),
+    ).toBeFocused();
+    await expect(trigger).toHaveAttribute("aria-expanded", "true");
+    await block.press("ArrowLeft");
+    await block.press("z");
+    await block.press("Escape");
+    await expect(trigger).toBeFocused();
+    await expect(panel).toHaveCount(0);
+    await trigger.click();
+    const right = duel.getByRole("button", { name: /^Preview / }).last();
+    await right.click();
+    await expect(panel).toHaveCount(1);
+    await expect(trigger).toHaveAttribute("aria-expanded", "false");
+    await expect(right).toHaveAttribute("aria-expanded", "true");
+    await expect(panel.getByRole("strong")).toHaveText(
+        await covers.last().locator("strong").innerText(),
+    );
+    await expect(covers).toHaveText(pair);
+    expect(writes).toEqual([]);
+    await duel.getByRole("button", { name: "Skip" }).click();
+    await expect(panel).toHaveCount(0);
+    expect(writes).toEqual(["skip"]);
+});
+
+test("Apple Music previews respect the browser privacy setting across tabs", async ({
+    page,
+}) => {
+    await page.goto("/rankings");
+    const preview = page
+        .getByRole("button", { name: /^Preview .* on Apple Music$/ })
+        .first();
+    test.skip(!(await preview.count()), "Requires two eligible albums.");
+    await page.route("**/catalog/public/listen/album/*", (route) =>
+        route.fulfill({ json: { apple: "123" } }),
+    );
+    await page.route("https://embed.music.apple.com/**", (route) =>
+        route.fulfill({ contentType: "text/html", body: "<p>Test player</p>" }),
+    );
+    const settings = await page.context().newPage();
+    await settings.goto("/settings?tab=privacy");
+    const group = settings.getByRole("group", { name: "Apple Music previews" });
+    await group.getByRole("radio", { name: "Allow" }).check();
+    await settings.reload();
+    await expect(group.getByRole("radio", { name: "Allow" })).toBeChecked();
+    await preview.click();
+    const frame = page.locator('iframe[title^="Apple Music preview"]');
+    await expect(frame).toHaveCount(1);
+    await group.getByRole("radio", { name: "Block" }).check();
+    await expect(frame).toHaveCount(0);
+    await expect(
+        page.getByRole("button", { name: "Change choice" }),
+    ).toBeVisible();
+    await group.getByRole("radio", { name: "Ask next time" }).check();
+    await expect(
+        page.getByRole("button", { name: "Allow and load" }),
+    ).toBeVisible();
+    await settings.close();
+});

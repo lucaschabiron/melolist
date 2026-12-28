@@ -70,3 +70,21 @@ export function listenPath(
         new URLSearchParams({ provider, kind, id, q: query.slice(0, 512) })
     );
 }
+
+// Reuse the validated catalogue path. Never embed a search or a URL supplied
+// by the API. Without a region use the storefront of the iTunes lookup.
+export function applePlayer(
+    kind: "album" | "track",
+    id: string | undefined,
+    locale: string,
+) {
+    const link = destination("apple", kind, "", id);
+    if (!link.direct) return null;
+    const region =
+        /^[a-z]{2,3}(?:-[a-z]{4})?-([a-z]{2})(?:-|$)/i
+            .exec(locale)?.[1]
+            ?.toLowerCase() ?? "us";
+    return (
+        "https://embed.music.apple.com/" + region + new URL(link.href).pathname
+    );
+}

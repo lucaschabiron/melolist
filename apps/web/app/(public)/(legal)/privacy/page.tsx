@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { PreviewPreference } from "../../../streaming/preview-preference";
 import { Contact } from "../contact";
 import { PageTitle } from "../../../_ui/controls";
 
@@ -112,6 +113,23 @@ export default function PrivacyPolicy() {
                 progress. Only you can approve an import. You can revoke access
                 in <Link href="/settings?tab=apps">Settings → Apps</Link>.
             </p>
+
+            <h2 id="apple-music-previews">Apple Music previews</h2>
+            <p>
+                When you select Preview, MeloList looks up a catalogue match.
+                Your browser only loads Apple’s player if you allow it.
+                If you’re signed in to Apple Music, Apple may link playback to
+                your account. Closing the preview removes the player.
+            </p>
+            <p>
+                MeloList saves your choice and its date in local storage on
+                this browser. You can change or withdraw it here or in{" "}
+                <Link href="/settings?tab=privacy#apple-music-previews">
+                    Settings → Privacy
+                </Link>
+                .
+            </p>
+            <PreviewPreference />
 
             <h2>International transfers</h2>
             <p>

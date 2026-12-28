@@ -4,6 +4,7 @@ import {
     appleTrack,
     fromRecording,
     fromWikidata,
+    mergeLinks,
 } from "./streaming";
 
 test("Only a unique artist, title and year match can supply the Apple album", () => {
@@ -20,6 +21,7 @@ test("Only a unique artist, title and year match can supply the Apple album", ()
         releaseDate: "2019-04-03",
         collectionId: 1663913990,
     };
+    expect(appleAlbum(target, [{ ...album, collectionId: 0 }])).toBeUndefined();
     expect(appleAlbum(target, [album, album])).toBe("1663913990");
     expect(
         appleAlbum(target, [
@@ -116,4 +118,20 @@ test("Apple track fallback checks original collection, duration, year and unique
             "apple",
         ),
     ).toBeUndefined();
+});
+
+test("conflicting Apple song IDs fall back to search without losing other providers", () => {
+    const matched = { apple: "123", spotify: "example" };
+    expect(mergeLinks("track", matched, { apple: "456" })).toEqual({
+        spotify: "example",
+    });
+    expect(mergeLinks("track", matched, { apple: "123" })).toEqual(matched);
+    expect(mergeLinks("track", {}, { apple: "123" })).toEqual({ apple: "123" });
+    expect(mergeLinks("track", matched, {})).toEqual(matched);
+    // Only the verified catalogue response can supply an album ID.
+    expect(mergeLinks("album", matched, { apple: "456" })).toEqual(matched);
+    expect(mergeLinks("album", {}, { apple: "123" })).toEqual({});
+    expect(mergeLinks("artist", {}, { apple: "123" })).toEqual({
+        apple: "123",
+    });
 });

@@ -1,3 +1,4 @@
+import { MusicPreview, PreviewTracklist } from "../../../streaming/preview";
 import { AlbumSequence } from "../../../_ui/album-sequence";
 import { EmptySearch } from "../../../analytics";
 import { LinkDropdown } from "../../../_ui/link-dropdown";
@@ -1006,31 +1007,46 @@ export default async function Page(props: Props) {
             {track && release && (
                 <AlbumSequence tracks={track.sequence} album={release.title} />
             )}
-            {album && !tracks?.length && (
-                <section>
-                    <h2>Tracklist</h2>
-                    <p>The track list for this album isn’t available yet.</p>
-                </section>
-            )}
-            {tracks && tracks.length > 0 && (
-                <section>
-                    <h2>Tracklist</h2>
-                    {tracks.map((t, i) => (
-                        <Link
-                            className={css.line}
-                            prefetch={false}
-                            key={i}
-                            href={
-                                url("track", t.id, t.title) +
-                                (t.trackId ? "?track=" + t.trackId : "")
-                            }
-                        >
-                            <small>{String(i + 1).padStart(2, "0")}</small>
-                            <strong>{t.title}</strong>
-                            <small>{duration(t.ms)}</small>
-                        </Link>
+            {album && (
+                <PreviewTracklist scope={album.id}>
+                    <div className={css.trackHeading}>
+                        <h2>Tracklist</h2>
+                        <MusicPreview
+                            kind="album"
+                            id={album.id}
+                            title={album.title}
+                            artist={album.artist}
+                        />
+                    </div>
+                    {!tracks?.length && (
+                        <p>
+                            The track list for this album isn’t available yet.
+                        </p>
+                    )}
+                    {tracks?.map((t, i) => (
+                        <div className={css.trackRow} key={t.trackId ?? i}>
+                            <Link
+                                className={css.line}
+                                prefetch={false}
+                                href={
+                                    url("track", t.id, t.title) +
+                                    (t.trackId ? "?track=" + t.trackId : "")
+                                }
+                            >
+                                <small>{String(i + 1).padStart(2, "0")}</small>
+                                <strong>{t.title}</strong>
+                                <small>{duration(t.ms)}</small>
+                            </Link>
+                            <MusicPreview
+                                compact
+                                kind="track"
+                                id={t.id}
+                                title={t.title}
+                                artist={album.artist}
+                            />
+                        </div>
                     ))}
-                </section>
+                </PreviewTracklist>
             )}
             {review && (
                 <article className={css.prose}>

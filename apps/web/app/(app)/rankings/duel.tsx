@@ -1,4 +1,5 @@
 "use client";
+import { MusicPreview, PreviewGroup } from "../../streaming/preview";
 import { Icon } from "../../_ui/icons";
 import { Button } from "../../_ui/controls";
 import { CoverArt } from "../../_ui/artwork";
@@ -48,7 +49,9 @@ export function DuelChoices({
     undo?: ReactNode;
 }) {
     return (
-        <>
+        <PreviewGroup
+            scope={disabled ? "" : [kind, pair[0].id, pair[1].id].join(":")}
+        >
             <div className={css.pair}>
                 <Choice
                     row={pair[0]}
@@ -82,7 +85,7 @@ export function DuelChoices({
                     Skip <Icon name="chev-right" size={15} />
                 </button>
             </div>
-        </>
+        </PreviewGroup>
     );
 }
 
@@ -98,26 +101,36 @@ function Choice({
     disabled: boolean;
 }) {
     return (
-        <button
-            className={css.choice}
-            type="button"
-            onClick={disabled ? undefined : pick}
-            aria-disabled={disabled}
-        >
-            <CoverArt
+        <div className={css.side}>
+            <button
+                className={css.choice}
+                type="button"
+                onClick={disabled ? undefined : pick}
+                aria-disabled={disabled}
+            >
+                <CoverArt
+                    key={row.id}
+                    alt=""
+                    priority
+                    sizes="(max-width:690px) 43vw, 300px"
+                    src={art(row.cover)}
+                    title={row.title}
+                    seed={row.id}
+                    className={css.jacket}
+                />
+                <span className="sr-only">Choose </span>
+                <strong title={row.title}>{row.title}</strong>{" "}
+                <small title={byline(row, kind)}>{byline(row, kind)}</small>
+            </button>
+            <MusicPreview
                 key={row.id}
-                alt=""
-                priority
-                sizes="(max-width:690px) 43vw, 300px"
-                src={art(row.cover)}
+                kind={kind === "albums" ? "album" : "track"}
+                id={row.id}
                 title={row.title}
-                seed={row.id}
-                className={css.jacket}
+                artist={row.artist}
+                disabled={disabled}
             />
-            <span className="sr-only">Choose </span>
-            <strong title={row.title}>{row.title}</strong>{" "}
-            <small title={byline(row, kind)}>{byline(row, kind)}</small>
-        </button>
+        </div>
     );
 }
 export async function saveRanking(
