@@ -181,9 +181,7 @@ function Duel({ batch, close }: { batch?: string[]; close: () => void }) {
     const pair = useMemo(() => {
         if (!board) return null;
         const rows = rank(board.entries, board.history);
-        return (
-            closePair(rows, batch ?? []) ?? nextPair(rows, board.history, 100)
-        );
+        return closePair(rows, batch ?? []) ?? nextPair(rows, board.history);
     }, [board, batch]);
     async function choose(vote?: Vote) {
         if (!board || !pair || busy) return;
