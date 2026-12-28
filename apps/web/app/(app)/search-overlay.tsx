@@ -16,6 +16,7 @@ import {
     useState,
 } from "react";
 import { apiBaseUrl } from "../../lib/config";
+import { discoverHref } from "../../lib/catalog-links";
 import { TrackMatches } from "./_components/track-matches";
 
 import {
@@ -296,6 +297,9 @@ function SearchDialog({
     const [query, setQuery] = useState(initialQuery);
     const [filter, setFilter] = useState<Scope>(initialScope);
     const { term, music, user, scope } = searchTerms(query, filter);
+    const discoverFilter = searchCategories.find(
+        (category) => category.scope === scope,
+    )?.filter;
     const catalog = useLookup<Catalog>(
         music ? "catalog/search?q=" + encodeURIComponent(music) : "",
     );
@@ -375,7 +379,7 @@ function SearchDialog({
         );
         if (e.key === "Enter" && e.target === input.current && ready) {
             e.preventDefault();
-            links[0]?.click();
+            if (hasResults) links[0]?.click();
         } else if (e.key === "ArrowDown" || e.key === "ArrowUp") {
             e.preventDefault();
             const next =
@@ -596,15 +600,12 @@ function SearchDialog({
                                         </section>
                                     ),
                             )}
-                            {music && scope === "all" && (
+                            {music && (
                                 <Link
                                     className={css.discover}
                                     prefetch={false}
                                     onClick={close}
-                                    href={
-                                        "/discover?q=" +
-                                        encodeURIComponent(music)
-                                    }
+                                    href={discoverHref(music, discoverFilter)}
                                 >
                                     View results in Discover →
                                 </Link>
