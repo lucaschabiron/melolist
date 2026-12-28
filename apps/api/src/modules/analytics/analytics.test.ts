@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, expect, test } from "bun:test";
+import { Secret, TOTP } from "otpauth";
 import {
     account,
     artist,
@@ -21,10 +22,14 @@ import { userController } from "../user";
 const url = process.env.TEST_DATABASE_URL;
 const env: Record<string, string | undefined> = process.env;
 const appUrl = env.APP_URL;
+const secret = env.ADMIN_TOTP_SECRET;
 beforeEach(() => {
     env.APP_URL = "http://localhost:3001";
+    env.ADMIN_TOTP_SECRET = new Secret({ size: 20 }).base32;
 });
 afterEach(() => {
+    if (secret === undefined) delete env.ADMIN_TOTP_SECRET;
+    else env.ADMIN_TOTP_SECRET = secret;
     if (appUrl === undefined) delete env.APP_URL;
     else env.APP_URL = appUrl;
 });
@@ -33,8 +38,7 @@ const isolated =
     url === process.env.DATABASE_URL &&
     ["localhost", "127.0.0.1", "[::1]"].includes(new URL(url).hostname);
 
-async function login(id: string) {
-    const password = crypto.randomUUID();
+async function login(id: string, password = crypto.randomUUID()) {
     const context = await auth.$context;
     await db.insert(user).values({
         id,
@@ -50,6 +54,10 @@ async function login(id: string) {
         providerId: "credential",
         password: await context.password.hash(password),
     });
+    return signIn(id, password);
+}
+
+async function signIn(id: string, password: string) {
     const res = await auth.api.signInEmail({
         body: { email: id + "@example.test", password },
         asResponse: true,
@@ -63,6 +71,27 @@ const read = (cookie = "", query = "") =>
             headers: { cookie },
         }),
     );
+
+const access = (
+    cookie: string,
+    body: unknown,
+    origin = "http://localhost:3001",
+) =>
+    userController.handle(
+        new Request("http://localhost/users/me/analytics/access", {
+            method: "POST",
+            headers: { cookie, origin, "content-type": "application/json" },
+            body: JSON.stringify(body),
+        }),
+    );
+const currentCode = () =>
+    new TOTP({ secret: env.ADMIN_TOTP_SECRET! }).generate();
+
+async function unlock(cookie: string) {
+    const result = await access(cookie, { code: currentCode() });
+    expect(result.status).toBe(204);
+    return cookie + "; " + result.headers.get("set-cookie")!.split(";")[0];
+}
 
 const collect = (body: unknown, headers: Record<string, string> = {}) =>
     audienceController.handle(
@@ -117,7 +146,9 @@ test.skipIf(!isolated)(
             await collect({ ...hit, position: 3 }, { "sec-gpc": "1" });
             expect((await collect(hit)).status).toBe(204);
             expect((await collect(hit)).status).toBe(204);
-            const report = await (await read(self, "?kind=artist")).json();
+            const report = await (
+                await read(await unlock(self), "?kind=artist")
+            ).json();
             expect(report.items).toContainEqual(
                 expect.objectContaining({
                     id,
@@ -154,18 +185,133 @@ test.skipIf(!isolated)(
             process.env.ADMIN_USER_ID = owner;
             expect((await read()).status).toBe(401);
             expect((await read(member, "?userId=" + owner)).status).toBe(404);
-            const report = await read(self);
+            expect((await read(self)).status).toBe(403);
+            expect((await access(member, { code: currentCode() })).status).toBe(
+                404,
+            );
+            const granted = await unlock(self);
+            const report = await read(granted);
             expect(report.status).toBe(200);
             expect(report.headers.get("cache-control")).toContain("no-store");
             await db
                 .update(user)
                 .set({ emailVerified: false })
                 .where(eq(user.id, owner));
-            expect((await read(self)).status).toBe(404);
+            expect((await read(granted)).status).toBe(404);
         } finally {
             if (previous === undefined) delete process.env.ADMIN_USER_ID;
             else process.env.ADMIN_USER_ID = previous;
             await db.delete(user).where(inArray(user.id, [owner, other]));
+        }
+    },
+);
+
+test.skipIf(!isolated)(
+    "a single code opens only the requesting login and locking revokes its cookie",
+    async () => {
+        const previous = env.ADMIN_USER_ID;
+        const owner = "owner" + crypto.randomUUID().slice(0, 8);
+        const password = crypto.randomUUID();
+        try {
+            env.ADMIN_USER_ID = owner;
+            const first = await login(owner, password);
+            const second = await signIn(owner, password);
+            const key = env.ADMIN_TOTP_SECRET;
+            delete env.ADMIN_TOTP_SECRET;
+            expect((await read(first)).status).toBe(404);
+            env.ADMIN_TOTP_SECRET = "invalid";
+            expect((await read(first)).status).toBe(404);
+            env.ADMIN_TOTP_SECRET = key;
+            const code = currentCode();
+            expect(
+                (await access(first, { code }, "https://other.invalid")).status,
+            ).toBe(403);
+            const attempts = await Promise.all([
+                access(first, { code }),
+                access(first, { code }),
+            ]);
+            expect(attempts.map((r) => r.status).sort()).toEqual([204, 403]);
+            const success = attempts.find((r) => r.ok)!;
+            const header = success.headers.get("set-cookie")!;
+            expect(header).toContain("HttpOnly");
+            expect(header).toContain("SameSite=Strict");
+            expect(header).toContain("Path=/admin");
+            expect(header).toContain("Max-Age=900");
+            expect(success.headers.get("cache-control")).toContain("no-store");
+            const extra = "; " + header.split(";")[0];
+            const granted = first + extra;
+            expect((await read(granted)).status).toBe(200);
+            expect((await read(second + extra)).status).toBe(403);
+            expect((await read(first)).status).toBe(403);
+            expect((await access(granted, { lock: true })).status).toBe(204);
+            expect((await read(granted)).status).toBe(403);
+            expect((await access(second, { code })).status).toBe(403);
+            for (let i = 0; i < 3; i++)
+                expect((await access(first, { code })).status).toBe(403);
+            expect((await access(second, { code })).status).toBe(429);
+        } finally {
+            if (previous === undefined) delete env.ADMIN_USER_ID;
+            else env.ADMIN_USER_ID = previous;
+            await db.delete(user).where(eq(user.id, owner));
+        }
+    },
+);
+
+test.skipIf(!isolated)(
+    "HTTPS grants have a secure host-only cookie and cannot survive sign-out",
+    async () => {
+        const previous = env.ADMIN_USER_ID;
+        const owner = "owner" + crypto.randomUUID().slice(0, 8);
+        try {
+            env.ADMIN_USER_ID = owner;
+            const cookie = await login(owner);
+            const origin = "https://app.example.test";
+            env.APP_URL = origin;
+            expect(
+                (await access("", { code: currentCode() }, origin)).status,
+            ).toBe(401);
+            const response = await access(
+                cookie,
+                { code: currentCode() },
+                origin,
+            );
+            const raw = response.headers.get("set-cookie")!;
+            expect(raw).toMatch(/^__Secure-ml-admin=/);
+            expect(raw).toContain("; Secure");
+            expect(raw).not.toContain("Domain=");
+            const granted = cookie + "; " + raw.split(";")[0];
+            expect((await read(granted)).status).toBe(200);
+            await auth.api.signOut({ headers: new Headers({ cookie }) });
+            expect((await read(granted)).status).toBe(401);
+        } finally {
+            if (previous === undefined) delete env.ADMIN_USER_ID;
+            else env.ADMIN_USER_ID = previous;
+            await db.delete(user).where(eq(user.id, owner));
+        }
+    },
+);
+
+test.skipIf(!isolated)(
+    "a key rotation or expiry invalidates a grant on the server",
+    async () => {
+        const previous = env.ADMIN_USER_ID;
+        const owner = "owner" + crypto.randomUUID().slice(0, 8);
+        try {
+            env.ADMIN_USER_ID = owner;
+            const self = await unlock(await login(owner));
+            const saved = env.ADMIN_TOTP_SECRET;
+            env.ADMIN_TOTP_SECRET = new Secret({ size: 20 }).base32;
+            expect((await read(self)).status).toBe(403);
+            env.ADMIN_TOTP_SECRET = saved;
+            expect((await read(self)).status).toBe(200);
+            await db.execute(
+                sql`UPDATE admin_access SET expires_at=now()-interval '1 minute' WHERE user_id=${owner}`,
+            );
+            expect((await read(self)).status).toBe(403);
+        } finally {
+            if (previous === undefined) delete env.ADMIN_USER_ID;
+            else env.ADMIN_USER_ID = previous;
+            await db.delete(user).where(eq(user.id, owner));
         }
     },
 );
@@ -182,8 +328,8 @@ test.skipIf(!isolated)(
             robot = crypto.randomUUID();
         const owner = "owner" + id.slice(0, 8);
         try {
-            const self = await login(owner);
             process.env.ADMIN_USER_ID = owner;
+            const self = await unlock(await login(owner));
             await db.insert(artist).values({ id, name: "River Sun" });
             await db.insert(releaseGroup).values({
                 id: album,

@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { checkPage } from "./accessibility";
+import { TOTP } from "otpauth";
 
 const email = process.env.MELOLIST_UI_EMAIL;
 const password = process.env.MELOLIST_UI_PASSWORD;
@@ -69,6 +70,28 @@ test("the owner can follow a catalog view into its journey by keyboard", async (
     expect(request.postData()).not.toMatch(/After|Tide|@|q=|~|email|profile/i);
     await page.goto("/settings");
     await page.getByRole("link", { name: "Admin analytics" }).press("Enter");
+    const secret = process.env.MELOLIST_UI_TOTP;
+    if (!secret) throw new Error("Provide the disposable fixture's TOTP key.");
+    const code = page.getByLabel("Authenticator code");
+    await expect(code).toBeVisible();
+    await expect(
+        page.getByText("Streaming clicks", { exact: true }),
+    ).toHaveCount(0);
+    await checkPage(page);
+    const totp = new TOTP({ secret });
+    const valid = [-1, 0, 1, 2].map((n) =>
+        totp.generate({ timestamp: Date.now() + n * 30000 }),
+    );
+    const invalid = ["000000", "111111", "222222", "333333", "444444"].find(
+        (candidate) => !valid.includes(candidate),
+    )!;
+    await code.fill(invalid);
+    await code.press("Enter");
+    await expect(page.getByRole("main").getByRole("alert")).toContainText(
+        "Code invalid",
+    );
+    await code.fill(totp.generate());
+    await code.press("Enter");
     await expect(
         page.getByRole("heading", { name: "Analytics" }),
     ).toBeVisible();
@@ -97,4 +120,11 @@ test("the owner can follow a catalog view into its journey by keyboard", async (
         page.getByRole("heading", { name: "No journeys in this selection" }),
     ).toBeVisible();
     await checkPage(page);
+    await page.getByRole("button", { name: "Lock admin" }).press("Enter");
+    await expect(code).toBeVisible();
+    await page.goBack();
+    await expect(code).toBeVisible();
+    await expect(
+        page.getByRole("navigation", { name: "Analytics reports" }),
+    ).toHaveCount(0);
 });

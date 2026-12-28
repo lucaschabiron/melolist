@@ -1,6 +1,7 @@
 import { Elysia } from "elysia";
 import { z } from "zod";
-import { audienceStep, db, preview, sql } from "@melolist/db";
+import { audienceStep, db, sql } from "@melolist/db";
+import { adminConfigured } from "./access";
 import { localAlbum, localArtist, resolveRecording } from "../catalog/identity";
 
 const hit = z
@@ -61,7 +62,7 @@ let remaining = 0;
 export const audienceController = new Elysia({ name: "audience" }).post(
     "/catalog/audience",
     async ({ request, status }) => {
-        if (preview || !process.env.ADMIN_USER_ID?.trim()) return status(404);
+        if (!adminConfigured()) return status(404);
         const h = request.headers;
         if (
             !process.env.APP_URL ||

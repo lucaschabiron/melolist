@@ -58,7 +58,7 @@ import {
     putObject,
 } from "@melolist/storage";
 import { authPlugin } from "../../lib/auth-plugin";
-import { canReadAnalytics } from "../analytics/access";
+import { adminExpiry, adminFor, changeAccess } from "../analytics/access";
 import { analyticsReport, reportQuery } from "../analytics/report";
 import {
     albumScores,
@@ -201,10 +201,35 @@ export const userController = new Elysia({
     .onBeforeHandle(({ set }) => {
         set.headers["cache-control"] = "private, no-store";
     })
+    .post(
+        "/me/analytics/access",
+        async ({ user, session, request, body, set, status }) => {
+            const settings = adminFor(user);
+            if (!settings) return status(404);
+            const result = await changeAccess(
+                settings,
+                session.id,
+                request.headers,
+                body,
+            );
+            if (result.status === 204)
+                set.headers["set-cookie"] = result.cookie;
+            return status(result.status);
+        },
+        { auth: true },
+    )
     .get(
         "/me/analytics",
-        ({ user, status, query }) => {
-            if (!canReadAnalytics(user)) return status(404);
+        async ({ user, session, request, set, status, query }) => {
+            const settings = adminFor(user);
+            if (!settings) return status(404);
+            const until = await adminExpiry(
+                settings,
+                session.id,
+                request.headers,
+            );
+            if (!until) return status(403);
+            set.headers["x-admin-expires"] = until.toISOString();
             const options = reportQuery.safeParse(query);
             if (!options.success) return status(400);
             return analyticsReport(options.data);
@@ -480,7 +505,7 @@ export const userController = new Elysia({
                 handle: user.username ?? null,
                 displayName: user.username ?? user.name,
                 email: user.email,
-                canReadAnalytics: canReadAnalytics(user),
+                canUnlockAdmin: !!adminFor(user),
                 imageUrl: user.image ?? null,
                 bio: profile?.bio ?? null,
                 location: profile?.location ?? null,

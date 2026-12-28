@@ -37,7 +37,7 @@ type Pin = {
 };
 export type MeResponse = {
     id: string;
-    canReadAnalytics?: boolean;
+    canUnlockAdmin?: boolean;
     handle: string | null;
     displayName: string;
     email: string;
@@ -1065,7 +1065,7 @@ export default function SettingsView({ me }: { me: MeResponse }) {
                 <PageTitle
                     actions={
                         <>
-                            {me.canReadAnalytics && (
+                            {me.canUnlockAdmin && (
                                 <ActionLink href="/admin" prefetch={false}>
                                     Admin analytics
                                 </ActionLink>

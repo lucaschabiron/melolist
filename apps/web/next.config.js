@@ -51,6 +51,10 @@ const nextConfig = {
             {
                 source: "/admin/:path*",
                 headers: [
+                    {
+                        key: "Content-Security-Policy",
+                        value: "frame-ancestors 'none'; form-action 'self'; base-uri 'self'",
+                    },
                     { key: "X-Robots-Tag", value: "noindex, nofollow" },
                     { key: "Referrer-Policy", value: "no-referrer" },
                     { key: "X-Frame-Options", value: "DENY" },

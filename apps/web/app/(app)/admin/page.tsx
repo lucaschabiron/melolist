@@ -5,8 +5,9 @@ import { notFound, redirect } from "next/navigation";
 import { apiBaseUrl } from "../../../lib/config";
 import { Main, PageNotice } from "../../_ui/page";
 import { CoverArt } from "../../_ui/artwork";
-import { ActionLink, Button, PageTitle } from "../../_ui/controls";
+import { ActionLink, Button } from "../../_ui/controls";
 import { Icon } from "../../_ui/icons";
+import { AdminSession, Unlock } from "./access";
 import css from "./admin.module.css";
 
 export const metadata = {
@@ -282,8 +283,7 @@ function Pagination({ r }: { r: Report }) {
 function Analytics({ r }: { r: Report }) {
     const paths = r.kind === "journey" || !!r.focus;
     return (
-        <Main className={"ui-frame " + css.page}>
-            <PageTitle actions={<Filters r={r} />}>Analytics</PageTitle>
+        <>
             {r.focus && (
                 <div className={css.focus}>
                     <Link prefetch={false} href={href(r)}>
@@ -364,7 +364,7 @@ function Analytics({ r }: { r: Report }) {
                     engaged filter also excludes flagged visits.
                 </p>
             </details>
-        </Main>
+        </>
     );
 }
 
@@ -387,8 +387,10 @@ export default async function AdminPage({
         redirect: "error",
     }).catch(() => null);
     if (response?.status === 401) redirect("/login");
-    if (response?.status === 403 || response?.status === 404) notFound();
-    if (!response?.ok)
+    if (response?.status === 403) return <Unlock />;
+    if (response?.status === 404) notFound();
+    const expires = Date.parse(response?.headers.get("x-admin-expires") ?? "");
+    if (!response?.ok || !Number.isFinite(expires))
         return (
             <PageNotice
                 title="Analytics unavailable"
@@ -403,5 +405,14 @@ export default async function AdminPage({
                     : "The report could not be loaded. Try again in a moment."}
             </PageNotice>
         );
-    return <Analytics r={await response.json()} />;
+    const report: Report = await response.json();
+    const lifetime = expires - Date.now();
+    if (lifetime <= 0) return <Unlock />;
+    return (
+        <Main className={"ui-frame " + css.page}>
+            <AdminSession lifetime={lifetime} filters={<Filters r={report} />}>
+                <Analytics r={report} />
+            </AdminSession>
+        </Main>
+    );
 }
