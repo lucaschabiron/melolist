@@ -1,4 +1,4 @@
-import type { AnalyticsReport as Report } from "@melolist/api";
+import type { AnalyticsReport as Report, MembersReport } from "@melolist/api";
 import { cookies } from "next/headers";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
@@ -6,6 +6,7 @@ import { apiBaseUrl } from "../../../lib/config";
 import { Main, PageNotice } from "../../_ui/page";
 import { CoverArt } from "../../_ui/artwork";
 import { ActionLink, Button } from "../../_ui/controls";
+import { Members, MemberTotals } from "./members";
 import { Icon } from "../../_ui/icons";
 import { AdminSession, Unlock } from "./access";
 import css from "./admin.module.css";
@@ -35,29 +36,35 @@ function href(r: Report, kind = r.kind, item?: string | null, page = 1) {
     return "/admin?" + query;
 }
 
-function Filters({ r }: { r: Report }) {
+function Filters({ r }: { r: Report | MembersReport }) {
     return (
         <form className={css.filters} action="/admin">
             <input type="hidden" name="kind" value={r.kind} />
-            {r.item && <input type="hidden" name="item" value={r.item} />}
+            {r.kind !== "members" && r.item && (
+                <input type="hidden" name="item" value={r.item} />
+            )}
             <label>
                 Period
                 <select name="days" defaultValue={r.days}>
-                    <option value="1">Last 24 hours</option>
+                    <option value="1">
+                        {r.kind === "members" ? "Today (UTC)" : "Last 24 hours"}
+                    </option>
                     <option value="7">Last 7 days</option>
                     <option value="30">Last 30 days</option>
                 </select>
             </label>
-            <label>
-                Traffic
-                <select name="traffic" defaultValue={r.traffic}>
-                    <option value="all">All traffic</option>
-                    <option value="standard">No automation signal</option>
-                    <option value="engaged">Engaged, unflagged</option>
-                    <option value="passive">No actions</option>
-                    <option value="suspected">Suspected automation</option>
-                </select>
-            </label>
+            {r.kind !== "members" && (
+                <label>
+                    Traffic
+                    <select name="traffic" defaultValue={r.traffic}>
+                        <option value="all">All traffic</option>
+                        <option value="standard">No automation signal</option>
+                        <option value="engaged">Engaged, unflagged</option>
+                        <option value="passive">No actions</option>
+                        <option value="suspected">Suspected automation</option>
+                    </select>
+                </label>
+            )}
             <Button type="submit" tone="secondary">
                 Apply
             </Button>
@@ -280,7 +287,44 @@ function Pagination({ r }: { r: Report }) {
     );
 }
 
-function Analytics({ r }: { r: Report }) {
+function ReportTabs({ r }: { r: Report | MembersReport }) {
+    const current = r.kind !== "members" && r.focus ? "journey" : r.kind;
+    return (
+        <nav className={"ui-tabs " + css.tabs} aria-label="Analytics reports">
+            {(Object.keys(tabs) as Array<keyof typeof tabs>).map((key) => (
+                <Link
+                    prefetch={false}
+                    key={key}
+                    aria-current={current === key ? "page" : undefined}
+                    href={
+                        r.kind === "members"
+                            ? "/admin?kind=" + key + "&days=" + r.days
+                            : href(r, key)
+                    }
+                >
+                    {tabs[key]}
+                </Link>
+            ))}
+            <Link
+                prefetch={false}
+                href={"/admin?kind=members&days=" + r.days}
+                aria-current={current === "members" ? "page" : undefined}
+            >
+                Members
+            </Link>
+        </nav>
+    );
+}
+
+function Analytics({ r }: { r: Report | MembersReport }) {
+    if (r.kind === "members")
+        return (
+            <>
+                <MemberTotals r={r} />
+                <ReportTabs r={r} />
+                <Members r={r} />
+            </>
+        );
     const paths = r.kind === "journey" || !!r.focus;
     return (
         <>
@@ -297,25 +341,7 @@ function Analytics({ r }: { r: Report }) {
                 </div>
             )}
             <Summary r={r} />
-            <nav
-                className={"ui-tabs " + css.tabs}
-                aria-label="Analytics reports"
-            >
-                {(Object.keys(tabs) as Array<keyof typeof tabs>).map((key) => (
-                    <Link
-                        prefetch={false}
-                        key={key}
-                        aria-current={
-                            (paths ? key === "journey" : key === r.kind)
-                                ? "page"
-                                : undefined
-                        }
-                        href={href(r, key)}
-                    >
-                        {tabs[key]}
-                    </Link>
-                ))}
-            </nav>
+            <ReportTabs r={r} />
             {r.count === 0 ? (
                 <div className={css.empty}>
                     <h2>
@@ -405,7 +431,7 @@ export default async function AdminPage({
                     : "The report could not be loaded. Try again in a moment."}
             </PageNotice>
         );
-    const report: Report = await response.json();
+    const report: Report | MembersReport = await response.json();
     const lifetime = expires - Date.now();
     if (lifetime <= 0) return <Unlock />;
     return (

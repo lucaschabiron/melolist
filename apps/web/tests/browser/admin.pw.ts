@@ -115,13 +115,35 @@ test("the owner can follow a catalog view into its journey by keyboard", async (
     await page.getByLabel("Traffic").selectOption("standard");
     await page.getByRole("button", { name: "Apply" }).click();
     await expect(page).toHaveURL(/traffic=standard/);
+    await page
+        .getByRole("link", { name: "Members", exact: true })
+        .press("Enter");
+    await expect(
+        page.getByRole("table", { name: "Daily activity" }),
+    ).toBeVisible();
+    await expect(page.getByRole("row")).toHaveCount(8);
+    await expect(page.getByLabel("Traffic")).toHaveCount(0);
+    await expect(page.getByRole("main")).not.toContainText("@");
+    await checkPage(page);
+    await page.getByLabel("Period").selectOption("1");
+    await page.getByRole("button", { name: "Apply" }).click();
+    await expect(page.getByRole("row")).toHaveCount(2);
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await checkPage(page);
     await page.goto("/admin?kind=album&item=" + crypto.randomUUID());
     await expect(
         page.getByRole("heading", { name: "No journeys in this selection" }),
     ).toBeVisible();
     await checkPage(page);
+    const anotherTab = await page.context().newPage();
+    await anotherTab.goto("/admin?kind=members");
+    await expect(
+        anotherTab.getByRole("table", { name: "Daily activity" }),
+    ).toBeVisible();
     await page.getByRole("button", { name: "Lock admin" }).press("Enter");
     await expect(code).toBeVisible();
+    await expect(anotherTab.getByLabel("Authenticator code")).toBeVisible();
+    await anotherTab.close();
     await page.goBack();
     await expect(code).toBeVisible();
     await expect(

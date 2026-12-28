@@ -12,7 +12,7 @@ export const metadata = {
 export default function PrivacyPolicy() {
     return (
         <>
-            <LegalTitle updated="2026-12-27">Privacy Policy</LegalTitle>
+            <LegalTitle updated="2026-12-28">Privacy Policy</LegalTitle>
             <p>
                 <strong>Lucas Chabiron</strong>, based in France, is the data
                 controller for MeloList. For privacy enquiries, contact{" "}
@@ -64,7 +64,11 @@ export default function PrivacyPolicy() {
                 <strong>Legitimate interests.</strong> MeloList uses IP
                 addresses, browser information, access logs and reports to
                 protect accounts, resolve technical issues and investigate
-                abuse. Usage statistics help improve the service.
+                abuse. To understand how people start using MeloList, the
+                owner can see aggregate counts of registrations, verified
+                accounts and members who add albums, log listens, rate tracks
+                or write reviews. These counts come from existing records.
+                They stay separate from browsing journeys.
             </p>
             <p>
                 <strong>Legal obligations.</strong> MeloList handles privacy

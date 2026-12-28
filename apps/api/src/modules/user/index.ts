@@ -60,6 +60,7 @@ import {
 import { authPlugin } from "../../lib/auth-plugin";
 import { adminExpiry, adminFor, changeAccess } from "../analytics/access";
 import { analyticsReport, reportQuery } from "../analytics/report";
+import { membersQuery, membersReport } from "../analytics/members";
 import {
     albumScores,
     discoverable,
@@ -230,6 +231,11 @@ export const userController = new Elysia({
             );
             if (!until) return status(403);
             set.headers["x-admin-expires"] = until.toISOString();
+            if (query.kind === "members") {
+                const options = membersQuery.safeParse(query);
+                if (!options.success) return status(400);
+                return membersReport(options.data, user.id);
+            }
             const options = reportQuery.safeParse(query);
             if (!options.success) return status(400);
             return analyticsReport(options.data);

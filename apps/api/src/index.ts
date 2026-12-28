@@ -52,6 +52,7 @@ const app = new Elysia()
 
 export type App = typeof app;
 export type { AnalyticsReport } from "./modules/analytics/report";
+export type { MembersReport } from "./modules/analytics/members";
 if (!preview) {
     const expire = () =>
         expireAudience().catch(() =>

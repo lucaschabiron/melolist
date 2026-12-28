@@ -14,6 +14,10 @@ import {
     releaseMedium,
     releaseTrack,
     catalogIdentifier,
+    diaryEntry,
+    userTrackRating,
+    userLibraryItem,
+    userReview,
 } from "@melolist/db";
 import { audienceController, expireAudience } from "./collect";
 import { auth } from "../../lib/auth";
@@ -312,6 +316,106 @@ test.skipIf(!isolated)(
             if (previous === undefined) delete env.ADMIN_USER_ID;
             else env.ADMIN_USER_ID = previous;
             await db.delete(user).where(eq(user.id, owner));
+        }
+    },
+);
+
+test.skipIf(!isolated)(
+    "members count signups and unique contributors by UTC creation day without exposing identities",
+    async () => {
+        const previous = env.ADMIN_USER_ID;
+        const id = crypto.randomUUID();
+        const owner = "owner" + id.slice(0, 8);
+        const pending = "pending" + id,
+            active = "active" + id,
+            returning = "older" + id;
+        try {
+            env.ADMIN_USER_ID = owner;
+            const loginCookie = await login(owner);
+            expect((await read(loginCookie, "?kind=members")).status).toBe(403);
+            const self = await unlock(loginCookie);
+            const members = async (days = 7) => {
+                const response = await read(self, "?kind=members&days=" + days);
+                expect(response.status).toBe(200);
+                return response.json();
+            };
+            const before = await members();
+            expect(before.daily).toHaveLength(7);
+            const yesterday = new Date(Date.now() - 86400000);
+            const longAgo = new Date(Date.now() - 40 * 86400000);
+            await db.insert(user).values(
+                [pending, active, returning].map((userId) => ({
+                    id: userId,
+                    email: userId + "@example.test",
+                    name: "Private listener",
+                    emailVerified: userId !== pending,
+                    createdAt: userId === returning ? longAgo : yesterday,
+                })),
+            );
+            await db.insert(artist).values({ id, name: "Sample" });
+            await db.insert(releaseGroup).values({
+                id,
+                artistId: id,
+                title: "Sky",
+                primaryArtistCredit: "Sample",
+            });
+            await db.insert(recording).values({ id, title: "Voyage" });
+            await db.insert(diaryEntry).values(
+                [owner, active, returning].map((userId) => ({
+                    userId,
+                    releaseGroupId: id,
+                    at: longAgo,
+                    note: "private note",
+                })),
+            );
+            await db
+                .insert(userTrackRating)
+                .values({ userId: active, recordingId: id, rating: 0 });
+            await db.insert(userLibraryItem).values({
+                userId: active,
+                releaseGroupId: id,
+                createdAt: yesterday,
+            });
+            await db.insert(userReview).values({
+                userId: active,
+                releaseGroupId: id,
+                rating: 60,
+                body: "private review",
+            });
+            const result = await members();
+            expect(result).toMatchObject({
+                registrations: before.registrations + 2,
+                verified: before.verified + 1,
+                activated: before.activated + 1,
+                active: before.active + 2,
+                contributorsByType: {
+                    diary: before.contributorsByType.diary + 2,
+                    library: before.contributorsByType.library + 1,
+                    ratings: before.contributorsByType.ratings + 1,
+                    reviews: before.contributorsByType.reviews + 1,
+                },
+            });
+            expect(result.daily[5].registrations).toBe(
+                before.daily[5].registrations + 2,
+            );
+            expect(result.daily[5].active).toBe(before.daily[5].active + 1);
+            expect(result.daily[6].active).toBe(before.daily[6].active + 2);
+            expect(JSON.stringify(result)).not.toMatch(/@|private|listener/i);
+            expect(JSON.stringify(result)).not.toContain(id);
+            expect((await members(1)).daily).toEqual(result.daily.slice(-1));
+            expect((await members(30)).daily).toHaveLength(30);
+            expect((await read(self, "?kind=members&item=" + id)).status).toBe(
+                400,
+            );
+        } finally {
+            if (previous === undefined) delete env.ADMIN_USER_ID;
+            else env.ADMIN_USER_ID = previous;
+            await db
+                .delete(user)
+                .where(inArray(user.id, [owner, active, pending, returning]));
+            await db.delete(releaseGroup).where(eq(releaseGroup.id, id));
+            await db.delete(artist).where(eq(artist.id, id));
+            await db.delete(recording).where(eq(recording.id, id));
         }
     },
 );
