@@ -1,0 +1,56 @@
+.trigger,
+.footer a {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    min-width: var(--control-size);
+    min-height: var(--control-size);
+    font-size: var(--text-label);
+    font-weight: 550;
+    color: var(--color-action);
+    cursor: pointer;
+}
+.trigger {
+    padding: 0 10px;
+    border-radius: var(--radius-control);
+}
+.trigger:hover:not(:disabled) {
+    background: var(--color-tint);
+}
+.title {
+    overflow-wrap: anywhere;
+}
+.artist {
+    margin-bottom: 16px;
+}
+.privacy,
+.footer a:hover {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+}
+.actions,
+.footer {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    margin-top: 16px;
+}
+.actions {
+    justify-content: flex-end;
+}
+.footer {
+    justify-content: space-between;
+    border-top: 1px solid var(--color-line);
+    padding-top: 8px;
+    color: var(--color-muted);
+    font-size: var(--text-caption);
+}
+.player {
+    display: block;
+    border: 0;
+    width: 100%;
+    max-height: 60dvh;
+    border-radius: var(--radius-control);
+}

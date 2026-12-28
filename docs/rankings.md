@@ -29,6 +29,12 @@ Library offers a first comparison when two albums can be compared and the listen
 
 A completed round highlights an entry into the top ten, a new leader or the largest rise. If no positions changed, it names the current leader. Changes compare the order with and without this round’s comparisons and keep manual placements.
 
+## Optional Apple Music previews
+
+**Preview** opens the same dialog from a duel, a quick comparison or a public or member album tracklist. The catalogue lookup uses the release group or recording ID. A missing or ambiguous match offers a search. A match offers a direct Apple Music link and a one-time choice to load the [official player](https://artists.apple.com/support/1117-apple-music-marketing-tools). Apple controls playback, availability and edition. Closing the dialog removes the player. There is no playback requirement, vote, rating or diary entry.
+
+The player runs on Apple's origin only after consent. See [Apple's web player privacy notice](https://www.apple.com/legal/privacy/data/en/apple-music-web/) and [link and credit guidance](https://marketing.services.apple/apple-music-identity-guidelines). Keep the [iTunes Search API](https://performance-partners.apple.com/search-api) limited to catalogue matching. MeloList never extracts, proxies or caches audio. Apple documents embedding on websites and does not specifically address ranking duels. Reassess the terms before changing the player or tying playback to voting.
+
 ## Persistence and visibility
 
 Migration 0019 adds a board and an event log per user and kind. Authenticated reads and writes go through `/users/me/rankings/:kind`. A write includes the board revision and a command. A row lock serializes changes. Stale revisions or ineligible entries return 409 and require a reload. No command updates library ratings.

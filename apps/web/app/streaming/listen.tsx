@@ -4,7 +4,7 @@ import { useState } from "react";
 import { Modal } from "../_ui/dialog";
 import { createPortal } from "react-dom";
 import { useStreamingService } from "./use-service";
-import { apiBaseUrl } from "../../lib/config";
+import { lookupLinks } from "./lookup";
 import {
     destination,
     listenPath,
@@ -34,15 +34,7 @@ export function Listen({ kind, id, title, artist }: Props) {
         setOpen(true);
         if (links && !result?.failed) return;
         try {
-            const r = await fetch(
-                new URL("catalog/public/listen/" + key, apiBaseUrl),
-                {
-                    credentials: "omit",
-                    signal: AbortSignal.timeout(5500),
-                },
-            );
-            if (!r.ok) throw Error();
-            setResult({ key, links: await r.json() });
+            setResult({ key, links: await lookupLinks(kind, id) });
         } catch {
             setResult({ key, links: {}, failed: true });
         }

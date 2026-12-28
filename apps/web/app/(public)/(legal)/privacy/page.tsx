@@ -113,6 +113,20 @@ export default function PrivacyPolicy() {
                 in <Link href="/settings?tab=apps">Settings → Apps</Link>.
             </p>
 
+            <p>
+                <strong>Apple Music previews.</strong> When you select Preview,
+                MeloList looks up a catalogue match. Only after you choose
+                “Allow once and load” does your browser load Apple’s player.
+                Apple may use cookies or local storage and collect device and
+                listening information to operate and improve the player. If
+                you’re signed in to Apple Music, Apple may link playback to your
+                account. Closing the preview removes the player. See{" "}
+                <a href="https://www.apple.com/legal/privacy/data/en/apple-music-web/">
+                    Apple’s web player privacy notice
+                </a>
+                .
+            </p>
+
             <h2>International transfers</h2>
             <p>
                 Some providers may process data outside the European Economic

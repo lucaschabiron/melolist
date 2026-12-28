@@ -255,6 +255,12 @@ a.artist:hover {
     line-height: 1.2;
     overflow-wrap: anywhere;
 }
+.trackHeading {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 12px;
+}
 .sectionHead {
     justify-content: space-between;
     gap: 12px;
@@ -284,7 +290,7 @@ a.artist:hover {
 .columnLabels,
 .track {
     display: grid;
-    grid-template-columns: 37px minmax(0, 1fr) 94px 65px;
+    grid-template-columns: 37px minmax(0, 1fr) var(--control-size) 94px 65px;
     align-items: center;
     border-bottom: 1px solid var(--color-line);
     gap: 8px;
@@ -299,10 +305,10 @@ a.artist:hover {
     height: 39px;
     border-color: var(--color-line);
 }
-.columnLabels span:nth-child(3) {
+.columnLabels > span:nth-child(4) {
     text-align: center;
 }
-.columnLabels span:last-child {
+.columnLabels > span:last-child {
     justify-self: end;
 }
 .track {
@@ -627,7 +633,7 @@ a.artist:hover {
     }
     .columnLabels,
     .track {
-        grid-template-columns: 23px minmax(0, 1fr) 85px 45px;
+        grid-template-columns: 23px minmax(0, 1fr) var(--control-size) 85px 45px;
         padding-inline: 5px;
     }
 }
@@ -726,7 +732,7 @@ a.artist:hover {
     }
     .track,
     .columnLabels {
-        grid-template-columns: 24px minmax(0, 1fr) 64px 44px;
+        grid-template-columns: 24px minmax(0, 1fr) var(--control-size) 64px 44px;
         padding-inline: 0;
         gap: 6px;
     }

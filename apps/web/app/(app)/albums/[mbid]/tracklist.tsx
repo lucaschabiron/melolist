@@ -1,4 +1,5 @@
 "use client";
+import { MusicPreview } from "../../../streaming/preview";
 import { RatingEditor } from "../../../_ui/rating";
 import { Glyph, Icon } from "../../../_ui/icons";
 import { Modal } from "../../../_ui/dialog";
@@ -125,6 +126,10 @@ export function Tracklist({
     const [retry, setRetry] = useState(0);
     const { media, selectedRelease: edition, editions, tracksStatus } = data;
     const id = catalogKey(data.releaseGroup);
+    const artist =
+        data.releaseGroup.primaryArtistCredit ||
+        data.artist?.name ||
+        "Unknown artist";
     const hasTracks = media.some((m) => m.tracks.length > 0);
     const waiting = tracksStatus === "pending" || tracksStatus === "seeding";
     const version = edition ? catalogKey(edition) : undefined;
@@ -176,7 +181,15 @@ export function Tracklist({
     return (
         <section id="tracklist" tabIndex={-1} className={css.tracklist}>
             <div className={css.sectionHead}>
-                <h2>Tracklist</h2>
+                <div className={css.trackHeading}>
+                    <h2>Tracklist</h2>
+                    <MusicPreview
+                        kind="album"
+                        id={id}
+                        title={data.releaseGroup.title}
+                        artist={artist}
+                    />
+                </div>
                 {editions.length > 1 && (
                     <button
                         type="button"
@@ -244,6 +257,9 @@ export function Tracklist({
                     <div className={css.columnLabels}>
                         <span>#</span>
                         <span>Title</span>
+                        <span>
+                            <span className="sr-only">Preview</span>
+                        </span>
                         <span>Your rating</span>
                         <span>
                             <span className="sr-only">Duration</span>
@@ -317,6 +333,17 @@ export function Tracklist({
                                                 </Link>
                                             ) : (
                                                 <span>{t.title}</span>
+                                            )}
+                                            {recordingId ? (
+                                                <MusicPreview
+                                                    compact
+                                                    kind="track"
+                                                    id={recordingId}
+                                                    title={t.title}
+                                                    artist={artist}
+                                                />
+                                            ) : (
+                                                <span />
                                             )}
                                             <button
                                                 aria-label={`Rate track ${t.title}${rating != null ? ", rated " + rating : ""}`}

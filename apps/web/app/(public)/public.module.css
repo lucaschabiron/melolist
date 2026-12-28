@@ -578,3 +578,27 @@
     min-height: var(--control-size);
     font-weight: 550;
 }
+
+.trackHeading,
+.trackRow {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    max-width: 850px;
+}
+.trackHeading {
+    flex-wrap: wrap;
+    margin-bottom: 16px;
+}
+.trackHeading h2 {
+    margin: 0;
+}
+.trackRow {
+    border-bottom: 1px solid var(--color-line);
+}
+.trackRow .line {
+    flex: 1;
+    min-width: 0;
+    border-bottom: 0;
+    min-height: var(--control-size);
+}

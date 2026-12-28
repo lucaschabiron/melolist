@@ -103,9 +103,17 @@
     align-items: center;
     margin-top: 24px;
 }
-.choice {
-    text-align: left;
+.side {
+    min-width: 0;
     align-self: start;
+}
+.side > [data-preview] {
+    margin: 4px 0 0 -8px;
+}
+.choice {
+    display: block;
+    width: 100%;
+    text-align: left;
 }
 .choice[aria-disabled="true"] {
     opacity: 1 !important;
@@ -141,7 +149,7 @@
 .pair > em {
     text-align: center;
     font-size: 1.9375rem;
-    padding-bottom: 72px;
+    padding-bottom: calc(76px + var(--control-size));
 }
 .choice strong,
 .choice small,
@@ -160,6 +168,9 @@
 }
 .choice small {
     font-size: var(--text-body);
+}
+.pair + .actions {
+    margin-top: 8px;
 }
 .actions {
     flex-wrap: wrap;
@@ -371,7 +382,7 @@
     }
     .pair > em {
         font-size: 1.375rem;
-        padding-bottom: 55px;
+        padding-bottom: calc(59px + var(--control-size));
     }
     .choice strong {
         font-size: var(--text-input);

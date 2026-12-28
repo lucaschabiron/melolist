@@ -9,7 +9,8 @@ export default function LegalLayout({ children }: { children: ReactNode }) {
     return (
         <Main className={css.document}>
             <p className={css.updated}>
-                Last updated <time dateTime="2026-12-26">26 December 2026</time>
+                Legal pages updated{" "}
+                <time dateTime="2026-12-28">28 December 2026</time>
             </p>
             {children}
         </Main>

@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
 import {
+    applePlayer,
     destination,
     isProvider,
     listenPath,
@@ -74,4 +75,28 @@ test("Catalog text cannot change the destination or inject redirect parameters",
     expect(url.searchParams.getAll("provider")).toEqual(["apple"]);
     expect(url.searchParams.getAll("id")).toEqual(["recording"]);
     expect(url.searchParams.get("q")).toBe(query);
+});
+
+test("Apple previews only embed direct, numeric catalogue matches", () => {
+    expect(applePlayer("album", "123", "fr-FR")).toBe(
+        "https://embed.music.apple.com/fr/album/123",
+    );
+    expect(applePlayer("track", "456", "en-GB")).toBe(
+        "https://embed.music.apple.com/gb/song/456",
+    );
+    expect(applePlayer("track", "456", "fr")).toBe(
+        "https://embed.music.apple.com/us/song/456",
+    );
+    for (const id of [
+        undefined,
+        "",
+        "0",
+        "0123",
+        "123?i=2",
+        "1/2",
+        "https://example.test",
+        "1".repeat(19),
+    ]) {
+        expect(applePlayer("album", id, "en-US")).toBeNull();
+    }
 });

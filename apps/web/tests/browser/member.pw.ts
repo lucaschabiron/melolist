@@ -900,3 +900,30 @@ test("a new duplicate on reload requires choosing which source row to import", a
     await bravo.check();
     await expect(page.getByText("2 of 3 selected")).toBeVisible();
 });
+
+test("preview shortcuts never vote or undo a duel", async ({ page }) => {
+    const writes: string[] = [];
+    await page.route("**/users/me/rankings/albums", (route) => {
+        if (route.request().method() !== "POST") return route.continue();
+        writes.push(route.request().postDataJSON().command.action);
+        return route.fulfill({json: { revision: 1 }});
+    });
+    await page.route("**/catalog/public/listen/album/*", (route) =>
+        route.fulfill({ json: { apple: "123" } }),
+    );
+    await page.goto("/rankings");
+    const duel = page.getByRole("article", { name: "Duel controls" });
+    const covers = duel.getByRole("button", {name: /^Choose /});
+    test.skip(await covers.count() < 2, "Requires two eligible albums.");
+    const pair = await covers.allTextContents();
+    const trigger = duel.getByRole("button", { name: /^Preview / }).first();
+    await trigger.press("ArrowRight");
+    await trigger.press("Enter");
+    const cancel = page.getByRole("dialog",{ name: "Apple Music preview" }).getByRole("button",{name:"Cancel"});
+    await cancel.press("ArrowLeft");
+    await cancel.press("z");
+    await cancel.click();
+    await expect(trigger).toBeFocused();
+    await expect(covers).toHaveText(pair);
+    expect(writes).toEqual([]);
+});

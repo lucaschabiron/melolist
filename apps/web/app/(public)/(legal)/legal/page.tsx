@@ -88,6 +88,10 @@ export default function LegalNotice() {
                 details. Artwork and photographs remain the property of their
                 respective rights holders.
             </p>
+            <p>
+                Apple and Apple Music are trademarks of Apple Inc., registered
+                in the U.S. and other countries.
+            </p>
         </>
     );
 }
