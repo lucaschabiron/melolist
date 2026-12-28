@@ -27,6 +27,7 @@
         "drizzle-kit": "^0.31.10",
         "elysia": "latest",
         "ipaddr.js": "2.3.0",
+        "otpauth": "9.6.0",
         "zod": "^4"
     },
     "devDependencies": {

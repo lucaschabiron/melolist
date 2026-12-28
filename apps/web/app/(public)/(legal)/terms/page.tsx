@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Contact } from "../contact";
-import { PageTitle } from "../../../_ui/controls";
+import { LegalTitle } from "../legal-title";
 
 export const metadata = {
     title: "Terms of Use · MeloList",
@@ -12,7 +12,7 @@ export const metadata = {
 export default function TermsOfUse() {
     return (
         <>
-            <PageTitle>Terms of Use</PageTitle>
+            <LegalTitle updated="2026-12-26">Terms of Use</LegalTitle>
             <p>
                 MeloList is a free service for keeping a listening diary,
                 organising a music collection and sharing reviews. You can

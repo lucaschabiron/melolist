@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Contact } from "../contact";
-import { PageTitle } from "../../../_ui/controls";
+import { LegalTitle } from "../legal-title";
 
 export const metadata = {
     title: "Privacy Policy · MeloList",
@@ -12,7 +12,7 @@ export const metadata = {
 export default function PrivacyPolicy() {
     return (
         <>
-            <PageTitle>Privacy Policy</PageTitle>
+            <LegalTitle updated="2026-12-28">Privacy Policy</LegalTitle>
             <p>
                 <strong>Lucas Chabiron</strong>, based in France, is the data
                 controller for MeloList. For privacy enquiries, contact{" "}
@@ -64,7 +64,11 @@ export default function PrivacyPolicy() {
                 <strong>Legitimate interests.</strong> MeloList uses IP
                 addresses, browser information, access logs and reports to
                 protect accounts, resolve technical issues and investigate
-                abuse. Usage statistics help improve the service.
+                abuse. To understand how people start using MeloList, the
+                owner can see aggregate counts of registrations, verified
+                accounts and members who add albums, log listens, rate tracks
+                or write reviews. These counts come from existing records.
+                They stay separate from browsing journeys.
             </p>
             <p>
                 <strong>Legal obligations.</strong> MeloList handles privacy
@@ -81,10 +85,13 @@ export default function PrivacyPolicy() {
             <p>
                 MeloList uses IP addresses and browser information to group
                 activity into visits. Statistics cover page categories, actions,
-                referring sites, language and screen size. They also help
-                distinguish signed-in activity, interest in music and suspected
-                automated traffic. They exclude account identifiers, search
-                terms, review text and individual rating values.
+                referring sites, language and screen size. A separate catalogue
+                report groups the tracks, albums and artists you view with
+                actions in the same tab. A random key resets when you reload,
+                after 30 minutes of inactivity or after 200 steps. Statistics
+                also help distinguish signed-in activity, interest in music and
+                suspected automated traffic. They exclude account identifiers,
+                search terms, review text and individual rating values.
             </p>
             <p>
                 MeloList skips audience and performance measurement when your
@@ -143,12 +150,13 @@ export default function PrivacyPolicy() {
                     expiry.
                 </li>
                 <li>
-                    <strong>Audience statistics.</strong> MeloList keeps
-                    detailed visit records for one year. Older records are
-                    removed daily. After that, only monthly totals for page
-                    views, actions, visits and sessions remain. These totals
-                    contain no visitor identifiers, browsing histories or device
-                    details.
+                    <strong>Audience statistics.</strong> The catalogue report
+                    covers 30 days. An hourly job deletes older steps. MeloList
+                    keeps other detailed visit records for one year. Older
+                    records are removed daily. After that, only monthly totals
+                    for page views, actions, visits and sessions remain. These
+                    totals contain no visitor identifiers, browsing histories or
+                    device details.
                 </li>
                 <li>
                     <strong>Service logs.</strong>{" "}

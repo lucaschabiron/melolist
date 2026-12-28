@@ -37,6 +37,7 @@ type Pin = {
 };
 export type MeResponse = {
     id: string;
+    canUnlockAdmin?: boolean;
     handle: string | null;
     displayName: string;
     email: string;
@@ -1063,15 +1064,23 @@ export default function SettingsView({ me }: { me: MeResponse }) {
             <header>
                 <PageTitle
                     actions={
-                        me.handle && (
-                            <ActionLink
-                                className={css.viewProfile}
-                                tone="quiet"
-                                href={"/profile/" + me.handle}
-                            >
-                                View profile <Icon name="external" size={15} />
-                            </ActionLink>
-                        )
+                        <>
+                            {me.canUnlockAdmin && (
+                                <ActionLink href="/admin" prefetch={false}>
+                                    Admin analytics
+                                </ActionLink>
+                            )}
+                            {me.handle && (
+                                <ActionLink
+                                    className={css.viewProfile}
+                                    tone="quiet"
+                                    href={"/profile/" + me.handle}
+                                >
+                                    View profile{" "}
+                                    <Icon name="external" size={15} />
+                                </ActionLink>
+                            )}
+                        </>
                     }
                 >
                     Your settings

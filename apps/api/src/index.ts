@@ -7,6 +7,10 @@ import { cors } from "@elysiajs/cors";
 import { authController } from "./modules/auth";
 import { catalogController } from "./modules/catalog";
 import { userController } from "./modules/user";
+import {
+    audienceController,
+    expireAudience,
+} from "./modules/analytics/collect";
 
 if (preview) {
     // No writes to the production avatar bucket or image queue from a PR.
@@ -39,6 +43,7 @@ const app = new Elysia()
             (await readAvatar(params.userId, params.file)) ?? status(404),
     )
     .use(authController)
+    .use(audienceController)
     .use(publicCatalog)
     .use(catalogController)
     .use(userController)
@@ -46,6 +51,16 @@ const app = new Elysia()
     .listen(process.env.PORT ?? 3000);
 
 export type App = typeof app;
+export type { AnalyticsReport } from "./modules/analytics/report";
+export type { MembersReport } from "./modules/analytics/members";
+if (!preview) {
+    const expire = () =>
+        expireAudience().catch(() =>
+            console.warn("[analytics] cleanup failed"),
+        );
+    void expire();
+    setInterval(expire, 60 * 60 * 1000).unref();
+}
 console.log(
     `🦊 Elysia is running at ${app.server?.hostname}:${app.server?.port}`,
 );

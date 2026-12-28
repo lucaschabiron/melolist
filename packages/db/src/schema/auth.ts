@@ -1,5 +1,12 @@
 import { relations } from "drizzle-orm";
-import { pgTable, text, timestamp, boolean, index } from "drizzle-orm/pg-core";
+import {
+    pgTable,
+    text,
+    timestamp,
+    boolean,
+    index,
+    integer,
+} from "drizzle-orm/pg-core";
 
 export const user = pgTable("user", {
     id: text("id").primaryKey(),
@@ -35,6 +42,18 @@ export const session = pgTable(
     },
     (table) => [index("session_userId_idx").on(table.userId)],
 );
+
+// One grant and one shared attempt limit per owner, independent of API replicas.
+export const adminAccess = pgTable("admin_access", {
+    userId: text("user_id")
+        .primaryKey()
+        .references(() => user.id, { onDelete: "cascade" }),
+    lastCounter: integer("last_counter"),
+    failures: integer("failures").notNull().default(0),
+    resetAt: timestamp("reset_at", { withTimezone: true }),
+    tokenHash: text("token_hash"),
+    expiresAt: timestamp("expires_at", { withTimezone: true }),
+});
 
 export const account = pgTable(
     "account",

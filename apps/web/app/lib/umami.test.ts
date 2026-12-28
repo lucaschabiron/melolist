@@ -40,6 +40,7 @@ test("Page views redact music titles, identifiers, personal routes and searches"
         "/reset-password?token=secret",
         "/connect/mcp",
         "/settings",
+        "/admin",
         "/list/private~" + id,
         "/unknown",
     ]) {
