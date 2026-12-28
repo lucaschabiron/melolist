@@ -151,6 +151,7 @@ export function appleAlbum(target: Target, rows: Collection[]) {
     const matches = rows.filter(
         (a) =>
             Number.isSafeInteger(a.collectionId) &&
+            a.collectionId > 0 &&
             normalize(a.artistName) === normalize(target.artist!) &&
             normalize(a.collectionName) === normalize(target.title) &&
             a.releaseDate?.slice(0, 4) === target.year,
@@ -231,6 +232,24 @@ async function firstRecording(albumId: string) {
         ORDER BY (r.status='official') DESC NULLS LAST,r.release_date,m.position,t.position LIMIT 1`);
     return row?.mbid;
 }
+// Do not let a conflicting provider ID silently replace a matched song.
+// Album IDs from Wikidata are candidates for the catalogue lookup only.
+export function mergeLinks(kind: Kind, matched: Links, wiki: Links): Links {
+    const links = { ...matched, ...wiki };
+    if (kind === "album") {
+        if (matched.apple) links.apple = matched.apple;
+        else delete links.apple;
+    } else if (
+        kind === "track" &&
+        matched.apple &&
+        wiki.apple &&
+        matched.apple !== wiki.apple
+    ) {
+        delete links.apple;
+    }
+    return links;
+}
+
 async function lookup(item: Target) {
     let unavailable = false;
     const signal = AbortSignal.timeout(4200);
@@ -341,11 +360,8 @@ async function lookup(item: Target) {
         );
     }
     const results = await Promise.allSettled(jobs);
-    const external = await wiki;
-    if (item.kind === "album") delete external.apple;
-    Object.assign(links, external);
     return {
-        links,
+        links: mergeLinks(item.kind, links, await wiki),
         unavailable:
             unavailable || results.some((r) => r.status === "rejected"),
     };
@@ -356,7 +372,9 @@ export async function streamingLinks(kind: Kind, id: string): Promise<Links> {
     if (localOnly() || !uuid.test(id)) return {};
     const item = await target(kind, id);
     if (!item || !uuid.test(item.mbid)) return {};
-    const key = "listen:v2:" + kind + ":" + item.mbid;
+    // Previous track matches may contain an overwritten Apple ID.
+    const version = kind === "track" ? "v3" : "v2";
+    const key = "listen:" + version + ":" + kind + ":" + item.mbid;
     const active = pending.get(key);
     if (active) return active;
     const task = (async () => {
