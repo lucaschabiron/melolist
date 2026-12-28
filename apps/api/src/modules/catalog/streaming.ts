@@ -35,18 +35,24 @@ async function target(kind: Kind, id: string): Promise<Target | null> {
             title: string;
             album: string;
             year: string;
+            ms: number | null;
         }>(sql`
             WITH credits AS (
-                SELECT g.primary_artist_credit artist,t.title,g.title album,g.first_release_date issued FROM release_track t
+                SELECT g.primary_artist_credit artist,t.title,g.title album,g.first_release_date issued,t.length_ms ms FROM release_track t
                 JOIN release_medium m ON m.id=t.medium_id JOIN release r ON r.id=m.release_id
                 JOIN release_group g ON g.id=r.release_group_id JOIN artist a ON a.id=g.artist_id
                 WHERE t.recording_id=${rec.id} AND g.removed_at IS NULL AND g.merged_into_id IS NULL
                     AND r.removed_at IS NULL AND r.merged_into_id IS NULL AND a.removed_at IS NULL AND a.merged_into_id IS NULL
-                UNION ALL SELECT artist,title,album,issued FROM chart_recording WHERE recording_id=${rec.id}
-            ) SELECT i.external_id mbid,c.artist,c.title,c.album,left(c.issued::text,4) AS year FROM catalog_identifier i CROSS JOIN credits c
+                UNION ALL SELECT artist,title,album,issued,NULL FROM chart_recording WHERE recording_id=${rec.id}
+            ) SELECT i.external_id mbid,c.artist,c.title,c.album,c.ms,left(c.issued::text,4) AS year FROM catalog_identifier i CROSS JOIN credits c
             WHERE i.recording_id=${rec.id} AND i.provider='musicbrainz' AND i.kind='recording' ORDER BY c.issued ASC NULLS LAST,c.artist,c.album,i.external_id LIMIT 1`);
         return row
-            ? { ...row, kind, ms: rec.lengthMs, title: rec.title ?? row.title }
+            ? {
+                  ...row,
+                  kind,
+                  ms: rec.lengthMs ?? row.ms,
+                  title: rec.title ?? row.title,
+              }
             : null;
     }
     if (kind === "artist") {
@@ -218,6 +224,83 @@ export function appleTrack(target: Target, rows: Song[]) {
     if (ids.size === 1) return ids.values().next().value;
 }
 
+type EditionTrack = {
+    albumId: string;
+    artist: string;
+    title: string;
+    ms: number | null;
+    disc: number;
+    position: number;
+};
+
+type AlbumSong = {
+    trackId: number;
+    trackName: string;
+    artistName: string;
+    trackTimeMillis?: number;
+    discNumber?: number;
+    trackNumber?: number;
+};
+
+type AppleResult = Partial<AlbumSong> & { collectionId?: number; kind?: string };
+
+// Apple also sends a collection header, links and artwork. Keep only the
+// fields used to match songs from this specific, verified collection.
+export function albumSongs(
+    collection: string,
+    rows: AppleResult[],
+): AlbumSong[] {
+    const songs: AlbumSong[] = [];
+    for (const row of rows) {
+        const { trackId, trackName, artistName } = row;
+        if (
+            row.kind !== "song" ||
+            String(row.collectionId) !== collection ||
+            !trackId ||
+            !Number.isSafeInteger(trackId) ||
+            trackId < 1 ||
+            typeof trackName !== "string" ||
+            typeof artistName !== "string"
+        )
+            continue;
+        songs.push({
+            trackId,
+            trackName,
+            artistName,
+            trackTimeMillis: row.trackTimeMillis,
+            discNumber: row.discNumber,
+            trackNumber: row.trackNumber,
+        });
+    }
+    return songs;
+}
+
+const songText = (value: string) =>
+    normalize(value).replace(/[’‘]/g, "'").replace(/\s*\/\s*/g, "/");
+
+// The album has already passed the artist, title and release-year check.
+// Individual songs may have an earlier single date. Require a unique song
+// and corroborate its title with timing or, if absent, both disc and track.
+export function appleAlbumSong(track: EditionTrack, songs: AlbumSong[]) {
+    const ids = new Set<string>();
+    for (const song of songs) {
+        if (
+            songText(song.trackName) !== songText(track.title) ||
+            songText(song.artistName) !== songText(track.artist)
+        )
+            continue;
+        const sameSlot =
+            song.discNumber === track.disc &&
+            song.trackNumber === track.position;
+        const ms = song.trackTimeMillis;
+        if (track.ms && track.ms > 0 && ms && ms > 0) {
+            if (Math.abs(track.ms - ms) > (sameSlot ? 5000 : 2000)) continue;
+        } else if (!sameSlot) continue;
+        ids.add(String(song.trackId));
+    }
+    if (ids.size === 1) return ids.values().next().value;
+}
+
 // An album ID on Wikidata may have been retired. Check the album returned
 // by Apple for a known recording too, within the same iTunes lookup.
 async function firstRecording(albumId: string) {
@@ -250,27 +333,35 @@ export function mergeLinks(kind: Kind, matched: Links, wiki: Links): Links {
     return links;
 }
 
+async function read<T>(
+    url: string,
+    signal: AbortSignal,
+    body?: object,
+): Promise<T> {
+    const response = await fetch(url, {
+        method: body ? "POST" : "GET",
+        body: body ? JSON.stringify(body) : undefined,
+        signal,
+        headers: {
+            "User-Agent": "MeloList/1.0 (https://melolist.com)",
+            Accept: "application/json",
+            ...(body ? { "Content-Type": "application/json" } : {}),
+        },
+    });
+    if (!response.ok) throw Error("Unavailable");
+    return (await response.json()) as T;
+}
+
 async function lookup(item: Target) {
     let unavailable = false;
     const signal = AbortSignal.timeout(4200);
-    async function read<T>(url: string, body?: object): Promise<T> {
-        const response = await fetch(url, {
-            method: body ? "POST" : "GET",
-            body: body ? JSON.stringify(body) : undefined,
-            signal,
-            headers: {
-                "User-Agent": "MeloList/1.0 (https://melolist.com)",
-                Accept: "application/json",
-                ...(body ? { "Content-Type": "application/json" } : {}),
-            },
-        });
-        if (!response.ok) throw Error("Unavailable");
-        return (await response.json()) as T;
-    }
+    // Reserve time for Apple if recording or Wikidata hints are slow.
+    const hints = item.kind === "album" ? AbortSignal.timeout(1800) : signal;
     const recordings = (provider: "apple" | "spotify", mbid: string) => {
         const name = provider === "apple" ? "apple-music" : provider;
         return read<Match[]>(
             "https://labs.api.listenbrainz.org/" + name + "-id-from-mbid/json",
+            hints,
             [{ recording_mbid: mbid }],
         );
     };
@@ -286,6 +377,7 @@ async function lookup(item: Target) {
     const wiki: Promise<Links> = read<{ results: { bindings: Binding[] } }>(
         "https://query.wikidata.org/sparql?format=json&query=" +
             encodeURIComponent(query),
+        hints,
     )
         .then((data) => fromWikidata(item.kind, data.results.bindings))
         .catch(() => {
@@ -322,6 +414,7 @@ async function lookup(item: Target) {
                             const songs = await read<{ results: Song[] }>(
                                 "https://itunes.apple.com/search?entity=song&limit=12&term=" +
                                     term,
+                                signal,
                             );
                             links.apple = appleTrack(item, songs.results);
                         }
@@ -354,6 +447,7 @@ async function lookup(item: Target) {
                       );
                 const data = await read<{ results: Collection[] }>(
                     "https://itunes.apple.com/" + path,
+                    signal,
                 );
                 links.apple = appleAlbum(item, data.results);
             })(),
@@ -367,13 +461,91 @@ async function lookup(item: Target) {
     };
 }
 
+// Count new collection lookups against the same cross-replica budget as
+// the provider searches. Switching tracks on one album reuses the result.
+async function takeLookupSlot() {
+    const redis = getRedis();
+    const minute = "listen:quota:" + Math.floor(Date.now() / 60000);
+    const count = await redis.incr(minute);
+    if (count === 1) await redis.expire(minute, 120);
+    return count <= 18;
+}
+
+const songLists = new Map<string, Promise<AlbumSong[]>>();
+async function collectionSongs(collection: string) {
+    const key = "listen:apple:songs:v1:" + collection;
+    const active = songLists.get(key);
+    if (active) return active;
+    const task = (async (): Promise<AlbumSong[]> => {
+        const redis = getRedis();
+        const cached = await redis.get(key);
+        if (cached) return JSON.parse(cached);
+        if (!(await takeLookupSlot())) return [];
+        const data = await read<{ results: AppleResult[] }>(
+            "https://itunes.apple.com/lookup?id=" +
+                collection +
+                "&entity=song&limit=200",
+            AbortSignal.timeout(2500),
+        );
+        const songs = albumSongs(collection, data.results);
+        await redis.set(
+            key,
+            JSON.stringify(songs),
+            "EX",
+            songs.length ? 7 * 86400 : 300,
+        );
+        return songs;
+    })();
+    songLists.set(key, task);
+    try {
+        return await task;
+    } finally {
+        songLists.delete(key);
+    }
+}
+
+// Validate the selected pressing and recording together, then resolve the
+// album on display even if the same recording appeared on an earlier single.
+async function previewTrack(id: string, trackId: string): Promise<Links> {
+    const rec = await resolveRecording(id);
+    if (!rec) return {};
+    const {
+        rows: [track],
+    } = await db.execute<EditionTrack>(sql`
+        SELECT g.id AS "albumId",g.primary_artist_credit AS artist,t.title,
+            coalesce(nullif(t.length_ms,0),${rec.lengthMs}::integer) AS ms,
+            m.position AS disc,t.position
+        FROM release_track t JOIN release_medium m ON m.id=t.medium_id
+        JOIN release r ON r.id=m.release_id JOIN release_group g ON g.id=r.release_group_id
+        JOIN artist a ON a.id=g.artist_id
+        WHERE t.id=${trackId} AND t.recording_id=${rec.id}
+          AND g.removed_at IS NULL AND g.merged_into_id IS NULL
+          AND r.removed_at IS NULL AND r.merged_into_id IS NULL
+          AND a.removed_at IS NULL AND a.merged_into_id IS NULL`);
+    if (!track) return {};
+    // Never let an old recording-level miss mask a match on this edition.
+    const album = await streamingLinks("album", track.albumId);
+    if (album.apple && /^[1-9]\d{0,17}$/.test(album.apple)) {
+        const songs = await collectionSongs(album.apple).catch(() => []);
+        const apple = appleAlbumSong(track, songs);
+        if (apple) return { apple };
+    }
+    return streamingLinks("track", rec.id);
+}
+
 const pending = new Map<string, Promise<Links>>();
-export async function streamingLinks(kind: Kind, id: string): Promise<Links> {
+export async function streamingLinks(
+    kind: Kind,
+    id: string,
+    trackId?: string,
+): Promise<Links> {
     if (localOnly() || !uuid.test(id)) return {};
+    if (kind === "track" && trackId && uuid.test(trackId))
+        return previewTrack(id, trackId);
     const item = await target(kind, id);
     if (!item || !uuid.test(item.mbid)) return {};
-    // Previous track matches may contain an overwritten Apple ID.
-    const version = kind === "track" ? "v3" : "v2";
+    // Recheck old misses for recordings with an edition-only duration.
+    const version = kind === "track" ? "v4" : "v2";
     const key = "listen:" + version + ":" + kind + ":" + item.mbid;
     const active = pending.get(key);
     if (active) return active;
@@ -386,12 +558,7 @@ export async function streamingLinks(kind: Kind, id: string): Promise<Links> {
         const verified: Links = hint ? JSON.parse(hint) : {};
         if (item.deezer) verified.deezer = item.deezer;
         if (cached) return { ...verified, ...JSON.parse(cached) } as Links;
-        // Bound public cache misses across replicas. Searches are always
-        // available even if a provider is offline or the quota runs out.
-        const minute = "listen:quota:" + Math.floor(Date.now() / 60000);
-        const count = await redis.incr(minute);
-        if (count === 1) await redis.expire(minute, 120);
-        if (count > 18) return verified;
+        if (!(await takeLookupSlot())) return verified;
         const { links, unavailable } = await lookup(item);
         const ttl = unavailable
             ? 300

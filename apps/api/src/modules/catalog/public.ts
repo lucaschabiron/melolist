@@ -446,9 +446,14 @@ export const publicCatalog = new Elysia({
     })
     .get(
         "/listen/:kind/:id",
-        async ({ params }) =>
-            streamingLinks(params.kind, params.id).catch(() => ({})),
+        async ({ params, query }) =>
+            streamingLinks(params.kind, params.id, query.trackId).catch(
+                () => ({}),
+            ),
         {
+            query: t.Object({
+                trackId: t.Optional(t.String({ format: "uuid" })),
+            }),
             params: t.Object({
                 kind: t.Union([
                     t.Literal("artist"),

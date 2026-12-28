@@ -24,6 +24,7 @@ import css from "./preview.module.css";
 type Item = {
     kind: "album" | "track";
     id: string;
+    trackId?: string;
     title: string;
     artist: string;
 };
@@ -153,7 +154,7 @@ function PreviewPanel({
     panelId: string;
     close: () => void;
 }) {
-    const { kind, id, title, artist } = selected.item;
+    const { kind, id, trackId, title, artist } = selected.item;
     const panel = useRef<HTMLElement>(null);
     const dismiss = useRef<HTMLButtonElement>(null);
 
@@ -197,7 +198,7 @@ function PreviewPanel({
     useEffect(() => {
         const controller = new AbortController();
         const { signal } = controller;
-        void lookupLinks(kind, id, signal)
+        void lookupLinks(kind, id, signal, trackId)
             .then(({ apple }) => {
                 if (!signal.aborted) setMatch({ apple });
             })
@@ -205,7 +206,7 @@ function PreviewPanel({
                 if (!signal.aborted) setMatch({ failed: true });
             });
         return () => controller.abort();
-    }, [kind, id, attempt]);
+    }, [kind, id, trackId, attempt]);
 
     // The consent action disappears when the choice changes. Keep focus
     // inside the panel so Escape still closes it (including in Quick Duel).

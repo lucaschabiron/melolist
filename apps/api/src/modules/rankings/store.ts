@@ -67,18 +67,18 @@ async function candidates(tx: Tx, id: string, kind: Kind) {
                 ${defaultEdition(sql`h.id`)}
             ) e ON true
         ), appearances AS (
-            SELECT c.id AS album_id, c.title AS album,c.artist,c.cover,c.year,t.recording_id AS id,t.title,true AS preferred
+            SELECT c.id AS album_id, c.title AS album,c.artist,c.cover,c.year,t.recording_id AS id,t.title,t.id AS track_id,true AS preferred
             FROM chosen c JOIN release_medium m ON m.release_id=c.edition JOIN release_track t ON t.medium_id=m.id
             UNION ALL
-            SELECT c.id,c.title,c.artist,c.cover,c.year,t.recording_id,t.title,false
+            SELECT c.id,c.title,c.artist,c.cover,c.year,t.recording_id,t.title,t.id,false
             FROM user_track_rating u JOIN release_track t ON t.recording_id=u.recording_id
             JOIN release_medium m ON m.id=t.medium_id JOIN release r ON r.id=m.release_id
             JOIN chosen c ON c.id=r.release_group_id WHERE u.user_id=${id} AND r.id<>c.edition
                 AND r.removed_at IS NULL AND r.merged_into_id IS NULL
         ), tracks AS (
-            SELECT DISTINCT ON (a.id) a.id,a.title,a.album,a.artist,a.cover,a.year,u.rating
+            SELECT DISTINCT ON (a.id) a.id,a.track_id AS "trackId",a.title,a.album,a.artist,a.cover,a.year,u.rating
             FROM appearances a LEFT JOIN user_track_rating u ON u.recording_id=a.id AND u.user_id=${id}
-            ORDER BY a.id,a.preferred DESC,a.year,a.album_id,a.title
+            ORDER BY a.id,a.preferred DESC,a.year,a.album_id,a.title,a.track_id
         )
         SELECT t.*,p.pending FROM (SELECT count(*)::int AS pending FROM chosen WHERE edition IS NULL) p
         LEFT JOIN tracks t ON true ORDER BY t.id`);
@@ -89,6 +89,7 @@ async function candidates(tx: Tx, id: string, kind: Kind) {
                 id: r.id,
                 title: r.title,
                 album: r.album,
+                trackId: r.trackId,
                 artist: r.artist,
                 cover: r.cover,
                 year: r.year,

@@ -344,6 +344,7 @@ export function Tracklist({
                                                     compact
                                                     kind="track"
                                                     id={recordingId}
+                                                    trackId={t.id}
                                                     title={t.title}
                                                     artist={artist}
                                                 />

@@ -35,9 +35,10 @@ test.skipIf(!isolated)(
             );
             const recordings = await db.execute<{
                 recording_id: string;
+                id: string;
             }>(sql`INSERT INTO release_track(medium_id,position,recording_mbid,title)
  VALUES (${id},1,${mbid},'First'),(${id},2,${mbid},'Remaster'),(${id},3,NULL,'Live'),
- (${extra},1,NULL,'Bonus'),(${extra},2,NULL,'Outtake') RETURNING recording_id`);
+ (${extra},1,NULL,'Bonus'),(${extra},2,NULL,'Outtake') RETURNING recording_id,id`);
             ids = recordings.rows.map((r) => r.recording_id);
             await db.execute(
                 sql`INSERT INTO user_track_rating(user_id,recording_id,rating) VALUES(${id},${ids[3]!},0)`,
@@ -74,6 +75,12 @@ test.skipIf(!isolated)(
             expect((await albumDuelStatus(id)).first).toBeTrue();
             const tracks = await getBoard(id, "tracks");
             expect(tracks.pending).toBe(1);
+            // The chosen appearance (including a rated bonus track) travels
+            // with its recording even when several tracks share that ID.
+            for (const index of [0, 2, 3]) {
+                const row = tracks.entries.find((r) => r.id === ids[index]);
+                expect(row?.trackId).toBe(recordings.rows[index]!.id);
+            }
             expect(tracks.entries.map((e) => e.title).sort()).toEqual([
                 "Bonus",
                 "First",

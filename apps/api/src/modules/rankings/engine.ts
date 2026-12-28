@@ -6,6 +6,7 @@ export type Entry = {
     title: string;
     artist: string;
     album: string;
+    trackId?: string; // Edition context for previews. Votes still use id.
     cover: string | null;
     year: number | null;
     rating: number | null; // Stored in tenths, 0 is an explicit rating.

@@ -1041,6 +1041,7 @@ export default async function Page(props: Props) {
                                 compact
                                 kind="track"
                                 id={t.id}
+                                trackId={t.trackId}
                                 title={t.title}
                                 artist={album.artist}
                             />

@@ -126,6 +126,7 @@ function Choice({
                 key={row.id}
                 kind={kind === "albums" ? "album" : "track"}
                 id={row.id}
+                trackId={row.trackId}
                 title={row.title}
                 artist={row.artist}
                 disabled={disabled}

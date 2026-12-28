@@ -6,10 +6,10 @@ test("album and track previews load only on consent and fall back to search", as
     const album = process.env.MELOLIST_UI_ALBUM;
     test.skip(!album, "Requires a local album with recordings.");
     await page.setViewportSize({ width: 320, height: 780 });
-    const lookups: string[] = [];
+    const lookups: URL[] = [];
     const frames: string[] = [];
     await page.route("**/catalog/public/listen/**", (route) => {
-        lookups.push(new URL(route.request().url()).pathname);
+        lookups.push(new URL(route.request().url()));
         return route.fulfill({
             json: { apple: lookups.length === 2 ? "bad/id" : "123" },
         });
@@ -54,7 +54,8 @@ test("album and track previews load only on consent and fall back to search", as
     await expect(
         dock.getByRole("button", { name: "Close preview" }),
     ).toBeFocused();
-    expect(lookups[0]).toContain("/listen/album/");
+    expect(lookups[0]!.pathname).toContain("/listen/album/");
+    expect(lookups[0]!.search).toBe("");
     expect(frames).toEqual([]);
     await allow.click();
     await expect
@@ -77,13 +78,21 @@ test("album and track previews load only on consent and fall back to search", as
     await expect(
         dock.getByRole("link", { name: "Search on Apple Music" }),
     ).toBeVisible();
-    expect(lookups[1]).toContain("/listen/track/");
+    expect(lookups[1]!.pathname).toContain("/listen/track/");
+    const firstTrack = await page
+        .locator("main a[href^='/track/']")
+        .first()
+        .getAttribute("href");
+    const trackId = new URL(firstTrack!, page.url()).searchParams.get("track");
+    expect(trackId).toBeTruthy();
+    expect(lookups[1]!.searchParams.get("trackId")).toBe(trackId);
     await expect(allow).toHaveCount(0);
     await dock.getByRole("button", { name: "Try again" }).click();
     await expect(allow).toHaveCount(0);
     await expect
         .poll(() => frames.at(-1))
         .toBe("https://embed.music.apple.com/fr/song/123");
+    expect(lookups[2]!.href).toBe(lookups[1]!.href);
 
     await previews.first().click();
     await expect(dock).toHaveCount(1);

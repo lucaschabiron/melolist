@@ -1,6 +1,8 @@
 import { expect, test } from "bun:test";
 import {
+    albumSongs,
     appleAlbum,
+    appleAlbumSong,
     appleTrack,
     fromRecording,
     fromWikidata,
@@ -134,4 +136,76 @@ test("conflicting Apple song IDs fall back to search without losing other provid
     expect(mergeLinks("artist", {}, { apple: "123" })).toEqual({
         apple: "123",
     });
+});
+
+const editionTrack = {
+    albumId: "album",
+    artist: "Example",
+    title: "Part I/Finale",
+    ms: 280000,
+    disc: 1,
+    position: 10,
+};
+const songRow = {
+    kind: "song",
+    collectionId: 123,
+    trackId: 456,
+    artistName: "Example",
+    trackName: "Part I / Finale",
+    trackNumber: 10,
+    discNumber: 1,
+    trackTimeMillis: 284000,
+    releaseDate: "2006-01-01",
+};
+
+test("a verified album can identify an earlier single without matching its release date", () => {
+    const songs = albumSongs("123", [
+        { collectionId: 123 },
+        { ...songRow, kind: "music-video" },
+        { ...songRow, collectionId: 124 },
+        { ...songRow, trackId: 0 },
+        { ...songRow, trackId: -42 },
+        { ...songRow, trackId: 4.5 },
+        songRow,
+    ]);
+    expect(songs).toHaveLength(1);
+    expect(Object.keys(songs[0]!).sort()).toEqual([
+        "artistName",
+        "discNumber",
+        "trackId",
+        "trackName",
+        "trackNumber",
+        "trackTimeMillis",
+    ]);
+    expect(appleAlbumSong(editionTrack, songs)).toBe("456");
+});
+
+test("album matching never uses track number alone or chooses an ambiguous version", () => {
+    const match = (rows: (typeof songRow)[]) =>
+        appleAlbumSong(editionTrack, albumSongs("123", rows));
+    expect(match([songRow, songRow])).toBe("456");
+    expect(match([songRow, { ...songRow, trackId: 789 }])).toBeUndefined();
+    for (const changes of [
+        { trackName: "Part I/Finale (Live)" },
+        { trackName: "Part I/Finale (Remix)" },
+        { artistName: "Cover Band" },
+        { trackTimeMillis: 297000 },
+        { trackNumber: 9 },
+    ]) {
+        expect(match([{ ...songRow, ...changes }])).toBeUndefined();
+    }
+    // A close duration corroborates a reordered pressing.
+    expect(
+        match([{ ...songRow, trackNumber: 8, trackTimeMillis: 281000 }]),
+    ).toBe("456");
+});
+
+test("without duration the verified song must also match both disc and position", () => {
+    const track = { ...editionTrack, ms: null };
+    expect(appleAlbumSong(track, [songRow])).toBe("456");
+    for (const changes of [{ discNumber: 2 }, { trackNumber: 11 }]) {
+        expect(
+            appleAlbumSong(track, [{ ...songRow, ...changes }]),
+        ).toBeUndefined();
+    }
 });
