@@ -30,9 +30,7 @@ test("album and track previews load only on consent and fall back to search", as
     const allow = dock.getByRole("button", { name: "Allow and load" });
     await expect(previews.nth(1)).toBeVisible();
     const layout = await page.evaluate(() => {
-        const numbers = document.querySelectorAll(
-            "main a[href^='/track/'] > small:first-child",
-        );
+        const numbers = document.querySelectorAll("main [data-track-number]");
         return {
             overflow: document.documentElement.scrollWidth - innerWidth,
             tracks: numbers.length,
@@ -61,6 +59,18 @@ test("album and track previews load only on consent and fall back to search", as
     await expect
         .poll(() => frames)
         .toEqual(["https://embed.music.apple.com/fr/album/123"]);
+    const albumFrame = dock.locator("iframe");
+    const mounted = await albumFrame.elementHandle();
+    await dock.getByRole("button", { name: "Minimize preview" }).press("Enter");
+    await expect(albumFrame).toBeHidden();
+    await expect(dock).toHaveAttribute("data-folded", "true");
+    expect(
+        await dock.evaluate((node) => node.getBoundingClientRect().height),
+    ).toBeLessThan(88);
+    await dock.getByRole("button", { name: "Expand preview" }).press("Enter");
+    await expect(albumFrame).toBeVisible();
+    expect(await mounted.evaluate((node) => node.isConnected)).toBe(true);
+    expect(frames).toHaveLength(1);
     await dock.getByRole("button", { name: "Close preview" }).press("Escape");
     await expect(previews.first()).toBeFocused();
     await expect(dock).toHaveCount(0);
@@ -93,6 +103,15 @@ test("album and track previews load only on consent and fall back to search", as
         .poll(() => frames.at(-1))
         .toBe("https://embed.music.apple.com/fr/song/123");
     expect(lookups[2]!.href).toBe(lookups[1]!.href);
+    if ((await previews.count()) > 2) {
+        const previous = dock.getByRole("button", { name: "Previous track" });
+        await expect(previous).toBeDisabled();
+        await dock.getByRole("button", { name: "Next track" }).press("Enter");
+        await expect(previews.nth(2)).toHaveAttribute("aria-expanded", "true");
+        await previous.press("Enter");
+        await expect(previews.nth(1)).toHaveAttribute("aria-expanded", "true");
+        await expect(dock.locator("iframe")).toHaveCount(1);
+    }
 
     await previews.first().click();
     await expect(dock).toHaveCount(1);
@@ -129,6 +148,7 @@ test("album and track previews load only on consent and fall back to search", as
     const frame = dock.locator("iframe");
     await expect(frame).toHaveCount(1);
     await expect(allow).toHaveCount(0);
+    await dock.getByRole("button", { name: "Preview settings" }).click();
     await dock.getByRole("button", { name: "Turn off previews" }).click();
     await expect(frame).toHaveCount(0);
     await page.reload();

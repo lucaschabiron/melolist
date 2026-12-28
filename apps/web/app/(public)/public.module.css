@@ -595,6 +595,15 @@
 }
 .trackRow {
     border-bottom: 1px solid var(--color-line);
+    gap: 8px;
+}
+.trackRow:hover {
+    background: var(--color-surface);
+}
+.trackRow:has([data-preview][aria-expanded="true"]) {
+    background: var(--color-tint);
+    box-shadow: inset 3px 0 var(--color-action);
+    color: var(--color-action);
 }
 .trackRow .line {
     flex: 1;
@@ -602,7 +611,12 @@
     border-bottom: 0;
     min-height: var(--control-size);
 }
-.trackRow .line > small:first-child {
-    flex-shrink: 0;
+.trackRow .line > strong {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+.trackRow .line > small {
     white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+    margin-right: 6px;
 }

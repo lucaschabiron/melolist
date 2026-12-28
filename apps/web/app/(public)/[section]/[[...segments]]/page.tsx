@@ -1025,6 +1025,15 @@ export default async function Page(props: Props) {
                     )}
                     {tracks?.map((t, i) => (
                         <div className={css.trackRow} key={t.trackId ?? i}>
+                            <MusicPreview
+                                compact
+                                number={String(i + 1).padStart(2, "0")}
+                                kind="track"
+                                id={t.id}
+                                trackId={t.trackId}
+                                title={t.title}
+                                artist={album.artist}
+                            />
                             <Link
                                 className={css.line}
                                 prefetch={false}
@@ -1033,18 +1042,9 @@ export default async function Page(props: Props) {
                                     (t.trackId ? "?track=" + t.trackId : "")
                                 }
                             >
-                                <small>{String(i + 1).padStart(2, "0")}</small>
                                 <strong>{t.title}</strong>
                                 <small>{duration(t.ms)}</small>
                             </Link>
-                            <MusicPreview
-                                compact
-                                kind="track"
-                                id={t.id}
-                                trackId={t.trackId}
-                                title={t.title}
-                                artist={album.artist}
-                            />
                         </div>
                     ))}
                 </PreviewTracklist>

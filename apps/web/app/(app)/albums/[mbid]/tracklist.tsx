@@ -260,11 +260,10 @@ export function Tracklist({
             {hasTracks && (
                 <>
                     <div className={css.columnLabels}>
-                        <span>#</span>
-                        <span>Title</span>
                         <span>
-                            <span className="sr-only">Preview</span>
+                            # <span className="sr-only">Preview</span>
                         </span>
+                        <span>Title</span>
                         <span>Your rating</span>
                         <span>
                             <span className="sr-only">Duration</span>
@@ -293,9 +292,23 @@ export function Tracklist({
                                             id={"track-" + t.id}
                                             className={css.track}
                                         >
-                                            <span className={css.number}>
-                                                {t.number ?? t.position}
-                                            </span>
+                                            {recordingId ? (
+                                                <MusicPreview
+                                                    compact
+                                                    number={
+                                                        t.number || t.position
+                                                    }
+                                                    kind="track"
+                                                    id={recordingId}
+                                                    trackId={t.id}
+                                                    title={t.title}
+                                                    artist={artist}
+                                                />
+                                            ) : (
+                                                <span className={css.number}>
+                                                    {t.number || t.position}
+                                                </span>
+                                            )}
                                             {recordingId ? (
                                                 <Link
                                                     prefetch={false}
@@ -338,18 +351,6 @@ export function Tracklist({
                                                 </Link>
                                             ) : (
                                                 <span>{t.title}</span>
-                                            )}
-                                            {recordingId ? (
-                                                <MusicPreview
-                                                    compact
-                                                    kind="track"
-                                                    id={recordingId}
-                                                    trackId={t.id}
-                                                    title={t.title}
-                                                    artist={artist}
-                                                />
-                                            ) : (
-                                                <span />
                                             )}
                                             <button
                                                 aria-label={`Rate track ${t.title}${rating != null ? ", rated " + rating : ""}`}

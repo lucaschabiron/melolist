@@ -933,6 +933,12 @@ test("preview shortcuts never vote or undo a duel", async ({ page }) => {
     await expect(panel).toHaveCount(0);
     await trigger.click();
     const right = duel.getByRole("button", { name: /^Preview / }).last();
+    const swap = panel.getByRole("button", { name: "Switch preview" });
+    await swap.press("Enter");
+    await expect(swap).toBeFocused();
+    await expect(right).toHaveAttribute("aria-expanded", "true");
+    await swap.press("Enter");
+    await expect(trigger).toHaveAttribute("aria-expanded", "true");
     await right.click();
     await expect(panel).toHaveCount(1);
     await expect(trigger).toHaveAttribute("aria-expanded", "false");

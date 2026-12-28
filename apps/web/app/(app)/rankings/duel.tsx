@@ -52,7 +52,7 @@ export function DuelChoices({
         <PreviewGroup
             scope={disabled ? "" : [kind, pair[0].id, pair[1].id].join(":")}
         >
-            <div className={css.pair}>
+            <div className={css.pair} data-preview-sources="">
                 <Choice
                     row={pair[0]}
                     kind={kind}
@@ -118,12 +118,15 @@ function Choice({
                     seed={row.id}
                     className={css.jacket}
                 />
-                <span className="sr-only">Choose </span>
-                <strong title={row.title}>{row.title}</strong>{" "}
-                <small title={byline(row, kind)}>{byline(row, kind)}</small>
+                <span className={css.caption}>
+                    <span className="sr-only">Choose </span>
+                    <strong title={row.title}>{row.title}</strong>{" "}
+                    <small title={byline(row, kind)}>{byline(row, kind)}</small>
+                </span>
             </button>
             <MusicPreview
                 key={row.id}
+                compact
                 kind={kind === "albums" ? "album" : "track"}
                 id={row.id}
                 trackId={row.trackId}

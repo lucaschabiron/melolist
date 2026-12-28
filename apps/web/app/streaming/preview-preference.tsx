@@ -4,18 +4,19 @@ import { useId } from "react";
 import { setPreviewChoice, usePreviewChoice } from "./preview-consent";
 import css from "./preview.module.css";
 
-export function PreviewNotice() {
+export function PreviewNotice({ compact = false }: { compact?: boolean }) {
     return (
         <p>
-            Apple may use cookies and collect device and listening data to run
-            and improve its player.{" "}
+            {compact
+                ? "Allow Apple Music previews in this browser for 6 months? Apple may use cookies and collect device and listening data."
+                : "Apple may use cookies and collect device and listening data to run and improve its player."}{" "}
             <a
                 className={css.privacy}
                 href="https://www.apple.com/legal/privacy/data/en/apple-music-web/"
                 target="_blank"
                 rel="noopener noreferrer"
             >
-                Apple Music privacy
+                {compact ? "Privacy" : "Apple Music privacy"}
             </a>
         </p>
     );

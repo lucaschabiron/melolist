@@ -290,7 +290,7 @@ a.artist:hover {
 .columnLabels,
 .track {
     display: grid;
-    grid-template-columns: 37px minmax(0, 1fr) var(--control-size) 94px 65px;
+    grid-template-columns: 56px minmax(0, 1fr) 94px 65px;
     align-items: center;
     border-bottom: 1px solid var(--color-line);
     gap: 8px;
@@ -305,7 +305,7 @@ a.artist:hover {
     height: 39px;
     border-color: var(--color-line);
 }
-.columnLabels > span:nth-child(4) {
+.columnLabels > span:nth-child(3) {
     text-align: center;
 }
 .columnLabels > span:last-child {
@@ -319,6 +319,18 @@ a.artist:hover {
 }
 .track:hover {
     background: var(--color-surface);
+}
+.track:has([data-preview][aria-expanded="true"]) {
+    background: var(--color-tint);
+    box-shadow: inset 3px 0 var(--color-action);
+}
+.track:has([data-preview][aria-expanded="true"]) > a {
+    color: var(--color-action);
+    font-weight: 600;
+}
+.columnLabels > span:first-child,
+.track > .number {
+    padding-inline-start: 6px;
 }
 .track > *:nth-child(2) {
     overflow-wrap: anywhere;
@@ -633,7 +645,7 @@ a.artist:hover {
     }
     .columnLabels,
     .track {
-        grid-template-columns: 23px minmax(0, 1fr) var(--control-size) 85px 45px;
+        grid-template-columns: 52px minmax(0, 1fr) 85px 45px;
         padding-inline: 5px;
     }
 }
@@ -732,7 +744,7 @@ a.artist:hover {
     }
     .track,
     .columnLabels {
-        grid-template-columns: 24px minmax(0, 1fr) var(--control-size) 64px 44px;
+        grid-template-columns: 48px minmax(0, 1fr) 64px 44px;
         padding-inline: 0;
         gap: 6px;
     }
@@ -841,7 +853,7 @@ a.artist:hover {
 @media (max-width: 359px) {
     .track,
     .columnLabels {
-        grid-template-columns: 22px minmax(0, 1fr) var(--control-size) 54px 44px;
+        grid-template-columns: 46px minmax(0, 1fr) 54px 44px;
         gap: 4px;
     }
     .actions button {
