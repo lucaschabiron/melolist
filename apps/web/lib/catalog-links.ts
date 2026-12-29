@@ -1,3 +1,11 @@
+export function discoverHref(query: string, filter = "all") {
+    return (
+        "/discover?q=" +
+        encodeURIComponent(query) +
+        (filter === "all" ? "" : "&type=" + encodeURIComponent(filter))
+    );
+}
+
 const routes = { artist: "artists", album: "albums", track: "tracks" };
 export function memberPath(path: string) {
     const occurrence =

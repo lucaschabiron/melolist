@@ -9,6 +9,7 @@ import {
 } from "react";
 import Form from "next/form";
 import Link from "next/link";
+import { discoverHref } from "../../lib/catalog-links";
 import { ActionLink, Button, PageTitle } from "../_ui/controls";
 import { MusicSearchInput, searchCategories } from "../_ui/music-search";
 import css from "./public.module.css";
@@ -107,11 +108,7 @@ export function Search({
                                     event.preventDefault();
                             }}
                             aria-current={filter === key ? "page" : undefined}
-                            href={
-                                "/discover?q=" +
-                                encodeURIComponent(draft.trim()) +
-                                (key === "all" ? "" : "&type=" + key)
-                            }
+                            href={discoverHref(draft.trim(), key)}
                         >
                             {label}
                         </Link>

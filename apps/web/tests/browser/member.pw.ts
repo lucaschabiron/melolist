@@ -93,6 +93,66 @@ test("all member sections keep navigation and titles in place", async ({
     }
 });
 
+for (const [category, filter] of [
+    ["Albums", "albums"],
+    ["Artists", "artists"],
+    ["Tracks", "songs"],
+] as const) {
+    test(category + " carries the library search to Discover and back", async ({
+        page,
+    }) => {
+        await page.setViewportSize({ width: 390, height: 844 });
+        const query = "Écho & Brume #2";
+        const empty = { artists: [], releaseGroups: [], songs: [] };
+        let respond!: () => void;
+        const pending = new Promise<void>((resolve) => {
+            respond = resolve;
+        });
+        await page.route("**/catalog/search?*", async (route) => {
+            await pending;
+            await route.fulfill({ json: empty });
+        });
+        await page.goto("/library");
+        await page.getByRole("button", { name: "Find music" }).first().click();
+        const dialog = page.getByRole("dialog", { name: "Search MeloList" });
+        const field = dialog.getByRole("searchbox");
+        const tab = dialog.getByRole("button", { name: category, exact: true });
+        const discover = dialog.getByRole("link", {
+            name: /View results in Discover/,
+        });
+        await tab.click();
+        await field.fill(query);
+        await expect(dialog.getByRole("status")).toHaveText("Searching");
+        await field.press("Enter");
+        await expect(discover).toBeVisible();
+        respond();
+        await expect(
+            dialog.getByRole("heading", { name: /^No / }),
+        ).toBeVisible();
+        await field.press("Enter");
+        await expect(field).toBeFocused();
+        await field.press("ArrowDown");
+        await expect(discover).toBeFocused();
+        await page.keyboard.press("Enter");
+        await expect(page).toHaveURL(
+            (url) =>
+                url.pathname === "/discover" &&
+                url.searchParams.get("q") === query &&
+                url.searchParams.get("type") === filter,
+        );
+        await expect(page.getByRole("searchbox")).toHaveValue(query);
+        const tabs = page.getByRole("navigation", { name: "Filter results" });
+        await expect(tabs.getByRole("link", { name: category })).toHaveAttribute(
+            "aria-current",
+            "page",
+        );
+        await page.goBack();
+        await expect(page).toHaveURL((url) => url.pathname === "/library");
+        await expect(field).toHaveValue(query);
+        await expect(tab).toHaveAttribute("aria-pressed", "true");
+    });
+}
+
 test("Undo retries a failed restore but never targets another album's save notice", async ({
     page,
 }) => {
